@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src https://api.open-meteo.com https://geocoding-api.open-meteo.com https://ipwho.is;" />
+  <title>AyBar</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="root">
+    <div id="panel" class="panel interactive" hidden></div>
+    <div id="dock-wrap">
+      <nav id="dock" class="interactive"></nav>
+    </div>
+    <div id="tooltip" hidden></div>
+  </div>
+
+  <script src="js/icons.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/widgets/launch.js"></script>
+  <script src="js/widgets/apps.js"></script>
+  <script src="js/widgets/weather.js"></script>
+  <script src="js/widgets/system.js"></script>
+  <script src="js/widgets/productivity.js"></script>
+  <script src="js/widgets/clock.js"></script>
+  <script src="js/widgets/settings.js"></script>
+  <script src="js/boot.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "aybar",
+  "productName": "AyBar",
+  "version": "0.1.0",
+  "description": "Dock intelligent qui remplace la barre des tâches Windows (inspiré de lumabar)",
+  "main": "src/main/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "restore-taskbar": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/restore-taskbar.ps1"
+  },
+  "author": "ayman",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^45.4.1"
+  }
+}
