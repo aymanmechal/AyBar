@@ -12,6 +12,7 @@ using System;
 using System.Text;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 public static class AyNative {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
@@ -38,6 +39,28 @@ public static class AyNative {
   [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
   [StructLayout(LayoutKind.Sequential)] public struct MONITORINFO { public int cbSize; public RECT rcMonitor; public RECT rcWork; public uint dwFlags; }
   [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint flags);
+  [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr ctx);
+  // Coordonnées physiques sur tous les écrans (même à 125 / 150 %), comme Electron
+  public static void InitDpi() { try { SetProcessDpiAwarenessContext((IntPtr)(-4)); } catch {} }
+  // App par défaut de chaque extension (".txt" -> chemin de l'exe) : sert aux fichiers récents par app
+  [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)] static extern int AssocQueryString(uint flags, int str, string assoc, string extra, StringBuilder outp, ref uint len);
+  public static string Assoc(string[] exts) {
+    var parts = new List<string>();
+    foreach (string e in exts) {
+      var sb = new StringBuilder(1024); uint n = 1024;
+      string exe = AssocQueryString(0x40, 2, e, null, sb, ref n) == 0 ? sb.ToString() : ""; // ASSOCF_NOTRUNCATE, ASSOCSTR_EXECUTABLE
+      parts.Add("\"" + Esc(e) + "\":\"" + Esc(exe) + "\"");
+    }
+    return "{" + string.Join(",", parts) + "}";
+  }
+  // Abonne la fenêtre du dock aux messages du shell (app qui clignote, fenêtre créée / détruite)
+  [DllImport("user32.dll")] static extern bool RegisterShellHookWindow(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint RegisterWindowMessage(string s);
+  public static string ShellHook(long hwnd) {
+    bool ok = RegisterShellHookWindow((IntPtr)hwnd);
+    return "{\"ok\":" + (ok ? "true" : "false") + ",\"msg\":" + RegisterWindowMessage("SHELLHOOK") + ",\"err\":" + Marshal.GetLastWin32Error() + "}";
+  }
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
   [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO mi);
@@ -47,22 +70,85 @@ public static class AyNative {
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr h, int flags, StringBuilder s, ref int size);
 
   // ---------- Barre des tâches ----------
+  // La vraie barre (Explorer) : system.ps1 crée aussi une fenêtre « Shell_TrayWnd » pour lire les icônes cachées.
+  static IntPtr RealTray() {
+    IntPtr h = IntPtr.Zero, first = IntPtr.Zero;
+    while ((h = FindWindowEx(IntPtr.Zero, h, "Shell_TrayWnd", null)) != IntPtr.Zero) {
+      if (first == IntPtr.Zero) first = h;
+      uint pid; GetWindowThreadProcessId(h, out pid);
+      if (ProcPath(pid).ToLower().EndsWith("explorer.exe")) return h;
+    }
+    return first;
+  }
   public static int GetTaskbarState() {
     var d = new APPBARDATA(); d.cbSize = Marshal.SizeOf(d);
     return (int)SHAppBarMessage(4, ref d).ToUInt32(); // ABM_GETSTATE
   }
   public static void SetTaskbarState(int state) {
     var d = new APPBARDATA(); d.cbSize = Marshal.SizeOf(d);
-    d.hWnd = FindWindow("Shell_TrayWnd", null);
+    d.hWnd = RealTray();
     d.lParam = (IntPtr)state;
     SHAppBarMessage(10, ref d); // ABM_SETSTATE
   }
   public static void ShowTaskbars(bool show) {
     int cmd = show ? 5 : 0;
-    IntPtr main = FindWindow("Shell_TrayWnd", null);
+    IntPtr main = RealTray();
     if (main != IntPtr.Zero) ShowWindow(main, cmd);
     IntPtr h = IntPtr.Zero;
     while ((h = FindWindowEx(IntPtr.Zero, h, "Shell_SecondaryTrayWnd", null)) != IntPtr.Zero) ShowWindow(h, cmd);
+  }
+
+  // ---------- Gardien : la barre Windows reste cachée ----------
+  // Explorer la réaffiche (touche Windows, redémarrage d'explorer, veille, écran branché...).
+  // Un hook d'événements la recache à l'instant où elle apparaît, + contrôle chaque seconde.
+  delegate void WinEventProc(IntPtr hook, uint ev, IntPtr h, int idObj, int idChild, uint thread, uint time);
+  [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr h; public uint m; public IntPtr w, l; public uint t; public int x, y; }
+  [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint a, uint b, IntPtr mod, WinEventProc cb, uint pid, uint tid, uint flags);
+  [DllImport("user32.dll")] static extern int GetMessage(out MSG m, IntPtr h, uint a, uint b);
+  [DllImport("user32.dll")] static extern IntPtr DispatchMessage(ref MSG m);
+  [DllImport("user32.dll")] static extern IntPtr SetTimer(IntPtr h, IntPtr id, uint ms, IntPtr fn);
+  [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h, int cmd);
+  static volatile bool guardOn = false;
+  static Thread guardThread;
+  static WinEventProc guardProc;
+  static uint explorerPid = 0;
+  static bool IsExplorerBar(IntPtr h) {
+    var sb = new StringBuilder(64); GetClassName(h, sb, 64); string c = sb.ToString();
+    if (c != "Shell_TrayWnd" && c != "Shell_SecondaryTrayWnd") return false;
+    uint pid; GetWindowThreadProcessId(h, out pid);
+    if (pid == explorerPid && pid != 0) return true;
+    if (ProcPath(pid).ToLower().EndsWith("explorer.exe")) { explorerPid = pid; return true; }
+    return false;
+  }
+  static void GuardCheck() {
+    if (!guardOn) return;
+    IntPtr main = RealTray();
+    if (main != IntPtr.Zero && IsWindowVisible(main)) ShowWindowAsync(main, 0);
+    IntPtr h = IntPtr.Zero;
+    while ((h = FindWindowEx(IntPtr.Zero, h, "Shell_SecondaryTrayWnd", null)) != IntPtr.Zero) if (IsWindowVisible(h)) ShowWindowAsync(h, 0);
+    // explorer redémarré : il oublie le masquage automatique
+    if (main != IntPtr.Zero && (GetTaskbarState() & 1) == 0) SetTaskbarState(1);
+  }
+  public static void Guard(bool on) {
+    guardOn = on;
+    if (!on) return;
+    if (guardThread == null) {
+      guardProc = (hook, ev, h, idObj, idChild, thread, time) => {
+        if (guardOn && idObj == 0 && h != IntPtr.Zero && IsExplorerBar(h)) ShowWindowAsync(h, 0);
+      };
+      guardThread = new Thread(() => {
+        SetWinEventHook(0x8002, 0x8002, IntPtr.Zero, guardProc, 0, 0, 0); // EVENT_OBJECT_SHOW, hors contexte
+        SetTimer(IntPtr.Zero, IntPtr.Zero, 1000, IntPtr.Zero);
+        MSG m;
+        while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0) {
+          if (m.m == 0x0113) { try { GuardCheck(); } catch { } }
+          else DispatchMessage(ref m);
+        }
+      });
+      guardThread.IsBackground = true;
+      guardThread.Start();
+    }
+    GuardCheck();
   }
 
   // ---------- Fenêtres ----------
@@ -85,6 +171,12 @@ public static class AyNative {
       return QueryFullProcessImageName(hp, 0, sb, ref size) ? sb.ToString() : "";
     } finally { CloseHandle(hp); }
   }
+  // Écran d'une fenêtre (coin haut-gauche de l'écran, en pixels physiques) ; fonctionne aussi pour une fenêtre réduite
+  static string MonKey(IntPtr h) {
+    var mi = new MONITORINFO(); mi.cbSize = Marshal.SizeOf(mi);
+    if (!GetMonitorInfo(MonitorFromWindow(h, 2), ref mi)) return "";
+    return mi.rcMonitor.L + "," + mi.rcMonitor.T;
+  }
   public static string ListWindows(uint excludePid) {
     var items = new List<string>();
     IntPtr fg = GetForegroundWindow();
@@ -103,12 +195,35 @@ public static class AyNative {
       if (cls == "Progman" || cls == "Shell_TrayWnd" || cls == "WorkerW") return true;
       uint pid; GetWindowThreadProcessId(h, out pid);
       if (pid == excludePid) return true;
-      items.Add("{\"hwnd\":" + h.ToInt64() + ",\"pid\":" + pid + ",\"title\":\"" + Esc(t.ToString()) +
-                "\",\"cls\":\"" + Esc(cls) + "\",\"path\":\"" + Esc(ProcPath(pid)) +
+      string pp = ProcPath(pid);
+      if (cls == "ApplicationFrameWindow") { uint cp = CoreWindowPid(h, pid); if (cp != 0) { pid = cp; pp = ProcPath(cp); } }
+      items.Add("{\"hwnd\":" + h.ToInt64() + ",\"pid\":" + pid + ",\"mon\":\"" + MonKey(h) + "\",\"title\":\"" + Esc(t.ToString()) +
+                "\",\"cls\":\"" + Esc(cls) + "\",\"path\":\"" + Esc(pp) + "\",\"aumid\":\"" + Esc(WindowAumid(h, pid)) +
                 "\",\"active\":" + (h == fg ? "true" : "false") + ",\"minimized\":" + (IsIconic(h) ? "true" : "false") + "}");
       return true;
     }, IntPtr.Zero);
     return "[" + string.Join(",", items) + "]";
+  }
+  // Écrans ("L,T") où au moins une vraie fenêtre est maximisée (ni réduite, ni sur un autre bureau virtuel)
+  public static string ZoomedMonitors(uint excludePid) {
+    var mons = new List<string>();
+    EnumWindows((h, l) => {
+      if (!IsWindowVisible(h) || IsIconic(h) || !IsZoomed(h)) return true;
+      if (GetWindow(h, 4) != IntPtr.Zero) return true;
+      int ex = GetWindowLong(h, -20);
+      if ((ex & 0x80) != 0) return true;
+      int cloaked; DwmGetWindowAttribute(h, 14, out cloaked, 4);
+      if (cloaked != 0) return true;
+      uint pid; GetWindowThreadProcessId(h, out pid);
+      if (pid == excludePid) return true;
+      var c = new StringBuilder(256); GetClassName(h, c, 256);
+      string cls = c.ToString();
+      if (cls == "Progman" || cls == "WorkerW" || cls == "Shell_TrayWnd") return true;
+      string k = MonKey(h);
+      if (k != "" && !mons.Contains(k)) mons.Add(k);
+      return true;
+    }, IntPtr.Zero);
+    return "[" + string.Join(",", mons.ConvertAll(m => "\"" + m + "\"")) + "]";
   }
   public static void Focus(long hwnd, bool toggle) {
     IntPtr h = (IntPtr)hwnd;
@@ -118,26 +233,174 @@ public static class AyNative {
     SetForegroundWindow(h);
   }
   // Vrai si la fenêtre au premier plan couvre tout son écran (vidéo, jeu...)
-  public static string ForegroundFullscreen(uint excludePid) {
+  public static string ForegroundFullscreen(uint excludePid) { return FullscreenCheck(excludePid, true); }
+  // Comme ci-dessus, mais sur n'importe quel écran : renvoie "L,T" de l'écran concerné (docks secondaires)
+  public static string FullscreenMonitor(uint excludePid) {
+    string s = FullscreenCheck(excludePid, false);
+    return s == "" ? "" : MonKey(GetForegroundWindow());
+  }
+  static string FullscreenCheck(uint excludePid, bool primaryOnly) {
     IntPtr h = GetForegroundWindow();
     if (h == IntPtr.Zero) return "";
     uint pid; GetWindowThreadProcessId(h, out pid);
     if (pid == excludePid) return "";
     if (IsZoomed(h)) return ""; // fenêtre maximisée ≠ plein écran
+    int ex = GetWindowLong(h, -20);
+    if ((ex & 0x80) != 0 || (ex & 0x20) != 0) return "";            // WS_EX_TOOLWINDOW / WS_EX_TRANSPARENT : superpositions
+    if (GetWindow(h, 4) != IntPtr.Zero) return "";                  // fenêtre possédée (popups, overlays)
+    int cloaked; DwmGetWindowAttribute(h, 14, out cloaked, 4);
+    if (cloaked != 0) return "";
     var c = new StringBuilder(256); GetClassName(h, c, 256);
     string cls = c.ToString();
-    if (cls == "Progman" || cls == "WorkerW" || cls == "Shell_TrayWnd" || cls == "Windows.UI.Core.CoreWindow") return "";
+    if (cls == "Progman" || cls == "WorkerW" || cls == "Shell_TrayWnd" || cls == "Windows.UI.Core.CoreWindow" || cls == "XamlWindow"
+        || cls == "ForegroundStaging" || cls == "MultitaskingViewFrame" || cls == "XamlExplorerHostIslandWindow") return "";
     RECT r; if (!GetWindowRect(h, out r)) return "";
     var mi = new MONITORINFO(); mi.cbSize = Marshal.SizeOf(mi);
     if (!GetMonitorInfo(MonitorFromWindow(h, 2), ref mi)) return "";
-    if ((mi.dwFlags & 1) == 0) return ""; // seulement l'écran principal (celui du dock)
+    if (primaryOnly && (mi.dwFlags & 1) == 0) return ""; // seulement l'écran principal (celui du dock)
     bool full = r.L <= mi.rcMonitor.L && r.T <= mi.rcMonitor.T && r.R >= mi.rcMonitor.R && r.B >= mi.rcMonitor.B;
     if (!full) return "";
     var t = new StringBuilder(256); GetWindowText(h, t, 256);
+    if (t.Length == 0) return "";
     return cls + " | " + t.ToString();
   }
+  // Pendant un glisser de fichier : met la fenêtre au premier plan visuel sans l'activer (Windows refuse
+  // d'activer une autre fenêtre pendant un glisser), pour qu'on puisse y déposer le fichier.
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+  public static void Peek(long hwnd) {
+    IntPtr h = (IntPtr)hwnd;
+    if (IsIconic(h)) ShowWindow(h, 4); // SW_SHOWNOACTIVATE
+    SetWindowPos(h, (IntPtr)(-1), 0, 0, 0, 0, 0x0013); // HWND_TOPMOST | NOMOVE | NOSIZE | NOACTIVATE
+    SetWindowPos(h, (IntPtr)(-2), 0, 0, 0, 0, 0x0013); // puis NOTOPMOST : reste devant sans être épinglée
+  }
   public static void Minimize(long hwnd) { ShowWindow((IntPtr)hwnd, 6); }
+  // Clic sur l'icône d'une app (comme la barre Windows / le Dock) :
+  // l'app est au premier plan -> on réduit toutes ses fenêtres ; sinon -> on ramène la plus récente.
+  // hwnds arrive trié par ordre Z (la plus récente d'abord).
+  public static string ToggleGroup(long[] hwnds) {
+    if (hwnds == null || hwnds.Length == 0) return "\"none\"";
+    IntPtr fg = GetForegroundWindow(), fgRoot = GetAncestor(fg, 3);
+    bool active = false;
+    foreach (long l in hwnds) { IntPtr h = (IntPtr)l; if ((h == fg || h == fgRoot) && !IsIconic(h)) active = true; }
+    if (active) {
+      foreach (long l in hwnds) { IntPtr h = (IntPtr)l; if (!IsIconic(h)) ShowWindow(h, 6); }
+      return "\"min\"";
+    }
+    Focus(hwnds[0], false);
+    return "\"show\"";
+  }
+  // Bouton agrandir de l'aperçu : agrandit, ou restaure si déjà agrandie
+  public static void MaximizeToggle(long hwnd) {
+    IntPtr h = (IntPtr)hwnd;
+    ShowWindow(h, IsZoomed(h) ? 9 : 3);
+    keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero);
+    SetForegroundWindow(h);
+  }
   public static void Close(long hwnd) { PostMessage((IntPtr)hwnd, 0x0010, IntPtr.Zero, IntPtr.Zero); }
+
+  // ---------- AppBar : réserve une bande d'écran (les fenêtres maximisées s'arrêtent au-dessus du dock) ----------
+  [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint a, uint b, ref RECT r, uint f);
+  [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
+  public static string AppBarNew(long hwnd, uint msg) {
+    var d = new APPBARDATA(); d.cbSize = Marshal.SizeOf(d); d.hWnd = (IntPtr)hwnd; d.uCallbackMessage = msg;
+    return SHAppBarMessage(0, ref d).ToUInt32() != 0 ? "true" : "false"; // ABM_NEW
+  }
+  public static string AppBarSetPos(long hwnd, uint edge, int l, int t, int r, int b) {
+    var d = new APPBARDATA(); d.cbSize = Marshal.SizeOf(d); d.hWnd = (IntPtr)hwnd; d.uEdge = edge;
+    d.rc.L = l; d.rc.T = t; d.rc.R = r; d.rc.B = b;
+    int h = b - t;
+    SHAppBarMessage(2, ref d); // ABM_QUERYPOS : le shell ajuste le rectangle
+    if (edge == 3) d.rc.T = d.rc.B - h; else d.rc.B = d.rc.T + h;
+    SHAppBarMessage(3, ref d); // ABM_SETPOS
+    return "[" + d.rc.L + "," + d.rc.T + "," + d.rc.R + "," + d.rc.B + "]";
+  }
+  public static void AppBarRemove(long hwnd) {
+    var d = new APPBARDATA(); d.cbSize = Marshal.SizeOf(d); d.hWnd = (IntPtr)hwnd;
+    SHAppBarMessage(1, ref d); // ABM_REMOVE
+  }
+  public static string WorkArea() {
+    var r = new RECT(); SystemParametersInfo(0x30, 0, ref r, 0);
+    return "[" + r.L + "," + r.T + "," + r.R + "," + r.B + "]";
+  }
+  // État de notification Windows : 2 = app plein écran, 3 = jeu D3D plein écran, 4 = présentation
+  public static int NotificationState() { int s; return SHQueryUserNotificationState(out s) == 0 ? s : 0; }
+
+  // ---------- Icônes haute définition (IShellItemImageFactory : alpha propre, sans flèche de raccourci) ----------
+  [StructLayout(LayoutKind.Sequential)] public struct SIZE { public int cx, cy; }
+  [ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IShellItemImageFactory { [PreserveSig] int GetImage(SIZE size, int flags, out IntPtr phbm); }
+  [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+  static extern int SHCreateItemFromParsingName(string path, IntPtr pbc, ref Guid riid, [MarshalAs(UnmanagedType.Interface)] out IShellItemImageFactory ppv);
+  [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr h);
+  public static string Icon(string target, int size) {
+    Guid iid = new Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b");
+    IShellItemImageFactory f;
+    if (SHCreateItemFromParsingName(target, IntPtr.Zero, ref iid, out f) != 0 || f == null) return "";
+    var sz = new SIZE(); sz.cx = size; sz.cy = size;
+    IntPtr hbm;
+    if (f.GetImage(sz, 0x4 | 0x1, out hbm) != 0 || hbm == IntPtr.Zero) { Marshal.ReleaseComObject(f); return ""; } // ICONONLY | BIGGERSIZEOK
+    try {
+      using (var src = System.Drawing.Image.FromHbitmap(hbm)) {
+        var rect = new System.Drawing.Rectangle(0, 0, src.Width, src.Height);
+        var bd = src.LockBits(rect, System.Drawing.Imaging.ImageLockMode.ReadOnly, src.PixelFormat);
+        System.Drawing.Bitmap outBmp;
+        try {
+          using (var tmp = new System.Drawing.Bitmap(bd.Width, bd.Height, bd.Stride, System.Drawing.Imaging.PixelFormat.Format32bppArgb, bd.Scan0))
+            outBmp = new System.Drawing.Bitmap(tmp);
+        } finally { src.UnlockBits(bd); }
+        // icône sans canal alpha (anciens .ico) : on rend le fond opaque
+        bool anyAlpha = false;
+        for (int y = 0; y < outBmp.Height && !anyAlpha; y += 2) for (int x = 0; x < outBmp.Width; x += 2) { if (outBmp.GetPixel(x, y).A != 0) { anyAlpha = true; break; } }
+        if (!anyAlpha) { outBmp.Dispose(); var o = System.Drawing.Image.FromHbitmap(hbm); outBmp = new System.Drawing.Bitmap(o); o.Dispose(); }
+        using (outBmp) using (var ms = new System.IO.MemoryStream()) {
+          outBmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+          return "data:image/png;base64," + Convert.ToBase64String(ms.ToArray());
+        }
+      }
+    } finally { DeleteObject(hbm); Marshal.ReleaseComObject(f); }
+  }
+
+  // AppUserModelID d'une fenêtre (apps UWP / Store, Chrome par profil…) pour retrouver la vraie icône
+  [StructLayout(LayoutKind.Sequential)] public struct PROPERTYKEY { public Guid fmtid; public uint pid; }
+  [StructLayout(LayoutKind.Explicit)] public struct PROPVARIANT { [FieldOffset(0)] public ushort vt; [FieldOffset(8)] public IntPtr p; [FieldOffset(16)] public IntPtr p2; }
+  [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IPropertyStore {
+    [PreserveSig] int GetCount(out uint c); [PreserveSig] int GetAt(uint i, out PROPERTYKEY k);
+    [PreserveSig] int GetValue(ref PROPERTYKEY k, out PROPVARIANT v);
+    [PreserveSig] int SetValue(ref PROPERTYKEY k, ref PROPVARIANT v); [PreserveSig] int Commit();
+  }
+  [DllImport("shell32.dll")] static extern int SHGetPropertyStoreForWindow(IntPtr h, ref Guid riid, [MarshalAs(UnmanagedType.Interface)] out IPropertyStore ps);
+  [DllImport("ole32.dll")] static extern int PropVariantClear(ref PROPVARIANT v);
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetApplicationUserModelId(IntPtr hp, ref uint len, StringBuilder sb);
+  static string WindowAumid(IntPtr h, uint pid) {
+    try {
+      Guid iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
+      IPropertyStore ps;
+      if (SHGetPropertyStoreForWindow(h, ref iid, out ps) == 0 && ps != null) {
+        try {
+          var k = new PROPERTYKEY(); k.fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"); k.pid = 5;
+          PROPVARIANT v;
+          if (ps.GetValue(ref k, out v) == 0) {
+            string s = v.vt == 31 ? Marshal.PtrToStringUni(v.p) : null;
+            PropVariantClear(ref v);
+            if (!string.IsNullOrEmpty(s)) return s;
+          }
+        } finally { Marshal.ReleaseComObject(ps); }
+      }
+    } catch { }
+    IntPtr hp = OpenProcess(0x1000, false, pid);
+    if (hp == IntPtr.Zero) return "";
+    try { var sb = new StringBuilder(256); uint len = 256; return GetApplicationUserModelId(hp, ref len, sb) == 0 ? sb.ToString() : ""; }
+    finally { CloseHandle(hp); }
+  }
+  // Fenêtre réelle d'une app UWP hébergée par ApplicationFrameHost
+  delegate bool EnumChildProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, EnumChildProc cb, IntPtr l);
+  static uint CoreWindowPid(IntPtr frame, uint framePid) {
+    uint found = 0;
+    EnumChildWindows(frame, (c, l) => { uint p; GetWindowThreadProcessId(c, out p); if (p != framePid) { found = p; return false; } return true; }, IntPtr.Zero);
+    return found;
+  }
 
   // ---------- Clavier ----------
   public static void Key(byte vk) { keybd_event(vk, 0, 0, UIntPtr.Zero); keybd_event(vk, 0, 2, UIntPtr.Zero); }
@@ -145,10 +408,24 @@ public static class AyNative {
     keybd_event(a, 0, 0, UIntPtr.Zero); keybd_event(b, 0, 0, UIntPtr.Zero);
     keybd_event(b, 0, 2, UIntPtr.Zero); keybd_event(a, 0, 2, UIntPtr.Zero);
   }
+
+  // ---------- Mémoire : rend au système la RAM inutilisée (soi-même + processus AyBar donnés) ----------
+  [DllImport("psapi.dll")] static extern bool EmptyWorkingSet(IntPtr h);
+  [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+  public static void Trim(int[] pids) {
+    EmptyWorkingSet(GetCurrentProcess());
+    if (pids == null) return;
+    foreach (int p in pids) {
+      IntPtr h = OpenProcess(0x0500, false, (uint)p); // QUERY_INFORMATION | SET_QUOTA
+      if (h == IntPtr.Zero) continue;
+      EmptyWorkingSet(h); CloseHandle(h);
+    }
+  }
 }
 "@
 
-Add-Type -TypeDefinition $src -Language CSharp
+Add-Type -TypeDefinition $src -Language CSharp -ReferencedAssemblies System.Drawing
+[AyNative]::InitDpi()
 
 function Reply($id, $ok, $payload) {
   if ($ok) { $line = '{"id":' + $id + ',"ok":true,"result":' + $payload + '}' }
@@ -173,13 +450,34 @@ while ($true) {
       'taskbar-get'  { $res = [string][AyNative]::GetTaskbarState() }
       'taskbar-set'  { [AyNative]::SetTaskbarState([int]$a.state) }
       'taskbar-show' { [AyNative]::ShowTaskbars([bool]$a.show) }
+      'taskbar-guard' { [AyNative]::Guard([bool]$a.on) }
       'windows'      { $res = [AyNative]::ListWindows([uint32]$a.excludePid) }
       'fullscreen'   { $res = '"' + ([AyNative]::ForegroundFullscreen([uint32]$a.excludePid) -replace '\\', '\\' -replace '"', '\"') + '"' }
+      'fullscreen-mon' { $res = '"' + [AyNative]::FullscreenMonitor([uint32]$a.excludePid) + '"' }
+      'zoomed'       { $res = [AyNative]::ZoomedMonitors([uint32]$a.excludePid) }
+      'assoc'        { $res = [AyNative]::Assoc([string[]]@($a.exts)) }
+      'peek'         { [AyNative]::Peek([long]$a.hwnd) }
+      'shellhook'    { $res = [AyNative]::ShellHook([long]$a.hwnd) }
       'focus'        { [AyNative]::Focus([long]$a.hwnd, [bool]$a.toggle) }
       'minimize'     { [AyNative]::Minimize([long]$a.hwnd) }
+      'toggle-group' { $res = [AyNative]::ToggleGroup([long[]]@($a.hwnds)) }
+      'maximize'     { [AyNative]::MaximizeToggle([long]$a.hwnd) }
       'close'        { [AyNative]::Close([long]$a.hwnd) }
       'key'          { [AyNative]::Key([byte]$a.vk) }
       'combo'        { [AyNative]::Combo([byte]$a.a, [byte]$a.b) }
+      'appbar-new'    { $res = [AyNative]::AppBarNew([long]$a.hwnd, [uint32]$a.msg) }
+      'appbar-setpos' { $res = [AyNative]::AppBarSetPos([long]$a.hwnd, [uint32]$a.edge, [int]$a.l, [int]$a.t, [int]$a.r, [int]$a.b) }
+      'appbar-remove' { [AyNative]::AppBarRemove([long]$a.hwnd) }
+      'workarea'      { $res = [AyNative]::WorkArea() }
+      'notifstate'    { $res = [string][AyNative]::NotificationState() }
+      'volumes'       {
+        $v = @([System.IO.DriveInfo]::GetDrives() | Where-Object { ($_.DriveType -eq 'Fixed' -or $_.DriveType -eq 'Removable') -and $_.IsReady } | ForEach-Object {
+          [pscustomobject]@{ letter = $_.Name.Substring(0, 1); label = $_.VolumeLabel; total = $_.TotalSize; free = $_.AvailableFreeSpace; type = [string]$_.DriveType }
+        })
+        $res = if ($v.Count) { ConvertTo-Json -InputObject $v -Compress } else { '[]' }
+      }
+      'icon'          { $res = '"' + [AyNative]::Icon([string]$a.path, [int]$a.size) + '"' }
+      'trim'         { [GC]::Collect(); [GC]::WaitForPendingFinalizers(); [AyNative]::Trim([int[]]@($a.pids)) }
       'ping'         { $res = '"pong"' }
       default        { throw "Commande inconnue: $($req.cmd)" }
     }

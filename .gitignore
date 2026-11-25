@@ -4,3 +4,4 @@ dist/
 snap*.png
 shot.png
 panels.png
+.snap/

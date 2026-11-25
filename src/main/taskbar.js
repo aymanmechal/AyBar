@@ -23,13 +23,16 @@ async function readOriginal() {
 async function apply(newMode) {
   mode = newMode;
   clearInterval(guardTimer);
+  if (mode !== 'hide') await native.call('taskbar-guard', { on: false }).catch(() => {});
   if (mode === 'off') return restore();
   await readOriginal();
   await native.call('taskbar-set', { state: ABS_AUTOHIDE });
   if (mode === 'hide') {
     await native.call('taskbar-show', { show: false });
-    // Explorer réaffiche parfois la barre (redémarrage d'explorer, changement d'écran...)
-    guardTimer = setInterval(() => native.call('taskbar-show', { show: false }).catch(() => {}), 4000);
+    // Le helper recache la barre dès qu'Explorer la réaffiche (hook d'événements).
+    // Rappel régulier : réarme le gardien si le helper a redémarré.
+    await native.call('taskbar-guard', { on: true }).catch(() => {});
+    guardTimer = setInterval(() => native.call('taskbar-guard', { on: true }).catch(() => {}), 3000);
   } else {
     await native.call('taskbar-show', { show: true });
   }
@@ -37,6 +40,7 @@ async function apply(newMode) {
 
 async function restore() {
   clearInterval(guardTimer);
+  await native.call('taskbar-guard', { on: false }).catch(() => {});
   let original = ABS_ALWAYSONTOP;
   try { original = JSON.parse(fs.readFileSync(stateFile(), 'utf8')).state; } catch {}
   try {

@@ -1,17 +1,52 @@
 {
   "name": "aybar",
   "productName": "AyBar",
-  "version": "0.1.0",
+  "version": "1.0.1",
   "description": "Dock intelligent qui remplace la barre des tâches Windows (inspiré de lumabar)",
   "main": "src/main/main.js",
   "private": true,
+  "aybarUpdates": false,
   "scripts": {
     "start": "electron .",
-    "restore-taskbar": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/restore-taskbar.ps1"
+    "restore-taskbar": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/restore-taskbar.ps1",
+    "dist": "electron-builder --win --publish never",
+    "release": "electron-builder --win --publish always"
+  },
+  "build": {
+    "appId": "com.aymanmechal.aybar",
+    "productName": "AyBar",
+    "copyright": "© ayman",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["src/**/*", "assets/**/*", "package.json"],
+    "asarUnpack": ["src/main/*.ps1", "src/main/native/**"],
+    "extraResources": [{ "from": "scripts/restore-taskbar.ps1", "to": "restore-taskbar.ps1" }],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "assets/icon.ico",
+      "artifactName": "AyBar-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AyBar",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "uninstallDisplayName": "AyBar",
+      "deleteAppDataOnUninstall": false,
+      "include": "build/installer.nsh"
+    },
+    "publish": [{ "provider": "github", "owner": "aymanmechal", "repo": "AyBar-releases", "releaseType": "release" }]
   },
   "author": "ayman",
   "license": "MIT",
   "devDependencies": {
-    "electron": "^45.4.1"
+    "electron": "^45.4.1",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

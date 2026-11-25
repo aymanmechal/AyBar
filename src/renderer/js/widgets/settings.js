@@ -1,67 +1,180 @@
-// Widget Réglages : apparence, barre Windows, widgets (activer / ordonner)
+// Widget Réglages : apparence, comportement, comptes Claude, disques, calendriers, widgets
 (() => {
+  const ACCENTS = ['', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff'];
+  const CAL_COLORS = ['#bf5af2', '#64d2ff', '#ff9f0a', '#ff375f', '#30d158'];
+  const STYLES = [['glass', 'Glass'], ['liquid', 'Liquid Glass'], ['solid', 'Solide'], ['midnight', 'Midnight'], ['pop', 'Pop'], ['mocha', 'Catppuccin'], ['terminal', 'Terminal'], ['clay', 'Clay']];
+  // État des mises à jour (processus principal)
+  let upd = { status: 'idle', current: '' };
+  window.ay.getUpdate().then((u) => { upd = u; AY.bus.emit('update', upd); }).catch(() => {});
+  window.ay.onUpdate((u) => { upd = u; AY.bus.emit('update', upd); });
+  const updSection = (ui) => {
+    if (!upd.packaged) return ui.sec('Mises à jour', ui.row(`Version ${esc0(upd.current)}`, '', 'Version de développement (npm start) : pas de mises à jour automatiques'));
+    if (upd.status === 'off') return ui.sec('À propos', ui.row(`AyBar ${esc0(upd.current)}`, '', 'Nouvelle version : lance le nouvel installeur, réglages et données sont gardés'));
+    const s = upd.status;
+    const line = s === 'ready' ? `AyBar ${esc0(upd.version)} est téléchargée`
+      : s === 'downloading' ? `Téléchargement de la ${esc0(upd.version || '')}… ${upd.progress || 0} %`
+      : s === 'checking' ? 'Recherche…'
+      : s === 'latest' ? 'À jour'
+      : s === 'error' ? esc0(upd.error || 'Erreur')
+      : 'Vérification automatique toutes les 4 h';
+    const btn = s === 'ready' ? '<button class="btn small primary" data-act="upd-install">Mettre à jour</button>'
+      : `<button class="btn small" data-act="upd-check" ${s === 'checking' || s === 'downloading' ? 'disabled' : ''}>Vérifier</button>`;
+    return ui.sec('Mises à jour', ui.row(`Version ${esc0(upd.current)}`, btn, line) +
+      (s === 'ready' ? ui.row('Sans rien perdre', '', 'Réglages, dossiers, todos et comptes sont gardés. AyBar redémarre en quelques secondes.') : ''));
+  };
+  const esc0 = (s) => AY.esc(s == null ? '' : s);
+  // « Pas de flou ni d'animations » + pourquoi il est actif ou non en ce moment
+  const ecoHint = () => {
+    const e = AY.eco || {};
+    const why = e.lowRam ? `PC de ${e.ramGo} Go` : e.battery ? 'sur batterie' : 'sur secteur';
+    return (e.mode || 'auto') === 'auto' ? `${e.on ? 'Actif' : 'Inactif'} · ${why}` : '';
+  };
+
   AY.register({
-    id: 'settings', name: 'Réglages', category: 'Système', panelWidth: 360, tip: 'Réglages AyBar',
-    render(el) { el.innerHTML = Icons.get('settings', 18); },
+    id: 'settings', name: 'Réglages', category: 'Système', panelWidth: 380, tip: 'Réglages AyBar',
+    render(el) {
+      el.innerHTML = Icons.get('settings', 17) + '<i class="upd-dot"></i>';
+      const draw = () => { el.classList.toggle('has-update', upd.status === 'ready'); el.dataset.tip = upd.status === 'ready' ? `AyBar ${upd.version} est prête · clic pour mettre à jour` : 'Réglages AyBar'; };
+      draw();
+      return AY.bus.on('update', draw);
+    },
     panel(p, ctx) {
+      const { ui, esc } = ctx;
       const draw = () => {
         const c = ctx.config;
-        const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button data-k="${key}" data-v="${v}" class="${c[key] === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+        const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button data-k="${key}" data-v="${v}" class="${String(c[key]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
         const sw = (key) => `<button class="switch ${c[key] ? 'on' : ''}" data-sw="${key}"></button>`;
         const all = [...AY.registry.values()].filter((d) => d.id !== 'settings');
         const active = c.widgets.filter((id) => AY.registry.has(id) && id !== 'settings');
         const inactive = all.filter((d) => !active.includes(d.id) || d.id === 'sep');
+        const accounts = (AY.claude && AY.claude.accounts) || [];
+        const disks = (ctx.stats && ctx.stats.disks) || [];
+        const pickDisks = c.disks || [];
 
-        p.innerHTML = `
-          <div class="p-head"><div class="p-title">Réglages</div><span class="p-sub">AyBar 0.1</span></div>
-          <div class="card set">
-            <div class="row between"><span>Style</span>${seg('style', [['glass', 'Glass'], ['midnight', 'Midnight'], ['white', 'White'], ['black', 'Black']])}</div>
-            <div class="row between"><span>Position</span>${seg('position', [['bottom', 'Bas'], ['top', 'Haut']])}</div>
-            <div class="row between"><span>Forme</span>${seg('layout', [['pill', 'Pilule'], ['full', 'Pleine largeur']])}</div>
-          </div>
-          <div class="card set">
-            <div class="row between"><span>Barre Windows</span>${seg('taskbarMode', [['hide', 'Masquée'], ['autohide', 'Auto'], ['off', 'Visible']])}</div>
-            <div class="row between"><span>Cacher en plein écran</span>${sw('hideOnFullscreen')}</div>
-            <div class="row between"><span>Lancer au démarrage</span>${sw('launchAtLogin')}</div>
-            <div class="row between"><span>Ville météo</span><input class="input city" style="width:150px;padding:6px 9px" placeholder="Auto (IP)" value="${ctx.esc(c.city)}"></div>
-          </div>
-          <div class="card">
-            <div class="row between" style="margin-bottom:6px"><b>Widgets du dock</b><span class="muted" style="font-size:11px">ordre de gauche à droite</span></div>
-            ${active.map((id, i) => `<div class="list-item"><span style="flex:1">${ctx.esc(AY.registry.get(id).name)}</span>
-              <button class="icon-btn" data-up="${i}" ${i === 0 ? 'disabled' : ''}>${Icons.get('up', 14)}</button>
-              <button class="icon-btn" data-down="${i}" ${i === active.length - 1 ? 'disabled' : ''}>${Icons.get('down', 14)}</button>
-              <button class="icon-btn" data-rm="${i}">${Icons.get('x', 14)}</button></div>`).join('')}
-            ${inactive.length ? `<div class="muted" style="margin:10px 0 4px;font-size:12px">Ajouter</div>
-              <div class="chips">${inactive.map((d) => `<button class="btn chip" data-add="${d.id}">+ ${ctx.esc(d.name)}</button>`).join('')}</div>` : ''}
-          </div>
-          <div class="row" style="margin-top:10px;gap:8px">
-            <button class="btn" style="flex:1" data-act="reload">Recharger</button>
-            <button class="btn" style="flex:1;color:var(--bad)" data-act="quit">${Icons.get('power', 14, 'style="display:inline;vertical-align:-2px"')} Quitter AyBar</button>
+        p.innerHTML = ui.head(Icons.get('settings', 17), 'Réglages', 'AyBar ' + esc(upd.current || '')) +
+          (upd.status === 'ready' ? updSection(ui) : '') +
+          ui.sec('Apparence',
+            `<div class="li"><div class="styles">${STYLES.map(([v, l]) => `<button class="style-pick ${c.style === v ? 'on' : ''}" data-k="style" data-v="${v}"><i class="sw-${v}"></i>${l}</button>`).join('')}</div></div>` +
+            ui.row('Mode', seg('mode', [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']]), c.mode === 'auto' || !c.mode ? `Suit Windows · ${AY.scheme === 'light' ? 'clair' : 'sombre'} en ce moment` : '') +
+            ui.row('Accent', `<div class="accents">${ACCENTS.map((a) => `<button data-accent="${a}" class="${(c.accent || '') === a ? 'on' : ''}" style="--a:${a || 'conic-gradient(#0a84ff,#bf5af2,#ff453a,#ffd60a,#30d158,#0a84ff)'}" title="${a || 'Selon le style'}"></button>`).join('')}</div>`) +
+            ui.row('Taille', seg('size', [['small', 'S'], ['medium', 'M'], ['large', 'L']])) +
+            ui.row('Position', seg('position', [['bottom', 'Bas'], ['top', 'Haut']])) +
+            ui.row('Forme', seg('layout', [['pill', 'Pilule'], ['full', 'Pleine largeur']]))) +
+          ui.sec('Performances',
+            ui.row('Mode économie', seg('eco', [['auto', 'Auto'], ['on', 'Oui'], ['off', 'Non']]), ecoHint()) +
+            ui.row('Ce que fait l\'économie', '', 'Pas de flou ni d\'animations, mises à jour espacées. En Auto : PC de 8 Go ou moins, ou sur batterie') +
+            ui.row('En jeu ou en plein écran', '', 'AyBar se met en veille tout seul : presque 0 % de processeur, priorité basse')) +
+          ui.sec('Comportement',
+            ui.row('Réserver l\'espace du dock', sw('reserveSpace'), 'Les fenêtres maximisées s\'arrêtent au-dessus') +
+            ui.row('S\'étendre avec une fenêtre maximisée', sw('expandOnMax'), 'Le dock devient une barre pleine largeur, sans espaces vides') +
+            ui.row('Masquer automatiquement', sw('autoHide'), 'Cadenas en bas à droite ou Ctrl+Alt+B. Touche le bas de l\'écran pour le revoir') +
+            ui.row('Masquer en plein écran', sw('hideOnFullscreen'), 'Touche le bord de l\'écran pour le faire revenir') +
+            ui.row('Barre Windows', seg('taskbarMode', [['hide', 'Masquée'], ['autohide', 'Auto'], ['off', 'Visible']])) +
+            ui.row('Lancer au démarrage', sw('launchAtLogin')) +
+            ui.row('Dock sur chaque écran', sw('multiDock'), 'Un dock compact sur les autres écrans') +
+            ui.row('Apps de l\'écran seulement', sw('appsPerScreen'), 'Chaque dock montre les fenêtres de son écran') +
+            ui.row('Ville météo', `<input class="input city" style="width:140px;padding:5px 9px" placeholder="Auto (IP)" value="${esc(c.city)}">`)) +
+          ui.sec('Comptes Claude', (accounts.length ? accounts.map((a, i) => `<div class="li">
+              ${Icons.claudeTile(26)}
+              <span class="li-l" style="flex:1"><input class="acc-name" data-dir="${esc(a.dir)}" value="${esc(a.name || '')}" placeholder="${esc(AY.claudeLabel ? AY.claudeLabel({ ...a, name: '' }) : (a.email || '').split('@')[0] || 'Compte ' + (i + 1))}" maxlength="30">
+              <small class="ellipsis">${esc(a.email || a.dir)}${a.plan ? ' · ' + esc(a.plan) : ''}${a.error ? ' · ' + (a.error === 'expired' ? 'connexion expirée' : a.error === 'nocreds' ? 'non connecté' : 'hors ligne') : ''}</small></span>
+              ${a.error && a.error !== 'network' ? `<button class="btn small" data-login="${esc(a.dir)}">Connecter</button>` : ''}
+              <button class="icon-btn" data-rmacc="${esc(a.dir)}" title="Retirer">${Icons.get('trash', 13)}</button></div>`).join('') : ui.row('Aucun compte détecté', '', 'Connecte-toi dans Claude Code (/login)')) +
+            ui.row('Alerte à', seg('claudeAlert', [[0, 'Off'], [70, '70 %'], [80, '80 %'], [90, '90 %']])) +
+            `<div class="li click" data-act="addacc"><span class="li-l" style="color:var(--accent)">${Icons.get('userplus', 14, 'style="display:inline;vertical-align:-2px"')} Ajouter un compte</span>
+              <small class="muted" style="font-size:11px">connexion dans le navigateur</small></div>`) +
+          ui.sec('Disques affichés', disks.map((d) => `<div class="li click" data-disk="${d.letter}"><span class="li-l">${d.label ? esc(d.label) + ' ' : 'Disque '}(${d.letter}:)<small>${ctx.fmt.bytes(d.free)} libres sur ${ctx.fmt.bytes(d.total)}</small></span>
+              <span class="check ${!pickDisks.length ? (!d.removable ? 'on' : '') : pickDisks.includes(d.letter) ? 'on' : ''}">${(!pickDisks.length ? !d.removable : pickDisks.includes(d.letter)) ? Icons.get('check', 11) : ''}</span></div>`).join('') || ui.row('Chargement…'), 'max. 2 dans la tuile') +
+          ui.sec('Calendriers', (c.calendars || []).map((cal, i) => `<div class="li"><i class="cal-dot" style="background:${cal.color}"></i>
+              <span class="li-l" style="flex:1"><span>${esc(cal.name)}</span><small class="ellipsis">${esc(cal.url.replace(/^(https?|webcal):\/\//, '').slice(0, 40))}…</small></span>
+              <button class="icon-btn" data-rmcal="${i}" title="Retirer">${Icons.get('trash', 13)}</button></div>`).join('') +
+            `<form class="li cal-add"><input class="input" name="name" placeholder="Nom" style="width:84px" maxlength="40"><input class="input" name="url" placeholder="Lien iCal secret (.ics)">
+              <button class="icon-btn" title="Connecter" style="color:var(--accent)">${Icons.get('plus', 16)}</button></form>`, 'Google · Outlook · iCloud') +
+          ui.sec('Dock', `<div class="li click" data-act="edit"><span class="li-l" style="color:var(--accent)">${Icons.get('grid', 14, 'style="display:inline;vertical-align:-2px"')} Personnaliser le dock…</span>
+              <small class="muted" style="font-size:11px">${active.length} widgets</small></div>` +
+            ui.row('Déplacer, ajouter, retirer', '', 'Glisse les widgets directement dans le dock · Alt + glisser à tout moment · clic droit sur le dock')) +
+          (upd.status !== 'ready' ? updSection(ui) : '') +
+          `<div class="pad row" style="gap:8px;padding-top:12px">
+            <button class="btn small" style="flex:1" data-act="reload">Recharger</button>
+            <button class="btn small danger" style="flex:1" data-act="quit">Quitter AyBar</button>
           </div>`;
 
         const set = async (patch) => { await window.ay.setConfig(patch); draw(); };
         const setWidgets = (list) => set({ widgets: [...list, 'settings'] });
-        p.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => set({ [b.dataset.k]: b.dataset.v })));
+        p.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => set({ [b.dataset.k]: /^\d+$/.test(b.dataset.v) ? +b.dataset.v : b.dataset.v })));
+        p.querySelectorAll('[data-accent]').forEach((b) => (b.onclick = () => set({ accent: b.dataset.accent })));
         p.querySelectorAll('[data-sw]').forEach((b) => (b.onclick = () => set({ [b.dataset.sw]: !c[b.dataset.sw] })));
-        p.querySelectorAll('[data-up]').forEach((b) => (b.onclick = () => { const a = [...active]; const i = +b.dataset.up; [a[i - 1], a[i]] = [a[i], a[i - 1]]; setWidgets(a); }));
-        p.querySelectorAll('[data-down]').forEach((b) => (b.onclick = () => { const a = [...active]; const i = +b.dataset.down; [a[i + 1], a[i]] = [a[i], a[i + 1]]; setWidgets(a); }));
-        p.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { const a = [...active]; a.splice(+b.dataset.rm, 1); setWidgets(a); }));
-        p.querySelectorAll('[data-add]').forEach((b) => (b.onclick = () => setWidgets([...active, b.dataset.add])));
+        p.querySelectorAll('[data-disk]').forEach((b) => (b.onclick = () => {
+          const cur = pickDisks.length ? [...pickDisks] : disks.filter((d) => !d.removable).map((d) => d.letter);
+          const l = b.dataset.disk;
+          const next = cur.includes(l) ? cur.filter((x) => x !== l) : [...cur, l].sort();
+          set({ disks: next });
+        }));
+        p.querySelectorAll('[data-rmcal]').forEach((b) => (b.onclick = () => { const l = [...(c.calendars || [])]; l.splice(+b.dataset.rmcal, 1); set({ calendars: l }); }));
+        p.querySelectorAll('.acc-name').forEach((inp) => (inp.onchange = async () => { await window.ay.claudeRename(inp.dataset.dir, inp.value.trim()); AY.bus.emit('claude', AY.claude); }));
+        p.querySelectorAll('[data-login]').forEach((b) => (b.onclick = () => window.ay.claudeLogin(b.dataset.login)));
+        p.querySelectorAll('[data-rmacc]').forEach((b) => (b.onclick = async () => { await window.ay.claudeRemove(b.dataset.rmacc); }));
+        p.querySelector('[data-act=addacc]').onclick = async () => { AY.notify('AyBar', 'Connecte le compte Claude dans le navigateur qui vient de s\'ouvrir.'); const ok = await window.ay.claudeAdd(); if (ok === false) AY.notify('AyBar', 'Connexion Claude annulée ou refusée.'); };
+        const calForm = p.querySelector('.cal-add');
+        calForm.onsubmit = (e) => {
+          e.preventDefault();
+          const url = calForm.url.value.trim();
+          if (!/^(https?|webcal):\/\//i.test(url)) { calForm.url.focus(); calForm.url.style.borderColor = 'var(--bad)'; return; }
+          const l = [...(c.calendars || [])];
+          const host = (/(google|outlook|live|icloud|apple)/i.exec(url) || [])[1];
+          const name = calForm.name.value.trim() || (host ? { google: 'Google', outlook: 'Outlook', live: 'Outlook', icloud: 'iCloud', apple: 'iCloud' }[host.toLowerCase()] : 'Calendrier ' + (l.length + 1));
+          l.push({ name, url, color: CAL_COLORS[l.length % CAL_COLORS.length] });
+          set({ calendars: l });
+        };
         const city = p.querySelector('.city');
         city.onchange = () => set({ city: city.value.trim() });
+        p.querySelector('[data-act=edit]').onclick = () => AY.editDock(true);
         p.querySelector('[data-act=reload]').onclick = () => location.reload();
         p.querySelector('[data-act=quit]').onclick = () => window.ay.quit();
+        const ui1 = p.querySelector('[data-act=upd-install]'); if (ui1) ui1.onclick = () => { ui1.disabled = true; ui1.textContent = 'Installation…'; window.ay.installUpdate(); };
+        const uc = p.querySelector('[data-act=upd-check]'); if (uc) uc.onclick = () => window.ay.checkUpdate();
       };
       draw();
+      // la liste des comptes se met à jour après connexion d'un nouveau compte
+      const off = ctx.bus.on('claude', () => { if (!p.contains(document.activeElement) || document.activeElement === document.body) draw(); });
+      const off2 = ctx.bus.on('scheme', () => { if (!p.contains(document.activeElement) || document.activeElement === document.body) draw(); });
+      const off3 = ctx.bus.on('eco', () => { if (!p.contains(document.activeElement) || document.activeElement === document.body) draw(); });
+      const off4 = ctx.bus.on('update', () => { if (!p.contains(document.activeElement) || document.activeElement === document.body) draw(); });
+      return () => { off(); off2(); off3(); off4(); };
     },
   });
 
   const css = document.createElement('style');
   css.textContent = `
-    .set { display: flex; flex-direction: column; gap: 10px; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .chip { font-size: 12px; padding: 5px 10px; }
-    .icon-btn[disabled] { opacity: .25; pointer-events: none; }
+    .w-settings { position: relative; }
+    .w-settings .upd-dot { display: none; position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--dock-solid, rgba(0,0,0,.5)); }
+    .w-settings.has-update .upd-dot { display: block; }
+    .styles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%; }
+    .style-pick { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 4px 5px; border-radius: 10px; font-size: 11px; white-space: nowrap; min-width: 0; color: var(--fg2); border: 1.5px solid transparent; transition: background .15s; }
+    .style-pick:hover { background: var(--hover); }
+    .style-pick.on { color: var(--fg); border-color: var(--accent); }
+    .style-pick i { width: 100%; height: 20px; border-radius: 7px; border: 1px solid rgba(128,128,128,.3); }
+    /* aperçu : moitié claire / moitié sombre */
+    .sw-glass { background: linear-gradient(135deg, #e9e9ef 0 50%, #3a3f55 50%); }
+    .sw-liquid { background: linear-gradient(135deg, rgba(255,255,255,.6) 0 50%, rgba(25,25,35,.5) 50%), linear-gradient(100deg, #ff9a8b, #a18cd1 50%, #8ec5fc); box-shadow: inset 1px 1px 0 rgba(255,255,255,.8); }
+    .sw-solid { background: linear-gradient(135deg, #f5f5f7 0 50%, #050506 50%); }
+    .sw-midnight { background: linear-gradient(135deg, #e6ebff 0 50%, #141a3a 50%); }
+    .sw-mocha { background: linear-gradient(135deg, #eff1f5 0 42%, #cba6f7 42% 58%, #1e1e2e 58%); }
+    .sw-terminal { background: linear-gradient(135deg, #f3f0e7 0 50%, #0a0e0b 50%); display: grid; place-items: center end; padding-right: 7px; }
+    .sw-terminal::after { content: '>_'; font: 700 10px Consolas, monospace; color: #3dff8a; }
+    .sw-clay { background: linear-gradient(135deg, #f4efe9 0 50%, #2a2731 50%); box-shadow: inset 0 2px 1px rgba(255,255,255,.7), inset 0 -2px 3px rgba(0,0,0,.2); border-radius: 9px !important; }
+    .sw-pop { background: linear-gradient(90deg, #ffd447 0 25%, #ff8a65 25% 50%, #7cc6fe 50% 75%, #ffa8d5 75%); border: 2px solid #141414 !important; box-shadow: 2px 2px 0 #141414; }
+    .accents { display: flex; gap: 6px; }
+    .accents button { width: 17px; height: 17px; border-radius: 50%; background: var(--a); transition: transform .2s var(--spring); }
+    .accents button:hover { transform: scale(1.15); }
+    .accents button.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--fg); }
+    .cal-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+    .cal-add { gap: 6px; }
+    .cal-add .input { padding: 5px 8px; font-size: 12px; }
+    .acc-name { background: none; border: 0; outline: none; font-weight: 500; padding: 0; width: 100%; border-radius: 4px; }
+    .acc-name:focus { background: var(--hover); }
+    .acc-name::placeholder { color: var(--fg); }
+    .li.wd { min-height: 36px; padding-top: 4px; padding-bottom: 4px; }
   `;
   document.head.appendChild(css);
 })();

@@ -1,0 +1,646 @@
+// Coin système : icônes cachées (^), langue du clavier, réseau, son + mélangeur, micro,
+// média en cours, notifications. Tout passe par le helper system.ps1 (main.js).
+(() => {
+  const { fmt } = AY;
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+
+  // ---------- Icônes (Lucide, ISC) ----------
+  const SPK = '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/>';
+  Icons.add({
+    vol0: SPK, vol1: SPK + '<path d="M16 9a5 5 0 0 1 0 6"/>', vol2: SPK + '<path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>',
+    volx: SPK + '<line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>',
+    mic: '<path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/>',
+    micoff: '<line x1="2" x2="22" y1="2" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" x2="12" y1="19" y2="22"/>',
+    headphones: '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>',
+    speaker: '<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M12 6h.01"/><circle cx="12" cy="14" r="4"/><path d="M12 14h.01"/>',
+    ethernet: '<path d="m15 20 3-3h2a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2l3 3z"/><path d="M6 8v1"/><path d="M10 8v1"/><path d="M14 8v1"/><path d="M18 8v1"/>',
+    wifioff: '<path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/>',
+    bluetooth: '<path d="m7 7 10 10-5 5V2l5 5L7 17"/>',
+    arrowDown: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>', arrowUp: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+    skipBack: '<polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/>',
+    music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+    globe: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+    sliders: '<line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/>',
+    plane: '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>',
+  });
+  // Wi-Fi avec force du signal (arcs inactifs estompés)
+  const wifiIcon = (level, size = 16) => {
+    const arc = (d, on) => `<path d="${d}" opacity="${on ? 1 : 0.28}"/>`;
+    return `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 20h.01"/>${arc('M8.5 16.429a5 5 0 0 1 7 0', level >= 1)}${arc('M5 12.859a10 10 0 0 1 14 0', level >= 2)}${arc('M2 8.82a15 15 0 0 1 20 0', level >= 3)}</svg>`;
+  };
+  const volIcon = (a, size = 16) => Icons.get(!a || a.mute || a.vol < 0.005 ? 'volx' : a.vol < 0.34 ? 'vol0' : a.vol < 0.67 ? 'vol1' : 'vol2', size);
+  const formIcon = (f, size = 16) => Icons.get(f === 3 || f === 5 ? 'headphones' : f === 4 ? 'mic' : f === 2 || f === 9 ? 'desktop' : 'speaker', size); // casque / HDMI / haut-parleurs
+  const devName = (n) => String(n || '').replace(/\s*\((.*)\)\s*$/, (m, inner) => (inner.length < 28 ? ` · ${inner}` : '')).trim();
+  const speed = (bps) => {
+    if (bps < 1000) return `${Math.round(bps)} o/s`;
+    if (bps < 1e6) return `${(bps / 1e3).toFixed(bps < 1e4 ? 1 : 0)} Ko/s`;
+    return `${(bps / 1e6).toFixed(bps < 1e7 ? 1 : 0)} Mo/s`;
+  };
+
+  // ---------- État partagé ----------
+  const S = AY.sys = { status: null, hist: { rx: [], tx: [] }, tray: [], media: null };
+  let users = 0, pollT = null;
+  async function poll() {
+    if (document.body.dataset.away === '1') return;
+    try {
+      const st = await window.ay.sysStatus();
+      S.status = st;
+      const r = (st.net && st.net.rates) || { rx: 0, tx: 0 };
+      S.hist.rx.push(r.rx); S.hist.tx.push(r.tx);
+      if (S.hist.rx.length > 40) { S.hist.rx.shift(); S.hist.tx.shift(); }
+      AY.bus.emit('sys', st);
+    } catch (e) { /* helper en cours de démarrage */ }
+  }
+  // son, langue, réseau : chaque seconde (toutes les 2 s en mode économie, sauf panneau ouvert)
+  let tick = 0;
+  const use = () => { if (!users++) { poll(); pollT = setInterval(() => { if (!AY.eco.on || AY.openPanelOpen || ++tick % 2) poll(); }, 1000); } return () => { if (!--users) clearInterval(pollT); }; };
+  // ordre stable d'un lancement à l'autre : par application, puis par infobulle
+  const exe = (t) => String(t.path || '').split('\\').pop().toLowerCase();
+  const setTray = (l) => {
+    S.tray = (l || []).slice().sort((a, b) => exe(a).localeCompare(exe(b)) || String(a.tip).localeCompare(String(b.tip)));
+    AY.bus.emit('tray', S.tray);
+  };
+  window.ay.onTray(setTray);
+  window.ay.trayList().then(setTray).catch(() => {});
+
+  // ---------- Curseur (son) : glisser, molette, clavier ----------
+  // onSet est limité (~25/s) ; la valeur affichée suit le doigt sans attendre Windows.
+  function slider(sl, { get, onSet, onMute }) {
+    let drag = false, last = 0, pending = null, hold = 0;
+    const fill = sl.querySelector('.sl-fill'), pct = sl.querySelector('.sl-pct');
+    const show = (v) => { fill.style.width = `${v * 100}%`; if (pct) pct.textContent = `${Math.round(v * 100)}%`; };
+    const flush = () => { if (pending != null) { onSet(pending); pending = null; last = performance.now(); } };
+    const set = (v, now) => {
+      v = clamp(Math.round(v * 100) / 100);
+      show(v); sl._v = v; hold = performance.now() + 900;
+      pending = v;
+      if (now || performance.now() - last > 40) flush(); else setTimeout(flush, 45);
+    };
+    const at = (e) => { const r = sl.getBoundingClientRect(); return (e.clientX - r.left) / r.width; };
+    sl.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      if (e.target.closest('[data-mute]')) { e.preventDefault(); onMute && onMute(); return; }
+      drag = true; sl.setPointerCapture(e.pointerId); sl.classList.add('drag'); set(at(e));
+    });
+    sl.addEventListener('pointermove', (e) => { if (drag) set(at(e)); });
+    const end = () => { if (!drag) return; drag = false; sl.classList.remove('drag'); flush(); };
+    sl.addEventListener('pointerup', end); sl.addEventListener('pointercancel', end);
+    sl.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); set((sl._v ?? get()) + (e.deltaY < 0 ? 0.02 : -0.02), true); }, { passive: false });
+    sl.addEventListener('keydown', (e) => {
+      const d = { ArrowRight: 0.02, ArrowUp: 0.02, ArrowLeft: -0.02, ArrowDown: -0.02, PageUp: 0.1, PageDown: -0.1 }[e.key];
+      if (d) { e.preventDefault(); set((sl._v ?? get()) + d, true); }
+    });
+    sl.tabIndex = 0;
+    // valeur venue de Windows (ignorée pendant qu'on manipule le curseur)
+    sl.sync = (v) => { if (drag || performance.now() < hold) return; sl._v = v; show(v); };
+    sl.sync(get());
+    return sl;
+  }
+  const sliderHtml = (cls, icon, label) => `<div class="sl ${cls}" role="slider">
+    <div class="sl-fill"></div><div class="sl-peak"></div>
+    <button class="sl-ico" data-mute title="Couper / rétablir">${icon}</button>
+    ${label != null ? `<span class="sl-name ellipsis">${label}</span>` : ''}<span class="sl-pct num"></span></div>`;
+
+  const iconCache = new Map();
+  const appIcon = (p) => { if (!p) return Promise.resolve(null); if (!iconCache.has(p)) iconCache.set(p, window.ay.appIcon(p).catch(() => null)); return iconCache.get(p); };
+
+  // ================= Panneau Son (mélangeur) =================
+  function mixerPanel(p, ctx) {
+    p.innerHTML = `${ctx.ui.head(Icons.get('sliders', 16), 'Son', '', `<button class="icon-btn" data-open="ms-settings:sound" title="Paramètres son">${Icons.get('settings', 15)}</button>`)}
+      <div class="mx">
+        <div class="mx-sec"><div class="mx-h">Sortie</div><div class="mx-devs" data-k="outs"></div>${sliderHtml('mx-master', volIcon(null, 18), null)}</div>
+        <div class="mx-sec mx-micsec" hidden><div class="mx-h">Micro</div><div class="mx-devs" data-k="mics"></div>${sliderHtml('mx-mic', Icons.get('mic', 17), null)}</div>
+        <div class="mx-sec"><div class="mx-h">Applications</div><div class="mx-apps" data-keep-scroll></div></div>
+      </div>
+      ${ctx.ui.foot('<span class="muted">Molette ou flèches pour ajuster</span>', `<button class="btn small" data-open="ms-settings:apps-volume">Mélangeur Windows</button>`)}`;
+    let st = null;
+    const master = slider(p.querySelector('.mx-master'), {
+      get: () => (st && st.out ? st.out.vol : 0),
+      onSet: (v) => { window.ay.audioSet({ target: 'out', vol: v, mute: v > 0 && st && st.out && st.out.mute ? false : null }); if (st && st.out) { st.out.vol = v; if (v > 0) st.out.mute = false; } paintMaster(); },
+      onMute: () => { if (!st || !st.out) return; st.out.mute = !st.out.mute; window.ay.audioSet({ target: 'out', mute: st.out.mute }); paintMaster(); },
+    });
+    const mic = slider(p.querySelector('.mx-mic'), {
+      get: () => (st && st.mic ? st.mic.vol : 0),
+      onSet: (v) => { window.ay.audioSet({ target: 'mic', vol: v }); if (st && st.mic) st.mic.vol = v; },
+      onMute: () => { if (!st || !st.mic) return; st.mic.mute = !st.mic.mute; window.ay.audioSet({ target: 'mic', mute: st.mic.mute }); paintMic(); },
+    });
+    function paintMaster() {
+      if (!st || !st.out) return;
+      master.querySelector('.sl-ico').innerHTML = volIcon(st.out, 18);
+      master.classList.toggle('muted', !!st.out.mute);
+      master.sync(st.out.vol);
+    }
+    function paintMic() {
+      if (!st || !st.mic) return;
+      mic.querySelector('.sl-ico').innerHTML = Icons.get(st.mic.mute ? 'micoff' : 'mic', 17);
+      mic.classList.toggle('muted', !!st.mic.mute);
+      mic.sync(st.mic.vol);
+    }
+    function devs(kind) {
+      const box = p.querySelector(`[data-k="${kind}"]`);
+      const l = st[kind] || [];
+      const cur = l.find((d) => d.def) || l[0];
+      const open = box.classList.contains('open');
+      const sig = JSON.stringify(l) + open;
+      if (box._sig === sig) return; box._sig = sig;
+      box.innerHTML = !l.length ? '' : `<button class="mx-dev cur" data-toggle>${formIcon(cur.form, 15)}<span class="ellipsis">${esc(devName(cur.name))}</span>${l.length > 1 ? `<span class="mx-chev">${Icons.get(open ? 'up' : 'down', 14)}</span>` : ''}</button>
+        ${open ? l.filter((d) => !d.def).map((d) => `<button class="mx-dev" data-dev="${esc(d.id)}">${formIcon(d.form, 15)}<span class="ellipsis">${esc(devName(d.name))}</span></button>`).join('') : ''}`;
+      const t = box.querySelector('[data-toggle]');
+      if (t && l.length > 1) t.onclick = () => { box.classList.toggle('open'); devs(kind); };
+      box.querySelectorAll('[data-dev]').forEach((b) => (b.onclick = async () => {
+        box.classList.remove('open');
+        for (const d of l) d.def = d.id === b.dataset.dev;
+        devs(kind);
+        await window.ay.audioDevice(b.dataset.dev); refresh();
+      }));
+    }
+    const appsBox = p.querySelector('.mx-apps');
+    function apps() {
+      const list = (st.apps || []).slice().sort((a, b) => (b.active - a.active) || (a.sys - b.sys) || a.name.localeCompare(b.name));
+      const keys = list.map((a) => a.key).join('|');
+      if (appsBox._keys !== keys) {
+        appsBox._keys = keys;
+        const old = new Map([...appsBox.children].map((n) => [n.dataset.key, n]));
+        appsBox.innerHTML = '';
+        if (!list.length) appsBox.innerHTML = '<div class="mx-empty">Aucune app ne joue de son</div>';
+        for (const a of list) {
+          let row = old.get(a.key);
+          if (!row) {
+            row = ctx.h(`<div class="mx-app" data-key="${esc(a.key)}">${sliderHtml('mx-sl', a.sys ? Icons.get('bell', 15) : '<img class="mx-ic" draggable="false">', esc(a.name))}</div>`);
+            if (!a.sys) appIcon(a.path).then((u) => { const i = row.querySelector('.mx-ic'); if (i && u) i.src = u; });
+            const ref = () => (st.apps || []).find((x) => x.key === a.key) || a;
+            slider(row.querySelector('.sl'), {
+              get: () => ref().vol,
+              onSet: (v) => { const r = ref(); r.vol = v; window.ay.audioSet({ target: 'app', key: a.key, vol: v, mute: r.mute && v > 0 ? false : null }); if (v > 0) r.mute = false; paintApp(row, r); },
+              onMute: () => { const r = ref(); r.mute = !r.mute; window.ay.audioSet({ target: 'app', key: a.key, mute: r.mute }); paintApp(row, r); },
+            });
+          }
+          appsBox.appendChild(row);
+        }
+      }
+      for (const a of list) { const row = appsBox.querySelector(`[data-key="${CSS.escape(a.key)}"]`); if (row) paintApp(row, a); }
+    }
+    function paintApp(row, a) {
+      const sl = row.querySelector('.sl');
+      sl.classList.toggle('muted', !!a.mute);
+      sl.classList.toggle('idle', !a.active);
+      sl.sync(a.vol);
+    }
+    async function refresh() {
+      try { st = await window.ay.audioFull(); } catch { return; }
+      if (!p.isConnected) return;
+      paintMaster(); devs('outs');
+      const ms = p.querySelector('.mx-micsec'); ms.hidden = !st.mic;
+      if (st.mic) { paintMic(); devs('mics'); }
+      apps();
+    }
+    // vu-mètres en direct
+    let peakOn = true;
+    async function peaks() {
+      if (!peakOn) return;
+      try {
+        const pk = await window.ay.audioPeaks();
+        const set = (el, v) => { if (el) el.style.width = `${clamp(v) * 100}%`; };
+        const vol = st && st.out ? (st.out.mute ? 0 : 1) : 1;
+        set(master.querySelector('.sl-peak'), pk.master * vol);
+        appsBox.querySelectorAll('.mx-app').forEach((r) => set(r.querySelector('.sl-peak'), (pk.apps[r.dataset.key] || 0)));
+      } catch {}
+      if (peakOn) setTimeout(peaks, 70);
+    }
+    p.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => { window.ay.open(b.dataset.open); ctx.closePanel(); }));
+    refresh(); peaks();
+    const t = setInterval(refresh, 1500);
+    return () => { clearInterval(t); peakOn = false; };
+  }
+
+  // ================= Panneau Réseau =================
+  function chart(rx, tx, w, h) {
+    const max = Math.max(32e3, ...rx, ...tx) * 1.15;
+    const line = (a) => a.map((v, i) => `${i ? 'L' : 'M'}${((i / Math.max(a.length - 1, 1)) * w).toFixed(1)},${(h - 2 - (v / max) * (h - 4)).toFixed(1)}`).join('');
+    const area = (a) => `${line(a)}L${w},${h}L0,${h}Z`;
+    return `<svg width="100%" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" class="nt-chart">
+      <defs><linearGradient id="nt-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#64d2ff" stop-opacity=".35"/><stop offset="1" stop-color="#64d2ff" stop-opacity="0"/></linearGradient></defs>
+      ${rx.length > 1 ? `<path d="${area(rx)}" fill="url(#nt-g)"/><path d="${line(rx)}" fill="none" stroke="#64d2ff" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="${line(tx)}" fill="none" stroke="#bf5af2" stroke-width="2" vector-effect="non-scaling-stroke"/>` : ''}</svg>`;
+  }
+  const netKind = (st) => {
+    const n = st && st.net;
+    if (!n || !n.main) return { icon: Icons.get('wifioff', 16), label: 'Hors ligne', off: true };
+    if (n.main.wifi) { const s = n.wifi ? n.wifi.signal : 80; return { icon: wifiIcon(s >= 70 ? 3 : s >= 40 ? 2 : 1, 16), label: n.wifi ? n.wifi.ssid : 'Wi-Fi', wifi: true }; }
+    return { icon: Icons.get('ethernet', 16), label: 'Ethernet' };
+  };
+  function netPanel(p, ctx) {
+    p.innerHTML = `${ctx.ui.head(Icons.get('globe', 16), 'Réseau')}
+      <div class="nt">
+        <div class="nt-card"><span class="nt-big"></span><div class="nt-who"><b class="ellipsis"></b><small></small></div><span class="nt-sig num"></span></div>
+        <div class="nt-live"><div class="nt-rates"><span class="nt-down">${Icons.get('arrowDown', 13)}<b class="num"></b></span><span class="nt-up"><b class="num"></b>${Icons.get('arrowUp', 13)}</span></div><div class="nt-ch"></div></div>
+        <div class="nt-toggles"><button class="qt" data-radio="wifi">${wifiIcon(3, 17)}<span>Wi-Fi</span></button><button class="qt" data-radio="bluetooth">${Icons.get('bluetooth', 17)}<span>Bluetooth</span></button><button class="qt" data-open="ms-settings:network-airplanemode">${Icons.get('plane', 17)}<span>Avion</span></button></div>
+        <div class="nt-rows"></div>
+      </div>
+      ${ctx.ui.foot('', `<button class="btn small" data-quick>Réglages rapides</button><button class="btn small" data-open="ms-settings:network">Paramètres réseau</button>`)}`;
+    const draw = () => {
+      const st = S.status; if (!st) return;
+      const n = st.net, k = netKind(st), m = n.main;
+      p.querySelector('.nt-big').innerHTML = k.wifi ? wifiIcon(3, 22) : k.off ? Icons.get('wifioff', 22) : Icons.get('ethernet', 22);
+      p.querySelector('.nt-big').classList.toggle('off', !!k.off);
+      p.querySelector('.nt-who b').textContent = k.label;
+      p.querySelector('.nt-who small').textContent = m ? `Connecté${m.speed ? ` · ${m.speed >= 1e9 ? (m.speed / 1e9).toFixed(1) + ' Gb/s' : Math.round(m.speed / 1e6) + ' Mb/s'}` : ''}` : 'Aucune connexion';
+      p.querySelector('.nt-sig').textContent = n.wifi && n.wifi.signal ? `${n.wifi.signal}%` : '';
+      p.querySelector('.nt-down b').textContent = speed(n.rates.rx);
+      p.querySelector('.nt-up b').textContent = speed(n.rates.tx);
+      p.querySelector('.nt-ch').innerHTML = chart(S.hist.rx, S.hist.tx, 300, 54);
+      const rows = [];
+      if (m) {
+        rows.push(['Adresse IP', m.ip], ['Passerelle', m.gw]);
+        if (n.wifi && n.wifi.band) rows.push(['Bande', n.wifi.band]);
+        rows.push(['Carte', m.desc]);
+      }
+      ctx.set(p.querySelector('.nt-rows'), rows.map(([a, b]) => `<div class="nt-row"><span>${a}</span><b class="ellipsis">${esc(b || '—')}</b></div>`).join(''));
+    };
+    // radios (Wi-Fi / Bluetooth) : lues à l'ouverture, basculées au clic
+    const radios = async () => {
+      try {
+        const r = await window.ay.radios();
+        p.querySelectorAll('[data-radio]').forEach((b) => { const v = r[b.dataset.radio]; b.hidden = v == null; b.classList.toggle('on', !!v); });
+      } catch {}
+    };
+    p.querySelectorAll('[data-radio]').forEach((b) => (b.onclick = async () => {
+      const on = !b.classList.contains('on'); b.classList.toggle('on', on); b.classList.add('busy');
+      await window.ay.setRadio(b.dataset.radio, on); b.classList.remove('busy'); radios();
+    }));
+    p.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => { window.ay.open(b.dataset.open); ctx.closePanel(); }));
+    p.querySelector('[data-quick]').onclick = () => { ctx.closePanel(); setTimeout(() => window.ay.quickSettings(), 120); };
+    draw(); radios();
+    const stop = use();
+    const off = ctx.bus.on('sys', draw);
+    return () => { off(); stop(); };
+  }
+
+  // ================= Panneau Icônes cachées =================
+  function trayPanel(p, ctx) {
+    p.innerHTML = `${ctx.ui.head(Icons.get('up', 16), 'Icônes cachées')}<div class="tr-grid"></div>
+      ${ctx.ui.foot('Clic droit : menu de l\'app')}`;
+    const grid = p.querySelector('.tr-grid');
+    const draw = () => {
+      const l = S.tray;
+      const sig = l.map((t) => t.key + t.icon.length + t.tip).join('|');
+      if (grid._sig === sig) return; grid._sig = sig;
+      grid.innerHTML = l.length ? '' : '<div class="tr-empty">Aucune icône</div>';
+      for (const t of l) {
+        const b = ctx.h(`<button class="tr-ic" title="${esc(t.tip)}"><img src="${t.icon}" draggable="false"></button>`);
+        const go = (button) => { ctx.closePanel(); setTimeout(() => window.ay.trayClick(t.key, button), 60); };
+        b.addEventListener('click', (e) => { e.preventDefault(); if (e.detail === 2) return; b._t = setTimeout(() => go('left'), 220); });
+        b.addEventListener('dblclick', () => { clearTimeout(b._t); go('double'); });
+        b.addEventListener('contextmenu', (e) => { e.preventDefault(); go('right'); });
+        b.addEventListener('auxclick', (e) => { if (e.button === 1) go('middle'); });
+        grid.appendChild(b);
+      }
+    };
+    draw();
+    window.ay.trayList().then((l) => { S.tray = l || []; draw(); }).catch(() => {});
+    return ctx.bus.on('tray', draw);
+  }
+
+  // ================= Panneau Média =================
+  function mediaPanel(p, ctx) {
+    p.innerHTML = `<div class="md-p"><div class="md-art"></div><div class="md-info"><b class="ellipsis"></b><span class="ellipsis"></span></div>
+      <div class="md-prog"><i></i></div><div class="md-times num"><span></span><span></span></div>
+      <div class="md-ctl"><button data-c="prev">${Icons.get('skipBack', 20)}</button><button data-c="toggle" class="md-play"></button><button data-c="next">${Icons.get('skip', 20)}</button></div></div>`;
+    const clock = (s) => (s > 0 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '');
+    const draw = () => {
+      const m = S.media; if (!m) { ctx.closePanel(); return; }
+      p.querySelector('.md-art').innerHTML = m.art ? `<img src="${m.art}" draggable="false">` : Icons.get('music', 40);
+      p.querySelector('.md-info b').textContent = m.title || 'Lecture en cours';
+      p.querySelector('.md-info span').textContent = m.artist || appLabel(m.app);
+      p.querySelector('.md-play').innerHTML = Icons.get(m.playing ? 'pauseFill' : 'playFill', 24);
+      const pos = m.playing && m.at ? m.pos + (Date.now() - m.at) / 1000 : m.pos;
+      const show = m.dur > 1;
+      p.querySelector('.md-prog').style.visibility = p.querySelector('.md-times').style.visibility = show ? '' : 'hidden';
+      p.querySelector('.md-prog i').style.width = `${show ? clamp(pos / m.dur) * 100 : 0}%`;
+      const [a, b] = p.querySelectorAll('.md-times span'); a.textContent = clock(Math.min(pos, m.dur)); b.textContent = clock(m.dur);
+    };
+    p.querySelectorAll('[data-c]').forEach((b) => (b.onclick = async () => {
+      if (b.dataset.c === 'toggle' && S.media) { S.media.playing = !S.media.playing; draw(); }
+      await window.ay.mediaCmd(b.dataset.c); setTimeout(pollMedia, 300);
+    }));
+    draw();
+    const t = setInterval(draw, 1000);
+    const off = ctx.bus.on('media', draw);
+    return () => { clearInterval(t); off(); };
+  }
+  const appLabel = (id) => {
+    const s = String(id || '').toLowerCase();
+    if (s.includes('spotify')) return 'Spotify';
+    if (s.includes('chrome')) return 'Google Chrome';
+    if (s.includes('msedge')) return 'Microsoft Edge';
+    if (s.includes('firefox')) return 'Firefox';
+    if (s.includes('zunemusic') || s.includes('media')) return 'Lecteur multimédia';
+    return String(id || '').replace(/\.exe$/i, '').split(/[!\\]/).pop();
+  };
+  let mediaUsers = 0, mediaT = null;
+  async function pollMedia() {
+    try {
+      const m = await window.ay.media();
+      const prev = JSON.stringify(S.media && { ...S.media, pos: 0, at: 0 });
+      S.media = m && (m.title || m.artist) ? m : null;
+      if (JSON.stringify(S.media && { ...S.media, pos: 0, at: 0 }) !== prev || S.media) AY.bus.emit('media', S.media);
+    } catch {}
+  }
+  const useMedia = () => { if (!mediaUsers++) { pollMedia(); mediaT = setInterval(pollMedia, 2500); } return () => { if (!--mediaUsers) clearInterval(mediaT); }; };
+
+  // ---------- Langue : clic = disposition suivante ----------
+  async function nextLayout() {
+    const k = S.status && S.status.kbd; if (!k || k.list.length < 2) return;
+    const i = k.list.findIndex((x) => x.hkl === k.cur.hkl);
+    const nx = k.list[(i + 1) % k.list.length];
+    k.cur = nx; AY.bus.emit('sys', S.status);
+    await window.ay.setKeyboard(nx.hkl);
+    setTimeout(poll, 250);
+  }
+  const volStep = (d) => {
+    const a = S.status && S.status.audio && S.status.audio.out; if (!a) return;
+    a.vol = clamp(Math.round((a.vol + d) * 50) / 50); if (a.vol > 0) a.mute = false;
+    window.ay.audioSet({ target: 'out', vol: a.vol, mute: a.vol > 0 ? false : null });
+    AY.bus.emit('sys', S.status);
+  };
+  const toggleMute = (target) => {
+    const a = S.status && S.status.audio && S.status.audio[target === 'mic' ? 'mic' : 'out']; if (!a) return;
+    a.mute = !a.mute; window.ay.audioSet({ target, mute: a.mute }); AY.bus.emit('sys', S.status);
+  };
+
+  // ================= Tuile « Système » : ^ · FRA · réseau · son · notifications =================
+  // Comme le coin de la barre Windows, en une seule tuile compacte. Chaque icône ouvre son panneau.
+  const PANELS = { tray: [trayPanel, 300], net: [netPanel, 340], sound: [mixerPanel, 360] };
+  let seg = 'sound';
+  AY.register({
+    id: 'status', name: 'Système (son, réseau, langue…)', category: 'Système', tile: true,
+    get panelWidth() { return PANELS[seg][1]; },
+    render(el, ctx) {
+      el.innerHTML = `<button class="ss" data-seg="tray" data-tip="Icônes cachées">${Icons.get('up', 15)}</button>
+        <button class="ss ss-lang num" data-act="lang"></button>
+        <button class="ss" data-seg="net"></button>
+        <button class="ss" data-seg="sound"></button>
+        <button class="ss" data-act="notif" data-tip="Notifications">${Icons.get('bell', 15)}</button>`;
+      const lang = el.querySelector('.ss-lang'), net = el.querySelector('[data-seg=net]'), snd = el.querySelector('[data-seg=sound]');
+      el.querySelectorAll('[data-seg]').forEach((b) => b.addEventListener('click', (e) => {
+        e.preventDefault(); seg = b.dataset.seg;
+        ctx.panelAnchor === b ? ctx.closePanel() : ctx.openPanel(b);
+      }));
+      lang.addEventListener('click', (e) => { e.preventDefault(); nextLayout(); });
+      el.querySelector('[data-act=notif]').addEventListener('click', (e) => { e.preventDefault(); ctx.closePanel(); window.ay.notifications(); });
+      snd.addEventListener('wheel', (e) => { e.preventDefault(); volStep(e.deltaY < 0 ? 0.02 : -0.02); }, { passive: false });
+      snd.addEventListener('auxclick', (e) => { if (e.button === 1) { e.preventDefault(); toggleMute('out'); } });
+      const draw = () => {
+        const st = S.status; if (!st) return;
+        const k = st.kbd && st.kbd.cur;
+        lang.textContent = k ? k.code : '';
+        lang.dataset.tip = k ? `${k.name}${st.kbd.list.length > 1 ? ' · clic pour changer' : ''}` : 'Langue';
+        lang.hidden = !k;
+        const nk = netKind(st);
+        ctx.set(net, nk.icon); net.dataset.tip = `${nk.label} · ↓ ${speed(st.net.rates.rx)}  ↑ ${speed(st.net.rates.tx)}`;
+        net.classList.toggle('off', !!nk.off);
+        const a = st.audio && st.audio.out;
+        ctx.set(snd, volIcon(a, 16));
+        snd.dataset.tip = a ? `${devName(a.name)} · ${a.mute ? 'coupé' : Math.round(a.vol * 100) + ' %'}` : 'Son';
+      };
+      draw();
+      const stop = use();
+      const off = ctx.bus.on('sys', draw);
+      return () => { off(); stop(); };
+    },
+    panel(p, ctx) { const a = ctx.panelAnchor; if (a && a.dataset.seg) seg = a.dataset.seg; return PANELS[seg][0](p, ctx); },
+  });
+
+  // ================= Tuiles séparées (façon lumabar) =================
+  AY.register({
+    id: 'tray', name: 'Icônes cachées', category: 'Système', panelWidth: 300, tip: 'Icônes cachées',
+    render(el) { el.innerHTML = Icons.get('up', 17); },
+    panel: trayPanel,
+  });
+
+  AY.register({
+    id: 'lang', name: 'Langue du clavier', category: 'Système', tile: true,
+    render(el, ctx) {
+      el.innerHTML = '<b class="lg-code num"></b>';
+      el.classList.add('clickable');
+      el.addEventListener('click', nextLayout);
+      const draw = () => { const k = S.status && S.status.kbd; if (!k) return; el.querySelector('.lg-code').textContent = k.cur.code; el.dataset.tip = `${k.cur.name}${k.list.length > 1 ? ' · clic pour changer' : ''}`; };
+      draw(); const stop = use(); const off = ctx.bus.on('sys', draw);
+      return () => { off(); stop(); };
+    },
+  });
+
+  AY.register({
+    id: 'audio', name: 'Son (sortie)', category: 'Système', tile: true, panelWidth: 360,
+    render(el, ctx) {
+      el.innerHTML = `<div class="au-top"><span class="au-ic" title="Couper / rétablir"></span><b class="au-name ellipsis"></b><span class="au-pct num"></span></div>
+        <div class="au-bar"><i></i></div>`;
+      const ic = el.querySelector('.au-ic'), bar = el.querySelector('.au-bar');
+      ic.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); toggleMute('out'); });
+      // la barre se règle directement dans le dock
+      let drag = false;
+      bar.dataset.nodrag = ''; // réglette : on règle le volume, on ne déplace pas le widget
+      const at = (e) => { const r = bar.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width); };
+      const setV = (v) => { const a = S.status && S.status.audio && S.status.audio.out; if (!a) return; a.vol = Math.round(v * 100) / 100; a.mute = false; window.ay.audioSet({ target: 'out', vol: a.vol, mute: false }); draw(); };
+      bar.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); drag = true; bar.setPointerCapture(e.pointerId); setV(at(e)); });
+      bar.addEventListener('pointermove', (e) => { if (drag) setV(at(e)); });
+      bar.addEventListener('pointerup', (e) => { drag = false; e.stopPropagation(); });
+      bar.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
+      el.addEventListener('wheel', (e) => { e.preventDefault(); volStep(e.deltaY < 0 ? 0.02 : -0.02); }, { passive: false });
+      const draw = () => {
+        const a = S.status && S.status.audio && S.status.audio.out; if (!a) return;
+        ctx.set(ic, volIcon(a, 15));
+        el.querySelector('.au-name').textContent = devName(a.name).split(' · ')[0] || 'Son';
+        el.querySelector('.au-pct').textContent = a.mute ? 'Muet' : `${Math.round(a.vol * 100)}%`;
+        el.querySelector('.au-bar i').style.width = `${a.mute ? 0 : a.vol * 100}%`;
+        el.classList.toggle('muted', !!a.mute);
+      };
+      draw(); const stop = use(); const off = ctx.bus.on('sys', draw);
+      return () => { off(); stop(); };
+    },
+    panel: mixerPanel,
+  });
+
+  AY.register({
+    id: 'mic', name: 'Micro & son', category: 'Système', tile: true,
+    render(el, ctx) {
+      el.innerHTML = `<button class="rb" data-t="mic"></button><button class="rb" data-t="out"></button>`;
+      el.querySelectorAll('.rb').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); toggleMute(b.dataset.t); }));
+      const draw = () => {
+        const a = S.status && S.status.audio; if (!a) return;
+        const [m, o] = el.querySelectorAll('.rb');
+        m.hidden = !a.mic;
+        if (a.mic) { ctx.set(m, Icons.get(a.mic.mute ? 'micoff' : 'mic', 16)); m.classList.toggle('off', !!a.mic.mute); m.dataset.tip = a.mic.mute ? 'Micro coupé' : 'Couper le micro'; }
+        ctx.set(o, Icons.get(a.out && a.out.mute ? 'volx' : 'headphones', 16)); o.classList.toggle('off', !!(a.out && a.out.mute)); o.dataset.tip = a.out && a.out.mute ? 'Son coupé' : 'Couper le son';
+      };
+      draw(); const stop = use(); const off = ctx.bus.on('sys', draw);
+      return () => { off(); stop(); };
+    },
+  });
+
+  AY.register({
+    id: 'network', name: 'Réseau (débit)', category: 'Système', tile: true, panelWidth: 340,
+    render(el, ctx) {
+      el.innerHTML = `<div class="nw-r"><span class="nw-d">${Icons.get('arrowDown', 12)}<b class="num"></b></span><span class="nw-u"><b class="num"></b>${Icons.get('arrowUp', 12)}</span></div><div class="nw-ch"></div>`;
+      const draw = () => {
+        const st = S.status; if (!st) return;
+        el.querySelector('.nw-d b').textContent = speed(st.net.rates.rx);
+        el.querySelector('.nw-u b').textContent = speed(st.net.rates.tx);
+        el.querySelector('.nw-ch').innerHTML = chart(S.hist.rx.slice(-24), S.hist.tx.slice(-24), 120, 12);
+        el.dataset.tip = netKind(st).label;
+      };
+      draw(); const stop = use(); const off = ctx.bus.on('sys', draw);
+      return () => { off(); stop(); };
+    },
+    panel: netPanel,
+  });
+
+  AY.register({
+    id: 'media', name: 'Lecture en cours', category: 'Système', tile: true, panelWidth: 300,
+    render(el, ctx) {
+      el.innerHTML = `<span class="me-art"></span><div class="me-t"><b class="ellipsis"></b><span class="ellipsis"></span></div><button class="me-pp"></button>`;
+      el.querySelector('.me-pp').addEventListener('click', async (e) => {
+        e.preventDefault(); e.stopPropagation();
+        if (S.media) { S.media.playing = !S.media.playing; draw(); }
+        await window.ay.mediaCmd('toggle'); setTimeout(pollMedia, 300);
+      });
+      el.addEventListener('wheel', (e) => { e.preventDefault(); volStep(e.deltaY < 0 ? 0.02 : -0.02); }, { passive: false });
+      const draw = () => {
+        const m = S.media;
+        el.classList.toggle('none', !m);
+        if (!m) return;
+        ctx.set(el.querySelector('.me-art'), m.art ? `<img src="${m.art}" draggable="false">` : Icons.get('music', 15));
+        el.querySelector('.me-t b').textContent = m.title || 'Lecture';
+        el.querySelector('.me-t span').textContent = m.artist || appLabel(m.app);
+        ctx.set(el.querySelector('.me-pp'), Icons.get(m.playing ? 'pauseFill' : 'playFill', 13));
+        el.dataset.tip = [m.title, m.artist].filter(Boolean).join(' · ');
+      };
+      draw();
+      const stop = useMedia(); const off = ctx.bus.on('media', draw);
+      return () => { off(); stop(); };
+    },
+    panel: mediaPanel,
+  });
+
+  AY.register({
+    id: 'notif', name: 'Notifications', category: 'Système', tip: 'Notifications (Win+N)',
+    render(el) { el.innerHTML = Icons.get('bell', 17); el.classList.add('clickable'); el.addEventListener('click', () => window.ay.notifications()); },
+  });
+
+  const css = document.createElement('style');
+  css.textContent = `
+    /* tuile Système */
+    .w-status { padding: 0 3px !important; gap: 0 !important; }
+    .w-status.clickable:active { transform: none; }
+    .ss { height: calc(var(--item-h) - 6px); min-width: calc(var(--item-h) - 8px); padding: 0 5px; border-radius: calc(var(--tile-r) - 3px); display: grid; place-items: center; color: var(--fg); transition: background .12s, color .12s; }
+    .ss:hover, .ss.active { background: var(--hover); }
+    .ss.off { color: var(--fg3); }
+    .ss-lang { font-size: 11px; font-weight: 750; letter-spacing: .02em; min-width: calc(30 * var(--u)); }
+    .ss[hidden] { display: none; }
+    /* langue seule */
+    .w-lang { width: calc(48 * var(--u)); justify-content: center !important; }
+    .lg-code { font-size: 13px; font-weight: 800; letter-spacing: .03em; }
+    /* son (tuile lumabar) */
+    .w-audio { width: calc(168 * var(--u)); flex-direction: column; align-items: stretch !important; justify-content: center !important; gap: 4px !important; }
+    .au-top { display: flex; align-items: center; gap: 6px; line-height: 1; }
+    .au-ic { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: var(--fg2); }
+    .au-ic:hover { color: var(--fg); }
+    .au-name { flex: 1; min-width: 0; font-size: 11.5px; font-weight: 700; }
+    .au-pct { font-size: 11px; color: var(--fg2); font-weight: 600; }
+    .au-bar { height: 7px; border-radius: 9px; background: var(--hover); overflow: hidden; cursor: ew-resize; }
+    .au-bar i { display: block; height: 100%; background: var(--accent); border-radius: 9px; transition: width .12s; }
+    .w-audio.muted .au-bar i { background: var(--fg3); }
+    body[data-size="small"] .au-top { display: none; }
+    /* micro & son */
+    .w-mic { gap: 4px !important; padding: 0 4px !important; }
+    .rb { width: calc(var(--item-h) - 8px); height: calc(var(--item-h) - 8px); border-radius: 50%; background: var(--hover); display: grid; place-items: center; transition: background .12s, color .12s; }
+    .rb:hover { background: var(--tile-hover); }
+    .rb.off { background: color-mix(in srgb, var(--bad) 22%, transparent); color: var(--bad); }
+    .rb[hidden] { display: none; }
+    /* réseau (tuile) */
+    .w-network { width: calc(128 * var(--u)); flex-direction: column; align-items: stretch !important; justify-content: center !important; gap: 2px !important; }
+    .nw-r { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 700; line-height: 1; }
+    .nw-r span { display: inline-flex; align-items: center; gap: 2px; }
+    .nw-d svg { color: #64d2ff; } .nw-u svg { color: #bf5af2; }
+    .nw-ch { height: 12px; }
+    /* média */
+    .w-media { width: calc(176 * var(--u)); padding-left: 4px !important; gap: 7px !important; }
+    .w-media.none { display: none !important; }
+    .me-art { width: calc(var(--item-h) - 8px); height: calc(var(--item-h) - 8px); border-radius: calc(var(--tile-r) - 3px); overflow: hidden; flex: none; display: grid; place-items: center; background: var(--hover); color: var(--fg2); }
+    .me-art img { width: 100%; height: 100%; object-fit: cover; }
+    .me-t { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+    .me-t b { font-size: 11.5px; } .me-t span { font-size: 10.5px; color: var(--fg2); }
+    .me-pp { width: 24px; height: 24px; border-radius: 50%; background: var(--hover); display: grid; place-items: center; flex: none; }
+    .me-pp:hover { background: var(--tile-hover); }
+
+    /* curseurs (son) */
+    .sl { position: relative; height: 34px; border-radius: 12px; background: var(--row); overflow: hidden; cursor: ew-resize; outline: none; touch-action: none; user-select: none; box-shadow: inset 0 0 0 1px var(--tile-line); }
+    .sl:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+    .sl-fill { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 12px 0 0 12px; transition: width .08s linear; }
+    .sl.drag .sl-fill { transition: none; }
+    .sl.muted .sl-fill { background: var(--fg3); }
+    .sl-peak { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: rgba(255,255,255,.85); border-radius: 3px; transition: width .07s linear; mix-blend-mode: screen; }
+    .sl.muted .sl-peak { opacity: 0; }
+    .sl-ico { position: absolute; left: 4px; top: 4px; width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center; color: #fff; z-index: 1; cursor: pointer; }
+    .sl-ico:hover { background: rgba(0,0,0,.18); }
+    .sl-ico img { width: 18px; height: 18px; object-fit: contain; pointer-events: none; }
+    .sl-name { position: absolute; left: 36px; right: 52px; top: 0; bottom: 0; display: flex; align-items: center; font-size: 12px; font-weight: 650; color: #fff; z-index: 1; pointer-events: none; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+    .sl-pct { position: absolute; right: 10px; top: 0; bottom: 0; display: flex; align-items: center; font-size: 12px; font-weight: 700; z-index: 1; pointer-events: none; }
+    .sl.idle .sl-name { opacity: .75; }
+    body[data-scheme="light"] .sl-ico, body[data-scheme="light"] .sl-name { color: var(--fg); text-shadow: none; }
+    /* mélangeur */
+    .mx { display: flex; flex-direction: column; gap: 12px; padding: 2px 14px 12px; }
+    .mx-sec { display: flex; flex-direction: column; gap: 6px; }
+    .mx-sec[hidden] { display: none; }
+    .mx-h { font-size: 11px; font-weight: 700; color: var(--fg2); text-transform: uppercase; letter-spacing: .05em; padding-left: 2px; }
+    .mx-devs { display: flex; flex-direction: column; gap: 2px; }
+    .mx-dev { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; font-size: 12.5px; text-align: left; color: var(--fg2); transition: background .12s; min-width: 0; }
+    .mx-dev span.ellipsis { flex: 1; min-width: 0; }
+    .mx-dev:hover { background: var(--hover); color: var(--fg); }
+    .mx-dev.cur { color: var(--fg); font-weight: 650; }
+    .mx-chev { color: var(--fg2); display: grid; }
+    .mx-apps { display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow: auto; }
+    .mx-empty { color: var(--fg3); font-size: 12px; padding: 8px 2px; }
+    /* réseau (panneau) */
+    .nt { display: flex; flex-direction: column; gap: 10px; padding: 2px 14px 12px; }
+    .nt-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--row); box-shadow: inset 0 0 0 1px var(--tile-line); }
+    .nt-big { width: 38px; height: 38px; border-radius: 11px; background: var(--accent); color: #fff; display: grid; place-items: center; flex: none; }
+    .nt-big.off { background: var(--hover); color: var(--fg2); }
+    .nt-who { flex: 1; min-width: 0; display: flex; flex-direction: column; } .nt-who b { font-size: 14px; } .nt-who small { font-size: 11.5px; color: var(--fg2); }
+    .nt-sig { font-size: 12px; color: var(--fg2); font-weight: 650; }
+    .nt-live { padding: 8px 10px 4px; border-radius: 14px; background: var(--row); box-shadow: inset 0 0 0 1px var(--tile-line); }
+    .nt-rates { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; }
+    .nt-rates span { display: inline-flex; align-items: center; gap: 4px; }
+    .nt-down svg { color: #64d2ff; } .nt-up svg { color: #bf5af2; }
+    .nt-ch { margin-top: 4px; }
+    .nt-toggles { display: flex; gap: 6px; }
+    .qt { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 9px 4px 7px; border-radius: 14px; background: var(--row); font-size: 11px; font-weight: 600; color: var(--fg2); transition: background .15s, color .15s; box-shadow: inset 0 0 0 1px var(--tile-line); }
+    .qt:hover { background: var(--hover); color: var(--fg); }
+    .qt.on { background: var(--accent); color: #fff; box-shadow: none; }
+    .qt.busy { opacity: .6; }
+    .qt[hidden] { display: none; }
+    .nt-rows { display: flex; flex-direction: column; }
+    .nt-row { display: flex; justify-content: space-between; gap: 12px; padding: 5px 2px; font-size: 12px; } .nt-row span { color: var(--fg2); flex: none; } .nt-row b { font-weight: 600; min-width: 0; text-align: right; }
+    /* icônes cachées */
+    .tr-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 2px 12px 10px; }
+    .tr-ic { aspect-ratio: 1; border-radius: 10px; display: grid; place-items: center; transition: background .12s, transform .2s var(--spring); }
+    .tr-ic:hover { background: var(--hover); }
+    .tr-ic:active { transform: scale(.9); }
+    .tr-ic img { width: 20px; height: 20px; object-fit: contain; image-rendering: -webkit-optimize-contrast; }
+    .tr-empty { grid-column: 1 / -1; color: var(--fg3); font-size: 12px; padding: 10px 4px; }
+    /* média (panneau) */
+    .md-p { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .md-art { width: 100%; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--row); display: grid; place-items: center; color: var(--fg3); }
+    .md-art img { width: 100%; height: 100%; object-fit: cover; }
+    .md-info { display: flex; flex-direction: column; min-width: 0; } .md-info b { font-size: 15px; } .md-info span { font-size: 12.5px; color: var(--fg2); }
+    .md-prog { height: 4px; border-radius: 4px; background: var(--hover); overflow: hidden; } .md-prog i { display: block; height: 100%; background: var(--fg); transition: width 1s linear; }
+    .md-times { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--fg2); margin-top: -6px; }
+    .md-ctl { display: flex; justify-content: center; align-items: center; gap: 18px; }
+    .md-ctl button { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; transition: background .12s; }
+    .md-ctl button:hover { background: var(--hover); }
+    .md-ctl .md-play { width: 50px; height: 50px; background: var(--fg); color: var(--bg, #111); }
+    .md-ctl .md-play:hover { background: var(--fg); transform: scale(1.04); }
+  `;
+  document.head.appendChild(css);
+})();

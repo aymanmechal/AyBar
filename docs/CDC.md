@@ -1,0 +1,101 @@
+# AyBar — Cahier des charges
+
+Objectif : remplacer la barre des tâches Windows sans rien perdre, avec le style et les widgets de lumabar.
+
+Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel · ❌ à faire
+
+## 1. Apps et fenêtres (le cœur d'une barre des tâches)
+
+| # | Exigence | État |
+|---|----------|------|
+| 1.1 | Les apps épinglées dans la barre Windows sont reprises automatiquement | ✅ |
+| 1.2 | Les fenêtres ouvertes sont regroupées par app (exe ou AppUserModelID pour le Store) | ✅ |
+| 1.3 | Clic : ouvre l'app si elle est fermée, la ramène si elle est derrière, **la réduit si elle est déjà devant** (toutes ses fenêtres) | ✅ |
+| 1.4 | Maj+clic ou clic molette : nouvelle fenêtre | ✅ clic molette · 🟡 Maj+clic |
+| 1.5 | Ctrl+clic : passe à la fenêtre suivante de l'app | 🟡 |
+| 1.6 | Aperçu au survol : miniature réelle, titre, **réduire, agrandir/restaurer, fermer** ; clic molette pour fermer ; badge « Réduite » | ✅ |
+| 1.7 | Indicateurs : ouverte, au premier plan, nombre de fenêtres (points) | ✅ |
+| 1.8 | Clic droit : ouvrir / nouvelle fenêtre, épingler / désépingler, ajouter à un dossier, emplacement du fichier, réduire, fermer, **forcer l'arrêt** | ✅ |
+| 1.9 | Glisser-déposer : réordonner, épingler (déposer parmi les épingles), désépingler (tirer vers le haut) | ✅ |
+| 1.10 | Dossiers d'apps dans la rangée d'apps : une app rangée quitte les épingles ; lâcher une app sur un dossier l'y range ; **maintenir une app sur une autre crée un dossier** ; couleur au choix (panneau ou clic droit) ; renommer, réordonner dans le dossier, tirer une app hors du panneau la remet dans le dock ; supprimer un dossier remet ses apps | ✅ tout testé · 🟡 déposer un .exe / .lnk de l'Explorateur sur un dossier |
+| 1.11 | Liste de raccourcis au clic droit : fichiers récents de l'app (dossiers récents pour l'Explorateur), navigation privée pour les navigateurs | ✅ · apps du Store (Photos…) sans récents |
+| 1.12 | Glisser un fichier sur une icône : l'ouvre avec cette app ; rester dessus ramène sa fenêtre devant ; lâcher un .exe / .lnk à côté des icônes l'épingle | ✅ · 🟡 épingler par dépôt |
+| 1.13 | Dock personnalisable : clic droit sur le dock > « Personnaliser le dock… » (widgets qui frémissent, glisser pour déplacer, tirer hors du dock ou « − » pour retirer, galerie pour ajouter par glisser ou clic, taille / position / forme / style) ; Alt + glisser à tout moment ; widgets « Espace » et « Séparateur » | ✅ |
+| 1.16 | Menu contextuel qui se ferme avec Échap ou un clic ailleurs | ✅ |
+| 1.13 | Icône qui demande l'attention : rebond façon Dock, halo et point orange jusqu'à l'ouverture de l'app (signal `HSHELL_FLASH`, le même que la barre Windows) | ✅ |
+| 1.14 | Barre de progression et badges dans l'icône (téléchargement, messages non lus) | ❌ API réservée à la barre Windows |
+| 1.15 | Win+1…9 | 🟡 géré par Windows, suit l'ordre de la barre Windows |
+
+## 2. Boutons système
+
+| # | Exigence | État |
+|---|----------|------|
+| 2.1 | Démarrer, Recherche | ✅ |
+| 2.2 | Vue des tâches (bureaux virtuels) | ✅ |
+| 2.3 | Afficher le bureau | ✅ widget `desktop` (pas dans la barre par défaut) |
+
+## 3. Zone de notification (coin système)
+
+| # | Exigence | État |
+|---|----------|------|
+| 3.1 | Flèche des icônes cachées : clics gauche, droit, double et molette transmis à l'app | ✅ |
+| 3.2 | Son : volume à la molette, mélangeur par app, micro, niveaux en direct | ✅ |
+| 3.3 | Changement de périphérique audio | 🟡 |
+| 3.4 | Réseau : Wi-Fi, signal, débit, IP | ✅ · 🟡 interrupteurs Wi-Fi, Bluetooth et Avion |
+| 3.5 | Langue du clavier | ✅ |
+| 3.6 | Notifications / Ne pas déranger | ✅ |
+| 3.7 | Horloge, calendrier et agenda liés | ✅ |
+| 3.8 | Batterie | ✅ |
+| 3.9 | Lecture en cours (média) | ✅ · 🟡 sans lecture en cours |
+
+## 4. Comportement de la barre
+
+| # | Exigence | État |
+|---|----------|------|
+| 4.1 | Cache la barre Windows et la recache aussitôt si elle réapparaît (gardien) | ✅ |
+| 4.2 | Rend la barre Windows en quittant, même après un plantage (`npm run restore-taskbar`) | ✅ |
+| 4.3 | Réserve son espace : les fenêtres agrandies s'arrêtent au-dessus | ✅ |
+| 1.13b | **Glisser un widget** directement pour le déplacer (un clic ouvre toujours son panneau). Retirer en le tirant hors du dock : seulement en mode Personnaliser (ou Alt) | ✅ |
+| 1.13c | **Ordre par défaut** (Windows 11 / macOS) : apps à gauche ; infos et outils au milieu ; zone de notification à droite (notes, ^ langue Wi-Fi son, **batterie collée au son**, calendrier / heure, réglages). Batterie en pile horizontale + %, largeur fixe | ✅ |
+| 1.14b | **8 styles**, chacun en clair et en sombre : Glass, Liquid Glass (Apple 2025), Solide (ex-White/Black), Midnight, **Pop** (néo-brutalisme coloré), Catppuccin (Latte/Mocha), Terminal (chasse fixe), Clay (relief pastel) | ✅ |
+| 1.14c | **Mode Auto / Clair / Sombre** : Auto suit le mode système de Windows (celui de la barre des tâches) en direct ; infobulles, panneaux et menus clic droit natifs suivent | ✅ |
+| 4.4 | Se cache en plein écran, revient au bord de l'écran (dock révélé cliquable : fenêtre déplacée hors écran au lieu d'être cachée) | ✅ |
+| 4.4b | **Barre pleine largeur** quand une fenêtre est maximisée sur l'écran : le fond s'étire jusqu'aux bords et le contenu se répartit comme la barre de menus du Mac : apps Windows (Démarrer, Recherche, Vue des tâches, apps) à gauche, système (notes, son / Wi-Fi, calendrier, horloge, réglages) à droite, widgets du milieu centrés sur l'écran. Chaque widget glisse vers sa place ; redevient pilule sinon. Option « S'étendre avec une fenêtre maximisée » | ✅ |
+| 4.4c | **Verrou du dock** (coin droit, cadenas au survol) : clic = verrouillé (toujours affiché) / déverrouillé (masquage automatique, les apps maximisées prennent tout l'écran, toucher le bas révèle le dock). Aussi Ctrl+Alt+B, menu clic droit, Réglages. Gardé entre deux lancements | ✅ |
+| 4.5 | Position en haut ou en bas, taille, style | ✅ |
+| 4.6 | Ne bouge pas quand le texte change (largeurs fixes) | ✅ |
+| 4.6b | **Clics jamais bloqués** : le processus principal décide seul si la fenêtre capte la souris (curseur dans une zone cliquable réelle : dock, panneau, aperçu, galerie, verrou). Un glisser perdu (bouton relâché sans événement) est annulé ; plus de « bas de l'écran mort » | ✅ |
+| 4.6c | **Écrans étroits / zoom Windows** : fenêtre jamais plus haute que l'écran ; le dock resserre ses tuiles puis replie les widgets secondaires en icône (média, disques, minuteur, todos, météo, RAM, CPU…), l'heure reste entière. Testé en 1024×640, 1280×720, 1366×768, 1536×864 (`AYBAR_TEST_SCREEN`) | ✅ |
+| 4.6d | Verrou du coin droit : zone de clic de 44 px collée au bord (loi de Fitts), même si le relais souris d'Electron ne marche pas | ✅ |
+| 4.7 | Lancement au démarrage de Windows | 🟡 |
+| 4.8 | **Plusieurs écrans** : un dock compact sur chaque écran secondaire (Démarrer, Recherche, Vue des tâches, Apps, Épingles, Horloge), chacun avec les fenêtres de son écran, sa bande réservée et son masquage en plein écran. Options dans Réglages → Comportement | 🟡 testé avec un écran simulé (`AYBAR_FAKE_SECONDARY=1`), pas sur un vrai 2ᵉ écran |
+| 4.9 | Sortie de veille et branchement d'un écran | 🟡 |
+
+## 5. Widgets façon lumabar
+
+| # | Widget | État |
+|---|--------|------|
+| 5.1 | Limites Claude, 1 à N comptes nommés : carte par compte (session, semaine, Opus/Sonnet), heure exacte de retour + compte à rebours, marqueur de temps écoulé, prévision « à ce rythme », compte le plus disponible, renommer / retirer / reconnecter | ✅ |
+| 5.1b | Mini chat Claude dans le panneau (via la CLI Claude Code du compte choisi, réponse en direct, Haiku / Sonnet / Opus, fil gardé, copier, arrêter) | ✅ |
+| 5.2 | Météo, CPU, RAM, stockage (tous les disques) | ✅ |
+| 5.2b | Panneaux détaillés CPU / RAM (graphique 2 min, moyenne, pic, applis les plus gourmandes + fin de tâche), Stockage (anneau par disque), Batterie (autonomie) ; mis à jour sans recharger | ✅ |
+| 5.3 | Focus, minuteur et chronomètre dans une seule case | ✅ |
+| 5.4 | Todos, notes | ✅ |
+| 5.5 | Corbeille, thème, horloges du monde, processus, capture, presse-papiers | ✅ · 🟡 « Vider » et bascule de thème |
+| 5.6 | Luminosité, temps d'écran, limites des autres IA, timeline du jour | ❌ |
+
+## 6. Légèreté (joueurs, streamers)
+| # | Exigence | État |
+|---|---|---|
+| 6.1 | Au repos : environ 1 % du processeur ou moins, environ 85 Mo de mémoire au total | ✅ mesuré |
+| 6.2 | Veille quand la barre est rangée (jeu plein écran, masquage) ou la session verrouillée : rendu, animations et sondages en pause, priorité basse, mémoire rendue au système | ✅ ~0,1 % CPU |
+| 6.3 | Les alarmes (minuteur, Pomodoro, rappels d'agenda et de todos) sonnent même en veille | ✅ |
+| 6.4 | Aucune écriture dans la page si la valeur affichée n'a pas changé (pas de redessin inutile) | ✅ |
+| 6.5 | Les helpers tournent en priorité basse ; la Wi-Fi est lue toutes les 30 s par `netsh` directement | ✅ |
+| 6.6 | Petit programme natif (`aybar-native.exe`, ~6 Mo chacun) à la place des 2 PowerShell (~70 Mo), compilé au 1er lancement avec le compilateur fourni par Windows ; repli PowerShell si échec | ✅ |
+| 6.7 | Mode économie (Auto / Oui / Non) : sans flou ni animations, mises à jour espacées. Auto = PC de 8 Go ou moins, ou sur batterie | ✅ ~0,2 % CPU, ~70 Mo |
+| 6.8 | Fenêtre réduite à la hauteur du dock au repos | ❌ testé puis abandonné : aucun gain mesurable, et un clignotement à l'agrandissement |
+
+## Priorités suivantes
+1. Tester sur un vrai 2ᵉ écran (4.8).
+2. Widgets lumabar manquants (5.6).

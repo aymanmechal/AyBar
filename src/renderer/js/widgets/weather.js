@@ -13,7 +13,7 @@
   };
   const info = (code, isDay = 1) => {
     const [label, icon] = CODES[code] || ['—', 'cloud'];
-    return { label, icon: !isDay && (icon === 'sun' || icon === 'cloudsun') ? 'moon' : icon };
+    return { label, icon: !isDay && icon === 'sun' ? 'moon' : !isDay && icon === 'cloudsun' ? 'cloudmoon' : icon };
   };
 
   let data = null;
@@ -54,28 +54,37 @@
     return loading;
   }
 
+  // Couleurs des icônes météo (lisibles comme sur lumabar)
+  const TINT = { sun: '#ffcc00', moon: '#c7d2fe', cloudsun: '#ffd60a', cloudmoon: '#c7d2fe', cloud: 'var(--fg2)', fog: 'var(--fg2)', rain: '#64d2ff', snow: '#e5f6ff', storm: '#ffd60a' };
+  const wxIcon = (code, isDay, size) => { const i = info(code, isDay); return Icons.get(i.icon, size, `style="color:${TINT[i.icon] || 'var(--fg)'}"`); };
+  // utilisé par l'horloge (« 11:09 / ☀ 12° » comme lumabar)
+  AY.weatherNow = (size = 11) => (data && data.w ? { icon: wxIcon(data.w.current.weather_code, data.w.current.is_day, size), temp: Math.round(data.w.current.temperature_2m) } : null);
+
   AY.register({
-    id: 'weather', name: 'Météo', category: 'Météo & heure', panelWidth: 340,
+    id: 'weather', name: 'Météo', category: 'Météo & heure', panelWidth: 340, tile: true,
     render(el, ctx) {
       const draw = (d) => {
-        if (!d || d.error || !d.w) { el.innerHTML = `${Icons.get('cloud', 20)}<span class="val">--°</span>`; el.dataset.tip = d?.error || 'Météo'; return; }
+        if (!d || d.error || !d.w) { ctx.set(el, `${Icons.get('cloud', 20, 'style="color:var(--fg2)"')}<div class="t-col"><span class="t-val">--°</span></div>`); el.dataset.tip = d?.error || 'Météo'; return; }
         const c = d.w.current; const i = info(c.weather_code, c.is_day);
-        el.innerHTML = `${Icons.get(i.icon, 20)}<span class="val">${Math.round(c.temperature_2m)}°</span>`;
+        ctx.set(el, `${wxIcon(c.weather_code, c.is_day, 22)}<div class="t-col"><span class="t-val">${Math.round(c.temperature_2m)}°</span>
+          <span class="t-sub">${Math.round(d.w.daily.temperature_2m_max[0])}° / ${Math.round(d.w.daily.temperature_2m_min[0])}°</span></div>`);
         el.dataset.tip = `${d.loc.name} · ${i.label}`;
       };
       draw(data);
-      const off = ctx.bus.on('weather', (d) => { draw(d); ctx.refreshPanel(); });
+      const off = ctx.bus.on('weather', (d) => { draw(d); if (ctx.panelOpen) ctx.refreshPanel(); });
       const offCfg = ctx.bus.on('config', (() => { let city = AY.config.city; return (c) => { if (c.city !== city) { city = c.city; load(); } }; })());
-      load();
+      if (!data) load();
       const t = setInterval(load, 15 * 60e3);
       return () => { off(); offCfg(); clearInterval(t); };
     },
     panel(p, ctx) {
-      if (!data || !data.w) { p.innerHTML = `<div class="p-title">Météo</div><p class="muted">${ctx.esc(data?.error || 'Chargement…')}</p>`; return; }
+      const { ui } = ctx;
+      if (!data || !data.w) { p.innerHTML = ui.head(Icons.get('cloud', 18), 'Météo') + `<p class="empty">${ctx.esc(data?.error || 'Chargement…')}</p>`; return; }
       const { w, loc } = data; const c = w.current; const i = info(c.weather_code, c.is_day);
-      const hourIdx = w.hourly.time.findIndex((t) => new Date(t) >= new Date(Date.now() - 3600e3));
-      const hours = w.hourly.time.slice(hourIdx, hourIdx + 8).map((t, k) => ({
+      const hourIdx = Math.max(0, w.hourly.time.findIndex((t) => new Date(t) >= new Date(Date.now() - 3600e3)));
+      const hours = w.hourly.time.slice(hourIdx, hourIdx + 7).map((t, k) => ({
         h: new Date(t).getHours(), temp: w.hourly.temperature_2m[hourIdx + k], code: w.hourly.weather_code[hourIdx + k],
+        day: (() => { const hh = new Date(t).getHours(); return hh >= 7 && hh < 20 ? 1 : 0; })(),
       }));
       const days = w.daily.time.map((t, k) => ({
         d: new Date(t), max: w.daily.temperature_2m_max[k], min: w.daily.temperature_2m_min[k],
@@ -83,32 +92,35 @@
       }));
       const tf = (s) => new Date(s).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
       const lo = Math.min(...days.map((x) => x.min)), hi = Math.max(...days.map((x) => x.max)), span = Math.max(hi - lo, 1);
-      p.innerHTML = `
-        <div class="p-head"><div><div class="p-title">${ctx.esc(loc.name)}</div><div class="p-sub">${i.label}</div></div>${Icons.get('location', 16, 'class="ico muted"')}</div>
-        <div class="card row between">
-          <div class="row">${Icons.get(i.icon, 44)}<div><div class="big">${Math.round(c.temperature_2m)}°</div><div class="muted">Ressenti ${Math.round(c.apparent_temperature)}°</div></div></div>
-          <div class="muted" style="text-align:right;line-height:1.7">
-            <div class="row" style="justify-content:flex-end;gap:6px">${Icons.get('drop', 14)} ${c.relative_humidity_2m}%</div>
-            <div class="row" style="justify-content:flex-end;gap:6px">${Icons.get('wind', 14)} ${Math.round(c.wind_speed_10m)} km/h</div>
+      p.innerHTML = ui.head(Icons.get('location', 16), ctx.esc(loc.name)) + `
+        <div class="wx-now pad">
+          ${wxIcon(c.weather_code, c.is_day, 54)}
+          <div><div class="big" style="font-size:42px;line-height:1">${Math.round(c.temperature_2m)}°</div><div class="muted">${i.label}</div></div>
+          <div class="wx-facts muted small">
+            <span>Ressenti ${Math.round(c.apparent_temperature)}°</span>
+            <span class="row" style="gap:5px">${Icons.get('drop', 12)}${c.relative_humidity_2m}%</span>
+            <span class="row" style="gap:5px">${Icons.get('wind', 12)}${Math.round(c.wind_speed_10m)} km/h</span>
           </div>
-        </div>
-        <div class="card"><div class="wx-hours">${hours.map((x) => `<div><span class="muted">${x.h}h</span>${Icons.get(info(x.code).icon, 18)}<b>${Math.round(x.temp)}°</b></div>`).join('')}</div></div>
-        <div class="card">${days.map((x, k) => `<div class="row between wx-day">
-            <span style="width:62px">${k === 0 ? "Aujourd'hui" : x.d.toLocaleDateString('fr-FR', { weekday: 'short' })}</span>
-            <span class="row" style="gap:6px;width:70px">${Icons.get(info(x.code).icon, 17)}<span class="muted" style="font-size:11px">${x.rain ?? 0}%</span></span>
-            <span class="muted" style="width:32px;text-align:right">${Math.round(x.min)}°</span>
-            <span class="bar" style="flex:1;margin:0 8px"><i style="margin-left:${((x.min - lo) / span) * 100}%;width:${Math.max(6, ((x.max - x.min) / span) * 100)}%"></i></span>
-            <b style="width:32px">${Math.round(x.max)}°</b></div>`).join('')}
-        </div>
-        <div class="row between muted" style="margin-top:10px;font-size:12px"><span>☀ Lever ${tf(w.daily.sunrise[0])}</span><span>Coucher ${tf(w.daily.sunset[0])}</span></div>`;
+        </div>` +
+        ui.sec('Prochaines heures', `<div class="li wx-hours">${hours.map((x, k) => `<div><span class="muted small">${k === 0 ? 'Maint.' : x.h + 'h'}</span>${wxIcon(x.code, x.day, 20)}<b class="num">${Math.round(x.temp)}°</b></div>`).join('')}</div>`) +
+        ui.sec('Prévisions', days.map((x, k) => `<div class="li wx-day">
+            <span style="width:62px">${k === 0 ? "Aujourd'hui" : ctx.fmt.cap(x.d.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', ''))}</span>
+            <span class="row" style="gap:6px;width:62px">${wxIcon(x.code, 1, 18)}<span class="small" style="color:#64d2ff;${x.rain >= 20 ? '' : 'visibility:hidden'}">${x.rain ?? 0}%</span></span>
+            <span class="muted num" style="width:28px;text-align:right">${Math.round(x.min)}°</span>
+            <span class="bar" style="flex:1;margin:0 6px"><i style="margin-left:${((x.min - lo) / span) * 100}%;width:${Math.max(6, ((x.max - x.min) / span) * 100)}%;background:linear-gradient(90deg,#64d2ff,#ffd60a)"></i></span>
+            <b class="num" style="width:28px">${Math.round(x.max)}°</b></div>`).join('')) +
+        ui.foot(`<span class="row" style="gap:5px">${Icons.get('sunrise', 13)}${tf(w.daily.sunrise[0])}</span>`, `<span class="row" style="gap:5px">${Icons.get('sunset', 13)}${tf(w.daily.sunset[0])}</span>`);
     },
   });
 
   const css = document.createElement('style');
   css.textContent = `
-    .wx-hours { display: flex; justify-content: space-between; }
-    .wx-hours > div { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 12px; }
-    .wx-day { padding: 5px 0; }
+    .w-weather { width: calc(92 * var(--u)); gap: 7px; }
+    .wx-now { display: flex; align-items: center; gap: 14px; padding-top: 2px; }
+    .wx-facts { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+    .wx-hours { justify-content: space-between; }
+    .wx-hours > div { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .wx-day { min-height: 36px; padding-top: 6px; padding-bottom: 6px; }
   `;
   document.head.appendChild(css);
 })();

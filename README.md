@@ -1,7 +1,24 @@
 # AyBar
 
 A smart dock that replaces the Windows taskbar, inspired by [lumabar](https://lumabar.xyz/).
-Built with Electron and no native module to compile: Win32 calls go through a persistent PowerShell helper.
+Built with Electron and no native module to compile: Win32 calls go through a small helper process.
+On first launch, the C# code embedded in `helper.ps1` / `system.ps1` is compiled into `aybar-native.exe` with the
+C# compiler that ships with Windows (.NET Framework 4), cached in `%APPDATA%\aybar\bin`. If that fails, AyBar falls
+back to running the PowerShell scripts (`AYBAR_POWERSHELL=1` forces it).
+
+## Resource usage
+
+Measured on Windows 11 (private memory, like Task Manager; CPU as a share of the whole processor):
+
+| State | CPU | RAM |
+|---|---|---|
+| Idle, bar visible | ~0.6–1 % | ~85 MB |
+| Eco mode (auto on ≤ 8 GB PCs or on battery) | ~0.2 % | ~70 MB |
+| Fullscreen game / bar hidden / session locked | ~0.1 % | trimmed |
+
+When the bar is hidden (fullscreen app, auto-hide) or the session is locked, AyBar sleeps: widget timers and
+animations pause, processes drop to below-normal priority, and unused memory is handed back to Windows.
+Alarms (timer, Pomodoro, reminders) keep running.
 
 ## Getting started
 
@@ -19,22 +36,106 @@ If the app is killed abruptly and the Windows taskbar stays hidden:
 npm run restore-taskbar
 ```
 
+## Installer
+
+```powershell
+npm run dist      # dist/AyBar-Setup-<version>.exe (one-click, per-user, no admin rights)
+```
+
+- Installs to `%LOCALAPPDATA%\Programs\AyBar`, adds Desktop and Start menu shortcuts, starts with Windows
+  (can be turned off in Settings). Installing a newer version on top keeps all settings and data (`%APPDATA%\aybar`).
+- The installer and uninstaller close AyBar cleanly (`AyBar.exe --quit`) so the Windows taskbar always comes back;
+  uninstalling also removes the startup entry.
+- Not code-signed: Windows SmartScreen shows a warning on first run (More info → Run anyway).
+- The installed app and `npm start` share the same data folder and single-instance lock: quit the installed
+  AyBar before running `npm start`.
+
+### Automatic updates (ready, off by default)
+
+Updates use `electron-updater` with GitHub Releases (`build.publish` in `package.json`). To turn them on:
+create the public releases repository, set `"aybarUpdates": true` in `package.json`, bump `version`, then run
+`npm run release` with a `GH_TOKEN`. Installed copies check every 4 h (never while a game is running), download
+only the changed blocks in the background, and install from Settings → Update, or on the next exit.
+
 ## Features
 
-- Dock in **pill** or **full width** layout, at the **bottom** or **top**, 4 styles (Glass, Midnight, White, Black)
-- Windows taskbar **hidden**, **auto-hidden** or **visible** (restored when the app closes, even after a crash)
-- Dock hidden automatically when an app is in full screen on the main monitor
-- Clicks pass through the transparent areas
-- Widgets: Start, Search, Apps (pinned + open windows, grouped, context menu), Weather (Open-Meteo, no API key),
-  CPU, RAM, Storage, Battery, Pomodoro, Todos, Notes, Clock & calendar, Show desktop, Separator, Settings
-- Widgets can be enabled and reordered from Settings
+- Lumabar-style dock: compact tiles with fixed widths (nothing shifts when values change), Lucide icons,
+  8 styles (Glass, Liquid Glass, Solid, Midnight, Pop, Catppuccin, Terminal, Clay), each in light and dark,
+  Auto / Light / Dark mode (Auto follows the Windows system theme live), accent colour, 3 sizes, bottom or top, pill or full width
+- **Reserved space** (Windows AppBar, like the macOS Dock): maximized windows stop above the dock
+- **Expands with a maximized window**: the pill becomes a full-width bar (Windows apps on the left, system items on the right, other widgets centered on screen), and shrinks back when nothing is maximized (option)
+- **Auto-hide**: click the bottom-right corner (like "Show desktop"), press Ctrl+Alt+B or use the right-click menu. Maximized apps get the whole screen; touch the bottom edge to reveal the dock, click the corner again to pin it
+- **Full screen** (videos, games, F11): the dock slides away and comes back when the mouse touches the screen edge,
+  then hides again when the mouse leaves. Detection uses the Windows full-screen state, so overlays
+  (Snipping Tool, popups) and maximized windows no longer hide it
+- Windows taskbar **hidden**, **auto-hidden** or **visible** (restored on exit, even after a crash)
+- **Several screens**: a compact dock on each extra screen (Start, Search, Task view, Apps, Clock) showing the windows of
+  that screen, with its own reserved space and full-screen hiding. Settings → Behaviour. Widget list: `widgetsSecondary` in config.json.
+  Test on one screen: `AYBAR_FAKE_SECONDARY=1` shows a simulated secondary dock at the top.
+- Widgets: Start, Search, **Task view**, Apps **& folders**, Weather, **Claude**, CPU, RAM, **Storage (all drives)**, Battery,
+  **Focus / Timer / Stopwatch** (one tile), **Todos**, Notes, **Agenda**, Clock & **calendar**, Show desktop, Separator, Settings,
+  **System corner** (hidden icons `^`, keyboard language, network, sound, notifications), Sound / Mic / Network / Now playing
+  as separate tiles, **Recycle bin**, **Light/dark theme**, **World clocks**, **Active processes** (kill), Screenshot, Clipboard history
+
+Full feature checklist (what a taskbar must do, what is done, what is missing): [docs/CDC.md](docs/CDC.md).
+
+### System corner
+- `^` opens the hidden tray icons: left, double, right (app menu) and middle click are forwarded to the app.
+- Sound mixer: output device, output / mic / per-app volume (drag, wheel, arrows, mute), live meters. Wheel on the speaker icon = volume.
+- Network: Wi-Fi name and signal, live up/down rates, Wi-Fi / Bluetooth / Airplane toggles, IP.
+- Language: click to switch to the next keyboard layout.
+
+### Pinned apps and folders
+All apps pinned to the Windows taskbar (shortcuts and Store apps) are pinned in AyBar automatically.
+**Drag & drop** to reorder, drag an app **up** out of the dock to unpin it, drop a running app among the pins to pin it.
+Hovering a running app shows a live preview of each window: click to bring it forward, buttons to **minimize**, **maximize / restore** and close (middle click closes too).
+Click on an app: opens it if closed, brings it back if hidden, **minimizes it if it is already in front** (all its windows). Shift+click = new window, Ctrl+click = next window, middle click = new window.
+An app asking for attention (new message, finished download...) **bounces** and gets an orange halo until you open it.
+Right-click: **recent files** of the app (recent folders for Explorer), private window for browsers, open, new window, pin/unpin, add to a folder, open file location, minimize, close, **Force quit**.
+**Drop a file** on an icon to open it with that app; hold it there a moment to bring the app's window forward; drop an .exe / .lnk next to the icons to pin it.
+**App folders** live in the apps row, like on the iPhone: **hold an app on another one** to make a folder with both, drop an app on a folder to put it inside (it leaves the pins).
+A folder has a **color** (folder panel or right-click > Color), a name, and a grid you can reorder by dragging; drag an app **out of the panel** to put it back in the dock. Deleting a folder puts its apps back where they were.
+
+### Customizing the dock
+Right-click the dock > **Customize the dock…** (or Settings): widgets jiggle, **drag** to move, drag **out of the dock** or tap **−** to remove, drag (or click) a widget from the gallery into the dock to add it; size, position, shape and style are right there. **Alt + drag** moves a widget at any time. “Space” and “Separator” widgets group things.
+
+### Claude limits (several accounts)
+Session (5 h), weekly, Opus and Sonnet usage of each Claude plan, read from the **Claude Code** login.
+Every Claude Code config folder is an account: `~/.claude`, `~/.claude-*`, `CLAUDE_CONFIG_DIR`, or
+**Settings → Claude accounts → Add an account** (Claude sign-in in the browser; the account is named after its owner).
+Expired tokens are refreshed automatically. Anthropic rate-limits this endpoint, so it is read every 3 min at most,
+with back-off on HTTP 429; the last values are kept on disk and shown meanwhile.
+
+### Calendar
+Month grid + day agenda. Local events, todos with a due date, Claude limit resets and Google / Outlook / iCloud
+calendars (secret iCal link in Settings, synced every 15 min). Reminder 10 min before timed events.
+
+### Todos
+Due date and time (notification), 3 priorities, edit (double-click), filters. The dock tile shows the remaining
+count and the next task, which can be ticked right from the dock.
+
+## Testing without looking at the screen
+
+```powershell
+$env:AYBAR_SNAPSHOT="$pwd\shot.png"; $env:AYBAR_SNAPSHOT_PANEL="todos"; npm start
+```
+
+The app captures the dock (with the panel open) and quits, restoring the Windows taskbar.
+Optional: `AYBAR_SNAPSHOT_DELAY` (ms, default 5000), `AYBAR_SNAPSHOT_JS` (JS run before the capture),
+`AYBAR_SNAPSHOT_JS2` (JS run after opening the panel), `AYBAR_SNAPSHOT_QUIT=0` to keep the app open.
+
+`npm start -- --quit` closes a running AyBar cleanly.
 
 ## Structure
 
 ```
-src/main/main.js        Electron main process: window, IPC, system stats, apps
+src/main/main.js        Electron main process: window, IPC, system stats, apps, Claude usage, iCal
+src/main/ical.js        Minimal iCal parser (recurring events included)
 src/main/helper.ps1     Win32 helper (taskbar, windows, keys) — JSON over stdin/stdout
-src/main/native.js      Bridge to the helper
+src/main/system.ps1     System-tray helper (audio, tray icons, keyboard layout, network, media)
+src/main/native/host.cs Compiled host: same protocol, reuses the C# code of both scripts
+src/main/native-build.js Compiles and caches aybar-native.exe
+src/main/native.js      Bridge to the helpers (native host, PowerShell fallback)
 src/main/taskbar.js     Hiding / restoring the Windows taskbar
 src/main/preload.js     Secure API exposed to the renderer (window.ay)
 src/renderer/js/core.js Widget registry, panels, tooltips, storage
