@@ -1,0 +1,155 @@
+'use strict';
+const { screen } = require('electron');
+const { log } = require('../core/log');
+const cfg = require('../core/config');
+const { config } = cfg;
+const S = require('../core/state');
+const { GAP, DOCK_H } = require('../core/constants');
+const native = require('../platform/native');
+const dock = require('./windows');
+const power = require('./power');
+const appbar = require('./appbar');
+const maximize = require('./maximize');
+const mouse = require('./mouse');
+
+function setSecAway(d, v) {
+  if (d.away === v || d.win.isDestroyed()) return;
+  d.away = v;
+  log(v ? 'plein écran : dock secondaire masqué' : 'plein écran terminé (écran secondaire)');
+  d.win.webContents.send('dock:away', v);
+  if (v) setTimeout(() => { if (d.away && !d.win.isDestroyed()) d.win.hide(); }, 320);
+  else { d.win.showInactive(); d.win.setAlwaysOnTop(true, 'screen-saver'); }
+  appbar.secAppbarApply(d);
+}
+// Plein écran sur un écran secondaire : le dock de cet écran s'efface (pas de révélation au bord ici)
+async function checkSecondaryFullscreen() {
+  if (!S.secondary.size) return;
+  let mon = '', state = 0;
+  if (config.hideOnFullscreen) {
+    try {
+      mon = await native.call('fullscreen-mon', { excludePid: process.pid });
+      if (mon) state = Number(await native.call('notifstate'));
+    } catch {}
+  }
+  for (const d of S.secondary.values()) {
+    if (d.display.fake) continue;
+    const hit = !!mon && mon === dock.monKey(d.display) && (d.fsSignal || state === 2 || state === 3 || state === 4);
+    d.votes = hit ? Math.min(d.votes + 1, 2) : 0;
+    if (d.votes >= 2) setSecAway(d, true); else if (!hit) setSecAway(d, false);
+  }
+}
+
+// ---------------- Plein écran : dock caché, révélé en touchant le bord (comme macOS) ----------------
+let fsAway = false;      // une app plein écran occupe l'écran principal
+let edgeTimer = null, edgeSince = 0, leaveSince = 0, edgeArmed = false;
+let fsVotes = 0;
+
+function setAway(v) { fsAway = v; syncAway(); }
+// Dock rangé : la fenêtre est déplacée hors de l'écran au lieu d'être cachée (après hide()/show(), Electron
+// ne transmet plus la souris à une fenêtre traversable : le dock révélé devenait impossible à cliquer).
+function parkDock(on) {
+  if (!S.win || S.win.isDestroyed() || on === S.parked) return;
+  S.parked = on;
+  if (on) { const b = S.win.getBounds(); S.win.setBounds({ x: b.x, y: -30000, width: b.width, height: b.height }); }
+  else { dock.placeWindow(); S.win.showInactive(); S.win.setAlwaysOnTop(true, 'screen-saver'); mouse.applyMouse(S.win, true); }
+  power.updateSleep();
+}
+
+function syncAway() {
+  const v = fsAway || !!config.autoHide;
+  if (v === S.away) return;
+  S.away = v;
+  log(v ? (fsAway ? 'plein écran : dock masqué' : 'masquage automatique') : 'dock affiché');
+  maximize.checkMaximized();
+  if (v) {
+    S.peek = false;
+    dock.sendPrimary('dock:away', true);
+    setTimeout(() => { if (S.away && !S.peek) parkDock(true); }, 320);
+    clearInterval(edgeTimer); edgeSince = leaveSince = 0; edgeArmed = false;
+    edgeTimer = setInterval(watchEdge, 90);
+    appbar.appbarApply(); // libère la bande réservée pendant le plein écran
+  } else {
+    clearInterval(edgeTimer); edgeTimer = null; S.peek = false;
+    if (S.win) parkDock(false);
+    dock.sendPrimary('dock:away', false);
+    appbar.appbarApply();
+  }
+}
+
+function watchEdge() {
+  if (!S.win || !S.away) return;
+  const { bounds } = screen.getPrimaryDisplay();
+  const p = screen.getCursorScreenPoint();
+  if (p.x < bounds.x || p.x >= bounds.x + bounds.width) { edgeSince = 0; }
+  const top = config.position === 'top';
+  const dist = top ? p.y - bounds.y : bounds.y + bounds.height - 1 - p.y; // distance au bord
+  const now = Date.now();
+  if (!S.peek) {
+    if (dist > (DOCK_H[config.size] || 46) + GAP * 2 + 8) edgeArmed = true; // la souris doit d'abord quitter la zone du dock (clic sur le coin qui vient de le masquer)
+    if (edgeArmed && dist <= 1 && p.x >= bounds.x && p.x < bounds.x + bounds.width) {
+      if (!edgeSince) edgeSince = now;
+      if (now - edgeSince >= (fsAway ? 220 : 90)) { // petite pause au bord, pour éviter les apparitions accidentelles
+        S.peek = true; leaveSince = 0;
+        log('bord touché : dock révélé');
+        parkDock(false);
+        dock.sendPrimary('dock:away', false);
+      }
+    } else edgeSince = 0;
+    return;
+  }
+  const zone = (DOCK_H[config.size] || 46) + GAP * 2 + 24;
+  if (dist <= zone || S.panelOpen) { leaveSince = 0; return; }
+  if (!leaveSince) leaveSince = now;
+  if (now - leaveSince > 600) {
+    S.peek = false; edgeSince = 0; edgeArmed = false;
+    log('souris partie : dock rangé');
+    dock.sendPrimary('dock:away', true);
+    setTimeout(() => { if (S.away && !S.peek) parkDock(true); }, 320);
+  }
+}
+
+// Signal officiel du shell (le même que celui utilisé par la barre des tâches Windows)
+let shellFullscreen = false;
+function onFullscreenSignal(on) {
+  shellFullscreen = on;
+  if (!config.hideOnFullscreen) return;
+  if (!on) { fsVotes = 0; return setAway(false); }
+  checkFullscreen();
+}
+
+// Plein écran confirmé seulement si : la fenêtre au premier plan couvre l'écran principal (ni maximisée,
+// ni superposition comme l'outil Capture) ET Windows la considère plein écran (état de notification
+// « occupé / jeu / présentation » ou signal du shell). Il faut 2 vérifications positives d'affilée.
+async function checkFullscreen() {
+  checkSecondaryFullscreen();
+  if (!S.win || !config.hideOnFullscreen) { if (fsAway) setAway(false); return; }
+  try {
+    const fsWin = await native.call('fullscreen', { excludePid: process.pid });
+    let confirmed = false;
+    if (fsWin) {
+      const state = Number(await native.call('notifstate'));
+      confirmed = shellFullscreen || state === 2 || state === 3 || state === 4;
+    }
+    if (confirmed) {
+      fsVotes = Math.min(fsVotes + 1, 2);
+      if (fsVotes >= 2 && !fsAway) { log('plein écran :', fsWin); setAway(true); }
+    } else {
+      fsVotes = 0;
+      if (fsAway) setAway(false);
+    }
+  } catch {}
+}
+
+function toggleAutoHide() {
+  config.autoHide = !config.autoHide;
+  cfg.save();
+  syncAway();
+}
+
+function stop() { clearInterval(edgeTimer); edgeTimer = null; }
+cfg.events.on('change', (p) => {
+  if ('hideOnFullscreen' in p && !config.hideOnFullscreen) { setAway(false); for (const d of S.secondary.values()) setSecAway(d, false); }
+  if ('autoHide' in p) syncAway();
+});
+
+Object.assign(module.exports, { setAway, setSecAway, syncAway, parkDock, onFullscreenSignal, checkFullscreen, checkSecondaryFullscreen, toggleAutoHide, stop });

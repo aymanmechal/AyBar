@@ -44,9 +44,7 @@
         const c = ctx.config;
         const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button data-k="${key}" data-v="${v}" class="${String(c[key]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
         const sw = (key) => `<button class="switch ${c[key] ? 'on' : ''}" data-sw="${key}"></button>`;
-        const all = [...AY.registry.values()].filter((d) => d.id !== 'settings');
         const active = c.widgets.filter((id) => AY.registry.has(id) && id !== 'settings');
-        const inactive = all.filter((d) => !active.includes(d.id) || d.id === 'sep');
         const accounts = (AY.claude && AY.claude.accounts) || [];
         const disks = (ctx.stats && ctx.stats.disks) || [];
         const pickDisks = c.disks || [];
@@ -100,7 +98,6 @@
           </div>`;
 
         const set = async (patch) => { await window.ay.setConfig(patch); draw(); };
-        const setWidgets = (list) => set({ widgets: [...list, 'settings'] });
         p.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => set({ [b.dataset.k]: /^\d+$/.test(b.dataset.v) ? +b.dataset.v : b.dataset.v })));
         p.querySelectorAll('[data-accent]').forEach((b) => (b.onclick = () => set({ accent: b.dataset.accent })));
         p.querySelectorAll('[data-sw]').forEach((b) => (b.onclick = () => set({ [b.dataset.sw]: !c[b.dataset.sw] })));

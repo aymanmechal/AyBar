@@ -56,10 +56,10 @@ class Native {
     const proc = this.proc;
     const gone = (why) => {
       if (this.proc !== proc) return;
-      console.error('[helper] exit', why);
+      if (!this.stopped) console.error('[helper] exit', this.file, why); // arrêt volontaire (fermeture) : rien à signaler
       // l'hôte natif n'a pas démarré (antivirus, fichier bloqué...) : retour définitif à PowerShell
       if (this.native && !ready) Native.noExe = true;
-      for (const p of this.pending.values()) p.reject(new Error('helper exited'));
+      for (const p of this.pending.values()) { if (this.stopped) p.resolve(null); else p.reject(new Error('helper exited')); }
       this.pending.clear();
       this.proc = null;
       this.readyPromise = null;
@@ -71,14 +71,18 @@ class Native {
   }
 
   async call(cmd, args = {}, timeoutMs = 8000) {
-    if (this.stopped) throw new Error('helper arrêté');
+    if (this.stopped) return null; // AyBar se ferme : plus aucun appel n'aboutit, sans erreur
+    const t0 = Date.now();
     await this.start();
     if (!this.proc || this.proc.stdin.writableEnded) throw new Error('helper arrêté');
     const id = this.nextId++;
+    const sent = Date.now();
     return new Promise((resolve, reject) => {
       const t = setTimeout(() => { this.pending.delete(id); reject(new Error('timeout ' + cmd)); }, timeoutMs);
+      // diagnostic : un appel lent est noté dans le journal (attente de démarrage / traitement)
+      const slow = () => { const ms = Date.now() - t0; if (ms > 1500 && Native.onSlow) Native.onSlow(this.file, cmd, sent - t0, Date.now() - sent); };
       this.pending.set(id, {
-        resolve: (v) => { clearTimeout(t); resolve(v); },
+        resolve: (v) => { clearTimeout(t); slow(); resolve(v); },
         reject: (e) => { clearTimeout(t); reject(e); },
       });
       this.proc.stdin.write(JSON.stringify({ id, cmd, args }) + '\n');
@@ -93,6 +97,10 @@ class Native {
 
 module.exports = new Native();
 module.exports.Native = Native;
+// Second helper dédié au coin système (son, icônes cachées, réseau, média) : les appels lents ne retardent
+// jamais la liste des fenêtres.
+module.exports.sys = new Native('system.ps1');
 Native.exe = null;    // chemin de aybar-native.exe (fixé par main.js)
 Native.gate = null;   // promesse : hôte natif prêt (ou abandonné)
 Native.noExe = false; // repli PowerShell
+Native.onSlow = null;  // (fichier, commande, attente ms, traitement ms) : fixé par main.js

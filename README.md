@@ -128,19 +128,23 @@ Optional: `AYBAR_SNAPSHOT_DELAY` (ms, default 5000), `AYBAR_SNAPSHOT_JS` (JS run
 
 ## Structure
 
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the layers and their rules.
+
 ```
-src/main/main.js        Electron main process: window, IPC, system stats, apps, Claude usage, iCal
-src/main/ical.js        Minimal iCal parser (recurring events included)
-src/main/helper.ps1     Win32 helper (taskbar, windows, keys) — JSON over stdin/stdout
-src/main/system.ps1     System-tray helper (audio, tray icons, keyboard layout, network, media)
-src/main/native/host.cs Compiled host: same protocol, reuses the C# code of both scripts
-src/main/native-build.js Compiles and caches aybar-native.exe
-src/main/native.js      Bridge to the helpers (native host, PowerShell fallback)
-src/main/taskbar.js     Hiding / restoring the Windows taskbar
+src/main/main.js        Startup and shutdown only
+src/main/core/          Base: log, config (+ change events), shared state, bus, timers, proc (commands off the main thread)
+src/main/platform/      Windows bridge: native host / PowerShell helpers, taskbar, shortcuts (.lnk)
+src/main/dock/          The dock window: screens, AppBar, fullscreen, mouse, maximized mode, theme, sleep
+src/main/features/      One folder per feature, each declares its own IPC channels (apps, claude, calendar, system)
+src/main/app/           Tray icon, updates
 src/main/preload.js     Secure API exposed to the renderer (window.ay)
 src/renderer/js/core.js Widget registry, panels, tooltips, storage
 src/renderer/js/widgets One file per widget family
+scripts/check-arch.js   IPC / exports / layers / process-launch checks
+scripts/smoke.js        Launches the app, captures the dock and the main panels, fails on any logged error
 ```
+
+`npm run check` = lint + architecture check + smoke test. Run it before every release.
 
 ## Adding a widget
 

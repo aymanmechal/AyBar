@@ -58,8 +58,6 @@
     if (!AY.asleep) AY.bus.emit('timer');
   }, 500);
 
-  const active = () => st.timer.running || (st.timer.left > 0 && st.timer.left < st.timer.total) || st.timer.left <= 0;
-  const swActive = () => st.sw.running || st.sw.acc > 0;
   const P = () => AY.Pomo;
   const MODES = [['focus', 'Focus'], ['timer', 'Minuteur'], ['sw', 'Chrono']];
   if (!MODES.some(([m]) => m === st.mode)) st.mode = 'timer';

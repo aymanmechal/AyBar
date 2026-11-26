@@ -1,7 +1,6 @@
 // Coin système : icônes cachées (^), langue du clavier, réseau, son + mélangeur, micro,
 // média en cours, notifications. Tout passe par le helper system.ps1 (main.js).
 (() => {
-  const { fmt } = AY;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 

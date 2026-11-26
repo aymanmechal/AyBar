@@ -1,0 +1,35 @@
+// Test de fumée : lance AyBar en mode capture, ouvre des panneaux, et échoue si le journal contient une erreur.
+// Usage : node scripts/smoke.js [panneau ...]     (par défaut : aucun panneau + les principaux)
+// Quitter AyBar (version installée ou npm start) avant : une seule instance peut tourner.
+'use strict';
+const { spawnSync } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const electron = require('electron');
+
+const ROOT = path.join(__dirname, '..');
+const LOG = path.join(process.env.APPDATA || '', 'aybar', 'aybar.log');
+const OUT = path.join(os.tmpdir(), 'aybar-smoke');
+fs.mkdirSync(OUT, { recursive: true });
+const panels = process.argv.slice(2).length ? process.argv.slice(2) : ['', 'agenda', 'claude', 'status', 'settings', 'timer', 'todos'];
+const BAD = /\bERR\b|uncaught|render-process-gone|renderer error|TypeError|ReferenceError|is not a function|is not defined/i;
+
+let failed = 0;
+for (const panel of panels) {
+  const png = path.join(OUT, (panel || 'dock') + '.png');
+  try { fs.unlinkSync(png); } catch {}
+  const t = Date.now();
+  spawnSync(electron, ['.'], {
+    cwd: ROOT, timeout: 90e3, windowsHide: true,
+    env: { ...process.env, AYBAR_SNAPSHOT: png, AYBAR_SNAPSHOT_PANEL: panel, AYBAR_SNAPSHOT_DELAY: '6000' },
+  });
+  const log = fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8') : '';
+  const errors = log.split('\n').filter((l) => BAD.test(l));
+  const ok = fs.existsSync(png) && fs.statSync(png).size > 1000 && !errors.length;
+  if (!ok) failed++;
+  console.log(`${ok ? '✓' : '✗'} ${panel || 'dock'} (${((Date.now() - t) / 1000).toFixed(1)} s)${fs.existsSync(png) ? '' : ' : pas de capture'}`);
+  for (const e of errors.slice(0, 8)) console.log('    ' + e.slice(0, 300));
+}
+console.log(failed ? `${failed} échec(s)` : `Tout est bon. Captures dans ${OUT}`);
+process.exit(failed ? 1 : 0);

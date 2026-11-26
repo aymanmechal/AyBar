@@ -95,6 +95,13 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 | 6.6 | Petit programme natif (`aybar-native.exe`, ~6 Mo chacun) à la place des 2 PowerShell (~70 Mo), compilé au 1er lancement avec le compilateur fourni par Windows ; repli PowerShell si échec | ✅ |
 | 6.7 | Mode économie (Auto / Oui / Non) : sans flou ni animations, mises à jour espacées. Auto = PC de 8 Go ou moins, ou sur batterie | ✅ ~0,2 % CPU, ~70 Mo |
 | 6.8 | Fenêtre réduite à la hauteur du dock au repos | ❌ testé puis abandonné : aucun gain mesurable, et un clignotement à l'agrandissement |
+| 6.9 | Le fil principal n'est jamais bloqué : commandes ponctuelles lancées dans un worker (`core/proc.js`), raccourcis `.lnk` mis en cache. Démarrage : espace réservé en ~1 s (avant ~5 s), apps épinglées en moins de 3,5 s (avant 7 à 15 s) | ✅ mesuré (`AYBAR_PROFILE=1`) |
+
+## 7. Qualité du code
+| # | Exigence | État |
+|---|---|---|
+| 7.1 | Architecture en couches (`core`, `platform`, `dock`, `features`, `app`), une fonctionnalité = un dossier : voir `docs/ARCHITECTURE.md` | ✅ |
+| 7.2 | `npm run check` : ESLint (0 avertissement), `check-arch` (IPC, exports, couches, lancements de processus), test de fumée avec captures | ✅ |
 
 ## Priorités suivantes
 1. Tester sur un vrai 2ᵉ écran (4.8).

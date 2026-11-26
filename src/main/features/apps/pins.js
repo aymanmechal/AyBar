@@ -1,0 +1,292 @@
+'use strict';
+const { app, ipcMain, shell, nativeImage, dialog } = require('electron');
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
+const { log } = require('../../core/log');
+const cfg = require('../../core/config');
+const { config } = cfg;
+const S = require('../../core/state');
+const { norm2, uid, psOut, expandEnv } = require('../../core/util');
+const proc = require('../../core/proc');
+const native = require('../../platform/native');
+const { readLink } = require('../../platform/shortcut');
+
+// ---------------- Applications ----------------
+const iconCache = new Map();
+// Icône HD via le shell Windows (alpha propre, sans flèche de raccourci). Repli : Electron.
+async function iconFor(p) {
+  if (!p) return null;
+  if (iconCache.has(p)) return iconCache.get(p);
+  let url = null;
+  try { url = (await native.call('icon', { path: p, size: 64 }, 4000)) || null; } catch {}
+  if (!url && !p.startsWith('shell:')) { try { url = (await app.getFileIcon(p, { size: 'large' })).toDataURL(); } catch {} }
+  iconCache.set(p, url);
+  return url;
+}
+// Source d'icône d'une fenêtre : les apps du Store passent par leur AppUserModelID
+function iconSource(w) {
+  if (w.aumid && /ApplicationFrameHost|\\WindowsApps\\/i.test(w.path || '')) return 'shell:AppsFolder\\' + w.aumid;
+  return w.path || (w.aumid ? 'shell:AppsFolder\\' + w.aumid : '');
+}
+
+
+function pinnedDir() {
+  return path.join(process.env.APPDATA || '', 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'TaskBar');
+}
+
+// Cible d'un raccourci (.lnk) ou chemin direct (lecture mémorisée, voir platform/shortcut.js)
+function targetOf(p) {
+  if (!/\.lnk$/i.test(p)) return p;
+  const d = readLink(p);
+  return d ? d.target || expandEnv((d.icon || '').replace(/,-?\d+$/, '')) || '' : '';
+}
+// Clé de correspondance avec les fenêtres ouvertes (même logique que winKey côté dock)
+const matchKey = (p, target) => (/^shell:appsfolder\\/i.test(p) ? 'aumid:' + p.slice(17).toLowerCase() : norm2(target));
+const pinKey = (p) => norm2(p);
+
+
+// Apps du Store épinglées dans la barre Windows : elles n'ont pas de .lnk, seulement une entrée
+// dans le registre (Taskband\Favorites). On en extrait les AppUserModelID + leur nom (Get-StartApps).
+let storePinCache = { at: 0, list: [] };
+const startAppNames = new Map();
+let startAppsLoading = null;
+function loadStartApps() {
+  if (!startAppsLoading) startAppsLoading = psOut('[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-StartApps | ConvertTo-Json -Compress', 20000).then((s) => {
+    try { for (const a of [].concat(JSON.parse(s) || [])) if (a && a.AppID) startAppNames.set(String(a.AppID).toLowerCase(), a.Name); } catch {}
+  });
+  return startAppsLoading;
+}
+async function storePins() {
+  if (Date.now() - storePinCache.at < 60e3) return storePinCache.list;
+  // reg.exe (léger) plutôt que PowerShell : réponse en ~50 ms au lieu de plusieurs secondes
+  const { out } = await proc.run('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Taskband', '/v', 'Favorites'], 8000);
+  const list = [];
+  try {
+    const hex = (/REG_BINARY\s+([0-9A-F]+)/i.exec(out) || [])[1] || '';
+    const txt = Buffer.from(hex, 'hex').toString('utf16le');
+    for (const m of txt.matchAll(/[A-Za-z0-9][\w.\-]*_[a-z0-9]{13}![A-Za-z][\w.\-]*/g)) if (!list.includes(m[0])) list.push(m[0]);
+  } catch {}
+  // noms lisibles (Get-StartApps, lent) chargés en tâche de fond : un nom provisoire en attendant
+  if (list.length) loadStartApps();
+  storePinCache = { at: Date.now(), list };
+  return list;
+}
+const aumidName = (id) => startAppNames.get(id.toLowerCase()) || id.split('!').pop().replace(/^Microsoft\./i, '').replace(/([a-z])([A-Z])/g, '$1 $2');
+
+// Une seule rangée d'apps épinglées : celles de la barre Windows + celles ajoutées dans AyBar,
+// dans l'ordre choisi par l'utilisateur. « Désépingler » marche pour les deux.
+async function pinnedApps() {
+  let files = [];
+  try { files = fs.readdirSync(pinnedDir()).filter((f) => f.toLowerCase().endsWith('.lnk')); } catch {}
+  const hidden = new Set((config.hiddenPins || []).map(pinKey));
+  const list = [];
+  for (const f of files) {
+    const lnk = path.join(pinnedDir(), f);
+    if (hidden.has(pinKey(lnk))) continue;
+    const target = targetOf(lnk);
+    list.push({ origin: 'win', name: f.replace(/\.lnk$/i, ''), lnk, target, key: matchKey(lnk, target), pkey: pinKey(lnk) });
+  }
+  for (const id of await storePins()) {
+    const p = 'shell:AppsFolder\\' + id;
+    if (hidden.has(pinKey(p))) continue;
+    list.push({ origin: 'win', name: aumidName(id), lnk: p, target: '', key: matchKey(p, ''), pkey: pinKey(p) });
+  }
+  for (const p of config.pins || []) {
+    if (p.type !== 'app' || !p.path) continue;
+    const target = targetOf(p.path);
+    const k = matchKey(p.path, target);
+    if (list.some((x) => x.key && x.key === k)) continue; // déjà épinglée dans Windows
+    list.push({ origin: 'ay', id: p.id, name: p.name, lnk: p.path, target, key: k, pkey: pinKey(p.path) });
+  }
+  // Une app rangée dans un dossier n'apparaît plus seule dans la rangée
+  const inFolder = folderKeys();
+  const out = list.filter((x) => !inFolder.has(x.pkey) && !(x.key && inFolder.has(x.key)));
+  for (const f of (config.pins || []).filter((p) => p.type === 'folder')) {
+    const apps = [];
+    for (const a of f.apps || []) apps.push({ ...a, key: matchKey(a.path, targetOf(a.path)), icon: await iconFor(a.path) });
+    out.push({ origin: 'folder', folder: true, id: f.id, name: f.name, color: f.color || '', apps, lnk: 'folder:' + f.id, key: '', pkey: 'folder:' + f.id });
+  }
+  const order = (config.pinOrder || []).map(pinKey);
+  const pos = (x) => { const i = order.indexOf(x.pkey); return i < 0 ? 1e6 : i; };
+  out.sort((a, b) => pos(a) - pos(b));
+  for (const x of out) if (!x.folder) x.icon = await iconFor(x.lnk);
+  lastPinned = out;
+  return out;
+}
+
+// Désépingle aussi côté Windows quand c'est possible (verbe du shell), sans bloquer
+function windowsUnpin(lnk) {
+  const q = (s) => s.replace(/'/g, "''");
+  const item = /^shell:appsfolder\\/i.test(lnk)
+    ? `$f=(New-Object -ComObject Shell.Application).Namespace('shell:AppsFolder').Items()|?{$_.Path -eq '${q(lnk.slice(17))}'}|select -First 1;`
+    : `$f=(New-Object -ComObject Shell.Application).Namespace('${q(path.dirname(lnk))}').ParseName('${q(path.basename(lnk))}');`;
+  const ps = item + "if($f){$v=$f.Verbs()|?{($_.Name -replace '&','') -match 'pingler de la barre des t|Unpin from taskbar'};if($v){$v.DoIt()}}";
+  psOut(ps, 20000).catch(() => {});
+}
+
+// Première fois : toutes les apps présentes dans la barre sont épinglées d'office (on désépingle ensuite ce qu'on veut)
+async function seedPins(list) {
+  config.seededPins = true;
+  const have = new Set((await pinnedApps()).map((x) => x.key));
+  if (list.some((w) => w.aumid)) await loadStartApps();   // vrais noms des apps du Store
+  const add = [];
+  for (const w of list) {
+    const store = w.aumid && /ApplicationFrameHost|\\WindowsApps\\/i.test(w.path || '');
+    const p = store ? 'shell:AppsFolder\\' + w.aumid : w.path;
+    if (!p || /ApplicationFrameHost|\\(explorer|electron)\.exe$/i.test(p)) continue;
+    const k = matchKey(p, p);
+    if (have.has(k)) continue;
+    have.add(k);
+    add.push({ id: uid(), type: 'app', path: p, name: store ? aumidName(w.aumid) : path.basename(p).replace(/\.exe$/i, '') });
+  }
+  config.pins = [...(config.pins || []), ...add];
+  cfg.save();
+  log('épinglées d\'office', add.map((a) => a.name).join(', '));
+}
+ipcMain.handle('apps:pinned', () => pinnedApps());
+ipcMain.handle('apps:launch', (_e, p) => launchPath(p));
+ipcMain.handle('apps:icon', (_e, p) => iconFor(p));
+ipcMain.handle('pins:pick', async () => {
+  const r = await dialog.showOpenDialog({
+    title: 'Choisir une application', defaultPath: path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+    properties: ['openFile', 'multiSelections'], filters: [{ name: 'Applications', extensions: ['exe', 'lnk', 'url', 'appref-ms', 'bat', 'cmd'] }, { name: 'Tous les fichiers', extensions: ['*'] }],
+  });
+  if (r.canceled) return [];
+  return r.filePaths.map((p) => ({ path: p, name: path.basename(p).replace(/\.(exe|lnk|url|appref-ms|bat|cmd)$/i, '') }));
+});
+// ---------- Épingles AyBar (apps et dossiers) ----------
+function setPins(pins) { config.pins = pins; cfg.save(); }
+const pinOf = (item) => ({ path: item.lnk || (item.aumid && /ApplicationFrameHost|\\WindowsApps\\/i.test(item.path || '') ? 'shell:AppsFolder\\' + item.aumid : item.path), name: item.name || '' });
+function pinMenuItems(item) {
+  const pin = pinOf(item);
+  if (!pin.path) return [];
+  const pins = config.pins || [];
+  const folders = pins.filter((p) => p.type === 'folder');
+  const out = [];
+  if (item.pinned) {
+    out.push({ label: 'Désépingler', click: () => unpinApp(item) });
+  } else {
+    out.push({ label: 'Épingler', click: () => {
+      const k = pinKey(pin.path);
+      if ((config.hiddenPins || []).some((h) => pinKey(h) === k)) config.hiddenPins = config.hiddenPins.filter((h) => pinKey(h) !== k);
+      else config.pins = [...pins, { id: uid(), type: 'app', ...pin }];
+      cfg.save();
+    } });
+  }
+  out.push({ label: 'Ajouter à un dossier', submenu: [
+    ...folders.map((f) => ({ label: f.name, icon: dotIcon(f.color), click: () => folderAdd({ id: f.id, apps: [pin] }) })),
+    ...(folders.length ? [{ type: 'separator' }] : []),
+    { label: 'Nouveau dossier', click: () => { const id = uid(); folderAdd({ id, apps: [pin], order: orderReplacing(pin.path, 'folder:' + id) }); openFolderIn(id); } },
+  ] });
+  return out;
+}
+
+// ---------- Dossiers d'apps ----------
+const FOLDER_COLORS = [['', 'Aucune'], ['#0a84ff', 'Bleu'], ['#5e5ce6', 'Indigo'], ['#bf5af2', 'Violet'], ['#ff375f', 'Rose'], ['#ff453a', 'Rouge'], ['#ff9f0a', 'Orange'], ['#ffd60a', 'Jaune'], ['#30d158', 'Vert'], ['#64d2ff', 'Cyan'], ['#8e8e93', 'Gris']];
+// Pastille de couleur pour les menus natifs (Electron ne lit pas le SVG : on dessine les pixels)
+const dotCache = new Map();
+function dotIcon(hex) {
+  if (!hex) return undefined;
+  if (dotCache.has(hex)) return dotCache.get(hex);
+  const SZ = 16, buf = Buffer.alloc(SZ * SZ * 4);
+  const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+  for (let y = 0; y < SZ; y++) for (let x = 0; x < SZ; x++) {
+    const d = Math.hypot(x + 0.5 - SZ / 2, y + 0.5 - SZ / 2);
+    const a = Math.max(0, Math.min(1, 6.5 - d)); // bord adouci
+    const i = (y * SZ + x) * 4;
+    buf[i] = Math.round(b * a); buf[i + 1] = Math.round(g * a); buf[i + 2] = Math.round(r * a); buf[i + 3] = Math.round(255 * a); // BGRA prémultiplié
+  }
+  const img = nativeImage.createFromBitmap(buf, { width: SZ, height: SZ });
+  dotCache.set(hex, img);
+  return img;
+}
+// Clés (raccourci et fenêtre) des apps rangées dans les dossiers
+function folderKeys() {
+  const s = new Set();
+  for (const f of config.pins || []) {
+    if (f.type !== 'folder') continue;
+    for (const a of f.apps || []) { s.add(pinKey(a.path)); const k = matchKey(a.path, targetOf(a.path)); if (k) s.add(k); }
+  }
+  return s;
+}
+// Ordre de la rangée où `key` est remplacée par `by` (le dossier prend la place de l'app)
+function orderReplacing(key, by) {
+  const keys = lastPinned.map((x) => x.pkey);
+  const i = keys.indexOf(pinKey(key));
+  if (i >= 0) keys[i] = by; else keys.push(by);
+  return keys;
+}
+// Range des apps dans un dossier (le crée au besoin). Elles quittent la rangée et les autres dossiers.
+function folderAdd({ id, apps, order, name }) {
+  apps = (apps || []).filter((a) => a && a.path).map((a) => ({ path: a.path, name: a.name || path.basename(a.path).replace(/\.(exe|lnk)$/i, '') }));
+  if (!apps.length) return null;
+  const moved = new Set(apps.map((a) => pinKey(a.path)));
+  let pins = (config.pins || []).map((p) => (p.type === 'folder' ? { ...p, apps: p.apps.filter((a) => !moved.has(pinKey(a.path))) } : p));
+  if (pins.some((p) => p.id === id && p.type === 'folder')) pins = pins.map((p) => (p.id === id ? { ...p, apps: [...p.apps, ...apps] } : p));
+  else { id = id || uid(); pins.push({ id, type: 'folder', name: name || 'Dossier', color: '', apps }); }
+  config.pins = pins.filter((p) => p.type !== 'folder' || p.apps.length || p.id === id);
+  if (Array.isArray(order)) config.pinOrder = order;
+  config.pinOrder = (config.pinOrder || []).filter((k) => !moved.has(pinKey(k)));
+  cfg.save();
+  return id;
+}
+// Une app sortie d'un dossier revient dans le dock, épinglée (si elle ne l'est plus nulle part)
+function backToDock(apps) {
+  const hidden = new Set((config.hiddenPins || []).map(pinKey));
+  const winPinned = (p) => !hidden.has(pinKey(p)) && (/^shell:appsfolder\\/i.test(p)
+    ? storePinCache.list.some((id) => pinKey('shell:AppsFolder\\' + id) === pinKey(p))
+    : pinKey(path.dirname(p)) === pinKey(pinnedDir()) && fs.existsSync(p));
+  for (const a of apps) {
+    const k = matchKey(a.path, targetOf(a.path));
+    const ay = (config.pins || []).some((p) => p.type === 'app' && (pinKey(p.path) === pinKey(a.path) || matchKey(p.path, targetOf(p.path)) === k));
+    if (!ay && !winPinned(a.path)) config.pins = [...config.pins, { id: uid(), type: 'app', path: a.path, name: a.name }];
+  }
+}
+function folderRemoveApp(id, index) {
+  const f = (config.pins || []).find((p) => p.id === id && p.type === 'folder'); if (!f || !f.apps[index]) return;
+  const a = f.apps[index];
+  config.pins = config.pins.map((p) => (p.id === id ? { ...p, apps: p.apps.filter((_, i) => i !== index) } : p)).filter((p) => p.type !== 'folder' || p.apps.length);
+  backToDock([a]);
+  // l'app reprend la place du dossier (juste après lui)
+  const keys = lastPinned.map((x) => x.pkey); const i = keys.indexOf('folder:' + id);
+  keys.splice(i < 0 ? keys.length : i + 1, 0, pinKey(a.path));
+  config.pinOrder = keys;
+  cfg.save();
+}
+function folderDelete(id) {
+  const f = (config.pins || []).find((p) => p.id === id && p.type === 'folder'); if (!f) return;
+  config.pins = config.pins.filter((p) => p !== f);
+  backToDock(f.apps);
+  const keys = lastPinned.map((x) => x.pkey); const i = keys.indexOf('folder:' + id);
+  keys.splice(i < 0 ? keys.length : i, 1, ...f.apps.map((a) => pinKey(a.path)));
+  config.pinOrder = keys;
+  cfg.save();
+}
+let menuSender = null;
+const openFolderIn = (id) => setTimeout(() => { const w = menuSender && !menuSender.isDestroyed() ? menuSender : S.win; w && !w.isDestroyed() && w.webContents.send('folder:open', id); }, 50);
+ipcMain.handle('folder:add', (_e, o) => folderAdd(o || {}));
+ipcMain.handle('folder:removeApp', (_e, { id, index }) => folderRemoveApp(id, index));
+ipcMain.handle('folder:delete', (_e, id) => folderDelete(id));
+let lastPinned = [];
+ipcMain.handle('apps:unpin', (_e, lnk) => unpinApp({ lnk }));
+function unpinApp(item) {
+  const k = pinKey(item.lnk);
+  const ay = (config.pins || []).find((p) => p.type === 'app' && pinKey(p.path) === k);
+  if (ay) config.pins = config.pins.filter((p) => p !== ay);
+  else {
+    config.hiddenPins = [...(config.hiddenPins || []).filter((h) => pinKey(h) !== k), item.lnk];
+    windowsUnpin(item.lnk);
+  }
+  cfg.save();
+}
+function launchPath(p) {
+  if (!p) return;
+  if (/^shell:/i.test(p)) { spawn('explorer.exe', [p], { detached: true, stdio: 'ignore' }).unref(); return; }
+  return shell.openPath(p);
+}
+
+// dock d'où vient le dernier menu clic droit (le dossier s'ouvre dans ce dock)
+function setMenuSender(w) { menuSender = w; }
+
+Object.assign(module.exports, { iconFor, iconSource, targetOf, matchKey, pinKey, pinnedApps, seedPins, setPins, pinOf, pinMenuItems, FOLDER_COLORS, dotIcon, folderAdd, folderRemoveApp, folderDelete, openFolderIn, setMenuSender, unpinApp, launchPath, pinnedDir, storePins, aumidName });

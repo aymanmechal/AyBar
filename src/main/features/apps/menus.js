@@ -1,0 +1,185 @@
+'use strict';
+const { app, ipcMain, shell, Menu } = require('electron');
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
+const proc = require('../../core/proc');
+const { log } = require('../../core/log');
+const cfg = require('../../core/config');
+const { config } = cfg;
+const native = require('../../platform/native');
+const { readLink } = require('../../platform/shortcut');
+const dock = require('../../dock/windows');
+const away = require('../../dock/away');
+const maximize = require('../../dock/maximize');
+const mouse = require('../../dock/mouse');
+const pinStore = require('./pins');
+const appsWin = require('./windows');
+
+// Clic droit sur le dock (fond ou widget) : personnalisation, comme la barre Windows / la barre de menus du Mac
+ipcMain.on('menu:dock', (e, { id, index, name, removable }) => {
+  const w = dock.senderWin(e);
+  const cmd = (o) => w && !w.isDestroyed() && w.webContents.send('dock:cmd', o);
+  const tpl = [{ label: 'Personnaliser le dock…', click: () => cmd({ cmd: 'edit' }) }];
+  if (id && removable) tpl.push({ label: `Retirer « ${name} » du dock`, click: () => cmd({ cmd: 'remove', id, index }) });
+  tpl.push({ type: 'separator' });
+  tpl.push({ label: 'Masquer automatiquement le dock', type: 'checkbox', checked: !!config.autoHide, accelerator: 'Ctrl+Alt+B', registerAccelerator: false, click: away.toggleAutoHide });
+  tpl.push({ label: 'Barre pleine largeur avec une fenêtre maximisée', type: 'checkbox', checked: config.expandOnMax !== false, click: () => { config.expandOnMax = config.expandOnMax === false; cfg.save(); maximize.checkMaximized(); } });
+  tpl.push({ type: 'separator' });
+  tpl.push({ label: 'Réglages AyBar', click: () => cmd({ cmd: 'settings' }) });
+  tpl.push({ label: 'Gestionnaire des tâches', click: () => spawn('cmd.exe', ['/c', 'start', '', 'taskmgr.exe'], { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref() });
+  tpl.push({ label: 'Paramètres de la barre des tâches', click: () => shell.openExternal('ms-settings:taskbar') });
+  popupMenu(Menu.buildFromTemplate(tpl), w);
+});
+// Menu contextuel natif : Windows ne le ferme (Échap, clic ailleurs) que si sa fenêtre est au premier plan.
+// Le dock n'est jamais focusable : il le devient le temps du menu, puis rend la main.
+function popupMenu(menu, w) {
+  if (!w || w.isDestroyed()) return;
+  w.setFocusable(true); w.focus(); mouse.applyMouse(w, true);
+  menu.popup({ window: w, callback: () => { if (!w.isDestroyed()) { w.setFocusable(false); w.blur(); mouse.applyMouse(w, true); } } });
+}
+
+// ---------------- Fichiers récents par app (liste de raccourcis du clic droit) ----------------
+// Source : le dossier Récents de Windows ; chaque fichier va à l'app qui l'ouvre par défaut, les dossiers à l'Explorateur.
+let recentIdx = { at: 0, list: [] };
+const assocCache = new Map();
+const exeBase = (p) => (p || '').split('\\').pop().toLowerCase();
+async function recentFiles() {
+  if (Date.now() - recentIdx.at < 15000) return recentIdx.list;
+  const dir = path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Recent');
+  let ents = [];
+  try {
+    ents = fs.readdirSync(dir).filter((f) => /\.lnk$/i.test(f)).map((f) => {
+      const p = path.join(dir, f);
+      try { return { p, m: fs.statSync(p).mtimeMs }; } catch { return null; }
+    }).filter(Boolean);
+  } catch {}
+  ents.sort((a, b) => b.m - a.m);
+  const out = [], seen = new Set();
+  let t0 = Date.now();
+  for (const e of ents.slice(0, 150)) {
+    // jamais plus de 30 ms d'affilée : la barre reste réactive pendant la 1re lecture des raccourcis
+    if (Date.now() - t0 > 30) { await new Promise((r) => setImmediate(r)); t0 = Date.now(); }
+    const t = (readLink(e.p, e.m) || {}).target;
+    if (!t || !/^[a-z]:\\/i.test(t) || seen.has(t.toLowerCase())) continue; // disques locaux seulement (jamais de blocage réseau)
+    let st; try { st = fs.statSync(t); } catch { continue; }                  // fichier supprimé : ignoré
+    seen.add(t.toLowerCase());
+    const isDir = st.isDirectory();
+    out.push({ file: t, name: path.basename(t) || t, dir: isDir, ext: isDir ? '' : path.extname(t).toLowerCase() });
+  }
+  const need = [...new Set(out.map((o) => o.ext).filter((x) => x && !assocCache.has(x)))];
+  if (need.length) {
+    try { const r = await native.call('assoc', { exts: need }); for (const [k, v] of Object.entries(r || {})) assocCache.set(k, exeBase(v)); } catch {}
+  }
+  for (const o of out) o.handler = o.dir ? 'explorer.exe' : assocCache.get(o.ext) || '';
+  recentIdx = { at: Date.now(), list: out };
+  return out;
+}
+const menuIconCache = new Map();
+async function menuIcon(file, isDir) {
+  const k = isDir ? '<dir>' : path.extname(file).toLowerCase() || file;
+  if (!menuIconCache.has(k)) menuIconCache.set(k, app.getFileIcon(file, { size: 'small' }).then((i) => (i.isEmpty() ? undefined : i.resize({ width: 16, height: 16 }))).catch(() => undefined));
+  return Promise.race([menuIconCache.get(k), new Promise((r) => setTimeout(r, 400))]);
+}
+const BROWSERS = { 'chrome.exe': '--incognito', 'msedge.exe': '--inprivate', 'brave.exe': '--incognito', 'vivaldi.exe': '--incognito', 'opera.exe': '--private', 'firefox.exe': '-private-window' };
+async function jumpList(item) {
+  const exe = exeBase(item.path) || exeBase(item.target);
+  const out = [];
+  if (!exe) return out;
+  const rec = (await recentFiles()).filter((o) => o.handler && o.handler === exe).slice(0, 8);
+  if (rec.length) {
+    out.push({ label: exe === 'explorer.exe' ? 'Dossiers récents' : 'Récents', enabled: false });
+    const icons = await Promise.all(rec.map((o) => menuIcon(o.file, o.dir)));
+    rec.forEach((o, i) => out.push({ label: o.name.length > 48 ? o.name.slice(0, 46) + '…' : o.name, toolTip: o.file, icon: icons[i], click: () => shell.openPath(o.file) }));
+  }
+  const exePath = /\.exe$/i.test(item.target || '') ? item.target : /\.exe$/i.test(item.path || '') ? item.path : '';
+  if (BROWSERS[exe] && exePath) {
+    if (out.length) out.push({ type: 'separator' });
+    out.push({ label: 'Nouvelle fenêtre de navigation privée', click: () => spawn(exePath, [BROWSERS[exe]], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref() });
+  }
+  return out;
+}
+
+// ---------------- Glisser un fichier sur une icône : l'ouvrir avec cette app ----------------
+function splitArgs(s) { return (String(s || '').match(/"[^"]*"|\S+/g) || []).map((a) => a.replace(/^"|"$/g, '')); }
+ipcMain.handle('apps:openWith', async (_e, it) => {
+  const files = (it.files || []).filter((f) => typeof f === 'string' && f);
+  if (!files.length) return false;
+  let cmd = '', args = [];
+  for (const src of [it.lnk, it.target, it.path]) {
+    if (!src || cmd) continue;
+    if (/\.lnk$/i.test(src)) { const s = readLink(src); if (s && /\.exe$/i.test(s.target || '')) { cmd = s.target; args = splitArgs(s.args); } }
+    else if (/\.exe$/i.test(src) && !/\\WindowsApps\\/i.test(src)) cmd = src;
+  }
+  log('ouvrir avec', cmd || '(app par défaut)', files.length + ' fichier(s)');
+  const fallback = () => files.forEach((f) => shell.openPath(f));
+  if (!cmd || !fs.existsSync(cmd)) { fallback(); return 'default'; } // app du Store : ouverture par défaut
+  // l'Explorateur ouvre les dossiers, pas les fichiers
+  if (/\\explorer\.exe$/i.test(cmd)) { files.forEach((f) => (fs.existsSync(f) && fs.statSync(f).isDirectory() ? shell.openPath(f) : shell.showItemInFolder(f))); return true; }
+  const p = spawn(cmd, [...args, ...files], { detached: true, stdio: 'ignore', cwd: path.dirname(cmd) });
+  p.on('error', (e) => { log('ouvrir avec', e.message); fallback(); });
+  p.unref();
+  return true;
+});
+ipcMain.handle('file:info', (_e, files) => (files || []).map((f) => { try { return { path: f, dir: fs.statSync(f).isDirectory() }; } catch { return { path: f, dir: false }; } }));
+ipcMain.on('menu:pin', (_e, { id, appIndex }) => {
+  pinStore.setMenuSender(dock.senderWin(_e));
+  const pins = config.pins || [];
+  const p = pins.find((x) => x.id === id); if (!p) return;
+  const tpl = [];
+  if (appIndex != null && p.type === 'folder') {
+    const a = p.apps[appIndex]; if (!a) return;
+    tpl.push({ label: 'Ouvrir', click: () => pinStore.launchPath(a.path) });
+    if (!/^shell:/i.test(a.path)) tpl.push({ label: 'Ouvrir l\'emplacement', click: () => shell.showItemInFolder(pinStore.targetOf(a.path) || a.path) });
+    tpl.push({ type: 'separator' });
+    tpl.push({ label: 'Remettre dans le dock', click: () => pinStore.folderRemoveApp(id, appIndex) });
+  } else if (p.type === 'folder') {
+    tpl.push({ label: 'Ouvrir le dossier', click: () => pinStore.openFolderIn(id) });
+    tpl.push({ label: 'Renommer…', click: () => pinStore.openFolderIn(id + '#rename') });
+    tpl.push({ label: 'Couleur', submenu: pinStore.FOLDER_COLORS.map(([c, l]) => ({ label: l, type: 'radio', checked: (p.color || '') === c, icon: pinStore.dotIcon(c),
+      click: () => pinStore.setPins((config.pins || []).map((x) => (x.id === id ? { ...x, color: c } : x))) })) });
+    tpl.push({ label: 'Tout ouvrir', enabled: p.apps.length > 0, click: () => p.apps.forEach((a) => pinStore.launchPath(a.path)) });
+    tpl.push({ type: 'separator' });
+    tpl.push({ label: 'Supprimer le dossier (garder les apps)', click: () => pinStore.folderDelete(id) });
+  } else {
+    tpl.push({ label: 'Ouvrir', click: () => pinStore.launchPath(p.path) });
+    if (!/^shell:/i.test(p.path)) tpl.push({ label: 'Ouvrir l\'emplacement', click: () => shell.showItemInFolder(p.path) });
+    tpl.push({ type: 'separator' });
+    tpl.push({ label: 'Désépingler', click: () => pinStore.setPins(pins.filter((x) => x.id !== id)) });
+  }
+  popupMenu(Menu.buildFromTemplate(tpl), dock.senderWin(_e));
+});
+ipcMain.on('menu:app', async (_e, item) => {
+  pinStore.setMenuSender(dock.senderWin(_e));
+  const tpl = [];
+  const sep = () => { if (tpl.length && tpl[tpl.length - 1].type !== 'separator') tpl.push({ type: 'separator' }); };
+  // Liste de raccourcis façon Windows : fichiers récents de l'app, puis ses tâches
+  try { tpl.push(...await jumpList(item)); } catch (e) { log('récents', e.message); }
+  sep();
+  const hwnds = item.hwnds || (item.hwnd ? [item.hwnd] : []);
+  const pids = [...new Set(item.pids || [])].filter((p) => p && p !== process.pid);
+  const store = item.aumid && /ApplicationFrameHost|\\WindowsApps\\/i.test(item.path || '');
+  const launch = item.lnk || item.target || (store ? 'shell:AppsFolder\\' + item.aumid : item.path);
+  if (launch) tpl.push({ label: hwnds.length ? 'Nouvelle fenêtre' : 'Ouvrir', click: () => pinStore.launchPath(launch) });
+  sep();
+  tpl.push(...pinStore.pinMenuItems(item));
+  const loc = item.target || item.path;
+  if (loc && !/^shell:/i.test(loc) && !/ApplicationFrameHost/i.test(loc)) { sep(); tpl.push({ label: 'Ouvrir l\'emplacement du fichier', click: () => shell.showItemInFolder(loc) }); }
+  if (hwnds.length) {
+    sep();
+    tpl.push({ label: 'Réduire', click: () => native.call('minimize', { hwnd: item.hwnd || hwnds[0] }) });
+    tpl.push({ label: hwnds.length > 1 ? `Fermer les ${hwnds.length} fenêtres` : 'Fermer la fenêtre',
+      click: async () => { for (const h of hwnds) await native.call('close', { hwnd: h }).catch(() => {}); setTimeout(appsWin.pollWindows, 400); } });
+    // Forcer l'arrêt : tue le processus (jamais l'explorateur, qui porte aussi le bureau et la barre)
+    const isShell = /\\explorer\.exe$/i.test(item.path || '');
+    if (pids.length && !isShell) {
+      tpl.push({ label: 'Forcer l\'arrêt', click: () => {
+        proc.run('taskkill.exe', pids.flatMap((pid) => ['/PID', String(pid)]).concat('/T', '/F')).then(() => appsWin.pollWindows());
+        setTimeout(appsWin.pollWindows, 1500);
+      } });
+    }
+  }
+  if (tpl.length) popupMenu(Menu.buildFromTemplate(tpl), dock.senderWin(_e));
+});
+
+Object.assign(module.exports, { popupMenu, recentFiles, jumpList });

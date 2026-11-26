@@ -1,0 +1,14 @@
+'use strict';
+// État d'exécution partagé entre les modules du dock. Seul ce qui est lu par plusieurs modules vit ici ;
+// le reste reste privé à son module.
+module.exports = {
+  win: null,              // fenêtre du dock principal (BrowserWindow)
+  hwnd: 0,                // son handle Win32
+  secondary: new Map(),   // displayId -> { win, hwnd, display, appbar, away, fsSignal, votes, timer }
+  away: false,            // dock rangé : app plein écran OU masquage automatique
+  peek: false,            // dock rangé mais révélé temporairement par la souris
+  parked: false,          // fenêtre déplacée hors écran
+  panelOpen: false,       // un panneau est ouvert dans le dock principal
+  sleeping: false,        // veille (dock rangé ou session verrouillée) : sondages en pause
+  ecoOn: false,           // mode économie actif
+};

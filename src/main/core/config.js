@@ -1,0 +1,124 @@
+'use strict';
+// Configuration : %APPDATA%/aybar/config.json
+// `config` est un objet STABLE (jamais réaffecté) : chaque module peut le garder en référence.
+// Modifier : `update(patch)` (enregistre + événement 'change'), ou muter puis `save()`.
+// Événements : 'change' (patch, avant) pour réagir à une option ; 'saved' (config) pour la renvoyer aux docks.
+const fs = require('fs');
+const path = require('path');
+const EventEmitter = require('events');
+const { app } = require('electron');
+const { DOCK_H } = require('./constants');
+
+const DEFAULT_CONFIG = {
+  position: 'bottom',          // 'bottom' | 'top'
+  layout: 'pill',              // 'pill' | 'full'
+  style: 'glass',              // 'glass' | 'liquid' | 'solid' | 'midnight' | 'pop' | 'mocha' | 'terminal' | 'clay'
+  mode: 'auto',                // 'auto' (suit Windows) | 'light' | 'dark'
+  size: 'medium',              // 'small' | 'medium' | 'large'
+  accent: '',                  // couleur d'accent ('' = celle du style)
+  taskbarMode: 'hide',         // 'hide' | 'autohide' | 'off'
+  reserveSpace: true,          // les fenêtres maximisées s'arrêtent au-dessus du dock
+  hideOnFullscreen: true,      // caché en plein écran, réapparaît en touchant le bord
+  expandOnMax: true,           // une fenêtre maximisée : le dock s'étend sur toute la largeur (plus d'espaces vides)
+  autoHide: false,             // masquage automatique (coin droit du dock ou Ctrl+Alt+B), révélé en touchant le bord
+  launchAtLogin: false,
+  eco: 'auto',                 // mode économie : 'auto' (PC ≤ 8 Go ou sur batterie) | 'on' | 'off'
+  city: '',                    // vide = localisation automatique (IP)
+  calendars: [],               // [{ name, url, color }] liens iCal secrets (Google, Outlook, iCloud)
+  claudeAlert: 80,             // % d'utilisation Claude déclenchant une alerte (0 = jamais)
+  claudeDirs: [],              // dossiers de config Claude Code ajoutés à la main
+  claudeHidden: [],            // dossiers détectés mais masqués
+  claudeNames: {},             // dossier -> nom affiché
+  disks: [],                   // lettres affichées ([] = toutes)
+  pins: [],                    // apps épinglées dans AyBar : { id, type:'app', path, name } | { id, type:'folder', name, apps:[{ path, name }] }
+  hiddenPins: [],              // épingles de la barre Windows retirées depuis AyBar (.lnk)
+  pinOrder: [],                // ordre de la rangée d'apps épinglées
+  // Ordre par défaut (conventions Windows 11 / macOS) :
+  //  gauche  : Démarrer, Recherche, Vue des tâches, apps (comme la barre Windows)
+  //  milieu  : infos et outils (météo, Claude, CPU, RAM, disques, focus, lecture, todos)
+  //  droite  : zone de notification (notes, ^ langue Wi-Fi son, batterie collée au son), puis calendrier / heure, réglages
+  widgets: ['start', 'search', 'taskview', 'apps', 'weather', 'claude', 'cpu', 'ram', 'storage', 'timer', 'media', 'todos', 'notes', 'status', 'battery', 'agenda', 'clock', 'settings'],
+  multiDock: true,             // un dock compact sur chaque écran secondaire
+  appsPerScreen: true,         // chaque dock montre les fenêtres de son écran (les épingles partout)
+  widgetsSecondary: ['start', 'search', 'taskview', 'apps', 'clock'],
+};
+const STYLES = ['glass', 'liquid', 'solid', 'midnight', 'pop', 'mocha', 'terminal', 'clay'];
+const configPath = () => path.join(app.getPath('userData'), 'config.json');
+const config = { ...DEFAULT_CONFIG };
+const events = new EventEmitter();
+events.setMaxListeners(50);
+
+function write() {
+  fs.mkdirSync(path.dirname(configPath()), { recursive: true });
+  fs.writeFileSync(configPath(), JSON.stringify(config, null, 2));
+}
+function save() {
+  try { write(); } catch (e) { console.error('config', e); }
+  events.emit('saved', config);
+}
+function update(patch) {
+  const prev = { ...config };
+  Object.assign(config, patch);
+  try { write(); } catch (e) { console.error('config', e); }
+  events.emit('change', patch, prev);
+  events.emit('saved', config);
+  return config;
+}
+
+// Lecture + migrations des anciennes configs
+function load() {
+  let saved = {};
+  try { saved = JSON.parse(fs.readFileSync(configPath(), 'utf8')); } catch {}
+  Object.assign(config, DEFAULT_CONFIG, saved);
+  if (!DOCK_H[config.size]) config.size = 'medium';
+  // White / Black sont devenus le style « Solide » en clair / sombre
+  if (config.style === 'white' || config.style === 'black') { config.mode = config.style === 'white' ? 'light' : 'dark'; config.style = 'solid'; }
+  if (!STYLES.includes(config.style)) config.style = 'glass';
+  if (!['auto', 'light', 'dark'].includes(config.mode)) config.mode = 'auto';
+  // Nouveaux widgets : ajoutés une seule fois aux configs existantes (l'utilisateur peut ensuite les retirer)
+  const NEW = { claude: 'cpu', timer: 'todos', agenda: 'clock', status: 'agenda', media: 'todos', taskview: 'apps' }; // id -> inséré avant
+  config.seenWidgets = config.seenWidgets || [];
+  let changed = false;
+  for (const [id, before] of Object.entries(NEW)) {
+    if (config.seenWidgets.includes(id)) continue;
+    config.seenWidgets.push(id); changed = true;
+    if (config.widgets.includes(id)) continue;
+    const i = config.widgets.indexOf(before);
+    config.widgets.splice(i < 0 ? Math.max(config.widgets.length - 1, 0) : i, 0, id);
+  }
+  // Pomodoro fusionné dans la tuile Minuteur (Focus / Minuteur / Chrono)
+  if (config.widgets.includes('pomodoro')) {
+    const i = config.widgets.indexOf('pomodoro');
+    if (config.widgets.includes('timer')) config.widgets.splice(i, 1); else config.widgets[i] = 'timer';
+    changed = true;
+  }
+  if (!Array.isArray(config.pins)) config.pins = [];
+  // La batterie se place juste après le groupe son / Wi-Fi (comme Windows 11 et macOS), une seule fois
+  if (!config.seenWidgets.includes('battery@tray')) {
+    config.seenWidgets.push('battery@tray', 'battery@right'); changed = true;
+    const l = config.widgets, i = l.indexOf('battery');
+    if (i >= 0) {
+      l.splice(i, 1);
+      let at = ['status', 'audio', 'network', 'lang', 'tray'].map((x) => l.indexOf(x)).filter((x) => x >= 0);
+      if (at.length) l.splice(Math.max(...at) + 1, 0, 'battery');
+      else { at = ['agenda', 'clock', 'settings'].map((x) => l.indexOf(x)).filter((x) => x >= 0); l.splice(at.length ? Math.min(...at) : l.length, 0, 'battery'); }
+    }
+  }
+  // (ancienne règle, gardée pour les configs qui ne l'ont pas encore vue)
+  if (!config.seenWidgets.includes('battery@right')) {
+    config.seenWidgets.push('battery@right'); changed = true;
+    const l = config.widgets, i = l.indexOf('battery');
+    if (i >= 0) {
+      l.splice(i, 1);
+      const at = ['status', 'tray', 'lang', 'audio', 'network', 'notif', 'agenda', 'clock', 'settings'].map((x) => l.indexOf(x)).filter((x) => x >= 0);
+      l.splice(at.length ? Math.min(...at) : l.length, 0, 'battery');
+    }
+  }
+  // Les dossiers d'apps vivent maintenant dans la rangée d'apps : l'ancien widget « pins » disparaît
+  for (const k of ['widgets', 'widgetsSecondary']) {
+    if (Array.isArray(config[k]) && config[k].includes('pins')) { config[k] = config[k].filter((x) => x !== 'pins'); changed = true; }
+  }
+  if (changed) { try { write(); } catch {} }
+}
+
+module.exports = { config, events, load, save, update, DEFAULT_CONFIG, STYLES };
