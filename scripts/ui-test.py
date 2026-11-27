@@ -1,0 +1,102 @@
+"""Test d'interaction d'AyBar (npm run test:ui) : bouge la VRAIE souris, ne pas y toucher pendant ~1 min.
+
+Après chaque manipulation (panneaux, menu, glisser une app, verrou), vérifie que :
+  - les clics passent aux autres applications (la barre ne vole rien hors de ses zones) ;
+  - la barre répond toujours au survol.
+Prévu pour la barre en bas d'un écran principal 1920x1080 (positions des widgets par défaut).
+La config est sauvegardée puis restaurée. Code de sortie 1 en cas d'échec.
+"""
+import ctypes, ctypes.wintypes as W, json, os, shutil, subprocess, sys, time
+
+u, k = ctypes.windll.user32, ctypes.windll.kernel32
+SW, SH = u.GetSystemMetrics(0), u.GetSystemMetrics(1)
+CFG = os.path.expandvars(r'%APPDATA%\aybar\config.json')
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = [(960, 700), (200, 300), (1700, 850), (960, 990)]  # points hors de la barre
+ESC = 0x1B
+fails = []
+
+
+def owner(x, y):
+    h = u.WindowFromPoint(W.POINT(x, y))
+    pid = W.DWORD(); u.GetWindowThreadProcessId(h, ctypes.byref(pid))
+    hp = k.OpenProcess(0x1000, False, pid.value)
+    buf = ctypes.create_unicode_buffer(260); n = W.DWORD(260)
+    k.QueryFullProcessImageNameW(hp, 0, buf, ctypes.byref(n)); k.CloseHandle(hp)
+    return os.path.basename(buf.value).lower()
+
+
+def ours(x, y): return owner(x, y) in ('electron.exe', 'aybar.exe')
+def mv(x, y): u.mouse_event(0x8001, int(x * 65535 / (SW - 1)), int(y * 65535 / (SH - 1)), 0, 0)
+def press(d, up): u.mouse_event(d, 0, 0, 0, 0); time.sleep(0.05); u.mouse_event(up, 0, 0, 0, 0)
+def click(x, y, right=False): mv(x, y); time.sleep(0.5); press(*((8, 16) if right else (2, 4)))
+def key(vk): u.keybd_event(vk, 0, 0, 0); time.sleep(0.02); u.keybd_event(vk, 0, 2, 0); time.sleep(0.05)
+def cfg(): return json.load(open(CFG, encoding='utf8'))
+
+
+def drag(x0, y0, x1, y1, steps=20):
+    mv(x0, y0); time.sleep(0.6); u.mouse_event(2, 0, 0, 0, 0); time.sleep(0.1)
+    for i in range(1, steps + 1): mv(x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps); time.sleep(0.03)
+    for j in range(3): mv(x1 + j % 2, y1); time.sleep(0.1)
+    u.mouse_event(4, 0, 0, 0, 0)
+
+
+def kill():
+    subprocess.run('taskkill /f /im electron.exe', shell=True, capture_output=True)
+
+
+def fail(name):
+    fails.append(name); print('FAIL ' + name, flush=True)
+
+
+def check(name):
+    mv(960, 700); time.sleep(0.5)
+    bad = [p for p in OUT if ours(*p)]
+    mv(1450, 1058); time.sleep(0.5)
+    back = ours(1450, 1058)
+    if bad or not back: fail(f'{name}  vole={bad} barre={back}')
+    else: print('OK   ' + name, flush=True)
+
+
+def scenarios():
+    check('demarrage')
+    mv(960, 1058); time.sleep(0.5); check('survol puis sortie')
+    click(1795, 1058); time.sleep(1.2); key(ESC); time.sleep(0.6); check('agenda + Echap')
+    click(1795, 1058); time.sleep(1.2); click(1450, 1058); time.sleep(0.8); check('agenda + clic barre vide')
+    click(650, 1050); time.sleep(1.2); key(ESC); time.sleep(0.6); check('claude + Echap')
+    click(1884, 1050); time.sleep(1.5); key(ESC); time.sleep(0.6); check('reglages + Echap')
+    click(1593, 1052); time.sleep(1.2); key(ESC); time.sleep(0.6); check('icones cachees + Echap')
+    click(110, 1050, right=True); time.sleep(1.2); key(ESC); time.sleep(0.6); check('menu clic droit + Echap')
+    drag(110, 1050, 150, 1050); time.sleep(0.6); drag(150, 1050, 110, 1050); time.sleep(0.8); check('glisser app aller-retour')
+    drag(110, 1050, 110, 900); time.sleep(1.0); check('glisser app hors barre')
+    # Verrou du coin droit : double clic = retour à l'état de départ
+    click(1915, 1078); time.sleep(1.5); click(1915, 1078); time.sleep(1.5)
+    if cfg().get('autoHide'): fail('verrou double clic (reste deverrouille)')
+    check('verrou coin x2')
+    # Déverrouillé -> la souris part (dock rangé) -> bord touché (révélé) -> clic sur le verrou
+    click(1915, 1078); time.sleep(1.0); mv(960, 600); time.sleep(1.5)
+    if ours(1450, 1058): fail('dock pas range apres sortie de la souris')
+    mv(1700, SH - 1); time.sleep(1.0); click(1915, 1060); time.sleep(1.5)
+    if cfg().get('autoHide'): fail('reverrouillage apres revelation')
+    check('deverrouille, range, revele, reverrouille')
+
+
+def main():
+    if (SW, SH) != (1920, 1080): print(f'Attention : prevu pour 1920x1080 (ecran {SW}x{SH})', flush=True)
+    shutil.copy(CFG, CFG + '.uitest')
+    try:
+        c = cfg(); c['autoHide'] = False
+        json.dump(c, open(CFG, 'w', encoding='utf8'), indent=2, ensure_ascii=False)
+        kill(); time.sleep(1)
+        subprocess.Popen('npm start', shell=True, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        mv(960, 300); time.sleep(13)
+        scenarios()
+    finally:
+        kill(); time.sleep(2)
+        shutil.copy(CFG + '.uitest', CFG); os.remove(CFG + '.uitest')
+    print('Tout est bon.' if not fails else f'{len(fails)} echec(s) : {fails}', flush=True)
+    sys.exit(1 if fails else 0)
+
+
+if __name__ == '__main__':
+    main()

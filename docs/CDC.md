@@ -102,6 +102,8 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 |---|---|---|
 | 7.1 | Architecture en couches (`core`, `platform`, `dock`, `features`, `app`), une fonctionnalité = un dossier : voir `docs/ARCHITECTURE.md` | ✅ |
 | 7.2 | `npm run check` : ESLint (0 avertissement), `check-arch` (IPC, exports, couches, lancements de processus), test de fumée avec captures | ✅ |
+| 7.3 | Rendu découpé : noyau `js/core/` (7 modules) et `styles/` (un fichier par style) | ✅ |
+| 7.4 | `npm run test:ui` : test d'interaction avec la vraie souris (panneaux, menu, glisser, verrou), la barre ne vole jamais les clics | ✅ |
 
 ## Priorités suivantes
 1. Tester sur un vrai 2ᵉ écran (4.8).

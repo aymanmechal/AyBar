@@ -1,0 +1,56 @@
+/* Clay : formes gonflées, pâte douce, tuiles teintées façon « bento » */
+body[data-style="clay"] {
+  --blur: none; --panel-blur: none;
+  --dock-bg: #2a2731;
+  --dock-border: rgba(255,255,255,.06);
+  --dock-hl: inset 0 1.5px 0 rgba(255,255,255,.08), inset 0 -3px 6px rgba(0,0,0,.25);
+  --tile: #35313e; --tile-hover: #3d3947; --tile-line: transparent;
+  --clay: inset 0 1px 0 rgba(255,255,255,.07), inset 0 -2px 3px rgba(0,0,0,.22), 0 2px 5px rgba(0,0,0,.25);
+  --panel: #2d2a34; --row: #35313e; --sep: rgba(255,255,255,.06); --card: #35313e;
+  --fg: #f3edf7; --fg2: rgba(243,237,247,.62); --fg3: rgba(243,237,247,.4);
+  --hover: rgba(255,255,255,.07); --ring-bg: rgba(255,255,255,.1); --border: rgba(255,255,255,.1);
+  --shadow: 0 16px 34px rgba(0,0,0,.45), 0 3px 8px rgba(0,0,0,.25);
+  --accent: #ff8a6b; --accent-fg: #2a1a14; --good: #5fd39b; --warn: #ffb65c; --bad: #ff6b6b;
+  --radius: 22px; --tile-r: 14px;
+}
+body[data-style="clay"][data-scheme="light"] {
+  --dock-bg: #f4efe9;
+  --dock-border: rgba(255,255,255,.8);
+  --dock-hl: inset 0 2px 1px rgba(255,255,255,.95), inset 0 -3px 6px rgba(150,120,100,.12);
+  --tile: #fbf8f4; --tile-hover: #fffdfa; --tile-line: transparent;
+  --clay: inset 0 1px 0 #fff, inset 0 -2px 3px rgba(150,120,100,.1), 0 2px 5px rgba(150,120,100,.16);
+  --panel: #f7f2ec; --row: #fffdfa; --sep: rgba(120,90,70,.08); --card: #fffdfa;
+  --fg: #3b2f2a; --fg2: rgba(59,47,42,.6); --fg3: rgba(59,47,42,.4);
+  --hover: rgba(120,90,70,.07); --ring-bg: rgba(120,90,70,.12); --border: rgba(120,90,70,.14);
+  --shadow: 0 16px 32px rgba(120,90,70,.2), 0 3px 8px rgba(120,90,70,.1);
+  --accent: #f0643f; --accent-fg: #fff; --good: #2f9e6a; --warn: #e08a1e; --bad: #e04848;
+}
+
+/* Clay : tuiles en relief, teintes pastel par widget */
+body[data-style="clay"] .w.tile { background: var(--c, var(--tile)); box-shadow: var(--clay); transition: transform .2s var(--spring), box-shadow .2s, background .15s; }
+body[data-style="clay"] .w.tile.clickable:hover { background: var(--c, var(--tile-hover)); transform: translateY(-1px); filter: brightness(1.03); }
+body[data-style="clay"] .w-weather { --c: color-mix(in srgb, #7cc6fe 24%, var(--tile)); }
+body[data-style="clay"] .w-claude { --c: color-mix(in srgb, #ff9a6b 24%, var(--tile)); }
+body[data-style="clay"] .w-cpu { --c: color-mix(in srgb, #a99bff 24%, var(--tile)); }
+body[data-style="clay"] .w-ram { --c: color-mix(in srgb, #ff9ccc 24%, var(--tile)); }
+body[data-style="clay"] .w-timer { --c: color-mix(in srgb, #ffb36b 24%, var(--tile)); }
+body[data-style="clay"] .w-todos { --c: color-mix(in srgb, #6fdcb4 24%, var(--tile)); }
+body[data-style="clay"] .w-media { --c: color-mix(in srgb, #c4e86b 24%, var(--tile)); }
+body[data-style="clay"] .w-agenda, body[data-style="clay"] .w-clock { --c: color-mix(in srgb, #ffd35c 20%, var(--tile)); }
+body[data-style="clay"] .panel { border-radius: 24px; border-color: var(--dock-border); box-shadow: var(--dock-hl), var(--shadow); }
+body[data-style="clay"] .sec-b { margin: 0 10px; border-radius: 16px; overflow: hidden; box-shadow: var(--clay); }
+body[data-style="clay"] .li { border-top-color: var(--sep); }
+body[data-style="clay"] .btn { box-shadow: var(--clay); border-radius: 12px; background: var(--card); }
+body[data-style="clay"] .btn.primary { background: var(--accent); }
+body[data-style="clay"] .seg { border-radius: 12px; background: var(--hover); box-shadow: inset 0 2px 4px rgba(0,0,0,.12); }
+body[data-style="clay"] .seg button { border-radius: 10px; }
+body[data-style="clay"] .seg button.on { background: var(--card); box-shadow: var(--clay); }
+body[data-style="clay"] .switch { box-shadow: inset 0 2px 4px rgba(0,0,0,.18); }
+body[data-style="clay"] .switch.on { background: var(--accent); }
+body[data-style="clay"] .input { border-radius: 12px; box-shadow: inset 0 2px 4px rgba(0,0,0,.08); }
+body[data-style="clay"] :is(.cl-card, .sy-disk, .sy-st, .sy-bat, .sy-cw, .cc-comp, .cc-log, .cl-best) { border-radius: 16px; box-shadow: var(--clay); }
+body[data-style="clay"] .w.active { box-shadow: var(--clay), inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 60%, transparent); }
+body[data-style="pop"] :is(.w-weather, .w-claude, .w-cpu, .w-ram, .w-timer, .w-media, .w-todos, .w-agenda, .w-network, .w-worldclock) .t-bar { background: #fff; box-shadow: inset 0 0 0 1.5px var(--ink); }
+body[data-style="pop"] :is(.w-weather, .w-claude, .w-cpu, .w-ram, .w-timer, .w-media, .w-todos, .w-agenda, .w-network, .w-worldclock) .t-bar > i { box-shadow: inset 0 0 0 1.5px var(--ink); }
+body[data-style="terminal"] .cl-n, body[data-style="terminal"] .cl-row b { font-size: 10.5px; }
+body[data-style="terminal"] .cl-r { font-size: 9.5px; letter-spacing: -.4px; }

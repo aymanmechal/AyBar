@@ -1,0 +1,30 @@
+/* Catppuccin : Mocha (sombre) / Latte (clair), la palette pastel préférée des développeurs */
+body[data-style="mocha"] {
+  --dock-bg: rgba(30, 30, 46, .95);
+  --dock-border: #313244;
+  --dock-hl: inset 0 1px 0 rgba(205,214,244,.06);
+  --tile: #313244; --tile-hover: #45475a; --tile-line: transparent;
+  --panel: rgba(30, 30, 46, .98); --row: #181825; --sep: rgba(108,112,134,.22);
+  --fg: #cdd6f4; --fg2: #a6adc8; --fg3: #7f849c;
+  --hover: rgba(108,112,134,.24); --ring-bg: #45475a; --border: #45475a;
+  --shadow: 0 10px 30px rgba(17,17,27,.55);
+  --accent: #cba6f7; --accent-fg: #1e1e2e; --good: #a6e3a1; --warn: #fab387; --bad: #f38ba8; --claude: #fab387;
+  --radius: 14px; --tile-r: 9px;
+}
+body[data-style="mocha"][data-scheme="light"] {
+  --dock-bg: rgba(239, 241, 245, .96);
+  --dock-border: #ccd0da;
+  --dock-hl: inset 0 1px 0 rgba(255,255,255,.7);
+  --tile: #e6e9ef; --tile-hover: #dce0e8; --tile-line: transparent;
+  --panel: rgba(239, 241, 245, .99); --row: #e6e9ef; --sep: #ccd0da;
+  --fg: #4c4f69; --fg2: #6c6f85; --fg3: #9ca0b0;
+  --hover: rgba(140,143,161,.18); --ring-bg: #ccd0da; --border: #bcc0cc;
+  --shadow: 0 10px 30px rgba(76,79,105,.16);
+  --accent: #8839ef; --accent-fg: #fff; --good: #40a02b; --warn: #fe640b; --bad: #d20f39; --claude: #fe640b;
+}
+
+/* Catppuccin : surbrillance mauve */
+body[data-style="mocha"] .w.active { box-shadow: inset 0 0 0 1.5px var(--accent); }
+body[data-style="mocha"] .switch.on { background: var(--accent); }
+body[data-style="mocha"] .seg button.on { background: var(--accent); color: var(--accent-fg); }
+body[data-style="mocha"] .ph-ico { color: var(--accent); }

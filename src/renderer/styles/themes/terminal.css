@@ -1,0 +1,43 @@
+/* Terminal : police à chasse fixe, angles nets, phosphore vert (sombre) ou encre sur papier (clair) */
+body[data-style="terminal"] {
+  --font: "Cascadia Mono", "Cascadia Code", Consolas, monospace; --font-num: var(--font);
+  --blur: none; --panel-blur: none;
+  --dock-bg: #0a0e0b;
+  --dock-border: rgba(80,255,140,.28);
+  --dock-hl: inset 0 0 0 0 transparent;
+  --tile: transparent; --tile-hover: rgba(80,255,140,.08); --tile-line: rgba(80,255,140,.2);
+  --panel: #0a0e0b; --row: rgba(80,255,140,.035); --sep: rgba(80,255,140,.13);
+  --fg: #b9f6c8; --fg2: rgba(185,246,200,.62); --fg3: rgba(185,246,200,.4);
+  --hover: rgba(80,255,140,.1); --ring-bg: rgba(80,255,140,.15); --border: rgba(80,255,140,.26);
+  --shadow: 0 8px 26px rgba(0,0,0,.55);
+  --accent: #3dff8a; --accent-fg: #04120a; --good: #3dff8a; --warn: #ffc14d; --bad: #ff5f56;
+  --radius: 6px; --tile-r: 3px;
+}
+body[data-style="terminal"][data-scheme="light"] {
+  --dock-bg: #f3f0e7;
+  --dock-border: rgba(31,45,34,.45);
+  --tile: transparent; --tile-hover: rgba(31,45,34,.06); --tile-line: rgba(31,45,34,.28);
+  --panel: #f3f0e7; --row: rgba(31,45,34,.035); --sep: rgba(31,45,34,.14);
+  --fg: #1f2d22; --fg2: rgba(31,45,34,.64); --fg3: rgba(31,45,34,.42);
+  --hover: rgba(31,45,34,.07); --ring-bg: rgba(31,45,34,.12); --border: rgba(31,45,34,.3);
+  --shadow: 0 8px 22px rgba(31,45,34,.14);
+  --accent: #0b7a3b; --accent-fg: #fff; --good: #0b7a3b; --warn: #b36b00; --bad: #c0392b;
+}
+
+/* Terminal */
+body[data-style="terminal"] .panel { border-radius: 6px; border-color: var(--dock-border); }
+body[data-style="terminal"] .ph-title::before { content: '> '; color: var(--accent); }
+body[data-style="terminal"] .ph-title::after { content: '_'; color: var(--accent); animation: ay-blink 1.1s steps(1) infinite; }
+@keyframes ay-blink { 50% { opacity: 0; } }
+body[data-style="terminal"] .sec-h::before { content: '# '; color: var(--accent); }
+body[data-style="terminal"] .t-label { text-transform: uppercase; letter-spacing: .05em; font-size: 9.5px; }
+body[data-style="terminal"] .t-val { font-size: 13px; letter-spacing: -.3px; }
+body[data-style="terminal"] :is(.btn, .seg, .seg button, .input, .chip, .icon-btn, .cl-card, .sec-b, .cc-comp, .cc-log, .sy-cw, .sy-st, .sy-disk, .sy-bat, .cl-best, #tooltip) { border-radius: 3px; }
+body[data-style="terminal"] .switch, body[data-style="terminal"] .switch::after { border-radius: 2px; }
+body[data-style="terminal"] .switch.on, body[data-style="terminal"] .seg button.on { background: var(--accent); color: var(--accent-fg); }
+body[data-style="terminal"] .btn { box-shadow: inset 0 0 0 1px var(--border); background: transparent; }
+body[data-style="terminal"] .btn:hover { background: var(--hover); }
+body[data-style="terminal"] .btn.primary { background: var(--accent); color: var(--accent-fg); }
+body[data-style="terminal"] .w.active { box-shadow: inset 0 0 0 1px var(--accent); background: var(--hover) !important; }
+body[data-style="terminal"][data-scheme="dark"] #dock, body[data-style="terminal"][data-scheme="dark"] .panel { text-shadow: 0 0 7px rgba(61,255,138,.3); }
+body[data-style="terminal"] .cl-logo, body[data-style="terminal"] .brand-tile, body[data-style="terminal"] .cc-av { border-radius: 3px; }

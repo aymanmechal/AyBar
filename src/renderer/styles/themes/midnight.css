@@ -1,0 +1,23 @@
+/* Midnight : bleu nuit ; en clair, bleu aube */
+body[data-style="midnight"] {
+  --dock-bg: rgba(14, 18, 38, .82);
+  --dock-border: rgba(120,140,255,.2);
+  --dock-hl: inset 0 1px 0 rgba(150,170,255,.18);
+  --tile: rgba(120,140,255,.09); --tile-hover: rgba(120,140,255,.16); --tile-line: rgba(140,160,255,.1);
+  --panel: rgba(16, 19, 38, .95); --row: rgba(120,140,255,.06); --sep: rgba(120,140,255,.1);
+  --fg: #eef0ff; --fg2: rgba(220,226,255,.58); --fg3: rgba(220,226,255,.32);
+  --hover: rgba(120,140,255,.13); --ring-bg: rgba(160,175,255,.14); --border: rgba(120,140,255,.16);
+  --shadow: 0 10px 34px rgba(0,0,30,.5), 0 0 24px rgba(80,100,255,.1);
+  --accent: #5e8bff;
+}
+body[data-style="midnight"][data-scheme="light"] {
+  --dock-bg: rgba(234, 238, 255, .86);
+  --dock-border: rgba(80,100,220,.18);
+  --dock-hl: inset 0 1px 0 rgba(255,255,255,.85);
+  --tile: rgba(80,100,230,.07); --tile-hover: rgba(80,100,230,.13); --tile-line: rgba(80,100,230,.08);
+  --panel: rgba(240, 243, 255, .96); --row: rgba(255,255,255,.75); --sep: rgba(80,100,230,.1);
+  --fg: #151a3d; --fg2: rgba(21,26,61,.58); --fg3: rgba(21,26,61,.36);
+  --hover: rgba(80,100,230,.09); --ring-bg: rgba(80,100,230,.13); --border: rgba(80,100,230,.16);
+  --shadow: 0 10px 30px rgba(40,50,140,.16), 0 1px 3px rgba(40,50,140,.08);
+  --accent: #4a6cf7; --good: #1fa463; --warn: #e88a00; --bad: #e5484d;
+}

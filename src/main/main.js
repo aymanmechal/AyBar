@@ -13,8 +13,11 @@ const { LOW_RAM } = require('./core/constants');
 // ---------- Avant le démarrage d'Electron ----------
 // version installée : même identifiant que les raccourcis créés par l'installeur (notifications Windows)
 app.setAppUserModelId(app.isPackaged ? 'com.aymanmechal.aybar' : 'AyBar');
-// Légèreté : pas de gestion des touches média (laissée à Windows / au lecteur), pas de processus de rendu en réserve
-app.commandLine.appendSwitch('disable-features', 'HardwareMediaKeyHandling,MediaSessionService,SpareRendererForSitePerProcess');
+// Légèreté : pas de gestion des touches média (laissée à Windows / au lecteur), pas de processus de rendu en réserve.
+// CalculateNativeWinOcclusion : le dock rangé hors écran était jugé « masqué » par Chromium ; une fois révélé,
+// tous les appuis de souris étaient perdus (seul le relâchement arrivait) => impossible de cliquer ou de reverrouiller.
+// La veille du dock est gérée par AyBar lui-même (dock/power).
+app.commandLine.appendSwitch('disable-features', 'HardwareMediaKeyHandling,MediaSessionService,SpareRendererForSitePerProcess,CalculateNativeWinOcclusion');
 // Petite config (8 Go ou moins) : le moteur JavaScript privilégie la mémoire à la vitesse
 if (LOW_RAM) app.commandLine.appendSwitch('js-flags', '--optimize-for-size');
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }

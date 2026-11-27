@@ -1,0 +1,146 @@
+// Noyau du rendu : namespace AY (API publique des widgets) + K = AY._ (noyau interne partagé par js/core/*.js).
+// Ordre de chargement (index.html) : base, perf, pointer, panel, dock, edit, app, puis les widgets, puis boot.js.
+// Voir docs/ARCHITECTURE.md.
+window.AY = (() => {
+  // État partagé : lu et écrit par les modules via K.xxx (jamais copié dans une variable locale)
+  const K = { mounted: new Map(), config: null, openPanel: null, editing: false, wdrag: null, wadd: null, wsup: false, stats: null, eco: { on: false } };
+  const registry = new Map();
+  // Dock secondaire (autre écran) : liste de widgets compacte ; pos=top seulement pour les tests
+  const QS = new URLSearchParams(location.search);
+  const SECONDARY = QS.has('screen');
+  const FORCE_POS = QS.get('pos');
+  const widgetsOf = (c) => (SECONDARY ? c.widgetsSecondary || ['start', 'search', 'taskview', 'apps', 'clock'] : c.widgets);
+  if (SECONDARY) document.documentElement.classList.add('secondary');
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // Remplace le contenu seulement s'il a changé (évite clignotements et animations rejouées)
+  const set = (el, html) => { if (el._html !== html) { el._html = html; el.innerHTML = html; } };
+
+  // ---------- Stockage local (todos, notes...) ----------
+  const store = {
+    get(key, def) { try { const v = localStorage.getItem('ay.' + key); return v == null ? def : JSON.parse(v); } catch { return def; } },
+    set(key, val) { localStorage.setItem('ay.' + key, JSON.stringify(val)); bus.emit('store:' + key, val); },
+  };
+
+  // ---------- Petit bus d'événements entre widgets ----------
+  const bus = (() => {
+    const m = new Map();
+    return {
+      on(ev, cb) { if (!m.has(ev)) m.set(ev, new Set()); m.get(ev).add(cb); return () => m.get(ev).delete(cb); },
+      emit(ev, data) { (m.get(ev) || []).forEach((cb) => { try { cb(data); } catch (e) { console.error(e); } }); },
+    };
+  })();
+
+  // ---------- Statistiques système partagées (un seul polling) ----------
+  async function pollStats() {
+    try { K.stats = await window.ay.stats(); bus.emit('stats', K.stats); } catch (e) { console.error(e); }
+  }
+
+  // ---------- Formatage ----------
+  const fmt = {
+    bytes(n, d = 1) {
+      const u = ['o', 'Ko', 'Mo', 'Go', 'To']; let i = 0;
+      while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+      return (i >= 3 && n < 10 ? n.toFixed(d) : Math.round(n)).toString().replace('.', ',') + ' ' + u[i];
+    },
+    pad: (n) => String(n).padStart(2, '0'),
+    duration(sec) { sec = Math.max(0, Math.round(sec)); return `${fmt.pad(Math.floor(sec / 60))}:${fmt.pad(sec % 60)}`; },
+    // 1:05:09 ou 5:09
+    clock(sec) { sec = Math.max(0, Math.ceil(sec)); const h = Math.floor(sec / 3600); return h ? `${h}:${fmt.pad(Math.floor((sec % 3600) / 60))}:${fmt.pad(sec % 60)}` : `${Math.floor(sec / 60)}:${fmt.pad(sec % 60)}`; },
+    time: (d) => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+    // « 2h 05 », « 45 min », « 3 j »
+    until(ts) {
+      const m = Math.max(0, Math.round((ts - Date.now()) / 60000));
+      if (m < 60) return `${m} min`;
+      if (m < 48 * 60) return `${Math.floor(m / 60)}h${fmt.pad(m % 60)}`;
+      return `${Math.round(m / 1440)} j`;
+    },
+    // « dans 2h05 » ou « lun. 08:00 » si lointain
+    reset(ts) {
+      if (!ts) return '';
+      return ts - Date.now() < 24 * 3600e3 ? fmt.until(ts) : new Date(ts).toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '') + ' ' + fmt.time(ts);
+    },
+    dayKey: (d) => { d = new Date(d); return `${d.getFullYear()}-${fmt.pad(d.getMonth() + 1)}-${fmt.pad(d.getDate())}`; },
+    fromKey: (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); },
+    cap: (s) => s.charAt(0).toUpperCase() + s.slice(1),
+  };
+  const notify = (title, body) => { try { window.ay.notify(title, body); } catch {} };
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+  // Anneau de progression SVG (la piste et l'arc gardent la même structure pour animer les mises à jour)
+  function ring(pct, size = 26, stroke = 3, color = 'var(--accent)') {
+    const r = (size - stroke) / 2, c = 2 * Math.PI * r;
+    const off = c * (1 - Math.min(Math.max(pct, 0), 100) / 100);
+    return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+      <circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="var(--ring-bg)" stroke-width="${stroke}" fill="none"/>
+      <circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="${color}" stroke-width="${stroke}" fill="none"
+        stroke-linecap="round" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${off.toFixed(2)}" transform="rotate(-90 ${size / 2} ${size / 2})"/>
+    </svg>`;
+  }
+  // Met à jour un anneau existant sans le recréer (transition CSS fluide)
+  function updateRing(svg, pct, color) {
+    if (!svg) return;
+    const c = svg.querySelectorAll('circle')[1];
+    const len = +c.getAttribute('stroke-dasharray');
+    c.setAttribute('stroke-dashoffset', (len * (1 - Math.min(Math.max(pct, 0), 100) / 100)).toFixed(2));
+    if (color) c.setAttribute('stroke', color);
+  }
+  const levelColor = (p) => (p >= 90 ? 'var(--bad)' : p >= 70 ? 'var(--warn)' : 'var(--good)');
+
+  // Mini graphique (sparkline)
+  function spark(values, w = 260, hgt = 60, color = 'var(--accent)') {
+    if (!values.length) return '';
+    const step = w / Math.max(values.length - 1, 1);
+    const pts = values.map((v, i) => `${(i * step).toFixed(1)},${(hgt - (v / 100) * (hgt - 4) - 2).toFixed(1)}`).join(' ');
+    return `<svg class="spark" width="100%" height="${hgt}" viewBox="0 0 ${w} ${hgt}" preserveAspectRatio="none">
+      <polyline points="0,${hgt} ${pts} ${w},${hgt}" fill="${color}" fill-opacity=".16" stroke="none"/>
+      <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+    </svg>`;
+  }
+
+  // ---------- Briques d'interface des panneaux (style « réglages iOS ») ----------
+  const ui = {
+    // En-tête : icône, titre, badge, boutons à droite (+ fermer)
+    head(icon, title, badge = '', actions = '') {
+      return `<div class="ph">${icon ? `<span class="ph-ico">${icon}</span>` : ''}<span class="ph-title">${title}</span>${badge ? `<span class="badge-soft">${badge}</span>` : ''}
+        <span class="ph-act">${actions}<button class="icon-btn" data-close title="Fermer">${Icons.get('x', 16)}</button></span></div>`;
+    },
+    sec: (title, body, extra = '') => `<div class="sec">${title ? `<div class="sec-h">${title}${extra ? `<span>${extra}</span>` : ''}</div>` : ''}<div class="sec-b">${body}</div></div>`,
+    row: (label, value = '', sub = '') => `<div class="li"><span class="li-l">${label}${sub ? `<small>${sub}</small>` : ''}</span><span class="li-r">${value}</span></div>`,
+    // Ligne avec jauge : libellé, info, pourcentage, barre
+    meter(label, info, pct, color) {
+      return `<div class="li meter"><div class="li-top"><span class="li-l">${label}</span><span class="muted small">${info}</span><b class="pct" style="color:${color || 'var(--fg)'}">${pct}%</b></div>
+        <div class="bar"><i style="width:${Math.min(Math.max(pct, 0), 100)}%;background:${color || 'var(--accent)'}"></i></div></div>`;
+    },
+    foot: (left, right = '') => `<div class="pf"><span>${left}</span>${right}</div>`,
+  };
+  // ---------- Registre ----------
+  function register(def) { registry.set(def.id, def); }
+
+  function ctxFor(id) {
+    return {
+      id, store, bus, fmt, ring, updateRing, spark, levelColor, h, esc, set, ui, Icons, notify, uid,
+      get config() { return K.config; },
+      get stats() { return K.stats; },
+      openPanel: (anchor) => K.togglePanel(id, anchor, true),
+      closePanel: () => K.closePanel(),
+      refreshPanel: () => { if (K.openPanel && K.openPanel.id === id) K.renderPanel(); },
+      get panelOpen() { return !!(K.openPanel && K.openPanel.id === id); },
+      get panelAnchor() { return K.openPanel && K.openPanel.id === id ? K.openPanel.anchor : null; },
+    };
+  }
+  Object.assign(K, { registry, SECONDARY, FORCE_POS, widgetsOf, $, h, esc, set, store, bus, fmt, ring, updateRing, spark, levelColor, ui, notify, uid, register, ctxFor, pollStats });
+  const AY = { _: K, register, registry, store, bus, fmt, ring, updateRing, spark, h, esc, set, ui, notify, uid, levelColor, secondary: SECONDARY };
+  Object.defineProperties(AY, {
+    config: { get: () => K.config },
+    stats: { get: () => K.stats },
+    eco: { get: () => K.eco },
+    editing: { get: () => K.editing },
+    openPanelOpen: { get: () => !!K.openPanel },
+    openPanelId: { get: () => K.openPanel && K.openPanel.id },
+    scheme: { get: () => document.body.dataset.scheme },
+  });
+  return AY;
+})();

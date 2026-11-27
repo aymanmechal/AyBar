@@ -15,10 +15,20 @@ const mouseState = new Map(); // BrowserWindow -> { r, over, eff, rect, hits, dr
 const mst = (w) => { if (!mouseState.has(w)) mouseState.set(w, { r: false, over: false, eff: false, rect: null, hits: null, drag: false, dragT: 0 }); return mouseState.get(w); };
 // Glisser en cours dans le rendu : honoré tant qu'il donne signe de vie (sinon un glisser « perdu » bloquerait l'écran)
 const dragAlive = (s) => s.drag && Date.now() - s.dragT < 4000;
+// Dock principal rangé : traversable sans relais de la souris (pas de crochet souris pendant un jeu)
+const isParked = (w) => w === S.win && S.parked;
 function applyMouse(w, force) {
   if (!w || w.isDestroyed()) return;
-  const s = mst(w), want = dragAlive(s) || s.over;
-  if (want !== s.eff || force) { s.eff = want; w.setIgnoreMouseEvents(!want, { forward: true }); }
+  const s = mst(w), parked = isParked(w), want = !parked && (dragAlive(s) || s.over);
+  if (want !== s.eff || parked !== !!s.parked || force) {
+    s.eff = want; s.parked = parked;
+    w.setIgnoreMouseEvents(!want, { forward: !parked });
+  }
+}
+function release(w) {
+  if (!w || w.isDestroyed()) return;
+  const s = mst(w); s.over = s.r = s.drag = false;
+  applyMouse(w, true);
 }
 const inRect = (p, b, r, m) => p.x >= b.x + r[0] - m && p.x < b.x + r[0] + r[2] + m && p.y >= b.y + r[1] - m && p.y < b.y + r[1] + r[3] + m;
 // Filet de sécurité : Windows / Electron peuvent remettre la fenêtre « transparente aux clics » dans notre dos
@@ -62,7 +72,7 @@ ipcMain.on('drag:state', (e, on) => {
   const s = mst(w); s.drag = !!on; s.dragT = Date.now(); applyMouse(w);
 });
 ipcMain.on('mouse:interactive', (e, on) => {
-  const w = dock.senderWin(e); if (!w || w.isDestroyed()) return;
+  const w = dock.senderWin(e); if (!w || w.isDestroyed() || isParked(w)) return;
   mst(w).r = !!on;
   // survol signalé par le rendu : appliqué tout de suite (réactivité), le sondage le confirme ou l'annule
   if (on) { const s = mst(w); if (!s.eff) { s.eff = true; w.setIgnoreMouseEvents(false, { forward: true }); } }
@@ -75,4 +85,4 @@ ipcMain.on('window:focusable', (e, on) => {
 });
 ipcMain.on('panel:state', (e, open) => { if (dock.senderWin(e) === S.win) S.panelOpen = !!open; });
 
-Object.assign(module.exports, { applyMouse, watchDockHover, mst });
+Object.assign(module.exports, { applyMouse, release, watchDockHover, mst });

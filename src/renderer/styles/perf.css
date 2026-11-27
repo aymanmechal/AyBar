@@ -1,0 +1,17 @@
+/* Bascule clair / sombre, veille et mode économie : chargé en dernier (règles prioritaires) */
+body.ay-noanim, body.ay-noanim * { transition: none !important; }
+/* Veille (mode jeu) : plus aucune animation tant que le dock est rangé */
+body.ay-sleep, body.ay-sleep * { animation-play-state: paused !important; transition: none !important; }
+
+/* Mode économie (petit PC, batterie) : ni flou ni animations. Le fond translucide est posé sur une base unie
+   pour rester lisible sans flou. */
+body[data-eco="1"] { --blur: none; --panel-blur: none; --eco-base: #1c1c20; }
+body[data-eco="1"][data-scheme="light"] { --eco-base: #f3f3f6; }
+body[data-eco="1"] *, body[data-eco="1"] *::before, body[data-eco="1"] *::after {
+  backdrop-filter: none !important;
+  transition-duration: 0s !important; transition-delay: 0s !important;
+  animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+}
+body[data-eco="1"]:not([data-max="1"]) #dock { background: linear-gradient(var(--dock-bg), var(--dock-bg)), var(--eco-base); }
+body[data-eco="1"] #dock-bar { background: linear-gradient(var(--dock-bg), var(--dock-bg)), var(--eco-base); }
+body[data-eco="1"] #panel, body[data-eco="1"] #tooltip { background: linear-gradient(var(--panel), var(--panel)), var(--eco-base); }

@@ -73,5 +73,24 @@ for (const [f, t] of Object.entries(src)) {
   if (r !== 'platform/native.js' && /spawn\(\s*'powershell/i.test(t)) problems.push(`Processus : ${r} lance PowerShell en direct (utiliser core/proc.js : psOut)`);
 }
 
+// 5. Rendu : chaque K.x utilisé dans js/core/ est fourni par un module du noyau (Object.assign(K, {...}),
+//    K.x = ..., ou l'état initial de base.js), et index.html charge tous les fichiers du noyau et des widgets.
+const RENDER = path.join(MAIN, '..', 'renderer');
+const coreDir = path.join(RENDER, 'js', 'core');
+const coreSrc = Object.fromEntries(fs.readdirSync(coreDir).filter((f) => f.endsWith('.js')).map((f) => [f, fs.readFileSync(path.join(coreDir, f), 'utf8')]));
+const provided = new Set();
+for (const t of Object.values(coreSrc)) {
+  for (const m of t.matchAll(/Object\.assign\(K, \{([^}]*)\}\)/g)) m[1].split(',').map((s) => s.trim().split(':')[0].trim()).filter(Boolean).forEach((n) => provided.add(n));
+  for (const m of t.matchAll(/\bK\.(\w+)\s*=[^=]/g)) provided.add(m[1]);
+  const init = /const K = \{([^;]*)\};/.exec(t);
+  if (init) for (const m of init[1].matchAll(/(\w+):/g)) provided.add(m[1]);
+}
+for (const [f, t] of Object.entries(coreSrc)) {
+  for (const m of new Set([...t.matchAll(/\bK\.(\w+)/g)].map((x) => x[1]))) if (m !== 'xxx' && !provided.has(m)) problems.push(`Rendu : js/core/${f} utilise K.${m}, fourni par aucun module du noyau`);
+}
+const html = fs.readFileSync(path.join(RENDER, 'index.html'), 'utf8');
+for (const f of Object.keys(coreSrc)) if (!html.includes(`js/core/${f}`)) problems.push(`Rendu : js/core/${f} n'est pas chargé dans index.html`);
+for (const f of fs.readdirSync(path.join(RENDER, 'js', 'widgets'))) if (!html.includes(`js/widgets/${f}`)) problems.push(`Rendu : js/widgets/${f} n'est pas chargé dans index.html`);
+
 if (problems.length) { console.log(problems.map((p) => '✗ ' + p).join('\n')); process.exit(1); }
 console.log(`✓ architecture OK : ${files.length} fichiers, ${handled.size} canaux IPC, ${Object.keys(exportsOf).length} modules vérifiés`);

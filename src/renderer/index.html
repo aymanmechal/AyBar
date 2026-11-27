@@ -5,7 +5,21 @@
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src https://api.open-meteo.com https://geocoding-api.open-meteo.com https://ipwho.is;" />
   <title>AyBar</title>
-  <link rel="stylesheet" href="styles.css" />
+  <!-- styles : variables, socle, composants, puis un fichier par style (themes/), puis les règles prioritaires -->
+  <link rel="stylesheet" href="styles/tokens.css" />
+  <link rel="stylesheet" href="styles/base.css" />
+  <link rel="stylesheet" href="styles/dock.css" />
+  <link rel="stylesheet" href="styles/panel.css" />
+  <link rel="stylesheet" href="styles/edit.css" />
+  <link rel="stylesheet" href="styles/themes/glass.css" />
+  <link rel="stylesheet" href="styles/themes/liquid.css" />
+  <link rel="stylesheet" href="styles/themes/solid.css" />
+  <link rel="stylesheet" href="styles/themes/midnight.css" />
+  <link rel="stylesheet" href="styles/themes/catppuccin.css" />
+  <link rel="stylesheet" href="styles/themes/terminal.css" />
+  <link rel="stylesheet" href="styles/themes/clay.css" />
+  <link rel="stylesheet" href="styles/themes/pop.css" />
+  <link rel="stylesheet" href="styles/perf.css" />
 </head>
 <body>
   <div id="root">
@@ -19,7 +33,14 @@
   </div>
 
   <script src="js/icons.js"></script>
-  <script src="js/core.js"></script>
+  <!-- noyau du rendu : l'ordre compte (voir js/core/base.js) -->
+  <script src="js/core/base.js"></script>
+  <script src="js/core/perf.js"></script>
+  <script src="js/core/pointer.js"></script>
+  <script src="js/core/panel.js"></script>
+  <script src="js/core/dock.js"></script>
+  <script src="js/core/edit.js"></script>
+  <script src="js/core/app.js"></script>
   <script src="js/widgets/launch.js"></script>
   <script src="js/widgets/apps.js"></script>
   <script src="js/widgets/weather.js"></script>

@@ -1,0 +1,121 @@
+// Démarrage du rendu : événements globaux, configuration, thème clair / sombre, statistiques partagées.
+(() => {
+  const K = AY._;
+  const { $, bus, FORCE_POS, SECONDARY, widgetsOf } = K;
+  function initEvents() {
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { if (K.editing) K.setEdit(false); else K.closePanel(); }
+      if (e.key === 'Enter' && K.editing && !e.target.closest('input')) K.setEdit(false);
+    });
+    // un fichier lâché ailleurs que sur une icône ne doit jamais ouvrir le fichier dans le dock
+    document.addEventListener('dragover', (e) => { if (!e.defaultPrevented) { e.preventDefault(); e.dataTransfer.dropEffect = 'none'; } });
+    document.addEventListener('drop', (e) => e.preventDefault());
+    $('#panel').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) K.closePanel(); });
+    window.addEventListener('blur', () => setTimeout(() => { if (!document.hasFocus()) { K.closePanel(); if (K.editing && !K.wdrag && !K.wadd) K.setEdit(false); } }, 50));
+    K.initEdit();
+    window.addEventListener('resize', K.positionPanel);
+    window.ay.onDockLeave(() => K.hideTip()); // la souris a quitté le dock (même sans événement « mouseout »)
+    window.ay.onPower((v) => K.setAsleep(!!v));
+    window.ay.onAway((v) => {
+      document.body.dataset.away = v ? '1' : '0';
+      if (v) { K.closePanel(); K.hideTip(); K.setEdit(false); }
+      K.updatePointer();
+    });
+    // Fenêtre maximisée sur cet écran : barre pleine largeur, le contenu glisse vers sa nouvelle place (animation FLIP)
+    window.ay.onMax((v) => {
+      const val = v ? '1' : '0';
+      if (document.body.dataset.max === val) return;
+      if (v) K.reportDockRect();
+      const els = [...$('#dock').children].filter((n) => n.dataset.id);
+      const before = els.map((n) => n.getBoundingClientRect().left);
+      document.body.dataset.max = val;
+      K.layoutMax();
+      if (!K.editing && !K.wdrag) els.forEach((n, i) => {
+        const dx = before[i] - n.getBoundingClientRect().left;
+        if (Math.abs(dx) > 1) n.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+      });
+      requestAnimationFrame(() => { K.fitDock(); K.positionPanel(); if (!v) K.reportDockRect(); });
+      K.updatePointer();
+    });
+    // Coin droit : verrou du dock (fermé = toujours affiché, ouvert = masquage automatique)
+    Icons.add({
+      lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+      unlock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
+    });
+    if (SECONDARY) $('#dock-hide').remove();
+    else $('#dock-hide').addEventListener('click', () => {
+      K.hideTip(); K.closePanel();
+      const hide = $('#dock-hide');
+      hide.classList.remove('flash'); void hide.offsetWidth; hide.classList.add('flash');
+      window.ay.setConfig({ autoHide: !K.config.autoHide });
+    });
+  }
+  // ---------- Config / thème ----------
+  function applyConfig(c) {
+    if (FORCE_POS) c = { ...c, position: FORCE_POS };
+    const prevWidgets = K.config && widgetsOf(K.config).join(',');
+    K.config = c;
+    const b = document.body;
+    b.dataset.position = c.position;
+    b.dataset.layout = c.layout;
+    b.dataset.style = c.style;
+    applyScheme();
+    b.dataset.size = c.size || 'medium';
+    b.dataset.autohide = c.autoHide ? '1' : '0';
+    const hide = $('#dock-hide');
+    if (hide) {
+      hide.dataset.tip = c.autoHide ? 'Déverrouillé : se masque tout seul. Clic pour verrouiller (Ctrl+Alt+B)' : 'Verrouillé : toujours affiché. Clic pour déverrouiller (Ctrl+Alt+B)';
+      hide.innerHTML = `<i></i><b>${Icons.get(c.autoHide ? 'unlock' : 'lock', 13)}</b>`;
+      hide.setAttribute('aria-label', c.autoHide ? 'Verrouiller le dock' : 'Déverrouiller le dock');
+    }
+    if (c.accent) b.style.setProperty('--accent', c.accent); else b.style.removeProperty('--accent');
+    if (prevWidgets !== widgetsOf(c).join(',')) {
+      K.mountDock();
+      if (K.editing) K.renderTray();
+      // garde le panneau ouvert (ex. Réglages) en le raccrochant au nouvel élément
+      if (K.openPanel) {
+        const m = [...K.mounted.values()].find((x) => x.id === K.openPanel.id);
+        if (!m) K.closePanel();
+        else if (!K.openPanel.anchor.isConnected) { K.openPanel.anchor = m.el; m.el.classList.add('active'); }
+      }
+    }
+    bus.emit('config', c);
+    K.syncTrayOpts(c);
+    requestAnimationFrame(() => { K.fitDock(); K.positionPanel(); });
+  }
+
+  // Mode clair / sombre : choisi, ou celui de Windows (« auto »), transmis par le processus principal
+  let sysScheme = 'dark';
+  function applyScheme() {
+    const m = K.config && K.config.mode;
+    const sc = m === 'light' || m === 'dark' ? m : sysScheme;
+    if (document.body.dataset.scheme === sc) return;
+    // pas de transitions parasites pendant la bascule (couleurs qui « glissent »)
+    document.body.classList.add('ay-noanim');
+    document.body.dataset.scheme = sc;
+    requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('ay-noanim')));
+    bus.emit('scheme', sc);
+  }
+
+  async function boot() {
+    initEvents();
+    try { sysScheme = (await window.ay.getScheme()).system; } catch {}
+    window.ay.onScheme((x) => { sysScheme = x.system; applyScheme(); });
+    const setEco = (e) => { K.eco = e || { on: false }; document.body.dataset.eco = K.eco.on ? '1' : '0'; bus.emit('eco', K.eco); };
+    try { setEco(await window.ay.getEco()); } catch {}
+    window.ay.onEco(setEco);
+    applyConfig(await window.ay.getConfig());
+    window.ay.onConfig(applyConfig);
+    K.pollStats();
+    // CPU / RAM : toutes les 3 s dans la barre (6 s en mode économie), toutes les 2 s panneau ouvert (graphiques)
+    let statsAt = Date.now();
+    setInterval(() => { const now = Date.now(); if (now - statsAt >= (K.openPanel ? 1900 : K.eco.on ? 5900 : 2900)) { statsAt = now; K.pollStats(); } }, 1000);
+  }
+  Object.assign(AY, {
+    boot,
+    editDock: (on = true) => K.setEdit(on),
+    closePanel: () => K.closePanel(),
+    togglePanel: (id, anchor, force) => K.togglePanel(id, anchor, force),
+    refreshPanel: () => K.openPanel && K.renderPanel(),
+  });
+})();

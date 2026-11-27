@@ -1,0 +1,246 @@
+// Personnaliser le dock (comme l'écran d'accueil de l'iPhone / la barre de menus du Mac).
+(() => {
+  const K = AY._;
+  const { $, h, esc, SECONDARY, widgetsOf } = K;
+  let badgeRaf = 0;
+  // • clic droit sur le dock > « Personnaliser le dock… » (ou Réglages) : les widgets frémissent
+  // • glisser un widget : le déplace ; le tirer hors du dock : le retire ; pastille « − » : le retire
+  // • galerie au-dessus du dock : cliquer ou glisser un widget dans le dock pour l'ajouter
+  // • Alt + glisser : déplace un widget à tout moment, sans passer par ce mode
+  const LOCKED = new Set(['settings']);   // toujours présent (accès aux réglages)
+  const MULTI = new Set(['sep', 'space']); // peut être ajouté plusieurs fois
+  const listKey = () => (SECONDARY ? 'widgetsSecondary' : 'widgets');
+  const dockIds = () => [...$('#dock').children].filter((n) => n.dataset.id).map((n) => n.dataset.id);
+  let tray, badges;
+
+  function saveWidgets(list) {
+    if (!list.includes('settings') && widgetsOf(K.config).includes('settings')) list.push('settings');
+    if (list.join(',') !== widgetsOf(K.config).join(',')) window.ay.setConfig({ [listKey()]: list });
+  }
+  function removeWidget(index) {
+    const l = dockIds(); const id = l[index];
+    if (!id || LOCKED.has(id)) return;
+    const el = [...$('#dock').children].filter((n) => n.dataset.id)[index];
+    if (el) { el.classList.add('w-gone'); }
+    setTimeout(() => { l.splice(index, 1); saveWidgets(l); }, el ? 160 : 0);
+  }
+  function addWidget(id, index) {
+    const l = dockIds();
+    if (!MULTI.has(id) && l.includes(id)) return;
+    if (index == null) { const s = l.indexOf('settings'); index = s < 0 ? l.length : s; }
+    l.splice(index, 0, id);
+    saveWidgets(l);
+  }
+
+  function setEdit(on) {
+    on = !!on;
+    if (on === K.editing) return;
+    K.editing = on;
+    document.body.classList.toggle('ay-edit', on);
+    if (on) {
+      K.closePanel(); K.hideTip();
+      window.ay.setFocusable(true); window.ay.panelState(true);
+      renderTray(); tray.hidden = false; void tray.offsetWidth; tray.classList.add('show');
+      const loop = () => { placeBadges(); badgeRaf = requestAnimationFrame(loop); }; loop();
+    } else {
+      tray.classList.remove('show');
+      setTimeout(() => { if (!K.editing) tray.hidden = true; }, 220);
+      cancelAnimationFrame(badgeRaf); badges.innerHTML = '';
+      $('#dock').querySelectorAll('.w.fresh').forEach((n) => n.classList.remove('fresh'));
+      window.ay.setFocusable(false); window.ay.panelState(false);
+    }
+    K.updatePointer();
+  }
+
+  // pastilles « − » posées sur le coin de chaque widget (calque à part : les widgets réécrivent leur contenu)
+  function placeBadges() {
+    const ws = [...$('#dock').children].filter((n) => n.dataset.id);
+    const seen = new Set();
+    ws.forEach((w, i) => {
+      if (LOCKED.has(w.dataset.id)) return;
+      const k = [...K.mounted.entries()].find(([, m]) => m.el === w); if (!k) return;
+      seen.add(k[0]);
+      let b = badges.querySelector(`[data-k="${k[0]}"]`);
+      if (!b) {
+        b = h(`<button class="w-rm interactive" data-k="${k[0]}" title="Retirer">${Icons.get('minus', 10)}</button>`);
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const m = K.mounted.get(b.dataset.k); if (!m) return;
+          const idx = [...$('#dock').children].filter((n) => n.dataset.id).indexOf(m.el);
+          if (idx >= 0) removeWidget(idx);
+        });
+        badges.appendChild(b);
+      }
+      const r = w.getBoundingClientRect();
+      b.style.transform = `translate(${Math.round(r.left - 6)}px, ${Math.round(r.top - 6)}px)`;
+      b.classList.toggle('hide', !!(K.wdrag && K.wdrag.el === w && K.wdrag.on) || r.width === 0); // widget vide (ex. Média sans lecture) : pas de pastille perdue dans le coin
+    });
+    badges.querySelectorAll('.w-rm').forEach((b) => { if (!seen.has(b.dataset.k)) b.remove(); });
+  }
+
+  function renderTray() {
+    const active = new Set(dockIds());
+    const all = [...K.registry.values()].filter((d) => d.id !== 'settings' && (MULTI.has(d.id) || !active.has(d.id)));
+    const cats = {};
+    for (const d of all) (cats[d.category || 'Autres'] = cats[d.category || 'Autres'] || []).push(d);
+    const c = K.config;
+    const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button data-k="${key}" data-v="${v}" class="${String(c[key]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    tray.innerHTML = `<div class="et-head"><div><b>Personnaliser le dock</b><small>Glisse pour déplacer · tire hors du dock ou « − » pour retirer · glisse un widget ici dans le dock pour l'ajouter</small></div>
+        <button class="btn et-done">Terminé</button></div>
+      <div class="et-gal">${all.length ? Object.entries(cats).map(([cat, l]) => `<div class="et-cat">${esc(cat)}</div>` + l.map((d) => `<button class="et-w" data-add="${d.id}" title="${esc(d.name)}"><span class="et-ic">${K.wIcon(d.id, 18)}</span><span class="ellipsis">${esc(d.name)}</span></button>`).join('')).join('') : '<p class="muted small">Tous les widgets sont déjà dans le dock.</p>'}</div>
+      <div class="et-opts"><span>Taille</span>${seg('size', [['small', 'S'], ['medium', 'M'], ['large', 'L']])}<span>Position</span>${seg('position', [['bottom', 'Bas'], ['top', 'Haut']])}<span>Forme</span>${seg('layout', [['pill', 'Pilule'], ['full', 'Pleine largeur']])}<span>Style</span>${seg('style', [['glass', 'Glass'], ['midnight', 'Midnight'], ['white', 'White'], ['black', 'Black']])}</div>`;
+    tray.querySelector('.et-done').onclick = () => setEdit(false);
+    tray.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => window.ay.setConfig({ [b.dataset.k]: b.dataset.v })));
+    tray.querySelectorAll('[data-add]').forEach((b) => b.addEventListener('pointerdown', (e) => { if (e.button === 0) { e.preventDefault(); K.wadd = { id: b.dataset.add, src: b, x0: e.clientX, y0: e.clientY, on: false }; } }));
+  }
+
+  function flipDock(move) {
+    const dock = $('#dock');
+    const before = new Map([...dock.children].map((n) => [n, n.getBoundingClientRect().left]));
+    move();
+    K.layoutMax(); // barre pleine largeur : les groupes (gauche / milieu / droite) se recalculent en direct
+    for (const [n, x] of before) {
+      if (K.wdrag && n === K.wdrag.el) continue;
+      const d = x - n.getBoundingClientRect().left; if (Math.abs(d) < 0.5) continue;
+      const z = parseFloat(dock.style.zoom) || 1;
+      n.style.transition = 'none'; n.style.transform = `translateX(${d / z}px)`;
+      n.getBoundingClientRect();
+      n.style.transition = 'transform .26s var(--ease)'; n.style.transform = '';
+      setTimeout(() => { if (!K.wdrag || K.wdrag.el !== n) n.style.transition = ''; }, 280);
+    }
+  }
+
+  function initEdit() {
+    const dock = $('#dock');
+    tray = h('<div id="edit-tray" class="panel interactive" hidden></div>');
+    badges = h('<div id="edit-badges"></div>');
+    $('#root').append(tray, badges);
+
+    // Glisser un widget pour le déplacer, directement (comme une icône d'app). Un simple clic ouvre toujours
+    // son panneau : le glisser ne démarre qu'après un vrai mouvement. En mode personnalisation (ou Alt), tout le widget
+    // Apps se déplace aussi, et on peut retirer un widget en le tirant hors du dock.
+    dock.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      const w = e.target.closest('#dock > .w'); if (!w || !w.dataset.id) return;
+      const strong = K.editing || e.altKey;
+      if (strong) { e.preventDefault(); e.stopPropagation(); }
+      else if (w.dataset.id === 'apps' || e.target.closest('input, textarea, select, [data-nodrag]')) return; // les apps ont leur propre glisser
+      K.wdrag = { el: w, x0: e.clientX, y0: e.clientY, on: false, pid: e.pointerId, strong };
+    }, true);
+    // en mode personnalisation, les widgets ne réagissent pas aux clics
+    for (const ev of ['click', 'auxclick', 'dblclick']) dock.addEventListener(ev, (e) => { if (K.editing || K.wsup) { e.preventDefault(); e.stopPropagation(); } }, true);
+    dock.addEventListener('contextmenu', (e) => { if (K.editing) { e.preventDefault(); e.stopPropagation(); } }, true);
+
+    document.addEventListener('pointermove', (e) => {
+      if (K.wdrag) dragWidget(e);
+      else if (K.wadd) dragNew(e);
+    });
+    const end = (e, cancel) => { if (K.wdrag) dropWidget(cancel); else if (K.wadd) dropNew(cancel); };
+    document.addEventListener('pointerup', (e) => end(e, false));
+    document.addEventListener('pointercancel', (e) => end(e, true));
+
+    // clic droit sur le dock (fond ou widget qui n'a pas son propre menu)
+    document.addEventListener('contextmenu', (e) => {
+      if (e.defaultPrevented || !e.target.closest('#dock, #dock-bar, #dock-hide') || K.editing) return;
+      e.preventDefault(); K.hideTip();
+      const w = e.target.closest('#dock > .w');
+      const id = w && w.dataset.id;
+      const index = w ? [...dock.children].filter((n) => n.dataset.id).indexOf(w) : -1;
+      window.ay.dockMenu({ id, index, name: id ? (K.registry.get(id) || {}).name || id : '', removable: !!id && !LOCKED.has(id) });
+    });
+    window.ay.onDockCmd((c) => {
+      if (c.cmd === 'edit') setEdit(true);
+      else if (c.cmd === 'remove') removeWidget(c.index);
+      else if (c.cmd === 'settings') { const m = [...K.mounted.values()].find((x) => x.id === 'settings'); if (m) K.togglePanel('settings', m.el, true); }
+    });
+  }
+
+  function dragWidget(e) {
+    const d = K.wdrag, dock = $('#dock');
+    if (!d.on) {
+      if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < (d.strong ? 4 : 7)) return;
+      d.on = true;
+      try { dock.setPointerCapture(d.pid); } catch {}
+      K.closePanel(); K.hideTip();
+      d.z = parseFloat(dock.style.zoom) || 1;
+      d.left0 = d.el.getBoundingClientRect().left;
+      d.el.classList.add('wdrag');
+      document.body.classList.add('ay-drag');
+    }
+    const dx = e.clientX - d.x0, dy = e.clientY - d.y0;
+    const top = K.config.position === 'top';
+    d.removing = d.strong && !LOCKED.has(d.el.dataset.id) && (top ? dy > 56 : dy < -56); // hors personnalisation : on déplace, on ne retire pas par mégarde
+    d.el.classList.toggle('w-removing', d.removing);
+    if (!d.removing) {
+      const r0 = d.el.getBoundingClientRect();
+      const c = d.left0 + dx + r0.width / 2;
+      for (const n of dock.children) {
+        if (n === d.el || !n.dataset.id) continue;
+        const r = n.getBoundingClientRect();
+        // position « au repos » de n (sans l'animation en cours)
+        const L = n.offsetLeft * d.z + dock.getBoundingClientRect().left + dock.clientLeft * d.z, W = r.width;
+        if (c >= L && c <= L + W) {
+          const ref = c < L + W / 2 ? n : n.nextSibling;
+          if (ref !== d.el && d.el.nextSibling !== ref) flipDock(() => dock.insertBefore(d.el, ref));
+          break;
+        }
+      }
+    }
+    d.el.style.transform = 'none';
+    const now = d.el.getBoundingClientRect().left;
+    d.el.style.transform = `translate(${(d.left0 + dx - now) / d.z}px, ${(d.removing ? dy : dy * 0.15) / d.z}px)`;
+  }
+  function dropWidget(cancel) {
+    const d = K.wdrag; K.wdrag = null;
+    if (!d.on) return;
+    K.wsup = true; setTimeout(() => (K.wsup = false), 0);
+    document.body.classList.remove('ay-drag');
+    d.el.classList.remove('wdrag', 'w-removing');
+    d.el.style.transition = 'transform .3s var(--spring)'; d.el.style.transform = '';
+    setTimeout(() => { d.el.style.transition = ''; }, 320);
+    if (cancel) { K.mountDock(); K.updatePointer(); return; }
+    const l = dockIds();
+    if (d.removing) { d.el.classList.add('w-gone'); const i = [...$('#dock').children].filter((n) => n.dataset.id).indexOf(d.el); setTimeout(() => { l.splice(i, 1); saveWidgets(l); }, 160); K.updatePointer(); return; }
+    saveWidgets(l);
+    K.updatePointer();
+  }
+
+  // glisser un widget de la galerie vers le dock
+  function dragNew(e) {
+    const a = K.wadd, dock = $('#dock');
+    if (!a.on) {
+      if (Math.hypot(e.clientX - a.x0, e.clientY - a.y0) < 4) return;
+      a.on = true;
+      a.ghost = h(`<div id="et-ghost">${K.wIcon(a.id, 20)}<span>${esc((K.registry.get(a.id) || {}).name || a.id)}</span></div>`);
+      $('#root').appendChild(a.ghost);
+      a.ph = h('<div class="w w-ph"></div>');
+      document.body.classList.add('ay-drag');
+    }
+    a.ghost.style.transform = `translate(${e.clientX - 20}px, ${e.clientY - 20}px)`;
+    const r = dock.getBoundingClientRect();
+    const near = e.clientY > r.top - 36 && e.clientY < r.bottom + 24 && e.clientX > r.left - 40 && e.clientX < r.right + 40;
+    a.ghost.classList.toggle('in', near);
+    if (!near) { if (a.ph.isConnected) flipDock(() => a.ph.remove()); return; }
+    let ref = null;
+    for (const n of dock.children) {
+      if (n === a.ph || !n.dataset.id) continue;
+      const nr = n.getBoundingClientRect();
+      if (e.clientX < nr.left + nr.width / 2) { ref = n; break; }
+    }
+    if (!a.ph.isConnected || a.ph.nextSibling !== ref) flipDock(() => dock.insertBefore(a.ph, ref));
+  }
+  function dropNew(cancel) {
+    const a = K.wadd; K.wadd = null;
+    if (!a.on) { if (!cancel) addWidget(a.id); return; }
+    document.body.classList.remove('ay-drag');
+    a.ghost.remove();
+    K.updatePointer();
+    if (cancel || !a.ph.isConnected) { a.ph.remove(); return; }
+    const idx = [...$('#dock').children].filter((n) => n.dataset.id || n === a.ph).indexOf(a.ph);
+    a.ph.remove();
+    addWidget(a.id, idx);
+  }
+  // réglages rapides de la galerie (taille, position...) : bouton actif selon la config
+  function syncTrayOpts(c) { if (K.editing && tray) tray.querySelectorAll('[data-k]').forEach((b) => b.classList.toggle('on', String(c[b.dataset.k]) === b.dataset.v)); }
+  Object.assign(K, { setEdit, renderTray, initEdit, removeWidget, syncTrayOpts, LOCKED, MULTI });
+})();

@@ -1,0 +1,128 @@
+/* ================= Dock ================= */
+#dock-wrap {
+  position: absolute; left: 0; right: 0; display: flex; justify-content: center; pointer-events: none;
+  transition: transform .32s var(--ease), opacity .24s ease;
+}
+body[data-position="bottom"] #dock-wrap { bottom: var(--gap); }
+body[data-position="top"] #dock-wrap { top: var(--gap); }
+body[data-layout="full"] #dock-wrap { left: var(--gap); right: var(--gap); }
+/* plein écran : le dock glisse hors de l'écran (révélé en touchant le bord) */
+body[data-away="1"][data-position="bottom"] #dock-wrap { transform: translateY(calc(100% + var(--gap) * 2)); opacity: 0; }
+body[data-away="1"][data-position="top"] #dock-wrap { transform: translateY(calc(-100% - var(--gap) * 2)); opacity: 0; }
+
+#dock {
+  pointer-events: auto;
+  position: relative;
+  height: var(--dock-h);
+  display: flex; align-items: center; gap: 4px;
+  padding: 0 calc((var(--dock-h) - var(--item-h)) / 2);
+  border-radius: var(--radius);
+  background: var(--dock-bg);
+  border: 1px solid var(--dock-border);
+  box-shadow: var(--dock-hl), var(--shadow);
+  backdrop-filter: var(--blur, blur(40px) saturate(1.9));
+  max-width: calc(100vw - 2 * var(--gap));
+  animation: dock-in .55s var(--ease);
+}
+body[data-layout="full"] #dock { width: 100%; }
+body[data-layout="full"] .w-apps { margin-right: auto; }
+
+/* Fenêtre maximisée : le fond du dock s'étire jusqu'aux bords de l'écran, le contenu ne bouge pas d'un pixel.
+   #dock-bar part exactement du contour de la pilule (--clip) et s'ouvre en pleine largeur. */
+#dock-bar {
+  position: absolute; left: 0; right: 0; height: calc(var(--dock-h) + var(--gap) * 2);
+  background: var(--dock-bg); box-shadow: var(--dock-hl);
+  backdrop-filter: var(--blur, blur(40px) saturate(1.9));
+  clip-path: var(--clip, inset(var(--gap) 50% var(--gap) 50% round var(--radius)));
+  opacity: 0; pointer-events: none;
+  transition: clip-path .34s var(--ease), opacity 0s linear .32s;
+}
+body[data-position="bottom"] #dock-bar { bottom: 0; border-top: 1px solid var(--dock-border); }
+body[data-position="top"] #dock-bar { top: 0; border-bottom: 1px solid var(--dock-border); }
+body[data-max="1"] #dock-bar { clip-path: inset(0 0 0 0 round 0); opacity: 1; pointer-events: auto; transition: clip-path .4s var(--ease), opacity 0s; }
+/* … et le contenu se répartit sur toute la largeur (apps à gauche, widgets à droite), comme la forme « Pleine largeur ».
+   À droite, on laisse la place du verrou. */
+body[data-max="1"] #dock-wrap { left: var(--gap); right: 16px; }
+body[data-max="1"] #dock { width: 100%; padding-left: 4px; padding-right: 0; }
+#dock { transition: background-color 0s linear .32s, border-color 0s linear .32s, box-shadow .3s ease .1s; }
+body[data-max="1"] #dock { background: transparent; border-color: transparent; box-shadow: none; backdrop-filter: none; transition: background-color 0s, border-color 0s, box-shadow .2s ease; }
+body[data-away="1"] #dock-bar { opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+/* Masquage auto : le dock révélé passe par-dessus les apps, son verre doit rester lisible */
+body[data-autohide="1"] #dock { background: var(--panel); }
+
+/* Coin droit : verrou du dock. Fine ligne au repos, pastille cadenas au survol. Loi de Fitts : collé au bord de l'écran. */
+#dock-hide {
+  position: absolute; right: 0; width: 12px; height: calc(var(--dock-h) + var(--gap) * 2);
+  display: grid; place-items: center; transition: width .22s var(--ease), opacity .2s ease;
+}
+body[data-position="bottom"] #dock-hide { bottom: 0; }
+body[data-position="top"] #dock-hide { top: 0; }
+#dock-hide > * { grid-area: 1 / 1; }
+#dock-hide i { width: 1px; height: 38%; border-radius: 1px; background: var(--fg3); opacity: 0; transition: opacity .15s ease; }
+body[data-max="1"] #dock-hide i, body[data-autohide="1"] #dock-hide i { opacity: .7; }
+#dock-hide b {
+  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; color: var(--fg);
+  background: var(--panel); border: 1px solid var(--dock-border); box-shadow: var(--dock-hl), 0 4px 14px rgba(0,0,0,.3);
+  opacity: 0; transform: scale(.6); transition: opacity .15s ease, transform .22s var(--spring);
+}
+#dock-hide:hover { width: 40px; }
+#dock-hide:hover i { opacity: 0; }
+#dock-hide:hover b { opacity: 1; transform: none; }
+body[data-autohide="1"] #dock-hide b { color: var(--accent); }
+#dock-hide.flash b { animation: ay-lock .38s var(--spring); }
+@keyframes ay-lock { 40% { transform: scale(1.22); } }
+body[data-away="1"] #dock-hide { opacity: 0; pointer-events: none; }
+@keyframes dock-in { from { transform: translateY(24px); opacity: 0; } }
+body[data-position="top"] #dock { animation-name: dock-in-top; }
+@keyframes dock-in-top { from { transform: translateY(-24px); opacity: 0; } }
+
+.w {
+  position: relative; flex: none;
+  height: var(--item-h);
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  border-radius: var(--tile-r);
+  transition: background .15s, transform .25s var(--spring), box-shadow .15s;
+  white-space: nowrap; overflow: hidden;
+}
+.w.btn-w { width: var(--item-h); }
+.w.tile { background: var(--tile); box-shadow: inset 0 0 0 1px var(--tile-line); padding: 0 calc(8 * var(--u)); justify-content: flex-start; }
+.w.clickable { cursor: pointer; }
+.w.btn-w.clickable:hover { background: var(--hover); }
+.w.tile.clickable:hover { background: var(--tile-hover); }
+.w.active { background: var(--tile-hover) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
+.w.clickable:active { transform: scale(.95); }
+.w .ring { display: block; }
+/* Écran étroit : un widget « replié » ne montre plus que son icône (clic = même panneau, infobulle = son nom) */
+#dock > .w.tile.fold { width: calc(var(--item-h) + 4px) !important; padding: 0 !important; justify-content: center !important; }
+#dock > .w.tile.fold > * { display: none !important; }
+#dock > .w.tile.fold::after {
+  content: ''; width: 18px; height: 18px; background: var(--fold-c, currentColor);
+  -webkit-mask: var(--fold-ic) center / contain no-repeat; mask: var(--fold-ic) center / contain no-repeat;
+}
+.ring circle:last-child { transition: stroke-dashoffset .7s var(--ease), stroke .3s; }
+
+/* textes des tuiles */
+.t-col { display: flex; flex-direction: column; justify-content: center; min-width: 0; flex: 1; gap: 1px; }
+.t-row { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; }
+.t-label { font-size: 11px; font-weight: 650; color: var(--fg); line-height: 1.15; }
+.t-val { font-family: var(--font-num); font-size: 14.5px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -.2px; }
+.t-sub { font-size: 10.5px; font-weight: 500; color: var(--fg2); line-height: 1.15; font-variant-numeric: tabular-nums; }
+.t-bar { height: 4px; border-radius: 4px; background: var(--ring-bg); overflow: hidden; margin-top: 2px; }
+.t-bar > i { display: block; height: 100%; border-radius: 3px; transition: width .7s var(--ease), background .3s; }
+body[data-size="small"] .t-val { font-size: 12.5px; }
+body[data-size="small"] .t-label, body[data-size="small"] .t-sub { font-size: 9.5px; }
+body[data-size="large"] .t-val { font-size: 16px; }
+body[data-size="large"] .t-label, body[data-size="large"] .t-sub { font-size: 11.5px; }
+
+/* anneau avec icône + valeur au centre (CPU, RAM, batterie) */
+.ring-wrap { position: relative; display: grid; place-items: center; flex: none; }
+.ring-wrap > .ring-in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; }
+.ring-in .ico { opacity: .85; }
+.ring-in b { font-family: var(--font-num); font-size: 9.5px; font-weight: 700; line-height: 1; margin-top: 1px; font-variant-numeric: tabular-nums; }
+body[data-size="large"] .ring-in b { font-size: 11px; }
+
+/* bouton rond d'action dans une tuile (lecture, pause) */
+.t-play { width: calc(var(--item-h) - 10px); height: calc(var(--item-h) - 10px); border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; flex: none; margin-left: auto; transition: transform .2s var(--spring), filter .15s; }
+.t-play:hover { filter: brightness(1.12); transform: scale(1.06); }
+
+.sep { width: 1px !important; height: 22px; background: var(--border); margin: 0 3px; min-width: 0; padding: 0; }

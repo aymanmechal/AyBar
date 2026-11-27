@@ -6,7 +6,7 @@ AyBar = un processus principal Electron (Node) + une fenêtre de rendu par écra
 ```
             rendu (src/renderer)                      processus principal (src/main)
  ┌───────────────────────────────┐  IPC   ┌──────────────────────────────────────────────┐
- │ core.js : registre, panneaux  │◄──────►│ preload.js (window.ay)                        │
+ │ js/core/ : noyau (7 modules)  │◄──────►│ preload.js (window.ay)                        │
  │ widgets/*.js : 1 fichier/widget│       │ features/  apps · claude · calendar · system  │
  └───────────────────────────────┘        │ dock/      fenêtre, AppBar, souris, plein écran│
                                           │ app/       tray, mises à jour                  │
@@ -32,6 +32,27 @@ fonctionnalités réagissent :
 - `dock:loaded` (fenêtre) : un dock vient de (re)charger son interface, il faut lui renvoyer les données ;
 - `wake` : sortie de veille, on relance les sondages.
 
+## Le rendu (src/renderer)
+
+Pas de framework ni de bundler : des scripts classiques chargés **dans l'ordre** par `index.html`.
+
+| Fichier `js/core/` | Rôle |
+|---|---|
+| `base.js` | crée `window.AY` (API publique des widgets : `register`, `bus`, `store`…) et `AY._` (noyau interne, noté `K`) : état partagé (`config`, `openPanel`, `editing`, `wdrag`…) et utilitaires |
+| `perf.js` | veille du rendu (minuteries suspendues), mode économie, `AY.alarm` |
+| `pointer.js` | clic traversant : envoie les zones cliquables au processus principal, filet de sécurité des glisser |
+| `panel.js` | panneaux (un seul ouvert, accroché à son widget) et infobulles |
+| `dock.js` | montage des widgets, mise en page, repli sur petit écran, mode maximisé |
+| `edit.js` | mode personnalisation : glisser les widgets, ajout, suppression |
+| `app.js` | démarrage : événements globaux, application de la config, thème clair / sombre |
+
+- Les modules du noyau se parlent uniquement par `K.x` (`const K = AY._`). Chaque module ajoute ses fonctions
+  avec `Object.assign(K, { … })`. Les widgets n'utilisent que `AY` (jamais `AY._`).
+- `styles/` : `tokens.css` (variables), `base`, `dock`, `panel`, `edit`, `perf.css`, puis un fichier par
+  style dans `styles/themes/` (glass, liquid, solid, midnight, catppuccin, terminal, clay, pop).
+- **Ajouter un style** : `styles/themes/<nom>.css` (règles sous `body[data-style="<nom>"]`), la balise
+  `<link>` dans `index.html`, l'entrée dans `STYLES` et sa pastille `.sw-<nom>` dans `widgets/settings.js`.
+
 ## Règles qui gardent la barre fluide
 
 1. **Rien de bloquant dans le fil principal.** Il gère aussi la souris et les clics : s'il est bloqué, la
@@ -51,6 +72,12 @@ fonctionnalités réagissent :
    met les sondages en pause pendant la veille ou le plein écran.
 4. **La fermeture rend toujours la barre Windows**, y compris après une erreur ou un signal d'arrêt
    (`before-quit` dans `main.js`).
+5. **La souris ne doit jamais rester bloquée** (`dock/mouse.js`).
+   - La fenêtre est traversable par défaut. Elle ne capte la souris qu'au-dessus d'une zone cliquable
+     déclarée par le rendu, et le processus principal revérifie cet état toutes les 80 ms.
+   - Dock rangé : la fenêtre part hors écran (rien au-dessus d'un jeu), sans relais de la souris.
+   - `CalculateNativeWinOcclusion` est désactivé (`main.js`) : sinon, après un rangement, Chromium perdait
+     tous les appuis de souris sur le dock révélé.
 
 ## Ajouter une fonctionnalité
 
@@ -68,11 +95,18 @@ fonctionnalités réagissent :
   - chaque canal IPC a un émetteur et un récepteur ;
   - les appels `module.fonction` visent des fonctions réellement exportées ;
   - les couches sont respectées ;
-  - aucune commande n'est lancée en direct dans le fil principal.
+  - aucune commande n'est lancée en direct dans le fil principal ;
+  - chaque `K.x` du rendu est fourni par un module, et chaque fichier de `js/core/` et `widgets/` est chargé
+    par `index.html`.
 - **`scripts/smoke.js`** :
   - lance l'app ;
   - capture le dock et les panneaux agenda, claude, status, settings, timer et todos ;
   - échoue si le journal contient une erreur.
+- **Test d'interaction** (`npm run test:ui`, `scripts/ui-test.py`) : déplace la vraie souris pendant ~1 min,
+  hors `npm run check`, prévu pour un écran 1920x1080.
+  Il ouvre et ferme les panneaux, glisse une app, utilise le menu et le verrou (double clic, puis rangé →
+  révélé → reverrouillé). Après chaque manip, il vérifie que les clics passent aux autres apps et que la
+  barre répond.
 
 ## Diagnostic
 

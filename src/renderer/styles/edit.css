@@ -1,0 +1,44 @@
+/* ================= Personnaliser le dock ================= */
+body.ay-edit #dock { box-shadow: var(--dock-hl), var(--shadow), 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
+body.ay-edit #dock > .w { cursor: grab; animation: ay-jiggle .26s ease-in-out infinite alternate; }
+body.ay-edit #dock > .w:nth-child(2n) { animation-delay: -.13s; animation-duration: .3s; }
+body.ay-edit #dock > .w:nth-child(3n) { animation-delay: -.07s; }
+body.ay-edit #dock > .w * { pointer-events: none; }
+body.ay-edit #dock > .w.sep, body.ay-edit #dock > .w.space { outline: 1px dashed color-mix(in srgb, var(--fg) 30%, transparent); outline-offset: 2px; }
+body.ay-edit #dock > .w.sep { width: 6px !important; background: none; }
+body.ay-edit #dock > .w.sep::after { content: ''; width: 1px; height: 22px; background: var(--border); }
+body.ay-edit #dock > .w.space { min-width: 14px; }
+@keyframes ay-jiggle { from { transform: rotate(-.9deg); } to { transform: rotate(.9deg); } }
+#dock > .w.wdrag { animation: none !important; z-index: 6; transition: none !important; opacity: .96; cursor: grabbing;
+  box-shadow: 0 10px 24px rgba(0,0,0,.35), inset 0 0 0 1.5px var(--accent); background: var(--tile-hover); }
+#dock > .w.w-removing { opacity: .5; box-shadow: inset 0 0 0 1.5px #ff453a; }
+#dock > .w.w-gone { transition: opacity .15s, transform .16s !important; opacity: 0; transform: scale(.6) !important; animation: none !important; }
+#dock > .w.fresh { animation: ay-pop .38s var(--spring), ay-jiggle .26s ease-in-out .38s infinite alternate; }
+@keyframes ay-pop { from { transform: scale(.4); opacity: 0; } }
+#dock > .w-ph { width: var(--item-h); flex: none; border-radius: var(--tile-r); background: color-mix(in srgb, var(--accent) 18%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 70%, transparent); animation: ay-pop .25s var(--spring); }
+
+#edit-badges { position: absolute; inset: 0; pointer-events: none; z-index: 8; }
+.w-rm { position: absolute; left: 0; top: 0; width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; pointer-events: auto;
+  color: #fff; background: #8e8e93; box-shadow: 0 0 0 1.5px var(--panel), 0 2px 6px rgba(0,0,0,.35); transition: background .12s, opacity .15s; animation: ay-pop .25s var(--spring); }
+.w-rm:hover { background: #ff453a; }
+.w-rm.hide { opacity: 0; pointer-events: none; }
+
+#edit-tray { width: 600px; left: calc(50% - 300px); padding: 0; overflow: hidden auto; z-index: 7; }
+.et-head { display: flex; align-items: center; gap: 12px; padding: 14px 14px 10px 16px; }
+.et-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.et-head b { font-family: var(--font-num); font-size: 15px; }
+.et-head small { font-size: 11.5px; color: var(--fg2); line-height: 1.35; }
+.et-done { background: var(--accent) !important; color: var(--accent-fg) !important; padding: 7px 16px; font-weight: 600; }
+.et-gal { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 0 12px 12px; max-height: 300px; overflow: auto; }
+.et-cat { grid-column: 1 / -1; font-size: 11px; font-weight: 650; color: var(--fg3); text-transform: uppercase; letter-spacing: .4px; padding: 6px 4px 0; }
+.et-w { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px 8px; border-radius: 12px; background: var(--row); font-size: 11px; color: var(--fg2); min-width: 0; cursor: grab; transition: background .12s, transform .2s var(--spring); }
+.et-w:hover { background: var(--hover); color: var(--fg); transform: translateY(-1px); }
+.et-w:active { cursor: grabbing; transform: scale(.96); }
+.et-w .ellipsis { max-width: 100%; }
+.et-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--tile); box-shadow: inset 0 0 0 1px var(--tile-line); color: var(--fg); }
+.et-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 10px 14px 12px; border-top: 1px solid var(--sep); font-size: 11.5px; color: var(--fg2); }
+.et-opts > span { margin-left: 4px; }
+.et-opts .seg button { padding: 4px 8px; font-size: 11px; }
+#et-ghost { position: absolute; left: 0; top: 0; z-index: 12; pointer-events: none; display: flex; align-items: center; gap: 7px; padding: 8px 12px 8px 9px; border-radius: 12px;
+  background: var(--panel); border: 1px solid var(--dock-border); box-shadow: 0 12px 30px rgba(0,0,0,.4); font-size: 12px; font-weight: 600; transition: box-shadow .15s; }
+#et-ghost.in { box-shadow: 0 12px 30px rgba(0,0,0,.4), 0 0 0 2px var(--accent); }

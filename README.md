@@ -138,8 +138,9 @@ src/main/dock/          The dock window: screens, AppBar, fullscreen, mouse, max
 src/main/features/      One folder per feature, each declares its own IPC channels (apps, claude, calendar, system)
 src/main/app/           Tray icon, updates
 src/main/preload.js     Secure API exposed to the renderer (window.ay)
-src/renderer/js/core.js Widget registry, panels, tooltips, storage
+src/renderer/js/core/   Renderer core in 7 modules (base, perf, pointer, panel, dock, edit, app), loaded in order
 src/renderer/js/widgets One file per widget family
+src/renderer/styles/    tokens + base, dock, panel, edit, perf CSS, and one file per style in themes/
 scripts/check-arch.js   IPC / exports / layers / process-launch checks
 scripts/smoke.js        Launches the app, captures the dock and the main panels, fails on any logged error
 ```

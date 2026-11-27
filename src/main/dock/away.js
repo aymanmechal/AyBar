@@ -45,12 +45,13 @@ let edgeTimer = null, edgeSince = 0, leaveSince = 0, edgeArmed = false;
 let fsVotes = 0;
 
 function setAway(v) { fsAway = v; syncAway(); }
-// Dock rangé : la fenêtre est déplacée hors de l'écran au lieu d'être cachée (après hide()/show(), Electron
-// ne transmet plus la souris à une fenêtre traversable : le dock révélé devenait impossible à cliquer).
+// Dock rangé : la fenêtre est déplacée hors de l'écran (rien au-dessus d'un jeu plein écran), entièrement
+// traversable et sans relais de la souris. Pas de hide()/show() : Electron ne transmet plus la souris ensuite.
+// Voir aussi main.js (CalculateNativeWinOcclusion) : sans ce réglage, le dock révélé perdait les appuis de souris.
 function parkDock(on) {
   if (!S.win || S.win.isDestroyed() || on === S.parked) return;
   S.parked = on;
-  if (on) { const b = S.win.getBounds(); S.win.setBounds({ x: b.x, y: -30000, width: b.width, height: b.height }); }
+  if (on) { const b = S.win.getBounds(); S.win.setBounds({ x: b.x, y: -30000, width: b.width, height: b.height }); mouse.release(S.win); }
   else { dock.placeWindow(); S.win.showInactive(); S.win.setAlwaysOnTop(true, 'screen-saver'); mouse.applyMouse(S.win, true); }
   power.updateSleep();
 }
@@ -62,9 +63,13 @@ function syncAway() {
   log(v ? (fsAway ? 'plein écran : dock masqué' : 'masquage automatique') : 'dock affiché');
   maximize.checkMaximized();
   if (v) {
-    S.peek = false;
-    dock.sendPrimary('dock:away', true);
-    setTimeout(() => { if (S.away && !S.peek) parkDock(true); }, 320);
+    // Déverrouillé avec la souris sur le dock : il reste affiché jusqu'à ce qu'elle s'en aille (comme macOS),
+    // sinon un 2e clic sur le cadenas tomberait sur l'app derrière et on ne pourrait plus reverrouiller.
+    S.peek = !fsAway && cursorOnDock();
+    if (!S.peek) {
+      dock.sendPrimary('dock:away', true);
+      setTimeout(() => { if (S.away && !S.peek) parkDock(true); }, 320);
+    }
     clearInterval(edgeTimer); edgeSince = leaveSince = 0; edgeArmed = false;
     edgeTimer = setInterval(watchEdge, 90);
     appbar.appbarApply(); // libère la bande réservée pendant le plein écran
@@ -74,6 +79,15 @@ function syncAway() {
     dock.sendPrimary('dock:away', false);
     appbar.appbarApply();
   }
+}
+
+function cursorOnDock() {
+  if (!S.win || S.win.isDestroyed() || S.parked) return false;
+  const b = S.win.getBounds(), p = screen.getCursorScreenPoint();
+  const { bounds } = screen.getPrimaryDisplay();
+  const top = config.position === 'top';
+  const dist = top ? p.y - bounds.y : bounds.y + bounds.height - 1 - p.y;
+  return p.x >= b.x && p.x < b.x + b.width && dist <= (DOCK_H[config.size] || 46) + GAP * 2 + 24;
 }
 
 function watchEdge() {
