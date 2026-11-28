@@ -1,0 +1,114 @@
+'use strict';
+// Faux helper (mode simulé) : remplace aybar-native.exe / PowerShell hors de Windows (Linux, macOS) ou avec
+// AYBAR_FAKE=1. Même protocole (une ligne JSON par requête / réponse sur stdin / stdout), données inventées
+// mais au bon format. Sert à développer et tester l'interface sans Windows : rien n'est réellement modifié.
+// Lancé par native.js avec le Node d'Electron (ELECTRON_RUN_AS_NODE=1) : `fake-helper.js helper|system`.
+const readline = require('readline');
+
+const mode = process.argv[2] === 'system' ? 'system' : 'helper';
+const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
+const MON = '0,0';
+
+// ---------- État simulé ----------
+const wins = [
+  { hwnd: 1001, pid: 4001, title: 'Explorateur de fichiers', cls: 'CabinetWClass', path: 'C:\\Windows\\explorer.exe', aumid: '' },
+  { hwnd: 1002, pid: 4002, title: 'AyBar — Visual Studio Code', cls: 'Chrome_WidgetWin_1', path: 'C:\\Program Files\\Microsoft VS Code\\Code.exe', aumid: '' },
+  { hwnd: 1003, pid: 4003, title: 'GitHub — Google Chrome', cls: 'Chrome_WidgetWin_1', path: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', aumid: '' },
+  { hwnd: 1004, pid: 4004, title: 'Spotify', cls: 'Chrome_WidgetWin_0', path: 'C:\\Users\\demo\\AppData\\Roaming\\Spotify\\Spotify.exe', aumid: '' },
+].map((w) => ({ ...w, mon: MON, minimized: false, maximized: false }));
+let fg = 1002;
+let taskbarState = 2;
+const audio = { out: { id: 'out1', name: 'Haut-parleurs (simulés)', form: 1, vol: 0.5, mute: false }, mic: { id: 'mic1', name: 'Micro (simulé)', form: 4, vol: 0.8, mute: false } };
+const apps = [
+  { key: 'sys', name: 'Sons système', path: '', sys: true, vol: 1, mute: false, active: false },
+  { key: 'c:\\users\\demo\\appdata\\roaming\\spotify\\spotify.exe', name: 'Spotify', path: wins[3].path, sys: false, vol: 0.7, mute: false, active: true },
+];
+const layouts = [{ hkl: '67896332', code: 'FRA', name: 'Français (France)' }, { hkl: '67699721', code: 'ENU', name: 'English (United States)' }];
+let curKbd = 0;
+let net = { rx: 1e9, tx: 2e8 };
+const media = { app: 'Spotify.exe', title: 'Morceau simulé', artist: 'Artiste démo', album: 'Album démo', playing: true, canNext: true, canPrev: true, pos: 42, dur: 215, at: Date.now(), art: '' };
+
+const list = () => wins.map((w) => ({ hwnd: w.hwnd, pid: w.pid, mon: w.mon, title: w.title, cls: w.cls, path: w.path, aumid: w.aumid, active: w.hwnd === fg && !w.minimized, minimized: w.minimized }));
+const win = (h) => wins.find((w) => w.hwnd === Number(h));
+const kbd = () => {
+  const cur = layouts[curKbd];
+  return { cur: { ...cur, cur: true }, list: layouts.map((l, i) => ({ ...l, cur: i === curKbd })) };
+};
+
+const helper = {
+  'taskbar-get': () => String(taskbarState),
+  'taskbar-set': (a) => { taskbarState = Number(a.state) || 0; },
+  'taskbar-show': () => null,
+  'taskbar-guard': () => null,
+  windows: () => list(),
+  fullscreen: () => '',
+  'fullscreen-mon': () => '',
+  zoomed: () => [...new Set(wins.filter((w) => w.maximized && !w.minimized).map((w) => w.mon))],
+  assoc: (a) => Object.fromEntries((a.exts || []).map((e) => [e, 'C:\\Windows\\System32\\notepad.exe'])),
+  peek: () => null,
+  shellhook: () => ({ ok: true, msg: 0xC0DE }), // pas de messages shell en simulé (hookWindowMessage neutre)
+  focus: (a) => {
+    const w = win(a.hwnd); if (!w) return null;
+    if (a.toggle && fg === w.hwnd && !w.minimized) w.minimized = true; else { w.minimized = false; fg = w.hwnd; }
+    return null;
+  },
+  minimize: (a) => { const w = win(a.hwnd); if (w) w.minimized = true; return null; },
+  'toggle-group': (a) => {
+    const g = (a.hwnds || []).map(win).filter(Boolean);
+    if (!g.length) return false;
+    if (g.some((w) => w.hwnd === fg && !w.minimized)) { g.forEach((w) => { w.minimized = true; }); return false; }
+    g.forEach((w) => { w.minimized = false; }); fg = g[0].hwnd; return true;
+  },
+  maximize: (a) => { const w = win(a.hwnd); if (w) { w.maximized = !w.maximized; w.minimized = false; fg = w.hwnd; } return null; },
+  close: (a) => { const i = wins.findIndex((w) => w.hwnd === Number(a.hwnd)); if (i >= 0) wins.splice(i, 1); return null; },
+  key: () => null,
+  combo: () => null,
+  'appbar-new': () => true,
+  'appbar-setpos': (a) => [a.l, a.t, a.r, a.b],
+  'appbar-remove': () => null,
+  workarea: () => [0, 0, 1920, 1032],
+  notifstate: () => '5',
+  volumes: () => [
+    { letter: 'C', label: 'Système', total: 512e9, free: 180e9, type: 'Fixed' },
+    { letter: 'D', label: 'Données', total: 1e12, free: 640e9, type: 'Fixed' },
+  ],
+  icon: () => '',
+  trim: () => null,
+  ping: () => 'pong',
+};
+
+const system = {
+  audio: () => ({ out: { ...audio.out }, mic: { ...audio.mic } }),
+  'audio-full': () => ({ out: { ...audio.out }, mic: { ...audio.mic }, outs: [{ id: 'out1', name: audio.out.name, form: 1, def: true }], mics: [{ id: 'mic1', name: audio.mic.name, form: 4, def: true }], apps: apps.map((x) => ({ ...x })) }),
+  'audio-peaks': () => ({ master: Math.random() * 0.5, apps: Object.fromEntries(apps.map((x) => [x.key, x.active ? Math.random() * 0.5 : 0])) }),
+  'audio-out': (a) => { if (a.vol >= 0) audio.out.vol = Math.min(1, a.vol); if (a.mute >= 0) audio.out.mute = a.mute === 1; return null; },
+  'audio-mic': (a) => { if (a.vol >= 0) audio.mic.vol = Math.min(1, a.vol); if (a.mute >= 0) audio.mic.mute = a.mute === 1; return null; },
+  'audio-app': (a) => { const x = apps.find((p) => p.key === a.key); if (x) { if (a.vol >= 0) x.vol = Math.min(1, a.vol); if (a.mute >= 0) x.mute = a.mute === 1; } return null; },
+  'audio-device': () => null,
+  kbd: () => kbd(),
+  'kbd-set': (a) => { const i = layouts.findIndex((l) => l.hkl === String(a.hkl)); if (i >= 0) curKbd = i; return null; },
+  net: () => {
+    net = { rx: net.rx + Math.round(Math.random() * 3e5), tx: net.tx + Math.round(Math.random() * 5e4) };
+    return [{ name: 'Ethernet', desc: 'Carte réseau simulée', wifi: false, up: true, speed: 1e9, rx: net.rx, tx: net.tx, ip: '192.168.1.42', gw: '192.168.1.1' }];
+  },
+  'tray-start': () => true,
+  tray: () => [],
+  'tray-click': () => 'absent',
+  media: () => ({ ...media, pos: media.playing ? media.pos + (Date.now() - media.at) / 1000 : media.pos, at: Date.now() }),
+  'media-cmd': (a) => { if (a.cmd === 'toggle') { media.pos += media.playing ? (Date.now() - media.at) / 1000 : 0; media.at = Date.now(); media.playing = !media.playing; } return null; },
+  gc: () => null,
+  ping: () => 'pong',
+};
+
+const table = mode === 'system' ? system : helper;
+readline.createInterface({ input: process.stdin }).on('line', (line) => {
+  let req;
+  try { req = JSON.parse(line); } catch { return; }
+  const fn = table[req.cmd];
+  if (!fn) return out({ id: req.id, ok: false, error: 'commande inconnue (simulé) : ' + req.cmd });
+  try {
+    const r = fn(req.args || {});
+    out({ id: req.id, ok: true, result: r === undefined ? null : r });
+  } catch (e) { out({ id: req.id, ok: false, error: e.message }); }
+}).on('close', () => process.exit(0));
+out({ ready: true });

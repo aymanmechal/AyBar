@@ -1,0 +1,82 @@
+# Vérifications automatiques d'AyBar à chaque push / pull request (et à la demande).
+#  - linux   : lint + architecture + test de fumée en MODE SIMULÉ (faux helper, voir src/main/platform/fake-helper.js)
+#  - windows : la même chose sur un VRAI Windows (hôte natif compilé, barre des tâches, AppBar...),
+#              puis le test souris (ui-test.py, à l'essai : n'échoue pas la CI)
+# Captures et journaux : onglet Actions -> le run -> Artifacts (ou `gh run download`).
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux (mode simulé)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Bibliothèques pour Electron + écran virtuel
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libnss3 libatk1.0-0 libatk-bridge2.0-0 libgtk-3-0 libgbm1 libasound2t64 libxss1
+      - run: npm ci
+      - name: npm run check (écran virtuel 1920x1080)
+        env:
+          AYBAR_SMOKE_OUT: ${{ runner.temp }}/aybar-smoke
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" npm run check
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-linux
+          path: ${{ runner.temp }}/aybar-smoke
+          if-no-files-found: ignore
+
+  windows:
+    name: Windows (réel)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: npm run check
+        env:
+          AYBAR_SMOKE_OUT: ${{ runner.temp }}\aybar-smoke
+        run: npm run check
+      - name: Résolution de l'écran
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::PrimaryScreen.Bounds | Format-List
+      - name: Test souris (ui-test.py, à l'essai)
+        id: uitest
+        continue-on-error: true
+        timeout-minutes: 6
+        run: python scripts/ui-test.py
+      - name: Journal AyBar
+        if: always()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\aybar-smoke" | Out-Null
+          Copy-Item "$env:APPDATA\aybar\aybar.log" "$env:RUNNER_TEMP\aybar-smoke\aybar-final.log" -ErrorAction SilentlyContinue
+          npm run restore-taskbar
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-windows
+          path: ${{ runner.temp }}\aybar-smoke
+          if-no-files-found: ignore

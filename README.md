@@ -30,6 +30,26 @@ npm start
 To quit: **Settings (gear icon) → Quit AyBar**, or the AyBar icon in the system tray.
 The Windows taskbar comes back exactly as it was.
 
+### Developing on Linux / macOS (simulated mode)
+
+Outside Windows, AyBar runs in **simulated mode**: `src/main/platform/fake-helper.js` replaces the Win32 helper and
+answers with fake data (a few windows, sound, network, drives, music). Nothing on the system is touched. This is for
+working on the interface and catching JS errors; the real Windows behaviour is checked by the CI.
+
+```bash
+npm install
+npm start              # dock in simulated mode (if Electron complains about the sandbox: npx electron . --no-sandbox)
+npm run check          # lint + architecture + smoke test with screenshots (in /tmp/aybar-smoke)
+```
+
+`AYBAR_FAKE=1` forces simulated mode on Windows too.
+
+### CI
+
+`.github/workflows/ci.yml` runs on every push: `npm run check` on Linux (simulated) and on a real Windows
+runner (native host, taskbar, AppBar), plus the mouse test `ui-test.py` on Windows (experimental, does not fail
+the run). Screenshots and logs are attached to each run: `gh run download <id>`.
+
 If the app is killed abruptly and the Windows taskbar stays hidden:
 
 ```powershell

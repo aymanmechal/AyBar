@@ -9,8 +9,14 @@ const path = require('path');
 const electron = require('electron');
 
 const ROOT = path.join(__dirname, '..');
-const LOG = path.join(process.env.APPDATA || '', 'aybar', 'aybar.log');
-const OUT = path.join(os.tmpdir(), 'aybar-smoke');
+// Journal d'AyBar : %APPDATA%\aybar sous Windows, ~/.config/AyBar ailleurs (mode simulé, voir platform/fake-helper.js)
+const WIN = process.platform === 'win32';
+const LOG = WIN
+  ? path.join(process.env.APPDATA || '', 'aybar', 'aybar.log')
+  : path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'AyBar', 'aybar.log');
+// Linux : pas de bac à sable Chromium (CI, conteneurs), comme la plupart des tests Electron
+const ARGS = WIN ? ['.'] : ['.', '--no-sandbox'];
+const OUT = process.env.AYBAR_SMOKE_OUT || path.join(os.tmpdir(), 'aybar-smoke');
 fs.mkdirSync(OUT, { recursive: true });
 const panels = process.argv.slice(2).length ? process.argv.slice(2) : ['', 'agenda', 'claude', 'status', 'settings', 'timer', 'todos'];
 const BAD = /\bERR\b|uncaught|render-process-gone|renderer error|TypeError|ReferenceError|is not a function|is not defined/i;
@@ -20,11 +26,12 @@ for (const panel of panels) {
   const png = path.join(OUT, (panel || 'dock') + '.png');
   try { fs.unlinkSync(png); } catch {}
   const t = Date.now();
-  spawnSync(electron, ['.'], {
+  spawnSync(electron, ARGS, {
     cwd: ROOT, timeout: 90e3, windowsHide: true,
     env: { ...process.env, AYBAR_SNAPSHOT: png, AYBAR_SNAPSHOT_PANEL: panel, AYBAR_SNAPSHOT_DELAY: '6000' },
   });
   const log = fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8') : '';
+  try { fs.writeFileSync(path.join(OUT, (panel || 'dock') + '.log'), log); } catch {}
   const errors = log.split('\n').filter((l) => BAD.test(l));
   const ok = fs.existsSync(png) && fs.statSync(png).size > 1000 && !errors.length;
   if (!ok) failed++;

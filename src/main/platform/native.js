@@ -28,7 +28,12 @@ class Native {
     const exe = !Native.noExe && Native.exe;
     const mode = this.file === 'system.ps1' ? 'system' : 'helper';
     this.native = !!exe;
-    this.proc = exe
+    this.proc = Native.fake
+      // mode simulé (hors Windows ou AYBAR_FAKE=1) : faux helper en Node, données inventées
+      ? spawn(process.execPath, [path.join(__dirname, 'fake-helper.js').replace('app.asar', 'app.asar.unpacked'), mode], {
+        stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+      })
+      : exe
       ? spawn(exe, [mode], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
       : spawn('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script], {
         windowsHide: true,
@@ -103,4 +108,5 @@ module.exports.sys = new Native('system.ps1');
 Native.exe = null;    // chemin de aybar-native.exe (fixé par main.js)
 Native.gate = null;   // promesse : hôte natif prêt (ou abandonné)
 Native.noExe = false; // repli PowerShell
+Native.fake = process.platform !== 'win32' || !!process.env.AYBAR_FAKE; // mode simulé (voir fake-helper.js)
 Native.onSlow = null;  // (fichier, commande, attente ms, traitement ms) : fixé par main.js

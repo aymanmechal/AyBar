@@ -49,6 +49,8 @@ function newDockWindow(query) {
   w.setIgnoreMouseEvents(true, { forward: true });
   w.loadFile(paths.RENDERER_INDEX, query ? { query } : undefined);
   w.once('ready-to-show', () => w.showInactive());
+  // Mode simulé (Linux) : « ready-to-show » ne vient pas toujours pour une fenêtre transparente cachée
+  if (native.Native.fake) w.webContents.once('did-finish-load', () => setTimeout(() => { if (!w.isDestroyed() && !w.isVisible()) w.showInactive(); }, 300));
   w.webContents.on('did-finish-load', () => { maximize.maxState.delete(w); bus.emit('dock:loaded', w); });
   w.webContents.on('console-message', (e) => { if (e.level !== 'info' && e.level !== 'debug') log('renderer', e.level, e.message, e.sourceId + ':' + e.lineNumber); });
   w.webContents.on('render-process-gone', (_e, d) => log('render-process-gone', d));
