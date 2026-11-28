@@ -59,7 +59,7 @@ public static class AyNative {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint RegisterWindowMessage(string s);
   public static string ShellHook(long hwnd) {
     bool ok = RegisterShellHookWindow((IntPtr)hwnd);
-    return "{\"ok\":" + (ok ? "true" : "false") + ",\"msg\":" + RegisterWindowMessage("SHELLHOOK") + ",\"err\":" + Marshal.GetLastWin32Error() + "}";
+    return "{\"ok\":" + (ok ? "true" : "false") + ",\"msg\":" + RegisterWindowMessage("SHELLHOOK") + ",\"taskbarCreated\":" + RegisterWindowMessage("TaskbarCreated") + ",\"err\":" + Marshal.GetLastWin32Error() + "}";
   }
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
@@ -316,7 +316,9 @@ public static class AyNative {
   [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
   public static string AppBarNew(long hwnd, uint msg) {
     var d = new APPBARDATA(); d.cbSize = Marshal.SizeOf(d); d.hWnd = (IntPtr)hwnd; d.uCallbackMessage = msg;
-    return SHAppBarMessage(0, ref d).ToUInt32() != 0 ? "true" : "false"; // ABM_NEW
+    if (SHAppBarMessage(0, ref d).ToUInt32() != 0) return "true"; // ABM_NEW
+    SHAppBarMessage(1, ref d); // déjà connue d'Explorer (enregistrement perdu de vue) : on repart de zéro
+    return SHAppBarMessage(0, ref d).ToUInt32() != 0 ? "true" : "false";
   }
   public static string AppBarSetPos(long hwnd, uint edge, int l, int t, int r, int b) {
     var d = new APPBARDATA(); d.cbSize = Marshal.SizeOf(d); d.hWnd = (IntPtr)hwnd; d.uEdge = edge;

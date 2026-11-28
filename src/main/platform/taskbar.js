@@ -1,31 +1,27 @@
 // Gestion de la barre des tâches Windows : masquage au lancement, restauration à la fermeture.
 const fs = require('fs');
 const path = require('path');
+const { spawnSync } = require('child_process');
 const { app } = require('electron');
 const native = require('./native');
 
 const ABS_AUTOHIDE = 1;
-const ABS_ALWAYSONTOP = 2;
 
 const stateFile = () => path.join(app.getPath('userData'), 'taskbar-original.json');
+// État d'origine de la barre, gardé tant qu'AyBar la modifie (s'il existe au lancement, c'est qu'on a planté)
+const savedOriginal = () => { try { return JSON.parse(fs.readFileSync(stateFile(), 'utf8')).state; } catch { return null; } };
 
-let mode = 'off';        // 'hide' | 'autohide' | 'off'
 let guardTimer = null;
+// Les changements s'enchaînent un par un : deux réglages rapprochés ne lancent jamais deux gardiens
+let chain = Promise.resolve();
+const queue = (fn) => (chain = chain.then(fn, fn));
 
-async function readOriginal() {
-  // Si un fichier existe déjà, c'est qu'on a crashé : il contient le VRAI état d'origine.
-  try { return JSON.parse(fs.readFileSync(stateFile(), 'utf8')).state; } catch {}
-  const state = Number(await native.call('taskbar-get'));
-  fs.writeFileSync(stateFile(), JSON.stringify({ state }));
-  return state;
-}
-
-async function apply(newMode) {
-  mode = newMode;
-  clearInterval(guardTimer);
+function apply(mode) { return queue(() => doApply(mode)); }
+async function doApply(mode) {
+  clearInterval(guardTimer); guardTimer = null;
   if (mode !== 'hide') await native.call('taskbar-guard', { on: false }).catch(() => {});
-  if (mode === 'off') return restore();
-  await readOriginal();
+  if (mode === 'off') return doRestore();
+  if (savedOriginal() == null) fs.writeFileSync(stateFile(), JSON.stringify({ state: Number(await native.call('taskbar-get')) }));
   await native.call('taskbar-set', { state: ABS_AUTOHIDE });
   if (mode === 'hide') {
     await native.call('taskbar-show', { show: false });
@@ -38,16 +34,31 @@ async function apply(newMode) {
   }
 }
 
-async function restore() {
-  clearInterval(guardTimer);
+function restore() { return queue(doRestore); }
+async function doRestore() {
+  clearInterval(guardTimer); guardTimer = null;
   await native.call('taskbar-guard', { on: false }).catch(() => {});
-  let original = ABS_ALWAYSONTOP;
-  try { original = JSON.parse(fs.readFileSync(stateFile(), 'utf8')).state; } catch {}
+  const original = savedOriginal();
+  if (original == null) return; // AyBar n'a jamais touché la barre : le réglage de l'utilisateur reste tel quel
   try {
     await native.call('taskbar-set', { state: original });
     await native.call('taskbar-show', { show: true });
-  } catch (e) { console.error('restore taskbar', e); }
-  try { fs.unlinkSync(stateFile()); } catch {}
+    fs.unlinkSync(stateFile());
+  } catch (e) { console.error('restore taskbar', e); } // fichier gardé : réessayé au prochain lancement
 }
 
-module.exports = { apply, restore };
+// Arrêt ou déconnexion de Windows : rien d'asynchrone n'aboutit, la barre est rendue par un hôte lancé exprès
+function restoreSync() {
+  clearInterval(guardTimer);
+  const original = savedOriginal();
+  if (original == null || native.Native.fake) return;
+  const input = [{ id: 1, cmd: 'taskbar-guard', args: { on: false } }, { id: 2, cmd: 'taskbar-set', args: { state: original } },
+    { id: 3, cmd: 'taskbar-show', args: { show: true } }].map((l) => JSON.stringify(l)).join('\n') + '\n';
+  const script = path.join(__dirname, 'helper.ps1').replace('app.asar', 'app.asar.unpacked');
+  const [exe, args] = native.Native.exe && !native.Native.noExe ? [native.Native.exe, ['helper']]
+    : ['powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script]];
+  const r = spawnSync(exe, args, { input, timeout: 4000, windowsHide: true, encoding: 'utf8' });
+  if (/"id":2,"ok":true/.test(r.stdout || '')) { try { fs.unlinkSync(stateFile()); } catch {} }
+}
+
+module.exports = { apply, restore, restoreSync };

@@ -6,6 +6,7 @@ const { config } = cfg;
 const S = require('../core/state');
 const { GAP, DOCK_H, WM_APPBAR_MSG } = require('../core/constants');
 const native = require('../platform/native');
+const bus = require('../core/bus');
 
 function secAppbarApply(d) { clearTimeout(d.timer); d.timer = setTimeout(() => secAppbar(d), 200); }
 async function secAppbar(d) {
@@ -15,7 +16,8 @@ async function secAppbar(d) {
       if (d.appbar) { d.appbar = false; await native.call('appbar-remove', { hwnd: d.hwnd }); }
       return;
     }
-    if (!d.appbar) { await native.call('appbar-new', { hwnd: d.hwnd, msg: WM_APPBAR_MSG }); d.appbar = true; }
+    if (!d.appbar) d.appbar = (await native.call('appbar-new', { hwnd: d.hwnd, msg: WM_APPBAR_MSG })) === true;
+    if (!d.appbar) return; // Explorer pas prêt : réessayé au prochain changement
     const b = d.display.bounds;
     const hh = (DOCK_H[config.size] || 46) + GAP * 2;
     const top = config.position === 'top';
@@ -34,7 +36,8 @@ async function appbarDo() {
   try {
     const want = config.reserveSpace && !S.away;
     if (!want) { if (appbarOn) { appbarOn = false; appbarLast = ''; await native.call('appbar-remove', { hwnd: S.hwnd }); } return; }
-    if (!appbarOn) { await native.call('appbar-new', { hwnd: S.hwnd, msg: 0x0400 + 0x0ab }); appbarOn = true; }
+    if (!appbarOn) appbarOn = (await native.call('appbar-new', { hwnd: S.hwnd, msg: 0x0400 + 0x0ab })) === true;
+    if (!appbarOn) { log('espace réservé refusé, nouvel essai dans 5 s'); clearTimeout(appbarTimer); appbarTimer = setTimeout(appbarDo, 5000); return; }
     const { bounds } = screen.getPrimaryDisplay();
     const h = (DOCK_H[config.size] || 46) + GAP * 2;
     const top = config.position === 'top';
@@ -44,6 +47,11 @@ async function appbarDo() {
     if (got !== appbarLast) { appbarLast = got; log('espace réservé', got); }
   } catch (e) { log('appbar', e.message); }
 }
+// Explorer redémarré : il a oublié toutes les AppBars, on les redéclare
+bus.on('explorer:restarted', () => {
+  appbarOn = false; appbarLast = ''; appbarApply();
+  for (const d of S.secondary.values()) { d.appbar = false; secAppbarApply(d); }
+});
 async function appbarRemove() {
   clearTimeout(appbarTimer);
   if (appbarOn && S.hwnd) { appbarOn = false; try { await native.call('appbar-remove', { hwnd: S.hwnd }); } catch {} }

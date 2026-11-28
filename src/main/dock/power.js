@@ -30,13 +30,13 @@ ipcMain.handle('eco:get', () => ecoInfo());
 // ---------------- Veille (mode jeu) : dock rangé ou session verrouillée ----------------
 // Rien à afficher : le rendu se met en pause, les sondages s'arrêtent, AyBar passe en priorité basse
 // (le jeu passe toujours devant) et rend sa mémoire inutilisée au système.
-let locked = false;
+let locked = false, suspended = false;
 const PRIO = os.constants.priority;
 function setPrio(pids, p) { for (const pid of pids) { try { if (pid) os.setPriority(pid, p); } catch {} } }
 const helperPids = () => [native.proc && native.proc.pid, native.sys.proc && native.sys.proc.pid].filter(Boolean);
 const electronPids = () => { try { return app.getAppMetrics().map((m) => m.pid); } catch { return []; } };
 function updateSleep() {
-  const v = S.parked || locked;
+  const v = S.parked || locked || suspended;
   if (v === S.sleeping) return;
   S.sleeping = v;
   log(v ? 'veille : pause du rendu et des sondages' : 'réveil');
@@ -57,9 +57,15 @@ async function trimMemory() {
   trimBusy = false;
 }
 // Un dock secondaire visible a encore besoin de la liste des fenêtres
-const idle = () => S.sleeping && (locked || ![...S.secondary.values()].some((d) => !d.away && !d.display.fake));
+const idle = () => S.sleeping && (locked || suspended || ![...S.secondary.values()].some((d) => !d.away && !d.display.fake));
 
 function setLocked(v) { locked = v; updateSleep(); }
+// Veille de Windows : au réveil, la session peut être encore verrouillée (Win+L puis couvercle fermé)
+function setSuspended(v) {
+  suspended = v;
+  if (!v) { try { if (powerMonitor.getSystemIdleState(1) === 'locked') locked = true; } catch {} }
+  updateSleep();
+}
 cfg.events.on('change', (p) => { if ('eco' in p) applyEco(); });
 
-Object.assign(module.exports, { ecoInfo, applyEco, updateSleep, trimMemory, idle, setPrio, helperPids, setLocked, PRIO });
+Object.assign(module.exports, { ecoInfo, applyEco, updateSleep, trimMemory, idle, setPrio, helperPids, setLocked, setSuspended, PRIO });

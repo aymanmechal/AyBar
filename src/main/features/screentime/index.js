@@ -27,7 +27,7 @@ const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDa
 
 async function tick() {
   const idle = powerMonitor.getSystemIdleState(IDLE_S);
-  if (idle === 'locked' || (idle === 'idle' && !S.away)) return;
+  if (idle === 'locked' || (idle === 'idle' && !S.fullscreen)) return; // film ou jeu en plein écran : compté sans souris
   const fg = await native.call('foreground', { excludePid: process.pid }, 3000).catch(() => null);
   if (!fg || !fg.path) return;
   const d = load(), now = new Date(), k = dayKey(now);

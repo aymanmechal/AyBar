@@ -10,7 +10,7 @@ const power = require('./power');
 // ---------------- Fenêtre maximisée : le dock devient une barre pleine largeur ----------------
 // Le contenu ne bouge pas : seul le fond s'étire jusqu'aux bords (plus de bandes vides autour de la pilule).
 // S'étend dès la 1re détection, se rétracte après 2 (pas de clignotement en changeant de fenêtre).
-const maxState = new Map(); // BrowserWindow -> { cur, n }
+const maxState = new WeakMap(); // BrowserWindow -> { cur, n }
 let maxBusy = false, maxTick = 0;
 async function checkMaximized() {
   if (!S.win || maxBusy || power.idle()) return;

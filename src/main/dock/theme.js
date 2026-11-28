@@ -10,9 +10,10 @@ const dock = require('./windows');
 // relu à chaque changement de thème signalé par Windows et toutes les 20 s.
 let sysDark = true, sysKnown = false;
 function readSysTheme() {
-  proc.run('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize', '/v', 'SystemUsesLightTheme'], 8000).then(({ out }) => {
-    const m = /0x([0-9a-f]+)/i.exec(out || '');
-    const dark = m ? parseInt(m[1], 16) === 0 : true;
+  proc.run('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize', '/v', 'SystemUsesLightTheme'], 8000).then(({ ok, out }) => {
+    const m = ok && /0x([0-9a-f]+)/i.exec(out || '');
+    if (!m) { if (!sysKnown) { sysKnown = true; applyScheme(); } return; } // lecture ratée : on garde le mode connu
+    const dark = parseInt(m[1], 16) === 0;
     if (dark !== sysDark || !sysKnown) { sysDark = dark; sysKnown = true; applyScheme(); }
   });
 }

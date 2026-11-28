@@ -41,6 +41,12 @@ async function shellHookInit() {
       else if (code !== 1 && code !== 2) return;                                          // créée / détruite
       clearTimeout(shellPollT); shellPollT = setTimeout(pollWindows, 60);
     });
+    // Explorer redémarré (plantage, mise à jour…) : il a oublié l'espace réservé, le crochet du shell et la barre cachée
+    if (r.taskbarCreated) S.win.hookWindowMessage(r.taskbarCreated, () => {
+      log('Explorer redémarré');
+      native.call('shellhook', { hwnd: S.hwnd }).catch(() => {});
+      bus.emit('explorer:restarted');
+    });
   } catch (e) { log('shellhook', e.message); }
 }
 // Chaque dock reçoit les fenêtres de son écran (option appsPerScreen), comme Windows 11

@@ -44,7 +44,7 @@ let fsAway = false;      // une app plein écran occupe l'écran principal
 let edgeTimer = null, edgeSince = 0, leaveSince = 0, edgeArmed = false;
 let fsVotes = 0;
 
-function setAway(v) { fsAway = v; syncAway(); }
+function setAway(v) { fsAway = v; S.fullscreen = v; syncAway(); }
 // Dock rangé : la fenêtre est déplacée hors de l'écran (rien au-dessus d'un jeu plein écran), entièrement
 // traversable et sans relais de la souris. Pas de hide()/show() : Electron ne transmet plus la souris ensuite.
 // Voir aussi main.js (CalculateNativeWinOcclusion) : sans ce réglage, le dock révélé perdait les appuis de souris.

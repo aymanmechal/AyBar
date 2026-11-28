@@ -33,6 +33,7 @@ const { config } = cfg;
 const S = require('./core/state');
 const timers = require('./core/timers');
 const { timeout } = require('./core/util');
+const bus = require('./core/bus');
 const native = require('./platform/native');
 const { buildNative } = require('./platform/native-build');
 const taskbar = require('./platform/taskbar');
@@ -65,8 +66,12 @@ ipcMain.handle('config:get', () => config);
 ipcMain.handle('config:set', (_e, patch) => cfg.update(patch || {}));
 cfg.events.on('change', (p, prev) => {
   if (p.taskbarMode && p.taskbarMode !== prev.taskbarMode) taskbar.apply(config.taskbarMode).catch(console.error);
-  if ('launchAtLogin' in p) app.setLoginItemSettings({ openAtLogin: !!config.launchAtLogin });
+  if ('launchAtLogin' in p) setLogin(!!config.launchAtLogin);
 });
+
+// Lancement avec Windows. Version de dev (npm start) : electron.exe a besoin du dossier de l'app en argument.
+const loginOpts = () => (app.isPackaged ? {} : { path: process.execPath, args: [app.getAppPath()] });
+function setLogin(on) { try { app.setLoginItemSettings({ openAtLogin: on, ...loginOpts() }); } catch (e) { log('démarrage avec Windows', e.message); } }
 
 // ---------- Démarrage ----------
 app.whenReady().then(async () => {
@@ -85,6 +90,11 @@ app.whenReady().then(async () => {
   nativeTheme.on('updated', theme.readSysTheme);
   timers.every(20e3, theme.readSysTheme);
   dock.createWindow();
+  // Arrêt, redémarrage ou déconnexion de Windows : « before-quit » n'arrive pas, on rend la barre tout de suite
+  S.win.on('session-end', () => { log('fin de session Windows'); screentime.save(); taskbar.restoreSync(); });
+  // Le rendu du dock a planté trois fois : AyBar ne peut plus rien afficher, la barre Windows revient
+  bus.on('dock:dead', () => taskbar.restore());
+  bus.on('explorer:restarted', () => taskbar.apply(config.taskbarMode).catch(console.error));
   trayIcon.createTray();
   for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, dock.syncDocks);
 
@@ -105,8 +115,8 @@ app.whenReady().then(async () => {
   // Session verrouillée / mise en veille : rien à afficher
   powerMonitor.on('lock-screen', () => power.setLocked(true));
   powerMonitor.on('unlock-screen', () => power.setLocked(false));
-  powerMonitor.on('suspend', () => power.setLocked(true));
-  powerMonitor.on('resume', () => power.setLocked(false));
+  powerMonitor.on('suspend', () => power.setSuspended(true));
+  powerMonitor.on('resume', () => power.setSuspended(false));
   // secteur / batterie : le mode économie « auto » suit
   power.applyEco();
   powerMonitor.on('on-battery', power.applyEco);
@@ -119,7 +129,9 @@ app.whenReady().then(async () => {
   // démarrage (une réinstallation ou un déplacement de l'app ne doit pas le perdre)
   if (app.isPackaged) {
     if (!config.installedOnce) { config.installedOnce = true; config.launchAtLogin = true; cfg.save(); }
-    try { app.setLoginItemSettings({ openAtLogin: !!config.launchAtLogin }); } catch {}
+    // seulement si l'entrée a disparu : un « Désactivé » choisi dans le Gestionnaire des tâches est respecté
+    const cur = app.getLoginItemSettings(loginOpts());
+    if (config.launchAtLogin && !cur.openAtLogin) setLogin(true);
   }
   updates.initUpdater();
 });

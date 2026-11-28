@@ -65,7 +65,8 @@ for (const [f, t] of Object.entries(src)) {
 // 4. Lancements de processus : sous Windows, créer un processus peut bloquer le fil principal plusieurs secondes.
 //    Les commandes dont on attend la sortie passent par core/proc.js (worker) ; spawn() direct seulement pour
 //    lancer une app détachée ou un hôte permanent (platform/native.js).
-const PROC_OK = new Set(['core/proc.js', 'platform/native-build.js']);
+//    platform/taskbar.js : à la fin de la session Windows, bloquer est voulu (rien d'asynchrone n'aboutit).
+const PROC_OK = new Set(['core/proc.js', 'platform/native-build.js', 'platform/taskbar.js']);
 for (const [f, t] of Object.entries(src)) {
   const r = rel(f);
   if (PROC_OK.has(r)) continue;

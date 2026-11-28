@@ -20,8 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -34,7 +34,7 @@ jobs:
         env:
           AYBAR_SMOKE_OUT: ${{ runner.temp }}/aybar-smoke
         run: xvfb-run -a -s "-screen 0 1920x1080x24" npm run check
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: captures-linux
@@ -46,8 +46,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -90,6 +90,9 @@ jobs:
         id: uitest
         timeout-minutes: 6
         run: python scripts/ui-test.py
+      - name: Tests de robustesse (Explorer, rendu, fin de session, démarrage)
+        timeout-minutes: 8
+        run: python scripts/robust-test.py
       - name: Journal AyBar
         if: always()
         shell: pwsh
@@ -97,7 +100,7 @@ jobs:
           New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\aybar-smoke" | Out-Null
           Copy-Item "$env:APPDATA\aybar\aybar.log" "$env:RUNNER_TEMP\aybar-smoke\aybar-final.log" -ErrorAction SilentlyContinue
           npm run restore-taskbar
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: captures-windows

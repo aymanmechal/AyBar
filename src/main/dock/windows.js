@@ -53,7 +53,15 @@ function newDockWindow(query) {
   if (native.Native.fake) w.webContents.once('did-finish-load', () => setTimeout(() => { if (!w.isDestroyed() && !w.isVisible()) w.showInactive(); }, 300));
   w.webContents.on('did-finish-load', () => { maximize.maxState.delete(w); bus.emit('dock:loaded', w); });
   w.webContents.on('console-message', (e) => { if (e.level !== 'info' && e.level !== 'debug') log('renderer', e.level, e.message, e.sourceId + ':' + e.lineNumber); });
-  w.webContents.on('render-process-gone', (_e, d) => log('render-process-gone', d));
+  // Rendu planté (mémoire, pilote graphique après la veille…) : on recharge, sinon le dock reste vide et invisible
+  let crashes = 0;
+  w.webContents.on('render-process-gone', (_e, d) => {
+    log('render-process-gone', d);
+    if (d.reason === 'clean-exit' || w.isDestroyed()) return;
+    bus.emit('dock:gone', w);
+    if (++crashes <= 3) setTimeout(() => { if (!w.isDestroyed()) w.reload(); }, 1000);
+    else if (w === S.win) bus.emit('dock:dead');
+  });
   return { w, h };
 }
 
