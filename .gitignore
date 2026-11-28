@@ -5,3 +5,4 @@ snap*.png
 shot.png
 panels.png
 .snap/
+__pycache__/
