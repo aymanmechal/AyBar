@@ -49,7 +49,7 @@
         data = { loc, w, at: Date.now() };
         AY.bus.emit('weather', data);
       } catch (e) {
-        console.error('météo', e);
+        console.warn('météo', e.message); // réseau ou service indisponible : pas une erreur d'AyBar
         AY.bus.emit('weather', data || { error: e.message });
       } finally { loading = null; }
     })();
