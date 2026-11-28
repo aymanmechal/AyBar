@@ -41,7 +41,7 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 | 3.1 | Flèche des icônes cachées : clics gauche, droit, double et molette transmis à l'app | ✅ |
 | 3.2 | Son : volume à la molette, mélangeur par app, micro, niveaux en direct | ✅ |
 | 3.3 | Changement de périphérique audio | 🟡 |
-| 3.4 | Réseau : Wi-Fi, signal, débit, IP | ✅ · 🟡 interrupteurs Wi-Fi, Bluetooth et Avion |
+| 3.4 | Réseau : Wi-Fi, signal, débit, IP | ✅ · 🟡 interrupteurs Wi-Fi et Bluetooth (à tester sur un PC avec radios) · Avion : raccourci vers les Paramètres (Windows n'offre pas de moyen officiel de le basculer) |
 | 3.5 | Langue du clavier | ✅ |
 | 3.6 | Notifications / Ne pas déranger | ✅ |
 | 3.7 | Horloge, calendrier et agenda liés | ✅ |
@@ -67,7 +67,7 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 | 4.6b | **Clics jamais bloqués** : le processus principal décide seul si la fenêtre capte la souris (curseur dans une zone cliquable réelle : dock, panneau, aperçu, galerie, verrou). Un glisser perdu (bouton relâché sans événement) est annulé ; plus de « bas de l'écran mort » | ✅ |
 | 4.6c | **Écrans étroits / zoom Windows** : fenêtre jamais plus haute que l'écran ; le dock resserre ses tuiles puis replie les widgets secondaires en icône (média, disques, minuteur, todos, météo, RAM, CPU…), l'heure reste entière. Testé en 1024×640, 1280×720, 1366×768, 1536×864 (`AYBAR_TEST_SCREEN`) | ✅ |
 | 4.6d | Verrou du coin droit : zone de clic de 44 px collée au bord (loi de Fitts), même si le relais souris d'Electron ne marche pas | ✅ |
-| 4.7 | Lancement au démarrage de Windows | 🟡 |
+| 4.7 | Lancement au démarrage de Windows | ✅ entrée de démarrage vérifiée sur la CI Windows (version de dev) ; un « Désactivé » du Gestionnaire des tâches est respecté |
 | 4.8 | **Plusieurs écrans** : un dock compact sur chaque écran secondaire (Démarrer, Recherche, Vue des tâches, Apps, Épingles, Horloge), chacun avec les fenêtres de son écran, sa bande réservée et son masquage en plein écran. Options dans Réglages → Comportement | 🟡 testé avec un écran simulé (`AYBAR_FAKE_SECONDARY=1`), pas sur un vrai 2ᵉ écran |
 | 4.9 | Sortie de veille et branchement d'un écran | 🟡 |
 
@@ -81,7 +81,7 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 | 5.2b | Panneaux détaillés CPU / RAM (graphique 2 min, moyenne, pic, applis les plus gourmandes + fin de tâche), Stockage (anneau par disque), Batterie (autonomie) ; mis à jour sans recharger | ✅ |
 | 5.3 | Focus, minuteur et chronomètre dans une seule case | ✅ |
 | 5.4 | Todos, notes | ✅ |
-| 5.5 | Corbeille, thème, horloges du monde, processus, capture, presse-papiers | ✅ · 🟡 « Vider » et bascule de thème |
+| 5.5 | Corbeille, thème, horloges du monde, processus, capture, presse-papiers | ✅ corbeille lue et vidée par appel Windows direct (testé sur la CI) · 🟡 bascule de thème à tester sur un vrai PC |
 | 5.6 | **Luminosité** (écran du portable par WMI, écrans externes par DDC/CI ; curseur par écran, molette sur la tuile), **temps d'écran** (app au premier plan toutes les 5 s, sans compter l'inactivité ni la session verrouillée ; par app, par heure, 7 jours ; gardé 30 jours), **limites des autres IA**, une tuile par IA : ChatGPT (session 5 h et semaine, lues dans les journaux de Codex CLI, sans réseau), Gemini (quota du jour Pro et Flash, avec la connexion de Gemini CLI ; comptes Workspace et Code Assist seulement, Google refuse les comptes perso depuis juin 2026), Cursor (forfait du mois, avec la session de l'app Cursor), **timeline du jour** (barre de la journée avec événements, échéances et repère « maintenant ») | 🟡 testé en simulé ; commandes Windows (luminosité, premier plan) vérifiées par la CI ; pas testé sur un vrai écran ni avec de vrais comptes Codex, Gemini ou Cursor · ❌ Copilot, Antigravity |
 
 ## 6. Légèreté (joueurs, streamers)

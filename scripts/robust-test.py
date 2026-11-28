@@ -5,7 +5,8 @@ Chaque scénario lance AyBar, provoque un incident réel et vérifie l'état de 
   2. Explorer redémarré : l'espace réservé et la barre cachée reviennent ;
   3. processus de rendu tué : le dock se recharge ;
   4. fin de session Windows (WM_ENDSESSION) : la barre Windows est rendue tout de suite ;
-  5. « Lancer avec Windows » en version de dev : l'entrée Run lance bien AyBar (dossier de l'app en argument).
+  5. « Lancer avec Windows » en version de dev : l'entrée Run lance bien AyBar (dossier de l'app en argument) ;
+  6. bascule de thème : le registre de Windows change, la tuile et le dock (mode Auto) suivent.
 La config est sauvegardée puis restaurée. Code de sortie 1 en cas d'échec.
 """
 import ctypes, glob, json, os, shutil, subprocess, sys, time, winreg
@@ -139,6 +140,27 @@ def scenarios():
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Run', 0, winreg.KEY_SET_VALUE) as k: winreg.DeleteValue(k, 'AyBar')
     except OSError: pass
+
+    # 6. Bascule de thème (tuile « Thème ») : Windows passe en clair/sombre, et le dock en mode Auto suit
+    PERS = r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+    def theme_vals():
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, PERS) as k:
+            return tuple(winreg.QueryValueEx(k, n)[0] for n in ('AppsUseLightTheme', 'SystemUsesLightTheme'))
+    try: before = theme_vals()
+    except OSError: before = (0, 0)
+    want = 0 if before[1] else 1
+    set_cfg(taskbarMode='off', mode='auto')
+    js = ("(async () => { await window.ay.setTheme(%s); await new Promise((r) => setTimeout(r, 2500));"
+          " console.warn('THEME', JSON.stringify({ tile: (await window.ay.theme()).light, dock: document.body.dataset.scheme })); })()") % ('true' if want else 'false')
+    start({'AYBAR_SNAPSHOT': os.path.join(os.environ.get('RUNNER_TEMP', os.environ['TEMP']), 'robust.png'),
+           'AYBAR_SNAPSHOT_JS': js, 'AYBAR_SNAPSHOT_QUIT': '0'}, wait=16)
+    after = theme_vals()
+    line = ([l for l in log_text().splitlines() if 'THEME' in l] or [''])[-1]
+    expect('thème : Windows basculé (apps et barre)', after == (want, want), f'avant {before}, après {after}')
+    expect('thème : tuile et dock suivent', f'"tile":{"true" if want else "false"}' in line and f'"dock":"{"light" if want else "dark"}"' in line, line[-120:])
+    quit_app()
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, PERS, 0, winreg.KEY_SET_VALUE) as k:
+        winreg.SetValueEx(k, 'AppsUseLightTheme', 0, winreg.REG_DWORD, before[0]); winreg.SetValueEx(k, 'SystemUsesLightTheme', 0, winreg.REG_DWORD, before[1])
 
 
 def main():
