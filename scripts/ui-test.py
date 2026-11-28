@@ -103,11 +103,19 @@ def scenarios():
     check('deverrouille, range, revele, reverrouille')
 
 
+def exe_of(h):
+    pid = W.DWORD(); u.GetWindowThreadProcessId(h, ctypes.byref(pid))
+    hp = k.OpenProcess(0x1000, False, pid.value)
+    buf = ctypes.create_unicode_buffer(260); n = W.DWORD(260)
+    k.QueryFullProcessImageNameW(hp, 0, buf, ctypes.byref(n)); k.CloseHandle(hp)
+    return os.path.basename(buf.value).lower()
+
+
 def notepads():
+    """Fenêtres du Bloc-notes (classique ou version du Store : même nom d'exécutable)."""
     found = []
     def cb(h, _):
-        cls = ctypes.create_unicode_buffer(64); u.GetClassNameW(h, cls, 64)
-        if cls.value == 'Notepad' and u.IsWindowVisible(h): found.append(h)
+        if u.IsWindowVisible(h) and u.GetWindow(h, 4) == 0 and u.GetWindowTextLengthW(h) and exe_of(h) == 'notepad.exe': found.append(h)
         return True
     u.EnumWindows(ctypes.WINFUNCTYPE(ctypes.c_bool, W.HWND, W.LPARAM)(cb), 0)
     return found
@@ -124,7 +132,12 @@ def apps_scenarios():
     x, y = 110, 1050
     click(x, y); time.sleep(3)
     n = len(notepads())
-    if n != 1: fail(f'clic sur une app fermee : {n} fenetre(s) Bloc-notes au lieu de 1')
+    if n != 1:
+        fail(f'clic sur une app fermee : {n} fenetre(s) Bloc-notes au lieu de 1')
+        log = open(os.path.expandvars(r'%APPDATA%\aybar\aybar.log'), encoding='utf8', errors='replace').read().splitlines()
+        for l in [l for l in log if 'lancer' in l or 'épingl' in l][-5:]: print('     journal : ' + l, flush=True)
+        print('     processus : ' + subprocess.run('tasklist /fi "imagename eq notepad.exe" /nh', shell=True, capture_output=True, text=True).stdout.strip(), flush=True)
+        print('     sous la souris : ' + owner(x, y), flush=True)
     for _ in range(2): with_key(0x10, lambda: click(x, y)); time.sleep(3)
     n = len(notepads())
     if n != 3: fail(f'Maj+clic : {n} fenetre(s) Bloc-notes au lieu de 3')

@@ -307,6 +307,7 @@ function unpinApp(item) {
 }
 function launchPath(p) {
   if (!p) return;
+  log('lancer', p);
   if (/^shell:/i.test(p)) { spawn('explorer.exe', [p], { detached: true, stdio: 'ignore' }).unref(); return; }
   return shell.openPath(p);
 }
