@@ -130,6 +130,15 @@ def with_key(vk, fn):
 def apps_scenarios():
     """Bloc-notes seul épinglé en tête : clic, Maj+clic (nouvelle fenêtre), Ctrl+clic (passe par les 3 fenêtres)."""
     x, y = 110, 1050
+    for _ in range(30):
+        if ours(x, y): break
+        time.sleep(1)
+    else:
+        fail(f'dock absent sous ({x}, {y}) apres relance : {owner(x, y)}')
+        print('     fenetres AyBar : ' + str(windows_of_ours()), flush=True)
+        log = open(os.path.expandvars(r'%APPDATA%\aybar\aybar.log'), encoding='utf8', errors='replace').read().splitlines()
+        for l in log[-15:]: print('     journal : ' + l[:200], flush=True)
+        return
     click(x, y); time.sleep(3)
     n = len(notepads())
     if n != 1:
