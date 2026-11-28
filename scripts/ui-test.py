@@ -49,6 +49,24 @@ def fail(name):
     fails.append(name); print('FAIL ' + name, flush=True)
 
 
+def windows_of_ours():
+    """Diagnostic : fenêtres d'AyBar (visible, rectangle, WS_EX_TRANSPARENT)."""
+    found = []
+    def cb(h, _):
+        pid = W.DWORD(); u.GetWindowThreadProcessId(h, ctypes.byref(pid))
+        hp = k.OpenProcess(0x1000, False, pid.value)
+        buf = ctypes.create_unicode_buffer(260); n = W.DWORD(260)
+        k.QueryFullProcessImageNameW(hp, 0, buf, ctypes.byref(n)); k.CloseHandle(hp)
+        if os.path.basename(buf.value).lower() in ('electron.exe', 'aybar.exe'):
+            r = W.RECT(); u.GetWindowRect(h, ctypes.byref(r))
+            if r.right - r.left > 300:
+                ex = u.GetWindowLongW(h, -20)
+                found.append(f'vis={bool(u.IsWindowVisible(h))} rect=({r.left},{r.top},{r.right},{r.bottom}) transparent={bool(ex & 0x20)}')
+        return True
+    u.EnumWindows(ctypes.WINFUNCTYPE(ctypes.c_bool, W.HWND, W.LPARAM)(cb), 0)
+    return found or ['aucune fenêtre AyBar']
+
+
 def check(name):
     mv(960, 700); time.sleep(0.5)
     bad = [p for p in OUT if ours(*p)]
@@ -57,6 +75,8 @@ def check(name):
     if bad or not back:
         pt = W.POINT(); u.GetCursorPos(ctypes.byref(pt))
         fail(f'{name}  vole={bad} barre={back} (sous la souris : {owner(1450, 1058) or "?"}, curseur {pt.x},{pt.y})')
+        if len(fails) == 1:
+            for w in windows_of_ours(): print('     ' + w, flush=True)
     else: print('OK   ' + name, flush=True)
 
 
