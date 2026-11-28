@@ -9,6 +9,7 @@
     todos: ['checksq'], notes: ['note'], status: ['sliders'], agenda: ['calendar'], clock: ['clock'], tray: ['up'], lang: ['globe'],
     audio: ['vol2'], mic: ['mic'], network: ['activity'], notif: ['bell'], recycle: ['trash'], theme: ['contrast', 'moon'],
     clipboard: ['clipboard'], worldclock: ['earth', 'globe'], procs: ['gauge'], screenshot: ['scissors'], settings: ['settings'],
+    brightness: ['sun'], screentime: ['hourglass', 'clock'], chatgpt: ['sparkles'], timeline: ['calclock', 'calendar'],
   };
 
   const wIcon = (id, size) => {
@@ -56,7 +57,7 @@
   // Si le dock dépasse l'écran (petit écran, zoom Windows 125-150 %, beaucoup d'apps) :
   // 1) on resserre un peu les tuiles (--u), 2) on replie les widgets secondaires en simple icône
   // (comme lumabar / la barre de menus du Mac), 3) en dernier recours on réduit l'ensemble. Jamais de widget coupé.
-  const FOLD_ORDER = ['media', 'storage', 'procs', 'worldclock', 'clipboard', 'timer', 'todos', 'weather', 'ram', 'cpu', 'notes', 'claude', 'network', 'audio', 'mic', 'agenda'];
+  const FOLD_ORDER = ['media', 'storage', 'procs', 'worldclock', 'clipboard', 'timeline', 'screentime', 'chatgpt', 'brightness', 'timer', 'todos', 'weather', 'ram', 'cpu', 'notes', 'claude', 'network', 'audio', 'mic', 'agenda'];
   const foldDone = new Set();
   function foldIcon(id) {
     if (foldDone.has(id)) return;

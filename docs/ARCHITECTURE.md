@@ -8,6 +8,7 @@ AyBar = un processus principal Electron (Node) + une fenêtre de rendu par écra
  ┌───────────────────────────────┐  IPC   ┌──────────────────────────────────────────────┐
  │ js/core/ : noyau (7 modules)  │◄──────►│ preload.js (window.ay)                        │
  │ widgets/*.js : 1 fichier/widget│       │ features/  apps · claude · calendar · system  │
+ │                               │        │            screentime · ai                    │
  └───────────────────────────────┘        │ dock/      fenêtre, AppBar, souris, plein écran│
                                           │ app/       tray, mises à jour                  │
                                           │ platform/  native.js ─► aybar-native.exe (JSON)│
@@ -100,7 +101,8 @@ Pas de framework ni de bundler : des scripts classiques chargés **dans l'ordre*
     par `index.html`.
 - **`scripts/smoke.js`** :
   - lance l'app ;
-  - capture le dock et les panneaux agenda, claude, status, settings, timer et todos ;
+  - capture le dock et les panneaux agenda, claude, status, settings, timer, todos, brightness, screentime, chatgpt et timeline
+    (un widget absent du dock y est ajouté en mémoire pour la capture ; faux journal Codex dans `CODEX_HOME`) ;
   - échoue si le journal contient une erreur.
 - **Test d'interaction** (`npm run test:ui`, `scripts/ui-test.py`) : déplace la vraie souris pendant ~1 min,
   hors `npm run check`, prévu pour un écran 1920x1080.

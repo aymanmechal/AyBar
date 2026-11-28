@@ -60,6 +60,26 @@ jobs:
         env:
           AYBAR_SMOKE_OUT: ${{ runner.temp }}\aybar-smoke
         run: npm run check
+      - name: Nouvelles commandes natives (hôte compilé et repli PowerShell)
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem "$env:APPDATA\aybar\bin\aybar-native-*.exe" | Select-Object -First 1
+          if (-not $exe) { throw "hôte natif non compilé" }
+          $tests = @(
+            @{ mode = 'system'; ps1 = 'system.ps1'; req = '{"id":1,"cmd":"brightness"}' },
+            @{ mode = 'helper'; ps1 = 'helper.ps1'; req = '{"id":1,"cmd":"foreground","args":{"excludePid":0}}' }
+          )
+          $bad = 0
+          foreach ($t in $tests) {
+            $a = $t.req | & $exe.FullName $t.mode
+            $b = $t.req | powershell -NoProfile -ExecutionPolicy Bypass -File "src/main/platform/$($t.ps1)"
+            foreach ($o in @(@{ n = 'natif'; out = $a }, @{ n = 'PowerShell'; out = $b })) {
+              $line = @($o.out) | Where-Object { $_ -like '{"id":1,*' }
+              Write-Host "$($t.mode) $($o.n) : $line"
+              if (-not ($line -like '*"ok":true*')) { $bad++ }
+            }
+          }
+          if ($bad) { exit 1 }
       - name: Résolution de l'écran
         if: always()
         shell: pwsh

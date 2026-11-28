@@ -62,6 +62,7 @@ public static class AyHost {
       case "taskbar-show": AyNative.ShowTaskbars(Bo(a, "show")); return null;
       case "taskbar-guard": AyNative.Guard(Bo(a, "on")); return null;
       case "windows": return AyNative.ListWindows(U(a, "excludePid"));
+      case "foreground": return AyNative.Foreground(U(a, "excludePid"));
       case "fullscreen": return J(AyNative.ForegroundFullscreen(U(a, "excludePid")));
       case "fullscreen-mon": return J(AyNative.FullscreenMonitor(U(a, "excludePid")));
       case "zoomed": return AyNative.ZoomedMonitors(U(a, "excludePid"));
@@ -101,6 +102,8 @@ public static class AyHost {
       case "kbd": return AySys.Keyboard(U(a, "excludePid"));
       case "kbd-set": AySys.SetKeyboard(U(a, "excludePid"), L(a, "hkl")); return null;
       case "net": return AySys.Net();
+      case "brightness": return AySys.Brightness();
+      case "brightness-set": AySys.SetBrightness(S(a, "id"), I(a, "value")); return null;
       case "tray-start": return AySys.TrayStart();
       case "tray": return AySys.TrayList();
       case "tray-click": return AySys.TrayClick(S(a, "key"), S(a, "button"), I(a, "x"), I(a, "y"));

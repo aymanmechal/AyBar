@@ -66,7 +66,11 @@ function createWindow() {
       if (process.env.AYBAR_SNAPSHOT_JS) { await S.win.webContents.executeJavaScript(process.env.AYBAR_SNAPSHOT_JS).catch((e) => log('snapshot js', e.message)); await new Promise((r) => setTimeout(r, 600)); }
       const panel = process.env.AYBAR_SNAPSHOT_PANEL;
       if (panel) {
-        await S.win.webContents.executeJavaScript(`AY.togglePanel('${panel.replace(/\W/g, '')}', document.querySelector('.w-${panel.replace(/\W/g, '')}'))`);
+        const id = panel.replace(/\W/g, '');
+        // widget absent du dock : ajouté pour la capture seulement (config en mémoire, jamais enregistrée)
+        await S.win.webContents.executeJavaScript(`if (!document.querySelector('.w-${id}')) { AY._.config.widgets.splice(-1, 0, '${id}'); AY._.mountDock(); }`);
+        await new Promise((r) => setTimeout(r, 400));
+        await S.win.webContents.executeJavaScript(`AY.togglePanel('${id}', document.querySelector('.w-${id}'))`);
         await new Promise((r) => setTimeout(r, 1500));
       }
       if (process.env.AYBAR_SNAPSHOT_JS2) { await S.win.webContents.executeJavaScript(process.env.AYBAR_SNAPSHOT_JS2).catch((e) => log('snapshot js2', e.message)); await new Promise((r) => setTimeout(r, 700)); }

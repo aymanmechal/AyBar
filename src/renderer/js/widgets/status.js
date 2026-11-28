@@ -101,6 +101,7 @@
     <div class="sl-fill"></div><div class="sl-peak"></div>
     <button class="sl-ico" data-mute title="Couper / rétablir">${icon}</button>
     ${label != null ? `<span class="sl-name ellipsis">${label}</span>` : ''}<span class="sl-pct num"></span></div>`;
+  Object.assign(AY, { slider, sliderHtml });   // aussi pour la luminosité (display.js)
 
   const iconCache = new Map();
   const appIcon = (p) => { if (!p) return Promise.resolve(null); if (!iconCache.has(p)) iconCache.set(p, window.ay.appIcon(p).catch(() => null)); return iconCache.get(p); };

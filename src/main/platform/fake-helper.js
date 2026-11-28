@@ -26,6 +26,7 @@ const apps = [
 const layouts = [{ hkl: '67896332', code: 'FRA', name: 'Français (France)' }, { hkl: '67699721', code: 'ENU', name: 'English (United States)' }];
 let curKbd = 0;
 let net = { rx: 1e9, tx: 2e8 };
+const screens = [{ id: 'wmi', kind: 'internal', name: '', value: 70 }, { id: 'ddc:0', kind: 'external', name: 'DELL U2720Q', value: 45 }];
 const media = { app: 'Spotify.exe', title: 'Morceau simulé', artist: 'Artiste démo', album: 'Album démo', playing: true, canNext: true, canPrev: true, pos: 42, dur: 215, at: Date.now(), art: '' };
 
 const list = () => wins.map((w) => ({ hwnd: w.hwnd, pid: w.pid, mon: w.mon, title: w.title, cls: w.cls, path: w.path, aumid: w.aumid, active: w.hwnd === fg && !w.minimized, minimized: w.minimized }));
@@ -41,6 +42,7 @@ const helper = {
   'taskbar-show': () => null,
   'taskbar-guard': () => null,
   windows: () => list(),
+  foreground: () => { const w = win(fg); return w && !w.minimized ? { path: w.path, aumid: w.aumid, title: w.title } : null; },
   fullscreen: () => '',
   'fullscreen-mon': () => '',
   zoomed: () => [...new Set(wins.filter((w) => w.maximized && !w.minimized).map((w) => w.mon))],
@@ -91,6 +93,8 @@ const system = {
     net = { rx: net.rx + Math.round(Math.random() * 3e5), tx: net.tx + Math.round(Math.random() * 5e4) };
     return [{ name: 'Ethernet', desc: 'Carte réseau simulée', wifi: false, up: true, speed: 1e9, rx: net.rx, tx: net.tx, ip: '192.168.1.42', gw: '192.168.1.1' }];
   },
+  brightness: () => screens.map((s) => ({ ...s })),
+  'brightness-set': (a) => { const s = screens.find((x) => x.id === a.id); if (s) s.value = Math.max(0, Math.min(100, Number(a.value) || 0)); return null; },
   'tray-start': () => true,
   tray: () => [],
   'tray-click': () => 'absent',

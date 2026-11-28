@@ -47,6 +47,7 @@ const appsWin = require('./features/apps/windows');
 const menus = require('./features/apps/menus');
 const status = require('./features/system/status');
 const claude = require('./features/claude');
+const screentime = require('./features/screentime');
 const trayIcon = require('./app/tray');
 const updates = require('./app/updates');
 // Fonctionnalités qui n'exposent que des canaux IPC : les charger suffit
@@ -55,6 +56,8 @@ require('./features/calendar');
 require('./features/system/stats');
 require('./features/system/extras');
 require('./features/system/shell');
+require('./features/system/brightness');
+require('./features/ai');
 
 // ---------- Réglages (IPC) ----------
 // Chaque module réagit lui-même aux options qui le concernent (cfg.events 'change') : rien à ajouter ici.
@@ -94,6 +97,7 @@ app.whenReady().then(async () => {
   timers.every(1200, away.checkFullscreen);
   timers.every(80, mouse.watchDockHover);
   timers.every(250, maximize.checkMaximized);
+  screentime.start();
   if (config.autoHide) setTimeout(away.syncAway, 1500); // masquage automatique gardé d'une session à l'autre
   try { if (!globalShortcut.register('Control+Alt+B', away.toggleAutoHide)) log('raccourci Ctrl+Alt+B déjà pris'); } catch (e) { log('raccourci', e.message); }
   setTimeout(() => menus.recentFiles().catch(() => {}), 4000);
@@ -127,6 +131,7 @@ app.on('before-quit', async (e) => {
   e.preventDefault();
   quitting = true;
   timers.stopAll();
+  screentime.save();
   away.stop();
   try { globalShortcut.unregisterAll(); } catch {}
   await Promise.race([appbar.appbarRemove(), timeout(1500)]);

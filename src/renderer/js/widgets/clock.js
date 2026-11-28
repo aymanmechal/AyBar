@@ -39,7 +39,7 @@
       for (let n = 0; n < 60; n++, d.setDate(d.getDate() + 1)) {
         const k = fmt.dayKey(d);
         if (k > lastKey) break;
-        out.push({ key: k, start: e.start, allDay: e.allDay || n > 0, title: e.title, color: e.color || KIND.ical.color, kind: 'ical', sub: [e.cal, e.location].filter(Boolean).join(' · ') });
+        out.push({ key: k, start: e.start, end: e.end, allDay: e.allDay || n > 0, title: e.title, color: e.color || KIND.ical.color, kind: 'ical', sub: [e.cal, e.location].filter(Boolean).join(' · ') });
       }
     }
     if (AY.Todos) for (const t of AY.Todos.all()) {

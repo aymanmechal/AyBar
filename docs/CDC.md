@@ -82,7 +82,7 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 | 5.3 | Focus, minuteur et chronomètre dans une seule case | ✅ |
 | 5.4 | Todos, notes | ✅ |
 | 5.5 | Corbeille, thème, horloges du monde, processus, capture, presse-papiers | ✅ · 🟡 « Vider » et bascule de thème |
-| 5.6 | Luminosité, temps d'écran, limites des autres IA, timeline du jour | ❌ |
+| 5.6 | **Luminosité** (écran du portable par WMI, écrans externes par DDC/CI ; curseur par écran, molette sur la tuile), **temps d'écran** (app au premier plan toutes les 5 s, sans compter l'inactivité ni la session verrouillée ; par app, par heure, 7 jours ; gardé 30 jours), **limites ChatGPT** (session 5 h et semaine, lues dans les journaux de Codex CLI, sans réseau), **timeline du jour** (barre de la journée avec événements, échéances et repère « maintenant ») | 🟡 testé en simulé ; commandes Windows (luminosité, premier plan) vérifiées par la CI ; pas testé sur un vrai écran ni avec un vrai compte Codex · ❌ autres IA (Gemini, Cursor…) |
 
 ## 6. Légèreté (joueurs, streamers)
 | # | Exigence | État |
@@ -107,4 +107,5 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 
 ## Priorités suivantes
 1. Tester sur un vrai 2ᵉ écran (4.8).
-2. Widgets lumabar manquants (5.6).
+2. Tester en réel les widgets 5.6 : luminosité (portable et écran externe), temps d'écran, limites ChatGPT avec Codex CLI.
+3. Limites des autres IA (Gemini, Cursor…).

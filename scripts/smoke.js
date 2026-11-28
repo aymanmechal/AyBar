@@ -18,8 +18,21 @@ const LOG = WIN
 const ARGS = WIN ? ['.'] : ['.', '--no-sandbox'];
 const OUT = process.env.AYBAR_SMOKE_OUT || path.join(os.tmpdir(), 'aybar-smoke');
 fs.mkdirSync(OUT, { recursive: true });
-const panels = process.argv.slice(2).length ? process.argv.slice(2) : ['', 'agenda', 'claude', 'status', 'settings', 'timer', 'todos'];
-const BAD = /\bERR\b|uncaught|render-process-gone|renderer error|TypeError|ReferenceError|is not a function|is not defined/i;
+const panels = process.argv.slice(2).length ? process.argv.slice(2)
+  : ['', 'agenda', 'claude', 'status', 'settings', 'timer', 'todos', 'brightness', 'screentime', 'chatgpt', 'timeline'];
+const BAD = /\bERR\b|uncaught|render-process-gone|renderer error|TypeError|ReferenceError|is not a function|is not defined|compilation impossible/i;
+
+// Faux dossier Codex (limites ChatGPT) : un journal de session avec un relevé récent
+const CODEX = path.join(OUT, 'codex');
+const now = new Date();
+const day = path.join(CODEX, 'sessions', String(now.getFullYear()), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0'));
+fs.mkdirSync(day, { recursive: true });
+const rl = { primary: { used_percent: 37, window_minutes: 300, resets_at: Math.round(Date.now() / 1000) + 2 * 3600 },
+  secondary: { used_percent: 82, window_minutes: 10080, resets_at: Math.round(Date.now() / 1000) + 3 * 86400 }, plan_type: 'plus' };
+fs.writeFileSync(path.join(day, 'rollout-smoke.jsonl'), [
+  { timestamp: now.toISOString(), type: 'session_meta', payload: {} },
+  { timestamp: now.toISOString(), type: 'event_msg', payload: { type: 'token_count', info: null, rate_limits: rl } },
+].map((l) => JSON.stringify(l)).join('\n') + '\n');
 
 let failed = 0;
 for (const panel of panels) {
@@ -28,7 +41,7 @@ for (const panel of panels) {
   const t = Date.now();
   spawnSync(electron, ARGS, {
     cwd: ROOT, timeout: 90e3, windowsHide: true,
-    env: { ...process.env, AYBAR_SNAPSHOT: png, AYBAR_SNAPSHOT_PANEL: panel, AYBAR_SNAPSHOT_DELAY: '6000' },
+    env: { ...process.env, CODEX_HOME: CODEX, AYBAR_SNAPSHOT: png, AYBAR_SNAPSHOT_PANEL: panel, AYBAR_SNAPSHOT_DELAY: '6000' },
   });
   const log = fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8') : '';
   try { fs.writeFileSync(path.join(OUT, (panel || 'dock') + '.log'), log); } catch {}

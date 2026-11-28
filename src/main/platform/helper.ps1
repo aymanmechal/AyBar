@@ -204,6 +204,19 @@ public static class AyNative {
     }, IntPtr.Zero);
     return "[" + string.Join(",", items) + "]";
   }
+  // Fenêtre au premier plan (temps d'écran) : app réelle (UWP : processus de la CoreWindow), null pour le bureau et la barre
+  public static string Foreground(uint excludePid) {
+    IntPtr h = GetForegroundWindow();
+    if (h == IntPtr.Zero) return "null";
+    var c = new StringBuilder(256); GetClassName(h, c, 256);
+    string cls = c.ToString();
+    if (cls == "Progman" || cls == "WorkerW" || cls == "Shell_TrayWnd" || cls == "Shell_SecondaryTrayWnd") return "null";
+    uint pid; GetWindowThreadProcessId(h, out pid);
+    if (pid == excludePid) return "null";
+    if (cls == "ApplicationFrameWindow") { uint cp = CoreWindowPid(h, pid); if (cp != 0) pid = cp; }
+    var t = new StringBuilder(512); GetWindowText(h, t, 512);
+    return "{\"path\":\"" + Esc(ProcPath(pid)) + "\",\"aumid\":\"" + Esc(WindowAumid(h, pid)) + "\",\"title\":\"" + Esc(t.ToString()) + "\"}";
+  }
   // Écrans ("L,T") où au moins une vraie fenêtre est maximisée (ni réduite, ni sur un autre bureau virtuel)
   public static string ZoomedMonitors(uint excludePid) {
     var mons = new List<string>();
@@ -452,6 +465,7 @@ while ($true) {
       'taskbar-show' { [AyNative]::ShowTaskbars([bool]$a.show) }
       'taskbar-guard' { [AyNative]::Guard([bool]$a.on) }
       'windows'      { $res = [AyNative]::ListWindows([uint32]$a.excludePid) }
+      'foreground'   { $res = [AyNative]::Foreground([uint32]$a.excludePid) }
       'fullscreen'   { $res = '"' + ([AyNative]::ForegroundFullscreen([uint32]$a.excludePid) -replace '\\', '\\' -replace '"', '\"') + '"' }
       'fullscreen-mon' { $res = '"' + [AyNative]::FullscreenMonitor([uint32]$a.excludePid) + '"' }
       'zoomed'       { $res = [AyNative]::ZoomedMonitors([uint32]$a.excludePid) }

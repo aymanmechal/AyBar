@@ -513,10 +513,65 @@ public static class AySys {
     else { send(0x0201); send(0x0202); if (v4) send(0x0400); }
     return "{\"ver\":" + t.ver + ",\"cb\":" + t.cb + ",\"hwnd\":" + t.hwnd + ",\"uid\":" + t.uid + "}";
   }
+
+  // ================= Luminosité =================
+  // Écran intégré (portable) : WMI, comme le curseur de Windows. Écrans externes : DDC/CI (dxva2).
+  // id : "wmi" ou "ddc:<n>" (n = rang de l'écran physique dans l'énumération).
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+  struct AyPhysMon { public IntPtr h; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string desc; }
+  delegate bool AyMonProc(IntPtr mon, IntPtr hdc, IntPtr rect, IntPtr data);
+  [DllImport("user32.dll")] static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr clip, AyMonProc cb, IntPtr data);
+  [DllImport("dxva2.dll")] static extern bool GetNumberOfPhysicalMonitorsFromHMONITOR(IntPtr mon, out uint n);
+  [DllImport("dxva2.dll")] static extern bool GetPhysicalMonitorsFromHMONITOR(IntPtr mon, uint n, [Out] AyPhysMon[] a);
+  [DllImport("dxva2.dll")] static extern bool DestroyPhysicalMonitors(uint n, AyPhysMon[] a);
+  [DllImport("dxva2.dll")] static extern bool GetMonitorBrightness(IntPtr h, out uint min, out uint cur, out uint max);
+  [DllImport("dxva2.dll")] static extern bool SetMonitorBrightness(IntPtr h, uint v);
+
+  // Parcourt les écrans physiques ; fn(rang, écran) ; les poignées sont libérées après
+  static void EachPhysical(Action<int, AyPhysMon> fn) {
+    var mons = new List<IntPtr>();
+    EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (m, d, r, p) => { mons.Add(m); return true; }, IntPtr.Zero);
+    int i = 0;
+    foreach (var m in mons) {
+      uint n; if (!GetNumberOfPhysicalMonitorsFromHMONITOR(m, out n) || n == 0) continue;
+      var a = new AyPhysMon[n];
+      if (!GetPhysicalMonitorsFromHMONITOR(m, n, a)) continue;
+      try { foreach (var pm in a) fn(i++, pm); } finally { DestroyPhysicalMonitors(n, a); }
+    }
+  }
+  public static string Brightness() {
+    var l = new List<string>();
+    try {
+      using (var s = new System.Management.ManagementObjectSearcher("root\\WMI", "SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active=TRUE"))
+        foreach (System.Management.ManagementObject o in s.Get()) { l.Add("{\"id\":\"wmi\",\"kind\":\"internal\",\"name\":\"\",\"value\":" + Convert.ToInt32(o["CurrentBrightness"]) + "}"); break; }
+    } catch { }
+    EachPhysical((i, pm) => {
+      uint min, cur, max;
+      if (!GetMonitorBrightness(pm.h, out min, out cur, out max) || max <= min) return;
+      int v = (int)Math.Round((cur - min) * 100.0 / (max - min));
+      l.Add("{\"id\":\"ddc:" + i + "\",\"kind\":\"external\",\"name\":" + J(pm.desc) + ",\"value\":" + v + "}");
+    });
+    return "[" + string.Join(",", l) + "]";
+  }
+  public static void SetBrightness(string id, int value) {
+    value = Math.Max(0, Math.Min(100, value));
+    if (id == "wmi") {
+      using (var s = new System.Management.ManagementObjectSearcher("root\\WMI", "SELECT * FROM WmiMonitorBrightnessMethods WHERE Active=TRUE"))
+        foreach (System.Management.ManagementObject o in s.Get()) o.InvokeMethod("WmiSetBrightness", new object[] { (uint)1, (byte)value });
+      return;
+    }
+    if (!id.StartsWith("ddc:")) return;
+    int want = int.Parse(id.Substring(4), CultureInfo.InvariantCulture);
+    EachPhysical((i, pm) => {
+      if (i != want) return;
+      uint min, cur, max;
+      if (GetMonitorBrightness(pm.h, out min, out cur, out max) && max > min) SetMonitorBrightness(pm.h, (uint)Math.Round(min + (max - min) * value / 100.0));
+    });
+  }
 }
 "@
 
-Add-Type -TypeDefinition $src -Language CSharp -ReferencedAssemblies System.Drawing
+Add-Type -TypeDefinition $src -Language CSharp -ReferencedAssemblies System.Drawing, System.Management
 
 # ================= Média en cours (WinRT, contrôles de lecture de Windows) =================
 $script:mediaOk = $false
@@ -608,6 +663,8 @@ while ($true) {
       'kbd'          { $res = [AySys]::Keyboard([uint32]$a.excludePid) }
       'kbd-set'      { [AySys]::SetKeyboard([uint32]$a.excludePid, [long]$a.hkl) }
       'net'          { $res = [AySys]::Net() }
+      'brightness'   { $res = [AySys]::Brightness() }
+      'brightness-set' { [AySys]::SetBrightness([string]$a.id, [int]$a.value) }
       'tray-start'   { $res = [AySys]::TrayStart() }
       'tray'         { $res = [AySys]::TrayList() }
       'tray-click'   { $res = [AySys]::TrayClick([string]$a.key, [string]$a.button, [int]$a.x, [int]$a.y) }

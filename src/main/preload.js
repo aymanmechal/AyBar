@@ -101,4 +101,8 @@ contextBridge.exposeInMainWorld('ay', {
   topProcs: (by) => invoke('extra:top', by),
   killProcs: (ids) => invoke('extra:kill', ids),
   clipboard: () => invoke('extra:clipboard'),
+  brightness: () => invoke('bright:get'),
+  setBrightness: (id, value) => invoke('bright:set', id, value),
+  screenTime: () => invoke('screentime:get'),
+  aiLimits: () => invoke('ai:limits'),
 });

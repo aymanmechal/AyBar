@@ -47,7 +47,7 @@ npm run check          # lint + architecture + smoke test with screenshots (in /
 ### CI
 
 `.github/workflows/ci.yml` runs on every push: `npm run check` on Linux (simulated) and on a real Windows
-runner (native host, taskbar, AppBar), plus the mouse test `ui-test.py` on Windows (in CI it runs with reserved
+runner (native host, taskbar, AppBar), plus a direct check of the native commands (compiled host and PowerShell fallback), and the mouse test `ui-test.py` on Windows (in CI it runs with reserved
 space off, because the GitHub runner moves the dock above its own reserved band). Screenshots and logs are attached to each run: `gh run download <id>`.
 
 If the app is killed abruptly and the Windows taskbar stays hidden:
@@ -95,7 +95,8 @@ only the changed blocks in the background, and install from Settings → Update,
 - Widgets: Start, Search, **Task view**, Apps **& folders**, Weather, **Claude**, CPU, RAM, **Storage (all drives)**, Battery,
   **Focus / Timer / Stopwatch** (one tile), **Todos**, Notes, **Agenda**, Clock & **calendar**, Show desktop, Separator, Settings,
   **System corner** (hidden icons `^`, keyboard language, network, sound, notifications), Sound / Mic / Network / Now playing
-  as separate tiles, **Recycle bin**, **Light/dark theme**, **World clocks**, **Active processes** (kill), Screenshot, Clipboard history
+  as separate tiles, **Recycle bin**, **Light/dark theme**, **World clocks**, **Active processes** (kill), Screenshot, Clipboard history,
+  **Brightness**, **Screen time**, **ChatGPT limits**, **Day timeline**
 
 Full feature checklist (what a taskbar must do, what is done, what is missing): [docs/CDC.md](docs/CDC.md).
 
@@ -125,6 +126,12 @@ Every Claude Code config folder is an account: `~/.claude`, `~/.claude-*`, `CLAU
 **Settings → Claude accounts → Add an account** (Claude sign-in in the browser; the account is named after its owner).
 Expired tokens are refreshed automatically. Anthropic rate-limits this endpoint, so it is read every 3 min at most,
 with back-off on HTTP 429; the last values are kept on disk and shown meanwhile.
+
+### Brightness, screen time, ChatGPT, day timeline
+- **Brightness**: built-in laptop screen (WMI) and external monitors (DDC/CI, turn it on in the monitor menu). One slider per screen; mouse wheel on the tile changes all of them.
+- **Screen time**: every 5 s the app in front gets 5 s. Not counted while the session is locked or after 5 min without mouse or keyboard (except in full screen). Today by app and by hour, plus the last 7 days. Kept 30 days in `screentime.json`.
+- **ChatGPT limits**: 5-hour and weekly usage of the ChatGPT plan, read from the session logs of [Codex CLI](https://github.com/openai/codex) (`~/.codex/sessions`, or `CODEX_HOME`). No network call, no token sent.
+- **Day timeline**: the day as one bar (events, due todos, Claude resets) with a "now" marker; the panel lists the day in order.
 
 ### Calendar
 Month grid + day agenda. Local events, todos with a due date, Claude limit resets and Google / Outlook / iCloud
