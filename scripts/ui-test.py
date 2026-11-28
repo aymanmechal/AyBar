@@ -54,7 +54,9 @@ def check(name):
     bad = [p for p in OUT if ours(*p)]
     mv(1450, 1058); time.sleep(0.5)
     back = ours(1450, 1058)
-    if bad or not back: fail(f'{name}  vole={bad} barre={back}')
+    if bad or not back:
+        pt = W.POINT(); u.GetCursorPos(ctypes.byref(pt))
+        fail(f'{name}  vole={bad} barre={back} (sous la souris : {owner(1450, 1058) or "?"}, curseur {pt.x},{pt.y})')
     else: print('OK   ' + name, flush=True)
 
 
