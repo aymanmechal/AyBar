@@ -26,6 +26,7 @@ const apps = [
 const layouts = [{ hkl: '67896332', code: 'FRA', name: 'Français (France)' }, { hkl: '67699721', code: 'ENU', name: 'English (United States)' }];
 let curKbd = 0;
 let net = { rx: 1e9, tx: 2e8 };
+let bin = { count: 12, size: 48e6 };
 const screens = [{ id: 'wmi', kind: 'internal', name: '', value: 70 }, { id: 'ddc:0', kind: 'external', name: 'DELL U2720Q', value: 45 }];
 const media = { app: 'Spotify.exe', title: 'Morceau simulé', artist: 'Artiste démo', album: 'Album démo', playing: true, canNext: true, canPrev: true, pos: 42, dur: 215, at: Date.now(), art: '' };
 
@@ -95,6 +96,8 @@ const system = {
   },
   brightness: () => screens.map((s) => ({ ...s })),
   'brightness-set': (a) => { const s = screens.find((x) => x.id === a.id); if (s) s.value = Math.max(0, Math.min(100, Number(a.value) || 0)); return null; },
+  recycle: () => ({ ...bin }),
+  'recycle-empty': () => { bin = { count: 0, size: 0 }; return null; },
   'tray-start': () => true,
   tray: () => [],
   'tray-click': () => 'absent',

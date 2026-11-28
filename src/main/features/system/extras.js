@@ -3,26 +3,26 @@ const { ipcMain } = require('electron');
 const proc = require('../../core/proc');
 const { psOut } = proc;
 const native = require('../../platform/native');
+const theme = require('../../dock/theme');
 
 // Wi-Fi / Bluetooth (radios Windows, comme les réglages rapides)
 // ---------- Petits widgets : corbeille, thème, processus ----------
-ipcMain.handle('extra:recycle', async () => {
-  const s = await psOut("$f=(New-Object -ComObject Shell.Application).Namespace(10); $it=@($f.Items()); $sz=0; foreach($i in $it){ try{ $sz+=[double]$i.Size }catch{} }; '{0}|{1}' -f $it.Count,$sz", 15000);
-  const [n, sz] = s.trim().split('|');
-  return { count: +n || 0, size: +sz || 0 };
-});
-ipcMain.handle('extra:recycleEmpty', () => psOut('Clear-RecycleBin -Force -ErrorAction SilentlyContinue', 60000));
+// Corbeille : appel direct au shell (SHQueryRecycleBin), sans PowerShell. Une erreur remonte au rendu (pas de « Vide » trompeur).
+ipcMain.handle('extra:recycle', () => native.sys.call('recycle', {}, 8000));
+ipcMain.handle('extra:recycleEmpty', () => native.sys.call('recycle-empty', {}, 120000));
 const THEME_KEY = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize';
+// Même valeur que le mode Auto du dock (SystemUsesLightTheme) : tuile, barre et dock sont toujours d'accord
 ipcMain.handle('extra:theme', async () => {
-  const s = await psOut(`(Get-ItemProperty '${THEME_KEY}').AppsUseLightTheme`, 8000);
-  return { light: s.trim() === '1' };
+  const { out } = await proc.run('reg', ['query', THEME_KEY.replace('HKCU:', 'HKCU'), '/v', 'SystemUsesLightTheme'], 8000);
+  return { light: /0x1\b/.test(out || '') };
 });
-ipcMain.handle('extra:setTheme', (_e, light) => {
+ipcMain.handle('extra:setTheme', async (_e, light) => {
   const v = light ? 1 : 0;
   // Explorer ne relit le thème qu'après WM_SETTINGCHANGE « ImmersiveColorSet »
   return psOut(`Set-ItemProperty '${THEME_KEY}' AppsUseLightTheme ${v}; Set-ItemProperty '${THEME_KEY}' SystemUsesLightTheme ${v}
 Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern System.IntPtr SendMessageTimeout(System.IntPtr h,uint m,System.UIntPtr w,string l,uint f,uint t,out System.UIntPtr r);'
 $r=[UIntPtr]::Zero; [void][W.U]::SendMessageTimeout([IntPtr]0xffff,0x1A,[UIntPtr]::Zero,'ImmersiveColorSet',2,3000,[ref]$r)`, 15000);
+  theme.readSysTheme(); // le dock en mode Auto suit tout de suite
 });
 ipcMain.handle('extra:top', async (_e, by) => {
   // deux relevés du temps CPU à 1 s d'intervalle, regroupés par application
@@ -46,11 +46,13 @@ $rs=A ([Windows.Devices.Radios.Radio]::GetRadiosAsync()) ([System.Collections.Ge
 ipcMain.handle('radio:get', async () => {
   const s = await psOut(RADIO_PS + "\n$rs|%{ '{0}|{1}' -f $_.Kind,$_.State }", 12000);
   const out = {};
-  for (const l of s.split(/\r?\n/)) { const [k, st] = l.trim().split('|'); if (k && st) out[k.toLowerCase()] = st === 'On'; }
+  // 'On' | 'Off' | 'Disabled' (interrupteur matériel, pilote)
+  for (const l of s.split(/\r?\n/)) { const [k, st] = l.trim().split('|'); if (k && st) out[k.toLowerCase()] = st; }
   return out;
 });
 ipcMain.handle('radio:set', async (_e, { kind, on }) => {
   const k = kind === 'bluetooth' ? 'Bluetooth' : 'WiFi';
-  await psOut(RADIO_PS + `\n$rs|?{$_.Kind -eq '${k}'}|%{ $null=A ($_.SetStateAsync('${on ? 'On' : 'Off'}')) ([Windows.Devices.Radios.RadioAccessStatus]) }`, 12000);
-  return true;
+  // statut renvoyé par Windows : 'Allowed', ou la raison du refus (DeniedBySystem, DeniedByUser...)
+  const s = await psOut(RADIO_PS + `\n$rs|?{$_.Kind -eq '${k}'}|%{ '{0}' -f (A ($_.SetStateAsync('${on ? 'On' : 'Off'}')) ([Windows.Devices.Radios.RadioAccessStatus])) }`, 12000);
+  return s.trim().split(/\r?\n/)[0] || 'Unknown';
 });

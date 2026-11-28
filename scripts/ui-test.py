@@ -1,6 +1,6 @@
 """Test d'interaction d'AyBar (npm run test:ui) : bouge la VRAIE souris, ne pas y toucher pendant ~1 min.
 
-Après chaque manipulation (panneaux, menu, glisser une app, verrou), vérifie que :
+Après chaque manipulation (panneaux, menu, glisser une app, verrou, Maj+clic, Ctrl+clic), vérifie que :
   - les clics passent aux autres applications (la barre ne vole rien hors de ses zones) ;
   - la barre répond toujours au survol.
 Prévu pour la barre en bas d'un écran principal 1920x1080 (positions des widgets par défaut).
@@ -103,6 +103,41 @@ def scenarios():
     check('deverrouille, range, revele, reverrouille')
 
 
+def notepads():
+    found = []
+    def cb(h, _):
+        cls = ctypes.create_unicode_buffer(64); u.GetClassNameW(h, cls, 64)
+        if cls.value == 'Notepad' and u.IsWindowVisible(h): found.append(h)
+        return True
+    u.EnumWindows(ctypes.WINFUNCTYPE(ctypes.c_bool, W.HWND, W.LPARAM)(cb), 0)
+    return found
+
+
+def with_key(vk, fn):
+    u.keybd_event(vk, 0, 0, 0); time.sleep(0.05)
+    try: fn()
+    finally: u.keybd_event(vk, 0, 2, 0); time.sleep(0.05)
+
+
+def apps_scenarios():
+    """Bloc-notes seul épinglé en tête : clic, Maj+clic (nouvelle fenêtre), Ctrl+clic (passe par les 3 fenêtres)."""
+    x, y = 110, 1050
+    click(x, y); time.sleep(3)
+    n = len(notepads())
+    if n != 1: fail(f'clic sur une app fermee : {n} fenetre(s) Bloc-notes au lieu de 1')
+    for _ in range(2): with_key(0x10, lambda: click(x, y)); time.sleep(3)
+    n = len(notepads())
+    if n != 3: fail(f'Maj+clic : {n} fenetre(s) Bloc-notes au lieu de 3')
+    else: print('OK   Maj+clic ouvre une nouvelle fenetre', flush=True)
+    seen = set()
+    for _ in range(3):
+        with_key(0x11, lambda: click(x, y)); time.sleep(1.5)
+        seen.add(u.GetForegroundWindow())
+    if n >= 3 and len(seen & set(notepads())) < 3: fail(f'Ctrl+clic : {len(seen & set(notepads()))} fenetre(s) differente(s) sur 3')
+    elif n >= 3: print('OK   Ctrl+clic passe par les 3 fenetres', flush=True)
+    check('apres Maj+clic et Ctrl+clic')
+
+
 def main():
     if (SW, SH) != (1920, 1080): print(f'Attention : prevu pour 1920x1080 (ecran {SW}x{SH})', flush=True)
     shutil.copy(CFG, CFG + '.uitest')
@@ -116,8 +151,17 @@ def main():
         subprocess.Popen('npm start', shell=True, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         mv(960, 300); time.sleep(13)
         scenarios()
-    finally:
+        # Bloc-notes épinglé en premier (les autres épingles passent derrière)
         kill(); time.sleep(2)
+        c = cfg(); np = os.path.expandvars(r'%WINDIR%\System32\notepad.exe')
+        c['pins'] = [p for p in c.get('pins', []) if p.get('type') != 'app'] + [{'id': 'uitest', 'type': 'app', 'path': np, 'name': 'Bloc-notes'}]
+        c['pinOrder'] = [np.lower()]
+        json.dump(c, open(CFG, 'w', encoding='utf8'), indent=2, ensure_ascii=False)
+        subprocess.Popen('npm start', shell=True, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        mv(960, 300); time.sleep(13)
+        apps_scenarios()
+    finally:
+        kill(); subprocess.run('taskkill /f /im notepad.exe', shell=True, capture_output=True); time.sleep(2)
         shutil.copy(CFG + '.uitest', CFG); os.remove(CFG + '.uitest')
     print('Tout est bon.' if not fails else f'{len(fails)} echec(s) : {fails}', flush=True)
     sys.exit(1 if fails else 0)

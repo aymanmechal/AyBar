@@ -103,6 +103,8 @@ public static class AyHost {
       case "kbd-set": AySys.SetKeyboard(U(a, "excludePid"), L(a, "hkl")); return null;
       case "net": return AySys.Net();
       case "brightness": return AySys.Brightness();
+      case "recycle": return AySys.Recycle();
+      case "recycle-empty": AySys.RecycleEmpty(); return null;
       case "brightness-set": AySys.SetBrightness(S(a, "id"), I(a, "value")); return null;
       case "tray-start": return AySys.TrayStart();
       case "tray": return AySys.TrayList();

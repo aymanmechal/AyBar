@@ -14,6 +14,7 @@ const away = require('../../dock/away');
 const maximize = require('../../dock/maximize');
 const mouse = require('../../dock/mouse');
 const pinStore = require('./pins');
+const { splitArgs } = require('../../core/util');
 const appsWin = require('./windows');
 
 // Clic droit sur le dock (fond ou widget) : personnalisation, comme la barre Windows / la barre de menus du Mac
@@ -101,7 +102,6 @@ async function jumpList(item) {
 }
 
 // ---------------- Glisser un fichier sur une icône : l'ouvrir avec cette app ----------------
-function splitArgs(s) { return (String(s || '').match(/"[^"]*"|\S+/g) || []).map((a) => a.replace(/^"|"$/g, '')); }
 ipcMain.handle('apps:openWith', async (_e, it) => {
   const files = (it.files || []).filter((f) => typeof f === 'string' && f);
   if (!files.length) return false;
@@ -112,7 +112,8 @@ ipcMain.handle('apps:openWith', async (_e, it) => {
     else if (/\.exe$/i.test(src) && !/\\WindowsApps\\/i.test(src)) cmd = src;
   }
   log('ouvrir avec', cmd || '(app par défaut)', files.length + ' fichier(s)');
-  const fallback = () => files.forEach((f) => shell.openPath(f));
+  // ouverture par défaut, sauf pour les programmes : un programme lâché sur une icône n'est jamais lancé
+  const fallback = () => files.filter((f) => !pinStore.APP_EXT.test(f)).forEach((f) => shell.openPath(f));
   if (!cmd || !fs.existsSync(cmd)) { fallback(); return 'default'; } // app du Store : ouverture par défaut
   // l'Explorateur ouvre les dossiers, pas les fichiers
   if (/\\explorer\.exe$/i.test(cmd)) { files.forEach((f) => (fs.existsSync(f) && fs.statSync(f).isDirectory() ? shell.openPath(f) : shell.showItemInFolder(f))); return true; }

@@ -153,10 +153,35 @@ ipcMain.handle('pins:pick', async () => {
     properties: ['openFile', 'multiSelections'], filters: [{ name: 'Applications', extensions: ['exe', 'lnk', 'url', 'appref-ms', 'bat', 'cmd'] }, { name: 'Tous les fichiers', extensions: ['*'] }],
   });
   if (r.canceled) return [];
-  return r.filePaths.map((p) => ({ path: p, name: path.basename(p).replace(/\.(exe|lnk|url|appref-ms|bat|cmd)$/i, '') }));
+  return r.filePaths.map((p) => ({ path: p, name: path.basename(p).replace(APP_EXT, '') }));
 });
 // ---------- Épingles AyBar (apps et dossiers) ----------
 function setPins(pins) { config.pins = pins; cfg.save(); }
+const APP_EXT = /\.(exe|lnk|url|appref-ms|bat|cmd)$/i;
+// Apps lâchées sur le dock : épinglées avant l'épingle `before` (ou à la fin). Une app déjà épinglée,
+// même derrière un autre raccourci (Chrome.lnk du Bureau quand Chrome est épinglé), n'est pas ajoutée deux fois.
+async function pinsAdd({ files, before }) {
+  const row = await pinnedApps();
+  const have = new Set(row.flatMap((x) => (x.folder ? x.apps.map((a) => a.key) : [x.key, x.pkey])).filter(Boolean));
+  const added = [];
+  for (const p of (files || []).filter((f) => typeof f === 'string' && APP_EXT.test(f))) {
+    const k = matchKey(p, targetOf(p));
+    if (have.has(k) || have.has(pinKey(p))) continue;
+    have.add(k);
+    if ((config.hiddenPins || []).some((h) => pinKey(h) === pinKey(p))) config.hiddenPins = config.hiddenPins.filter((h) => pinKey(h) !== pinKey(p));
+    else config.pins = [...(config.pins || []), { id: uid(), type: 'app', path: p, name: path.basename(p).replace(APP_EXT, '') }];
+    added.push(pinKey(p));
+  }
+  if (!added.length) return [];
+  const keys = row.map((x) => x.pkey);
+  const i = before ? keys.indexOf(pinKey(before)) : -1;
+  keys.splice(i < 0 ? keys.length : i, 0, ...added);
+  config.pinOrder = keys;
+  cfg.save();
+  log('épinglées par dépôt', added.length);
+  return added;
+}
+ipcMain.handle('pins:add', (_e, o) => pinsAdd(o || {}));
 const pinOf = (item) => ({ path: item.lnk || (item.aumid && /ApplicationFrameHost|\\WindowsApps\\/i.test(item.path || '') ? 'shell:AppsFolder\\' + item.aumid : item.path), name: item.name || '' });
 function pinMenuItems(item) {
   const pin = pinOf(item);
@@ -219,7 +244,7 @@ function orderReplacing(key, by) {
 }
 // Range des apps dans un dossier (le crée au besoin). Elles quittent la rangée et les autres dossiers.
 function folderAdd({ id, apps, order, name }) {
-  apps = (apps || []).filter((a) => a && a.path).map((a) => ({ path: a.path, name: a.name || path.basename(a.path).replace(/\.(exe|lnk)$/i, '') }));
+  apps = (apps || []).filter((a) => a && a.path).map((a) => ({ path: a.path, name: a.name || path.basename(a.path).replace(APP_EXT, '') }));
   if (!apps.length) return null;
   const moved = new Set(apps.map((a) => pinKey(a.path)));
   let pins = (config.pins || []).map((p) => (p.type === 'folder' ? { ...p, apps: p.apps.filter((a) => !moved.has(pinKey(a.path))) } : p));
@@ -289,4 +314,4 @@ function launchPath(p) {
 // dock d'où vient le dernier menu clic droit (le dossier s'ouvre dans ce dock)
 function setMenuSender(w) { menuSender = w; }
 
-Object.assign(module.exports, { iconFor, iconSource, targetOf, matchKey, pinKey, pinnedApps, seedPins, setPins, pinOf, pinMenuItems, FOLDER_COLORS, dotIcon, folderAdd, folderRemoveApp, folderDelete, openFolderIn, setMenuSender, unpinApp, launchPath, pinnedDir, storePins, aumidName });
+Object.assign(module.exports, { APP_EXT, pinsAdd, iconFor, iconSource, targetOf, matchKey, pinKey, pinnedApps, seedPins, setPins, pinOf, pinMenuItems, FOLDER_COLORS, dotIcon, folderAdd, folderRemoveApp, folderDelete, openFolderIn, setMenuSender, unpinApp, launchPath, pinnedDir, storePins, aumidName });

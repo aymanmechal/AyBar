@@ -13,8 +13,12 @@
   });
 
   // ---------- Corbeille ----------
-  let bin = { count: 0, size: 0 };
-  const loadBin = async () => { try { bin = await window.ay.recycle(); AY.bus.emit('recycle', bin); } catch {} };
+  let bin = { count: 0, size: 0 }, binErr = false, emptying = false;
+  // lecture ratée : on garde la dernière valeur connue, signalée comme incertaine (jamais un faux « Vide »)
+  const loadBin = async () => {
+    try { bin = (await window.ay.recycle()) || bin; binErr = false; } catch (e) { binErr = true; console.warn('corbeille', e.message); }
+    AY.bus.emit('recycle', bin);
+  };
   AY.register({
     id: 'recycle', name: 'Corbeille', category: 'Système', panelWidth: 300,
     render(el, ctx) {
@@ -23,7 +27,7 @@
       const badge = el.querySelector('.x-badge');
       const draw = () => {
         badge.hidden = !bin.count; badge.textContent = bin.count > 99 ? '99+' : bin.count;
-        el.dataset.tip = bin.count ? `Corbeille · ${bin.count} élément${bin.count > 1 ? 's' : ''} · ${fmt.bytes(bin.size)}` : 'Corbeille vide';
+        el.dataset.tip = binErr ? 'Corbeille · contenu inconnu' : bin.count ? `Corbeille · ${bin.count} élément${bin.count > 1 ? 's' : ''} · ${fmt.bytes(bin.size)}` : 'Corbeille vide';
       };
       el.addEventListener('click', () => ctx.openPanel(el));
       const off = ctx.bus.on('recycle', draw);
@@ -32,21 +36,32 @@
       return () => { off(); clearInterval(t); };
     },
     panel(p, ctx) {
+      p.innerHTML = ctx.ui.head(Icons.get('trash', 16), 'Corbeille')
+        + `<div class="x-bin"><div class="x-bin-ico">${Icons.get('trash', 30)}</div><div><b class="num"></b><span class="muted small"></span></div></div>
+          <div class="x-actions"><button class="btn" data-a="open">${Icons.get('external', 14)} Ouvrir</button>
+            <button class="btn danger" data-a="empty"></button></div>`;
+      const em = p.querySelector('[data-a=empty]');
+      const VIDER = `${Icons.get('trash', 14)} Vider`;
+      // seuls les textes changent : une relecture n'annule ni la confirmation ni une suppression en cours
       const draw = () => {
-        p.innerHTML = ctx.ui.head(Icons.get('trash', 16), 'Corbeille')
-          + `<div class="x-bin"><div class="x-bin-ico">${Icons.get('trash', 30)}</div>
-              <div><b class="num">${bin.count ? `${bin.count} élément${bin.count > 1 ? 's' : ''}` : 'Vide'}</b><span class="muted small">${bin.count ? fmt.bytes(bin.size) + ' occupés' : 'Rien à supprimer'}</span></div></div>
-            <div class="x-actions"><button class="btn" data-a="open">${Icons.get('external', 14)} Ouvrir</button>
-              <button class="btn danger" data-a="empty" ${bin.count ? '' : 'disabled'}>${Icons.get('trash', 14)} Vider</button></div>`;
-        p.querySelector('[data-a=open]').onclick = () => { window.ay.open('shell:RecycleBinFolder'); ctx.closePanel(); };
-        const em = p.querySelector('[data-a=empty]');
-        em.onclick = async () => {
-          if (em.dataset.sure !== '1') { em.dataset.sure = '1'; em.innerHTML = 'Confirmer ?'; return; }
-          em.disabled = true; em.textContent = 'Suppression…';
-          await window.ay.recycleEmpty(); await loadBin(); draw();
-        };
+        p.querySelector('.x-bin b').textContent = binErr && !bin.count ? 'Contenu inconnu' : bin.count ? `${bin.count} élément${bin.count > 1 ? 's' : ''}` : 'Vide';
+        p.querySelector('.x-bin span').textContent = binErr ? 'Lecture impossible pour le moment' : bin.count ? fmt.bytes(bin.size) + ' occupés' : 'Rien à supprimer';
+        if (emptying) { em.disabled = true; em.textContent = 'Suppression…'; return; }
+        em.disabled = !bin.count && !binErr;
+        if (em.dataset.sure !== '1') em.innerHTML = VIDER;
       };
-      draw(); loadBin().then(draw);
+      p.querySelector('[data-a=open]').onclick = () => { window.ay.open('shell:RecycleBinFolder'); ctx.closePanel(); };
+      em.onclick = async () => {
+        if (emptying) return;
+        if (em.dataset.sure !== '1') { em.dataset.sure = '1'; em.textContent = 'Confirmer ?'; return; }
+        emptying = true; delete em.dataset.sure; draw();
+        try { await window.ay.recycleEmpty(); } catch (e) { console.warn('vider la corbeille', e.message); }
+        emptying = false; await loadBin();
+      };
+      draw();
+      const off = ctx.bus.on('recycle', draw);
+      loadBin();
+      return off;
     },
   });
 
@@ -58,8 +73,14 @@
       let light = false;
       const draw = () => { el.innerHTML = Icons.get(light ? 'sun' : 'moon', 17); el.dataset.tip = `Windows en mode ${light ? 'clair' : 'sombre'} · cliquer pour basculer`; };
       window.ay.theme().then((t) => { light = !!t.light; draw(); }).catch(() => {});
-      el.addEventListener('click', async () => { light = !light; draw(); await window.ay.setTheme(light); });
+      // changé ailleurs (Paramètres, tuile d'un autre écran, thème planifié) : l'icône suit
+      const off = window.ay.onScheme((x) => { light = x.system === 'light'; draw(); });
+      el.addEventListener('click', async () => {
+        try { light = !(await window.ay.theme()).light; } catch { light = !light; } // l'état réel, pas celui du dernier affichage
+        draw(); await window.ay.setTheme(light);
+      });
       draw();
+      return off;
     },
   });
 

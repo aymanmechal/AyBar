@@ -6,7 +6,18 @@
   const winKey = (w) => (w.aumid && /ApplicationFrameHost|\\WindowsApps\\/i.test(w.path || '') ? 'aumid:' + norm(w.aumid) : norm(w.path) || 'hwnd:' + w.hwnd);
   let windows = [];
   const winListeners = new Set();
-  window.ay.onWindows((list) => { windows = list; winListeners.forEach((f) => f()); });
+  // ordre d'apparition des fenêtres (stable, contrairement à l'ordre de premier plan) : sert au Ctrl+clic
+  const seen = new Map(); let seq = 0;
+  window.ay.onWindows((list) => {
+    windows = list;
+    const live = new Set(list.map((w) => w.hwnd));
+    for (const h of seen.keys()) if (!live.has(h)) { seen.delete(h); thumbCache.delete(String(h)); }
+    for (const w of list) if (!seen.has(w.hwnd)) seen.set(w.hwnd, seq++);
+    winListeners.forEach((f) => f());
+  });
+  // Raccourcis d'apps acceptés à l'épinglage (comme le bouton « Ajouter »)
+  const APP_RE = /\.(exe|lnk|url|appref-ms|bat|cmd)$/i;
+  let lastPinned = []; // dernière rangée épinglée (le panneau d'un dossier y lit les clés de ses apps)
 
   const appIcon = (ctx, icon, name) => (icon ? `<img src="${icon}" draggable="false">` : `<span class="app-fallback">${ctx.esc((name || '?')[0].toUpperCase())}</span>`);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -106,6 +117,7 @@
 
       async function loadPinned() {
         try { pinned = await window.ay.pinnedApps(); } catch { pinned = []; }
+        lastPinned = pinned;
         draw();
       }
       let pinSig = '';
@@ -166,12 +178,16 @@
               pvHide();
               const cur = b._it;
               if (cur.folder) return openFolderPanel(b);
-              if (!cur.wins.length || e.shiftKey) return window.ay.launch(cur.lnk || cur.path || (cur.wins[0] && cur.wins[0].path));
-              // Ctrl+clic : passe d'une fenêtre à l'autre (comme Windows)
-              if (e.ctrlKey && cur.wins.length > 1) { const i = cur.wins.findIndex((w) => w.active); return window.ay.raiseWindow(cur.wins[(i + 1) % cur.wins.length].hwnd); }
+              if (!cur.wins.length || e.shiftKey) return window.ay.launch(pinPathOf(cur));
+              // Ctrl+clic : passe d'une fenêtre à l'autre (comme Windows), dans l'ordre d'ouverture
+              if (e.ctrlKey && cur.wins.length > 1) {
+                const ring = [...cur.wins].sort((x, z) => seen.get(x.hwnd) - seen.get(z.hwnd));
+                const i = ring.findIndex((w) => w.active);
+                return window.ay.raiseWindow(ring[(i + 1) % ring.length].hwnd);
+              }
               window.ay.toggleApp(cur.wins.map((w) => w.hwnd));
             });
-            b.addEventListener('auxclick', (e) => { if (e.button === 1 && !b._it.folder) window.ay.launch(b._it.lnk || b._it.path); });
+            b.addEventListener('auxclick', (e) => { if (e.button === 1 && !b._it.folder) window.ay.launch(pinPathOf(b._it)); });
             b.addEventListener('mouseenter', () => { if (!drag) pvEnter(b); });
             b.addEventListener('mouseleave', pvLeave);
             b.addEventListener('pointerdown', (e) => dragDown(e, b));
@@ -261,6 +277,8 @@
         if (e.button !== 0 || !b._it || e.altKey || document.body.classList.contains('ay-edit')) return;
         drag = { b, x0: e.clientX, y0: e.clientY, on: false };
       }
+      // appui relâché ailleurs (icône voisine, hors du dock, icône recréée) : sans ça, plus aucun aperçu au survol
+      window.addEventListener('pointerup', () => { if (drag && !drag.on) drag = null; }, true);
       function dragStart(e, b) {
         drag.on = true;
         drag.wasPinned = !!b._it.pinned;
@@ -400,40 +418,45 @@
         dropTip.style.top = (top ? r.bottom + 110 : r.top - dropTip.offsetHeight - 110) + 'px';
         if (it.wins.length) dropRaiseT = setTimeout(() => { const w = it.wins.find((x) => x.active) || it.wins[0]; window.ay.peekWindow(w.hwnd); }, 900);
       }
-      el.addEventListener('dragover', (e) => {
+      // Toute la bande du dock accepte les apps (pas seulement les 2 px entre les icônes)
+      const zone = el.closest('#dock') || el;
+      const onDragOver = (e) => {
         if (!isFiles(e)) return;
         e.preventDefault();
-        const b = e.target.closest('.app');
+        const b = el.contains(e.target) && e.target.closest('.app');
         if (b && b._it) { e.dataTransfer.dropEffect = b._it.folder ? 'link' : 'copy'; dropTarget(b); }
         else { e.dataTransfer.dropEffect = 'link'; dropTarget(null); el.classList.add('drop-pin'); }
-      });
-      el.addEventListener('dragleave', (e) => { if (!el.contains(e.relatedTarget)) { dropTarget(null); el.classList.remove('drop-pin'); } });
-      el.addEventListener('drop', async (e) => {
+      };
+      const onDragLeave = (e) => { if (!zone.contains(e.relatedTarget)) { dropTarget(null); el.classList.remove('drop-pin'); } };
+      const onDrop = (e) => {
         if (!isFiles(e)) return;
         e.preventDefault();
         const b = dropOn; dropTarget(null); el.classList.remove('drop-pin');
         const files = [...e.dataTransfer.files].map((f) => window.ay.filePath(f)).filter(Boolean);
         if (!files.length) return;
-        const apps = files.filter((f) => /\.(exe|lnk)$/i.test(f));
+        const apps = files.filter((f) => APP_RE.test(f));
         if (b && b._it && b._it.folder) {
           if (apps.length) window.ay.folderAdd({ id: b._it.id, apps: apps.map((f) => ({ path: f })) });
           return;
         }
-        if (b && b._it) {
+        // des fichiers ordinaires lâchés sur une icône : ouverts avec cette app
+        if (b && b._it && apps.length < files.length) {
           const it = b._it, w = it.wins[0];
           b.classList.add('drop-done'); setTimeout(() => b.classList.remove('drop-done'), 500);
           return window.ay.openWith({ lnk: it.lnk, target: it.target, path: it.path || (w && w.path), aumid: it.aumid || (w && w.aumid), files });
         }
-        // à côté des icônes : épingle les apps (.exe, .lnk), ignore le reste
-        const have = new Set((ctx.config.pins || []).map((p) => norm(p.path)).concat(pinned.map((p) => norm(p.lnk)), pinned.map((p) => norm(p.target))));
-        const add = apps.filter((f) => !have.has(norm(f))).map((f) => ({ id: AY.uid(), type: 'app', path: f, name: f.split('\\').pop().replace(/\.(exe|lnk)$/i, '') }));
-        if (add.length) window.ay.setConfig({ pins: [...(ctx.config.pins || []), ...add] });
-      });
+        // des apps (sur une icône ou à côté) : épinglées à l'endroit visé, jamais lancées
+        const next = [...el.children].find((n) => n._it && n._it.pinned && n.getBoundingClientRect().left + n.getBoundingClientRect().width / 2 > e.clientX);
+        window.ay.pinsAdd({ files: apps, before: next ? next._it.lnk : null });
+      };
+      zone.addEventListener('dragover', onDragOver);
+      zone.addEventListener('dragleave', onDragLeave);
+      zone.addEventListener('drop', onDrop);
 
       loadPinned();
       winListeners.add(draw);
       const t = setInterval(loadPinned, 60000);
-      return () => { winListeners.delete(draw); clearInterval(t); offCfg(); offOpen(); };
+      return () => { winListeners.delete(draw); clearInterval(t); offCfg(); offOpen(); zone.removeEventListener('dragover', onDragOver); zone.removeEventListener('dragleave', onDragLeave); zone.removeEventListener('drop', onDrop); };
     },
 
     // ---------- Panneau d'un dossier : grille façon Launchpad ----------
@@ -446,7 +469,8 @@
         return ctx.bus.on('config', () => { if ((ctx.config.pins || []).some((x) => x.id === openFolder)) ctx.refreshPanel(); });
       }
       const save = (patch) => window.ay.setConfig({ pins: (ctx.config.pins || []).map((x) => (x.id === f.id ? { ...x, ...patch } : x)) });
-      const running = (a) => { const k = norm(a.path); return windows.some((w) => norm(w.path) === k || (k.startsWith('shell:appsfolder\\') && norm('shell:AppsFolder\\' + w.aumid) === k)); };
+      const keys = new Map(((lastPinned.find((x) => x.folder && x.id === f.id) || {}).apps || []).map((a) => [norm(a.path), a.key]));
+      const running = (a) => { const k = keys.get(norm(a.path)) || norm(a.path); return windows.some((w) => winKey(w) === k); };
       p.innerHTML = `<div class="ph fd-head"><span class="fd-swatch" style="--fc:${f.color || 'var(--fg3)'}">${Icons.get('folder', 15)}</span><input class="fd-name" value="${ctx.esc(f.name)}" maxlength="30" spellcheck="false"><span class="ph-act"><button class="icon-btn" data-close title="Fermer">${Icons.get('x', 16)}</button></span></div>
         <div class="fd-colors">${FOLDER_COLORS.map((c) => `<button class="fd-c ${(f.color || '') === c ? 'on' : ''}" data-c="${c}" style="--c:${c || 'transparent'}" title="${c ? 'Couleur' : 'Aucune couleur'}">${c ? '' : Icons.get('x', 10)}</button>`).join('')}</div>
         <div class="fd-apps">${f.apps.map((a, i) => `<button class="fd-app ${running(a) ? 'run' : ''}" data-i="${i}"><img draggable="false"><span class="ellipsis">${ctx.esc(a.name)}</span><i class="fd-dot"></i></button>`).join('')}
@@ -541,7 +565,7 @@
 
   const css = document.createElement('style');
   css.textContent = `
-    .w.apps { gap: 2px; padding: 0; overflow: visible; }
+    .w.apps { gap: 2px; padding: 0; overflow: visible; min-width: 24px; }
     .w.apps.clickable:hover { background: none; }
     .w.apps.clickable:active { transform: none; }
     .app { position: relative; width: var(--item-h); height: var(--item-h); border-radius: var(--tile-r); display: grid; place-items: center; transition: background .15s; flex: none; }

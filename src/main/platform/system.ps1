@@ -262,8 +262,30 @@ public static class AySys {
   }
   public static void SetDefaultDevice(string id) {
     var p = (IPolicyConfig)new AyPolicyConfigClient();
-    for (int r = 0; r < 3; r++) p.SetDefaultEndpoint(id, r);
-    Marshal.ReleaseComObject(p);
+    try {
+      // id périmé (casque Bluetooth déconnecté...) : erreur renvoyée, l'interface revient à l'état réel
+      for (int r = 0; r < 3; r++) { int hr = p.SetDefaultEndpoint(id, r); if (hr < 0) Marshal.ThrowExceptionForHR(hr); }
+    } finally { Marshal.ReleaseComObject(p); }
+  }
+
+  // ================= Corbeille =================
+  // SHQUERYRBINFO : aligné sur 8 octets en 64 bits, compacté en 32 bits (shellapi.h)
+  [StructLayout(LayoutKind.Sequential)] struct RbInfo64 { public int cb; public long size, count; }
+  [StructLayout(LayoutKind.Sequential, Pack = 1)] struct RbInfo32 { public int cb; public long size, count; }
+  [DllImport("shell32.dll", CharSet = CharSet.Unicode, EntryPoint = "SHQueryRecycleBinW")] static extern int QueryRb64(string root, ref RbInfo64 i);
+  [DllImport("shell32.dll", CharSet = CharSet.Unicode, EntryPoint = "SHQueryRecycleBinW")] static extern int QueryRb32(string root, ref RbInfo32 i);
+  [DllImport("shell32.dll", CharSet = CharSet.Unicode, EntryPoint = "SHEmptyRecycleBinW")] static extern int EmptyRb(IntPtr h, string root, uint flags);
+  static long[] RecycleInfo() {
+    int hr; long size, count;
+    if (IntPtr.Size == 8) { var i = new RbInfo64(); i.cb = Marshal.SizeOf(i); hr = QueryRb64(null, ref i); size = i.size; count = i.count; }
+    else { var i = new RbInfo32(); i.cb = Marshal.SizeOf(i); hr = QueryRb32(null, ref i); size = i.size; count = i.count; }
+    if (hr < 0) Marshal.ThrowExceptionForHR(hr);
+    return new long[] { count, size };
+  }
+  public static string Recycle() { var r = RecycleInfo(); return "{\"count\":" + r[0] + ",\"size\":" + r[1] + "}"; }
+  public static void RecycleEmpty() {
+    int hr = EmptyRb(IntPtr.Zero, null, 7); // sans confirmation, sans barre de progression, sans son
+    if (hr < 0 && RecycleInfo()[0] > 0) Marshal.ThrowExceptionForHR(hr); // corbeille déjà vide : Windows répond E_UNEXPECTED
   }
 
   // ================= Langue du clavier =================
@@ -516,7 +538,8 @@ public static class AySys {
 
   // ================= Luminosité =================
   // Écran intégré (portable) : WMI, comme le curseur de Windows. Écrans externes : DDC/CI (dxva2).
-  // id : "wmi" ou "ddc:<n>" (n = rang de l'écran physique dans l'énumération).
+  // id : "wmi" ou "ddc:<écran Windows>#<n>" (\\.\DISPLAY2#0 : n = rang de l'écran physique sur cet écran Windows).
+  // Stable quand on branche / débranche un autre écran ou qu'on sort de veille (un simple rang global changerait).
   [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
   struct AyPhysMon { public IntPtr h; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string desc; }
   delegate bool AyMonProc(IntPtr mon, IntPtr hdc, IntPtr rect, IntPtr data);
@@ -526,17 +549,23 @@ public static class AySys {
   [DllImport("dxva2.dll")] static extern bool DestroyPhysicalMonitors(uint n, AyPhysMon[] a);
   [DllImport("dxva2.dll")] static extern bool GetMonitorBrightness(IntPtr h, out uint min, out uint cur, out uint max);
   [DllImport("dxva2.dll")] static extern bool SetMonitorBrightness(IntPtr h, uint v);
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+  struct AyMonInfoEx { public int cb; public RECT rc, work; public uint flags; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dev; }
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool GetMonitorInfo(IntPtr mon, ref AyMonInfoEx i);
+  // plage min-max de chaque écran : lue une fois, pas à chaque mouvement du curseur (un aller-retour DDC de moins)
+  static readonly Dictionary<string, uint[]> ddcRange = new Dictionary<string, uint[]>();
 
-  // Parcourt les écrans physiques ; fn(rang, écran) ; les poignées sont libérées après
-  static void EachPhysical(Action<int, AyPhysMon> fn) {
+  // Parcourt les écrans physiques ; fn(id, écran) ; les poignées sont libérées après
+  static void EachPhysical(Action<string, AyPhysMon> fn) {
     var mons = new List<IntPtr>();
     EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (m, d, r, p) => { mons.Add(m); return true; }, IntPtr.Zero);
-    int i = 0;
     foreach (var m in mons) {
+      var mi = new AyMonInfoEx(); mi.cb = Marshal.SizeOf(mi);
+      string dev = GetMonitorInfo(m, ref mi) ? mi.dev : "?";
       uint n; if (!GetNumberOfPhysicalMonitorsFromHMONITOR(m, out n) || n == 0) continue;
       var a = new AyPhysMon[n];
       if (!GetPhysicalMonitorsFromHMONITOR(m, n, a)) continue;
-      try { foreach (var pm in a) fn(i++, pm); } finally { DestroyPhysicalMonitors(n, a); }
+      try { for (int k = 0; k < a.Length; k++) fn("ddc:" + dev + "#" + k, a[k]); } finally { DestroyPhysicalMonitors(n, a); }
     }
   }
   public static string Brightness() {
@@ -545,11 +574,12 @@ public static class AySys {
       using (var s = new System.Management.ManagementObjectSearcher("root\\WMI", "SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active=TRUE"))
         foreach (System.Management.ManagementObject o in s.Get()) { l.Add("{\"id\":\"wmi\",\"kind\":\"internal\",\"name\":\"\",\"value\":" + Convert.ToInt32(o["CurrentBrightness"]) + "}"); break; }
     } catch { }
-    EachPhysical((i, pm) => {
+    EachPhysical((id, pm) => {
       uint min, cur, max;
       if (!GetMonitorBrightness(pm.h, out min, out cur, out max) || max <= min) return;
+      ddcRange[id] = new uint[] { min, max };
       int v = (int)Math.Round((cur - min) * 100.0 / (max - min));
-      l.Add("{\"id\":\"ddc:" + i + "\",\"kind\":\"external\",\"name\":" + J(pm.desc) + ",\"value\":" + v + "}");
+      l.Add("{\"id\":" + J(id) + ",\"kind\":\"external\",\"name\":" + J(pm.desc) + ",\"value\":" + v + "}");
     });
     return "[" + string.Join(",", l) + "]";
   }
@@ -561,11 +591,15 @@ public static class AySys {
       return;
     }
     if (!id.StartsWith("ddc:")) return;
-    int want = int.Parse(id.Substring(4), CultureInfo.InvariantCulture);
     EachPhysical((i, pm) => {
-      if (i != want) return;
-      uint min, cur, max;
-      if (GetMonitorBrightness(pm.h, out min, out cur, out max) && max > min) SetMonitorBrightness(pm.h, (uint)Math.Round(min + (max - min) * value / 100.0));
+      if (i != id) return;
+      uint[] r;
+      if (!ddcRange.TryGetValue(id, out r)) {
+        uint min, cur, max;
+        if (!GetMonitorBrightness(pm.h, out min, out cur, out max) || max <= min) return;
+        ddcRange[id] = r = new uint[] { min, max };
+      }
+      SetMonitorBrightness(pm.h, (uint)Math.Round(r[0] + (r[1] - r[0]) * value / 100.0));
     });
   }
 }
@@ -664,6 +698,8 @@ while ($true) {
       'kbd-set'      { [AySys]::SetKeyboard([uint32]$a.excludePid, [long]$a.hkl) }
       'net'          { $res = [AySys]::Net() }
       'brightness'   { $res = [AySys]::Brightness() }
+      'recycle'      { $res = [AySys]::Recycle() }
+      'recycle-empty' { [AySys]::RecycleEmpty() }
       'brightness-set' { [AySys]::SetBrightness([string]$a.id, [int]$a.value) }
       'tray-start'   { $res = [AySys]::TrayStart() }
       'tray'         { $res = [AySys]::TrayList() }

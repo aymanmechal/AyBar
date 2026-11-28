@@ -153,7 +153,9 @@
         box.classList.remove('open');
         for (const d of l) d.def = d.id === b.dataset.dev;
         devs(kind);
-        await window.ay.audioDevice(b.dataset.dev); refresh();
+        gen++; // une lecture lancée avant le clic ne remet pas l'ancien périphérique
+        try { await window.ay.audioDevice(b.dataset.dev); } catch (e) { console.warn('sortie audio', e.message); }
+        gen++; refresh();
       }));
     }
     const appsBox = p.querySelector('.mx-apps');
@@ -188,9 +190,13 @@
       sl.classList.toggle('idle', !a.active);
       sl.sync(a.vol);
     }
+    // #panel est permanent : « alive » dit si CE panneau est encore affiché (fermé, ou passé à Réseau)
+    let alive = true, gen = 0;
     async function refresh() {
-      try { st = await window.ay.audioFull(); } catch { return; }
-      if (!p.isConnected) return;
+      const g = gen;
+      let r; try { r = await window.ay.audioFull(); } catch { return; }
+      if (!alive || g !== gen) return;
+      st = r;
       paintMaster(); devs('outs');
       const ms = p.querySelector('.mx-micsec'); ms.hidden = !st.mic;
       if (st.mic) { paintMic(); devs('mics'); }
@@ -212,7 +218,7 @@
     p.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => { window.ay.open(b.dataset.open); ctx.closePanel(); }));
     refresh(); peaks();
     const t = setInterval(refresh, 1500);
-    return () => { clearInterval(t); peakOn = false; };
+    return () => { alive = false; clearInterval(t); peakOn = false; };
   }
 
   // ================= Panneau Réseau =================
@@ -259,22 +265,33 @@
       ctx.set(p.querySelector('.nt-rows'), rows.map(([a, b]) => `<div class="nt-row"><span>${a}</span><b class="ellipsis">${esc(b || '—')}</b></div>`).join(''));
     };
     // radios (Wi-Fi / Bluetooth) : lues à l'ouverture, basculées au clic
+    // cachés jusqu'à la première lecture : un clic avant elle enverrait toujours « allumer »
+    p.querySelectorAll('[data-radio]').forEach((b) => (b.hidden = true));
+    let closed = false;
     const radios = async () => {
       try {
         const r = await window.ay.radios();
-        p.querySelectorAll('[data-radio]').forEach((b) => { const v = r[b.dataset.radio]; b.hidden = v == null; b.classList.toggle('on', !!v); });
+        if (closed) return;
+        p.querySelectorAll('[data-radio]').forEach((b) => {
+          const v = r[b.dataset.radio];
+          b.hidden = v == null; b.classList.toggle('on', v === 'On'); b.disabled = v === 'Disabled';
+          if (v === 'Disabled') b.dataset.tip = 'Désactivé par un interrupteur ou le pilote';
+        });
       } catch {}
     };
     p.querySelectorAll('[data-radio]').forEach((b) => (b.onclick = async () => {
+      if (b.classList.contains('busy')) return; // un double clic lancerait deux bascules dans le désordre
       const on = !b.classList.contains('on'); b.classList.toggle('on', on); b.classList.add('busy');
-      await window.ay.setRadio(b.dataset.radio, on); b.classList.remove('busy'); radios();
+      const res = await window.ay.setRadio(b.dataset.radio, on).catch(() => '');
+      if (res && res !== 'Allowed') { b.dataset.tip = 'Refusé par Windows'; console.warn('radio', b.dataset.radio, res); }
+      b.classList.remove('busy'); radios();
     }));
     p.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => { window.ay.open(b.dataset.open); ctx.closePanel(); }));
     p.querySelector('[data-quick]').onclick = () => { ctx.closePanel(); setTimeout(() => window.ay.quickSettings(), 120); };
     draw(); radios();
     const stop = use();
     const off = ctx.bus.on('sys', draw);
-    return () => { off(); stop(); };
+    return () => { closed = true; off(); stop(); };
   }
 
   // ================= Panneau Icônes cachées =================

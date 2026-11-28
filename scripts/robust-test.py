@@ -86,12 +86,15 @@ def renderer_pids():
 
 def scenarios():
     # 1. Mode « visible » : le réglage Windows (masquage automatique) reste tel quel
+    # (un fichier d'origine laissé par un test précédent tué de force serait « réparé » au lancement : on part propre)
+    if os.path.exists(ORIG): os.remove(ORIG)
     native(('taskbar-set', {'state': 1}))
+    st0 = taskbar_state()
     set_cfg(taskbarMode='off')
     start(); quit_app()
     st = taskbar_state()
-    expect('mode visible : masquage auto de Windows gardé', st == 1, f'état {st}')
-    native(('taskbar-set', {'state': 2}), ('taskbar-show', {'show': True}))
+    expect('mode visible : masquage auto de Windows gardé', st0 & 1 and st & 1, f'état avant {st0}, après {st}')
+    native(('taskbar-set', {'state': 0}), ('taskbar-show', {'show': True}))
 
     # 2. Explorer redémarré : espace réservé et barre cachée redéclarés
     set_cfg(taskbarMode='hide', reserveSpace=True)
@@ -118,7 +121,8 @@ def scenarios():
     for h in dock_hwnds(): u.SendMessageTimeoutW(h, 0x0011, 0, 0x80000000, 2, 3000, None); u.SendMessageTimeoutW(h, 0x0016, 1, 0x80000000, 2, 3000, None)
     time.sleep(6)
     st = taskbar_state()
-    expect('fin de session : barre Windows rendue', st == 2 and not os.path.exists(ORIG), f'état {st}, fichier d\'origine {"présent" if os.path.exists(ORIG) else "supprimé"}')
+    # Windows 7+ ne renvoie plus ABS_ALWAYSONTOP : barre normale = masquage automatique (1) absent
+    expect('fin de session : barre Windows rendue', not st & 1 and not os.path.exists(ORIG), f'état {st}, fichier d\'origine {"présent" if os.path.exists(ORIG) else "supprimé"}')
     expect('fin de session : signalée dans le journal', 'fin de session Windows' in log_text())
     quit_app()
 
@@ -144,7 +148,7 @@ def main():
     finally:
         quit_app()
         shutil.copy(CFG + '.robust', CFG); os.remove(CFG + '.robust')
-        native(('taskbar-set', {'state': 2}), ('taskbar-show', {'show': True}))
+        native(('taskbar-set', {'state': 0}), ('taskbar-show', {'show': True}))
     print('Tout est bon.' if not fails else f'{len(fails)} echec(s) : {fails}', flush=True)
     sys.exit(1 if fails else 0)
 
