@@ -1,7 +1,7 @@
 # Vérifications automatiques d'AyBar à chaque push / pull request (et à la demande).
 #  - linux   : lint + architecture + test de fumée en MODE SIMULÉ (faux helper, voir src/main/platform/fake-helper.js)
 #  - windows : la même chose sur un VRAI Windows (hôte natif compilé, barre des tâches, AppBar...),
-#              puis le test souris (ui-test.py, à l'essai : n'échoue pas la CI)
+#              puis le test souris (ui-test.py : clics, panneaux, glisser, verrou du coin)
 # Captures et journaux : onglet Actions -> le run -> Artifacts (ou `gh run download`).
 name: CI
 
@@ -66,9 +66,8 @@ jobs:
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           [System.Windows.Forms.Screen]::PrimaryScreen.Bounds | Format-List
-      - name: Test souris (ui-test.py, à l'essai)
+      - name: Test souris (ui-test.py)
         id: uitest
-        continue-on-error: true
         timeout-minutes: 6
         run: python scripts/ui-test.py
       - name: Journal AyBar

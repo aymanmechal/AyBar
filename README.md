@@ -47,8 +47,8 @@ npm run check          # lint + architecture + smoke test with screenshots (in /
 ### CI
 
 `.github/workflows/ci.yml` runs on every push: `npm run check` on Linux (simulated) and on a real Windows
-runner (native host, taskbar, AppBar), plus the mouse test `ui-test.py` on Windows (experimental, does not fail
-the run). Screenshots and logs are attached to each run: `gh run download <id>`.
+runner (native host, taskbar, AppBar), plus the mouse test `ui-test.py` on Windows (in CI it runs with reserved
+space off, because the GitHub runner moves the dock above its own reserved band). Screenshots and logs are attached to each run: `gh run download <id>`.
 
 If the app is killed abruptly and the Windows taskbar stays hidden:
 
