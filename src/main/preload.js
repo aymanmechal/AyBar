@@ -104,5 +104,5 @@ contextBridge.exposeInMainWorld('ay', {
   brightness: () => invoke('bright:get'),
   setBrightness: (id, value) => invoke('bright:set', id, value),
   screenTime: () => invoke('screentime:get'),
-  aiLimits: () => invoke('ai:limits'),
+  aiLimits: (force) => invoke('ai:limits', force),
 });

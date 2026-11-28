@@ -96,7 +96,7 @@ only the changed blocks in the background, and install from Settings → Update,
   **Focus / Timer / Stopwatch** (one tile), **Todos**, Notes, **Agenda**, Clock & **calendar**, Show desktop, Separator, Settings,
   **System corner** (hidden icons `^`, keyboard language, network, sound, notifications), Sound / Mic / Network / Now playing
   as separate tiles, **Recycle bin**, **Light/dark theme**, **World clocks**, **Active processes** (kill), Screenshot, Clipboard history,
-  **Brightness**, **Screen time**, **ChatGPT limits**, **Day timeline**
+  **Brightness**, **Screen time**, **ChatGPT / Gemini / Cursor limits**, **Day timeline**
 
 Full feature checklist (what a taskbar must do, what is done, what is missing): [docs/CDC.md](docs/CDC.md).
 
@@ -127,10 +127,14 @@ Every Claude Code config folder is an account: `~/.claude`, `~/.claude-*`, `CLAU
 Expired tokens are refreshed automatically. Anthropic rate-limits this endpoint, so it is read every 3 min at most,
 with back-off on HTTP 429; the last values are kept on disk and shown meanwhile.
 
-### Brightness, screen time, ChatGPT, day timeline
+### Brightness, screen time, other AI limits, day timeline
 - **Brightness**: built-in laptop screen (WMI) and external monitors (DDC/CI, turn it on in the monitor menu). One slider per screen; mouse wheel on the tile changes all of them.
 - **Screen time**: every 5 s the app in front gets 5 s. Not counted while the session is locked or after 5 min without mouse or keyboard (except in full screen). Today by app and by hour, plus the last 7 days. Kept 30 days in `screentime.json`.
-- **ChatGPT limits**: 5-hour and weekly usage of the ChatGPT plan, read from the session logs of [Codex CLI](https://github.com/openai/codex) (`~/.codex/sessions`, or `CODEX_HOME`). No network call, no token sent.
+- **Other AI limits** (one tile each):
+  - **ChatGPT**: 5-hour and weekly usage of the ChatGPT plan, read from the session logs of [Codex CLI](https://github.com/openai/codex) (`~/.codex/sessions`, or `CODEX_HOME`). No network call, no token sent.
+  - **Gemini**: today's quota (Pro and Flash models), asked to Google with the [Gemini CLI](https://github.com/google-gemini/gemini-cli) login (`~/.gemini/oauth_creds.json`, never modified). Workspace and Code Assist accounts only: since June 2026 Google refuses personal accounts in Gemini CLI.
+  - **Cursor**: plan usage for the billing month, asked to cursor.com with the session of the Cursor app (read-only from its `state.vscdb`).
+  - Gemini and Cursor are checked at most every 5 minutes.
 - **Day timeline**: the day as one bar (events, due todos, Claude resets) with a "now" marker; the panel lists the day in order.
 
 ### Calendar

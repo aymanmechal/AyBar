@@ -19,8 +19,8 @@ const ARGS = WIN ? ['.'] : ['.', '--no-sandbox'];
 const OUT = process.env.AYBAR_SMOKE_OUT || path.join(os.tmpdir(), 'aybar-smoke');
 fs.mkdirSync(OUT, { recursive: true });
 const panels = process.argv.slice(2).length ? process.argv.slice(2)
-  : ['', 'agenda', 'claude', 'status', 'settings', 'timer', 'todos', 'brightness', 'screentime', 'chatgpt', 'timeline'];
-const BAD = /\bERR\b|uncaught|render-process-gone|renderer error|TypeError|ReferenceError|is not a function|is not defined|compilation impossible/i;
+  : ['', 'agenda', 'claude', 'status', 'settings', 'timer', 'todos', 'brightness', 'screentime', 'chatgpt', 'gemini', 'cursor', 'timeline'];
+const BAD = /\bERR\b|uncaught|render-process-gone|renderer error|TypeError|ReferenceError|is not a function|is not defined|compilation impossible|illisible/i;
 
 // Faux dossier Codex (limites ChatGPT) : un journal de session avec un relevé récent
 const CODEX = path.join(OUT, 'codex');
@@ -33,6 +33,14 @@ fs.writeFileSync(path.join(day, 'rollout-smoke.jsonl'), [
   { timestamp: now.toISOString(), type: 'session_meta', payload: {} },
   { timestamp: now.toISOString(), type: 'event_msg', payload: { type: 'token_count', info: null, rate_limits: rl } },
 ].map((l) => JSON.stringify(l)).join('\n') + '\n');
+// Fausse base de Cursor (jeton expiré : lue, mais rien n'est envoyé sur le réseau)
+fs.mkdirSync(path.join(OUT, 'cursor'), { recursive: true });
+fs.rmSync(path.join(OUT, 'cursor', 'state.vscdb'), { force: true });
+const cursorDb = new (require('node:sqlite').DatabaseSync)(path.join(OUT, 'cursor', 'state.vscdb'));
+cursorDb.exec('CREATE TABLE ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB)');
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+cursorDb.prepare('INSERT INTO ItemTable VALUES (?, ?)').run('cursorAuth/accessToken', `e.${b64({ sub: 'auth0|user_smoke', exp: 1 })}.s`);
+cursorDb.close();
 
 let failed = 0;
 for (const panel of panels) {
@@ -41,7 +49,7 @@ for (const panel of panels) {
   const t = Date.now();
   spawnSync(electron, ARGS, {
     cwd: ROOT, timeout: 90e3, windowsHide: true,
-    env: { ...process.env, CODEX_HOME: CODEX, AYBAR_SNAPSHOT: png, AYBAR_SNAPSHOT_PANEL: panel, AYBAR_SNAPSHOT_DELAY: '6000' },
+    env: { ...process.env, CODEX_HOME: CODEX, GEMINI_CLI_HOME: path.join(OUT, 'gemini'), CURSOR_STATE_DB: path.join(OUT, 'cursor', 'state.vscdb'), AYBAR_SNAPSHOT: png, AYBAR_SNAPSHOT_PANEL: panel, AYBAR_SNAPSHOT_DELAY: '6000' },
   });
   const log = fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8') : '';
   try { fs.writeFileSync(path.join(OUT, (panel || 'dock') + '.log'), log); } catch {}

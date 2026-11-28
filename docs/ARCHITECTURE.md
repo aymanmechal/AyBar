@@ -101,8 +101,9 @@ Pas de framework ni de bundler : des scripts classiques chargés **dans l'ordre*
     par `index.html`.
 - **`scripts/smoke.js`** :
   - lance l'app ;
-  - capture le dock et les panneaux agenda, claude, status, settings, timer, todos, brightness, screentime, chatgpt et timeline
-    (un widget absent du dock y est ajouté en mémoire pour la capture ; faux journal Codex dans `CODEX_HOME`) ;
+  - capture le dock et les panneaux agenda, claude, status, settings, timer, todos, brightness, screentime, chatgpt, gemini, cursor et timeline
+    (un widget absent du dock y est ajouté en mémoire pour la capture ; faux journal Codex dans `CODEX_HOME`,
+    fausse base Cursor avec un jeton expiré, aucun appel réseau) ;
   - échoue si le journal contient une erreur.
 - **Test d'interaction** (`npm run test:ui`, `scripts/ui-test.py`) : déplace la vraie souris pendant ~1 min,
   hors `npm run check`, prévu pour un écran 1920x1080.
