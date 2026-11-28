@@ -73,6 +73,7 @@ jobs:
             @{ mode = 'system'; ps1 = 'system.ps1'; req = '{"id":1,"cmd":"brightness"}'; want = '*"ok":true*' },
             @{ mode = 'system'; ps1 = 'system.ps1'; req = '{"id":1,"cmd":"brightness-set","args":{"id":"ddc:\\\\.\\DISPLAY9#0","value":50}}'; want = '*"ok":true*' },
             @{ mode = 'system'; ps1 = 'system.ps1'; req = '{"id":1,"cmd":"recycle"}'; want = '*"count":*' },
+            @{ mode = 'system'; ps1 = 'system.ps1'; req = '{"id":1,"cmd":"media"}'; want = '*"ok":true*' },
             @{ mode = 'system'; ps1 = 'system.ps1'; req = '{"id":1,"cmd":"recycle-empty"}'; want = '*"ok":true*' },
             @{ mode = 'system'; ps1 = 'system.ps1'; req = '{"id":1,"cmd":"audio-device","args":{"id":"{0.0.0.00000000}.{bogus}"}}'; want = '*"ok":false*' },
             @{ mode = 'helper'; ps1 = 'helper.ps1'; req = '{"id":1,"cmd":"foreground","args":{"excludePid":0}}'; want = '*"ok":true*' },
