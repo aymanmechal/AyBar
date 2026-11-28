@@ -44,6 +44,8 @@
           '&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max' +
           '&timezone=auto&forecast_days=6';
         const w = await fetch(url).then((r) => r.json());
+        // en cas de refus (quota dépassé…), Open-Meteo répond { error, reason } sans données
+        if (!w.current) throw new Error(w.reason || 'réponse météo vide');
         data = { loc, w, at: Date.now() };
         AY.bus.emit('weather', data);
       } catch (e) {
