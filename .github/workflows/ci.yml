@@ -104,8 +104,9 @@ jobs:
         id: uitest
         timeout-minutes: 6
         run: python scripts/ui-test.py
-      - name: Tests de robustesse (Explorer, rendu, fin de session, démarrage)
-        timeout-minutes: 8
+      - name: Tests de robustesse (Explorer, rendu, fin de session, démarrage, thème)
+        if: ${{ !cancelled() && steps.uitest.conclusion != 'skipped' }}
+        timeout-minutes: 9
         run: python scripts/robust-test.py
       - name: Journal AyBar
         if: always()

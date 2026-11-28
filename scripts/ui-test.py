@@ -103,6 +103,17 @@ def scenarios():
     check('deverrouille, range, revele, reverrouille')
 
 
+def screenshot(name):
+    """Capture d'écran (artefact de la CI) pour comprendre un échec."""
+    out = os.path.join(os.environ.get('RUNNER_TEMP', os.environ['TEMP']), 'aybar-smoke', name)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    ps = ("Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds;"
+          "$i=New-Object Drawing.Bitmap $b.Width,$b.Height; $g=[Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size);"
+          f"$i.Save('{out}')")
+    subprocess.run(['powershell', '-NoProfile', '-Command', ps], capture_output=True, timeout=30)
+    print('     capture : ' + out, flush=True)
+
+
 def exe_of(h):
     pid = W.DWORD(); u.GetWindowThreadProcessId(h, ctypes.byref(pid))
     hp = k.OpenProcess(0x1000, False, pid.value)
@@ -135,6 +146,8 @@ def apps_scenarios():
         time.sleep(1)
     else:
         fail(f'dock absent sous ({x}, {y}) apres relance : {owner(x, y)}')
+        screenshot('uitest-dock-absent.png')
+        print('     ailleurs sur le dock : ' + ', '.join(f'{px}={owner(px, 1050)}' for px in (30, 650, 960, 1884)), flush=True)
         print('     fenetres AyBar : ' + str(windows_of_ours()), flush=True)
         log = open(os.path.expandvars(r'%APPDATA%\aybar\aybar.log'), encoding='utf8', errors='replace').read().splitlines()
         for l in log[-15:]: print('     journal : ' + l[:200], flush=True)
