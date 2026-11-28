@@ -108,6 +108,9 @@ def main():
     shutil.copy(CFG, CFG + '.uitest')
     try:
         c = cfg(); c['autoHide'] = False
+        # CI (GitHub Actions, Windows Server) : Windows remonte le dock au-dessus de sa bande réservée, les positions
+        # du test ne tombent plus dessus. Sans espace réservé, le dock reste collé au bord comme sur un vrai PC.
+        if os.environ.get('CI'): c['reserveSpace'] = False
         json.dump(c, open(CFG, 'w', encoding='utf8'), indent=2, ensure_ascii=False)
         kill(); time.sleep(1)
         subprocess.Popen('npm start', shell=True, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

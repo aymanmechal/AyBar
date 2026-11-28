@@ -42,13 +42,6 @@ async function appbarDo() {
     const r = screen.dipToScreenRect(null, dip);
     const got = JSON.stringify(await native.call('appbar-setpos', { hwnd: S.hwnd, edge: top ? 1 : 3, l: r.x, t: r.y, r: r.x + r.width, b: r.y + r.height }));
     if (got !== appbarLast) { appbarLast = got; log('espace réservé', got); }
-    // Windows peut repousser le dock au-dessus de sa propre bande réservée (vu sur une machine neuve) : on le recale
-    // contre le bord de l'écran, sans repasser par placeWindow (qui relancerait l'AppBar)
-    if (!S.parked && !process.env.AYBAR_TEST_SCREEN && S.win && !S.win.isDestroyed()) {
-      const b = S.win.getBounds();
-      const y = top ? bounds.y : bounds.y + bounds.height - b.height;
-      if (b.y !== y) { log('dock recalé', b.y, '->', y); S.win.setBounds({ ...b, y }); }
-    }
   } catch (e) { log('appbar', e.message); }
 }
 async function appbarRemove() {
