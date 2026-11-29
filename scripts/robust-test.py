@@ -198,14 +198,16 @@ def scenarios():
     start()
     prof = os.path.join(os.environ['TEMP'], 'aybar-fs-prof')
     br = subprocess.Popen([browser, '--no-first-run', '--no-default-browser-check', '--disable-features=Translate', f'--user-data-dir={prof}', '--start-maximized', '--new-window', page])
-    time.sleep(8)
-    sw, sh = u.GetSystemMetrics(0), screen_h()
-    click(sw // 2, sh // 3); time.sleep(5)
     def dock_y():
         ys = []
         for h in dock_hwnds():
             r = ctypes.wintypes.RECT(); u.GetWindowRect(h, ctypes.byref(r)); ys.append(r.top)
         return ys
+    time.sleep(8)
+    ys = dock_y()
+    expect('navigateur maximisé (pas plein écran) : dock gardé', ys and not any(y < -1000 for y in ys), f'y={ys} ; premier plan : {fg_info()}')
+    sw, sh = u.GetSystemMetrics(0), screen_h()
+    click(sw // 2, sh // 3); time.sleep(5)
     lines = [l for l in log_text().splitlines() if 'écran couvert' in l or 'plein écran' in l]
     ys = dock_y()
     print('  premier plan :', fg_info()); print('  hôte natif :', native(('fullscreen', {'excludePid': 0}), ('notifstate', {})))

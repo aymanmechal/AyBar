@@ -250,14 +250,17 @@ public static class AyNative {
   // Comme ci-dessus, mais sur n'importe quel écran : renvoie "L,T" de l'écran concerné (docks secondaires)
   public static string FullscreenMonitor(uint excludePid) {
     string s = FullscreenCheck(excludePid, false);
-    return s == "" ? "" : MonKey(GetForegroundWindow());
+    return s == "" ? "" : (s.StartsWith("* ") ? "* " : "") + MonKey(GetForegroundWindow());
   }
   static string FullscreenCheck(uint excludePid, bool primaryOnly) {
     IntPtr h = GetForegroundWindow();
     if (h == IntPtr.Zero) return "";
     uint pid; GetWindowThreadProcessId(h, out pid);
     if (pid == excludePid) return "";
-    if (IsZoomed(h)) return ""; // fenêtre maximisée ≠ plein écran
+    // Sans barre de titre ni bord (WS_CAPTION / WS_THICKFRAME) : vrai plein écran, même si Windows la dit encore
+    // « maximisée » (Chrome et Edge gardent ce drapeau pendant une vidéo YouTube en plein écran).
+    bool frameless = (GetWindowLong(h, -16) & 0x00C40000) == 0;
+    if (IsZoomed(h) && !frameless) return ""; // fenêtre maximisée ≠ plein écran
     int ex = GetWindowLong(h, -20);
     if ((ex & 0x80) != 0 || (ex & 0x20) != 0) return "";            // WS_EX_TOOLWINDOW / WS_EX_TRANSPARENT : superpositions
     if (GetWindow(h, 4) != IntPtr.Zero) return "";                  // fenêtre possédée (popups, overlays)
@@ -275,7 +278,7 @@ public static class AyNative {
     if (!full) return "";
     var t = new StringBuilder(256); GetWindowText(h, t, 256);
     if (t.Length == 0) return "";
-    return cls + " | " + t.ToString();
+    return (frameless ? "* " : "") + cls + " | " + t.ToString(); // « * » : sans cadre, plein écran sûr
   }
   // Pendant un glisser de fichier : met la fenêtre au premier plan visuel sans l'activer (Windows refuse
   // d'activer une autre fenêtre pendant un glisser), pour qu'on puisse y déposer le fichier.

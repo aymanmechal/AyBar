@@ -25,16 +25,17 @@ function setSecAway(d, v) {
 // Plein écran sur un écran secondaire : le dock de cet écran s'efface (pas de révélation au bord ici)
 async function checkSecondaryFullscreen() {
   if (!S.secondary.size) return;
-  let mon = '', state = 0;
+  let mon = '', state = 0, sure = false;
   if (config.hideOnFullscreen) {
     try {
       mon = await native.call('fullscreen-mon', { excludePid: process.pid });
-      if (mon) state = Number(await native.call('notifstate'));
+      sure = mon.startsWith('* '); mon = mon.replace(/^\* /, ''); // « * » : fenêtre sans cadre, plein écran sûr
+      if (mon && !sure) state = Number(await native.call('notifstate'));
     } catch {}
   }
   for (const d of S.secondary.values()) {
     if (d.display.fake) continue;
-    const hit = !!mon && mon === dock.monKey(d.display) && (d.fsSignal || state === 2 || state === 3 || state === 4);
+    const hit = !!mon && mon === dock.monKey(d.display) && (sure || d.fsSignal || state === 2 || state === 3 || state === 4);
     d.votes = hit ? Math.min(d.votes + 1, 2) : 0;
     if (d.votes >= 2) setSecAway(d, true); else if (!hit) setSecAway(d, false);
   }
@@ -150,7 +151,9 @@ async function checkFullscreenOnce() {
     let confirmed = false;
     if (fsWin) {
       const state = Number(await native.call('notifstate'));
-      confirmed = shellFullscreen || state === 2 || state === 3 || state === 4;
+      // Windows ne signale pas toujours le plein écran d'un navigateur (état 0) : une fenêtre sans cadre qui
+      // couvre tout l'écran suffit
+      confirmed = fsWin.startsWith('* ') || shellFullscreen || state === 2 || state === 3 || state === 4;
       // journal : pourquoi une fenêtre qui couvre l'écran n'est pas (ou est) prise pour du plein écran
       const why = `${fsWin} · état ${state} · signal ${shellFullscreen}`;
       if (why !== lastWhy) { lastWhy = why; log('écran couvert :', why, confirmed ? '' : '(ignoré)'); }
