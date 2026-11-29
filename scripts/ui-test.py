@@ -141,13 +141,13 @@ def with_key(vk, fn):
 
 def apps_scenarios(x, y):
     """Bloc-notes épinglé, icône en (x, y) : clic, Maj+clic (nouvelle fenêtre), Ctrl+clic (passe par les 3 fenêtres)."""
+    mv(x, y)  # le dock ne capte la souris que lorsqu'elle est au-dessus de lui
     for _ in range(30):
         if ours(x, y): break
         time.sleep(1)
     else:
         fail(f'dock absent sous ({x}, {y}) apres relance : {owner(x, y)}')
         screenshot('uitest-dock-absent.png')
-        print('     ailleurs sur le dock : ' + ', '.join(f'{px}={owner(px, 1050)}' for px in (30, 650, 960, 1884)), flush=True)
         print('     fenetres AyBar : ' + str(windows_of_ours()), flush=True)
         log = open(os.path.expandvars(r'%APPDATA%\aybar\aybar.log'), encoding='utf8', errors='replace').read().splitlines()
         for l in log[-15:]: print('     journal : ' + l[:200], flush=True)
