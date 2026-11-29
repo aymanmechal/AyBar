@@ -378,7 +378,7 @@ def scenarios():
         if not real:
             start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-chat2.png'), 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_JS': chat_js.replace('t1', 't2')}, wait=12)
             got = [l for l in log_text().splitlines() if 'CHAT' in l]
-            expect('chat Claude : absent → bouton « Installer »', any('"missing":true' in l for l in got), str(got[-3:]))
+            expect('chat Claude : absent, bouton « Installer »', any('"missing":true' in l for l in got), str(got[-3:]))
             quit_app()
 
 
