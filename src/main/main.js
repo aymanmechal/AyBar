@@ -134,7 +134,17 @@ app.whenReady().then(async () => {
   screentime.start();
   if (config.autoHide) setTimeout(away.syncAway, 1500); // masquage automatique gardé d'une session à l'autre
   for (const [keys, fn] of [['Control+Alt+B', away.toggleAutoHide], ['Control+Alt+Space', away.keyboardFocus]]) {
-    try { if (!globalShortcut.register(keys, fn)) log('raccourci déjà pris :', keys); } catch (e) { log('raccourci', e.message); }
+    let ok = false;
+    try { ok = globalShortcut.register(keys, fn); } catch (e) { log('raccourci', e.message); }
+    if (!ok) {
+      log('raccourci déjà pris :', keys);
+      // une seule fois par raccourci : l'aide des Réglages l'annonce, il faut savoir qu'il ne marchera pas
+      const k = keys.replace('Control', 'Ctrl').replace('Space', 'Espace');
+      if (!(config.shortcutWarned || []).includes(k)) {
+        cfg.update({ shortcutWarned: [...(config.shortcutWarned || []), k] });
+        try { new Notification({ title: `${k} est déjà utilisé`, body: 'Une autre app a pris ce raccourci : il ne fera rien dans AyBar. Le reste marche normalement.', silent: true }).show(); } catch {}
+      }
+    }
   }
   // Hors Windows (ou si Windows les laisse libres) : les mêmes raccourcis par Electron
   for (const [keys, target] of [['Super+T', 'apps'], ['Super+B', 'tray'], ['Super+Alt+D', 'clock']]) {

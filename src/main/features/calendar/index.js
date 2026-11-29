@@ -22,11 +22,13 @@ async function calendarEvents(force = false) {
         entry = { at: Date.now(), events: ical.parse(await res.text(), from, to) };
         icalCache.set(url, entry);
       } catch (e) {
-        log('ical', cal.name, e.message);
-        errors.push({ name: cal.name || 'Calendrier ' + (i + 1), error: e.message });
-        if (!entry) return;
+        // échec gardé 15 min aussi : pas une ligne de journal par dock et par rafraîchissement
+        if (!entry || !entry.error) log('ical', cal.name, e.message);
+        entry = { at: Date.now(), events: entry ? entry.events : [], error: e.message };
+        icalCache.set(url, entry);
       }
     }
+    if (entry.error) errors.push({ name: cal.name || 'Calendrier ' + (i + 1), error: entry.error });
     for (const ev of entry.events) out.push({ ...ev, cal: cal.name || 'Calendrier', color: cal.color || '' });
   }));
   return { events: out, errors };

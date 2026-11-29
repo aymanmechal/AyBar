@@ -19,7 +19,7 @@ function createTray() {
     { label: 'Réglages AyBar', click: settings },
     { label: 'Mode', submenu: modes.menuItems() },
     { type: 'separator' },
-    { label: 'Recharger le dock', click: () => { if (S.win) S.win.reload(); for (const d of S.secondary.values()) if (!d.win.isDestroyed()) d.win.reload(); } },
+    { label: 'Recharger le dock', visible: !app.isPackaged, click: () => { if (S.win) S.win.reload(); for (const d of S.secondary.values()) if (!d.win.isDestroyed()) d.win.reload(); } },
     { label: 'Rechercher des mises à jour', visible: app.isPackaged && updates.UPDATES_ON, click: updates.checkUpdates },
     { label: 'Outils de développement', visible: !app.isPackaged, click: () => S.win && S.win.webContents.openDevTools({ mode: 'detach' }) },
     { type: 'separator' },

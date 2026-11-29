@@ -41,6 +41,8 @@ ipcMain.handle('data:import', async (e) => {
   const exists = (p) => !p || /^shell:|^[a-z]+:\/\//i.test(p) || fs.existsSync(expandEnv(p));
   const keep = (l) => l.filter((p) => !p || typeof p !== 'object' || exists(p.path));       // apps absentes de ce PC : retirées
   if (Array.isArray(next.pins)) next.pins = keep(next.pins).map((p) => (p && Array.isArray(p.apps) ? { ...p, apps: keep(p.apps) } : p));
+  // mode d'abord : le changement de mode remet la barre enregistrée de ce mode, que la sauvegarde remplace ensuite
+  if (next.profile && next.profile !== cfg.config.profile) cfg.update({ profile: next.profile });
   // seulement ce qui change (sinon « démarrage avec Windows » ou la barre Windows seraient réappliqués pour rien)
   cfg.update(Object.fromEntries(Object.entries(next).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(cfg.config[k]))));
   log('données importées', filePaths[0]);

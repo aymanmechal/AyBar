@@ -7,7 +7,7 @@ const dock = require('./windows');
 
 // ---------------- Mode clair / sombre ----------------
 // « Auto » suit le mode *système* de Windows (celui de la barre des tâches : SystemUsesLightTheme),
-// relu à chaque changement de thème signalé par Windows et toutes les 20 s.
+// relu à chaque changement de thème signalé par Windows et toutes les 60 s (jamais quand le thème est forcé).
 let sysDark = true, sysKnown = false;
 function readSysTheme() {
   proc.run('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize', '/v', 'SystemUsesLightTheme'], 8000).then(({ ok, out }) => {

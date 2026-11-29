@@ -46,7 +46,7 @@ async function checkSecondaryFullscreen() {
 
 // ---------------- Plein écran : dock caché, révélé en touchant le bord (comme macOS) ----------------
 let fsAway = false;
-let edgeX = 0;          // position de la souris quand elle a touché le bord      // une app plein écran occupe l'écran principal
+let edgeX = 0;          // position de la souris quand elle a touché le bord
 let edgeTimer = null, edgeSince = 0, leaveSince = 0, edgeArmed = false;
 let fsVotes = 0;
 

@@ -49,8 +49,8 @@ const DEFAULT_CONFIG = {
   appsPerScreen: true,         // chaque dock montre les fenêtres de son écran (les épingles partout)
   profile: 'global',            // mode actuel (Global / Dev / Jeu), voir src/main/core/modes.js
   profiles: {},                  // barre enregistrée de chaque mode
-  iconWidgets: [],
-  folderAppsOutside: false,      // une app ouverte rangée dans un dossier s'affiche aussi hors du dossier               // widgets toujours en icône seule (clic droit sur le widget)
+  iconWidgets: [],               // widgets toujours en icône seule (clic droit sur le widget)
+  folderAppsOutside: false,      // une app ouverte rangée dans un dossier s'affiche aussi hors du dossier
   widgetsSecondary: ['start', 'search', 'taskview', 'apps', 'clock', 'settings'],
 };
 const STYLES = ['glass', 'liquid', 'solid', 'midnight', 'pop', 'mocha', 'terminal', 'clay'];
