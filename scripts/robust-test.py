@@ -229,10 +229,16 @@ def scenarios():
     quit_app()
     set_cfg(city='Paris')
     start({'AYBAR_SNAPSHOT': shot, 'AYBAR_SNAPSHOT_JS': "window.ay.importData().then((r) => console.warn('IMPORT', JSON.stringify(r))); 0", 'AYBAR_SNAPSHOT_QUIT': '0'}, wait=3)
-    filled = fill_dialog('Importer des données AyBar', bk); time.sleep(2)
+    filled = fill_dialog('Importer des données AyBar', bk); time.sleep(1.5)
+    for _ in range(20):   # « Remplacer tes réglages… ? » : Entrée = Remplacer
+        hq = u.FindWindowW('#32770', 'AyBar · Importer')
+        if hq: break
+        time.sleep(0.5)
+    confirmed = bool(hq)
+    if hq: u.SetForegroundWindow(hq); time.sleep(0.6); key(0x0D); time.sleep(2)
     t = log_text()
-    expect('import : réglages et tâches relus', filled and json.load(open(CFG, encoding='utf8')).get('city') == 'Lyon' and 'Sauvegarde' in t,
-           f'dialogue rempli={filled}, ville={json.load(open(CFG, encoding="utf8")).get("city")}, journal={[l for l in t.splitlines() if "IMPORT" in l or "importées" in l][-2:]}')
+    expect('import : réglages et tâches relus', filled and confirmed and json.load(open(CFG, encoding='utf8')).get('city') == 'Lyon' and 'Sauvegarde' in t,
+           f'dialogue rempli={filled}, confirmation vue={confirmed}, ville={json.load(open(CFG, encoding="utf8")).get("city")}, journal={[l for l in t.splitlines() if "IMPORT" in l or "importées" in l][-2:]}')
     quit_app()
 
     # 9. Exécuter en tant qu'administrateur (Ctrl+Maj+clic) : l'app part bien par Start-Process -Verb RunAs

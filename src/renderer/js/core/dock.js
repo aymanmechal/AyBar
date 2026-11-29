@@ -76,19 +76,24 @@
   function needsFit() {
     const dock = $('#dock');
     if (!dock) return false;
-    const shrunk = dock.style.getPropertyValue('--u') || dock.style.zoom || dock.querySelector(':scope > .fold');
+    const shrunk = dock.style.getPropertyValue('--u') || dock.style.getPropertyValue('--lbl-w') || dock.style.zoom || dock.querySelector(':scope > .fold');
     return !!shrunk || dock.scrollWidth > availW() || document.body.dataset.max === '1';
   }
   function fitDock() {
     const dock = $('#dock');
     if (!dock) return;
     clearMaxLayout();
-    const prev = (dock.getAttribute('style') || '') + [...dock.querySelectorAll('.fold')].map((n) => n.dataset.id).join();
-    dock.style.removeProperty('--u'); dock.style.removeProperty('zoom');
+    const prev = (dock.getAttribute('style') || '') + dock.className + [...dock.querySelectorAll('.fold')].map((n) => n.dataset.id).join();
+    dock.style.removeProperty('--u'); dock.style.removeProperty('zoom'); dock.style.removeProperty('--lbl-w'); dock.classList.remove('lbl-off');
     dock.querySelectorAll(':scope > .fold').forEach((n) => n.classList.remove('fold'));
     const base = parseFloat(getComputedStyle(document.body).getPropertyValue('--u')) || 1;
     // le coin droit (verrou) garde sa place
     const avail = availW();
+    // noms des fenêtres : raccourcis, puis cachés, avant de toucher au reste du dock
+    if (document.body.classList.contains('app-labels')) {
+      for (const w of [3.4, 2.6, 2]) { if (dock.scrollWidth <= avail) break; dock.style.setProperty('--lbl-w', w); }
+      dock.classList.toggle('lbl-off', dock.scrollWidth > avail);
+    }
     let u = base;
     while (dock.scrollWidth > avail && u > base * 0.86) { u -= base * 0.035; dock.style.setProperty('--u', u + 'px'); }
     if (dock.scrollWidth > avail && !K.editing) {
@@ -103,7 +108,7 @@
     }
     if (dock.scrollWidth > avail) dock.style.zoom = String(Math.max(0.5, avail / dock.scrollWidth));
     layoutMax();
-    const now = (dock.getAttribute('style') || '') + [...dock.querySelectorAll('.fold')].map((n) => n.dataset.id).join();
+    const now = (dock.getAttribute('style') || '') + dock.className + [...dock.querySelectorAll('.fold')].map((n) => n.dataset.id).join();
     if (now !== prev) requestAnimationFrame(K.positionPanel);
     reportDockRect();
   }

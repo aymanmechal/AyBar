@@ -577,8 +577,11 @@
     .app { position: relative; width: var(--item-h); height: var(--item-h); border-radius: var(--tile-r); display: grid; place-items: center; transition: background .15s; flex: none; }
     .app:hover { background: var(--hover); }
     .app-lbl { display: none; }
-    body.app-labels .app.running { width: auto; grid-auto-flow: column; gap: 7px; padding: 0 10px 0 calc(var(--item-h) * .13); }
-    body.app-labels .app.running .app-lbl { display: block; max-width: calc(var(--item-h) * 3.4); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; color: var(--fg); }
+    /* largeur fixe : le dock ne bouge pas quand un titre change (onglet, morceau…) */
+    body.app-labels .app.running { width: calc(var(--item-h) * var(--lbl-w, 4.2)); grid-auto-flow: column; justify-content: start; gap: 7px; padding: 0 8px 0 calc(var(--item-h) * .13); }
+    body.app-labels #dock.lbl-off .app.running { width: var(--item-h); justify-content: center; padding: 0; gap: 0; }
+    body.app-labels #dock.lbl-off .app.running .app-lbl { display: none; }
+    body.app-labels .app.running .app-lbl { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; color: var(--fg); }
     .app-ic { display: grid; place-items: center; transform: translateY(-1px); }
     .app img { width: calc(var(--item-h) * .74); height: calc(var(--item-h) * .74); object-fit: contain; transition: transform .25s var(--spring); }
     .app:hover img { transform: scale(1.07); }

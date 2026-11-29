@@ -9,17 +9,18 @@ const dock = require('../dock/windows');
 const { expandEnv } = require('../core/util');
 
 // propres à ce PC (chemins, disques, comptes Claude) : jamais exportés ni importés
-const LOCAL = ['installedOnce', 'welcomed', 'launchAtLogin', 'claudeDirs', 'claudeHidden', 'claudeNames', 'disks'];
+const LOCAL = ['installedOnce', 'welcomed', 'launchAtLogin', 'taskbarMode', 'claudeDirs', 'claudeHidden', 'claudeNames', 'disks'];
 const strip = (c) => Object.fromEntries(Object.entries(c).filter(([k]) => !LOCAL.includes(k)));
 
 ipcMain.handle('data:export', async (e, local) => {
   const day = new Date().toISOString().slice(0, 10);
   const { canceled, filePath } = await dialog.showSaveDialog(dock.senderWin(e), {
     title: 'Exporter les données AyBar', defaultPath: `AyBar-${day}.json`, filters: [{ name: 'Sauvegarde AyBar', extensions: ['json'] }] });
-  if (canceled || !filePath) return false;
-  fs.writeFileSync(filePath, JSON.stringify({ aybar: 1, version: app.getVersion(), date: day, config: strip(cfg.config), local }, null, 2));
+  if (canceled || !filePath) return null;
+  try { fs.writeFileSync(filePath, JSON.stringify({ aybar: 1, version: app.getVersion(), date: day, config: strip(cfg.config), local }, null, 2)); }
+  catch (err) { log('export', err.message); return { error: `Impossible d'écrire le fichier (${err.code || err.message})` }; } // dossier protégé, clé pleine…
   log('données exportées', filePath);
-  return true;
+  return { ok: true };
 });
 
 // Renvoie les données du rendu à réécrire (le rendu se recharge ensuite), ou un message d'erreur
@@ -30,12 +31,18 @@ ipcMain.handle('data:import', async (e) => {
   let j;
   try { j = JSON.parse(fs.readFileSync(filePaths[0], 'utf8')); } catch { return { error: 'Fichier illisible' }; }
   if (!j || j.aybar !== 1 || !j.config || typeof j.config !== 'object' || Array.isArray(j.config)) return { error: 'Ce fichier n\'est pas une sauvegarde AyBar' };
+  // remplace réglages, tâches, notes et événements de ce PC : on demande d'abord
+  const { response } = await dialog.showMessageBox(dock.senderWin(e), {
+    type: 'question', title: 'AyBar · Importer', buttons: ['Remplacer', 'Annuler'], defaultId: 0, cancelId: 1,
+    message: 'Remplacer tes réglages, tâches, notes et événements ?', detail: `Par ceux de la sauvegarde${j.date ? ' du ' + j.date.split('-').reverse().join('/') : ''}. Ce qui est sur ce PC sera perdu.` });
+  if (response !== 0) return null;
   const mine = Object.fromEntries(LOCAL.filter((k) => k in cfg.config).map((k) => [k, cfg.config[k]]));
   const next = cfg.migrate({ ...strip(j.config), ...mine }).config;   // une sauvegarde d'une ancienne version passe par les mêmes migrations
   const exists = (p) => !p || /^shell:|^[a-z]+:\/\//i.test(p) || fs.existsSync(expandEnv(p));
   const keep = (l) => l.filter((p) => !p || typeof p !== 'object' || exists(p.path));       // apps absentes de ce PC : retirées
   if (Array.isArray(next.pins)) next.pins = keep(next.pins).map((p) => (p && Array.isArray(p.apps) ? { ...p, apps: keep(p.apps) } : p));
-  cfg.update(next);
+  // seulement ce qui change (sinon « démarrage avec Windows » ou la barre Windows seraient réappliqués pour rien)
+  cfg.update(Object.fromEntries(Object.entries(next).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(cfg.config[k]))));
   log('données importées', filePaths[0]);
   return { local: j.local && typeof j.local === 'object' ? j.local : {} };
 });

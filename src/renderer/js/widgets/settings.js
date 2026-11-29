@@ -4,6 +4,9 @@
   const { STYLES } = AY;
   // État des mises à jour (processus principal)
   let upd = { status: 'idle', current: '' };
+  // résultat du dernier export / import (affiché sous les boutons) ; après un import, la page se recharge
+  let dataMsg = sessionStorage.getItem('ay-imported') ? ['✓ Données importées', false] : null;
+  sessionStorage.removeItem('ay-imported');
   window.ay.getUpdate().then((u) => { upd = u; AY.bus.emit('update', upd); }).catch(() => {});
   window.ay.onUpdate((u) => { upd = u; AY.bus.emit('update', upd); });
   // Premier lancement de la version installée : les Réglages s'ouvrent sur un mot d'accueil (une seule fois)
@@ -23,7 +26,8 @@
     ui.row('Clic droit sur le dock', '', 'Personnaliser : ajouter, déplacer ou retirer des widgets') +
     ui.row('Alt + glisser', '', 'Déplacer un widget à tout moment') +
     ui.row('Ctrl+Alt+B', '', 'Masquage automatique du dock (comme le cadenas en bas à droite)') +
-    ui.row('Ctrl+Alt+Espace', '', 'Le dock au clavier : ← → pour choisir, Entrée pour ouvrir, Échap pour sortir') +
+    ui.row(c.taskbarMode === 'hide' ? 'Win+T ou Ctrl+Alt+Espace' : 'Ctrl+Alt+Espace', '', 'Le dock au clavier : ← → pour choisir, Entrée pour ouvrir, Échap pour sortir') +
+    (c.taskbarMode === 'hide' ? ui.row('Win+B · Win+Alt+D', '', 'Icônes cachées · calendrier, comme avec la barre Windows') : '') +
     `<div class="pad"><button class="btn small" style="width:100%" data-act="welcome-ok">C'est compris</button></div>`);
   const updSection = (ui) => {
     if (!upd.packaged) return ui.sec('Mises à jour', ui.row(`Version ${esc0(upd.current)}`, '', 'Version de développement (npm start) : pas de mises à jour automatiques'));
@@ -54,6 +58,7 @@
       el.innerHTML = Icons.get('settings', 17) + '<i class="upd-dot"></i>';
       const draw = () => { el.classList.toggle('has-update', upd.status === 'ready'); el.dataset.tip = upd.status === 'ready' ? `AyBar ${upd.version} est prête · clic pour mettre à jour` : 'Réglages AyBar'; };
       draw();
+      if (dataMsg && !AY.secondary) setTimeout(() => el.click(), 1200); // import terminé : on le montre
       return AY.bus.on('update', draw);
     },
     panel(p, ctx) {
@@ -76,23 +81,27 @@
             ui.row('Accent', `<div class="accents">${ACCENTS.map((a) => `<button data-accent="${a}" class="${(c.accent || '') === a ? 'on' : ''}" style="--a:${a || 'conic-gradient(#0a84ff,#bf5af2,#ff453a,#ffd60a,#30d158,#0a84ff)'}" title="${a || 'Selon le style'}"></button>`).join('')}</div>`) +
             ui.row('Taille', seg('size', [['small', 'S'], ['medium', 'M'], ['large', 'L']])) +
             ui.row('Position', seg('position', [['bottom', 'Bas'], ['top', 'Haut']])) +
-            ui.row('Forme', seg('layout', [['pill', 'Centrée'], ['left', 'À gauche'], ['full', 'Pleine largeur']])) +
-            ui.row('Noms des fenêtres', sw('appLabels'), 'Le titre s\'affiche à côté de l\'icône des apps ouvertes, comme « Ne jamais combiner » de Windows')) +
+            ui.row('Forme', seg('layout', AY.LAYOUTS)) +
+            ui.row('Noms des fenêtres', sw('appLabels'), 'Le titre de la fenêtre s\'affiche à côté de l\'icône des apps ouvertes')) +
           ui.sec('Performances',
             ui.row('Mode économie', seg('eco', [['auto', 'Auto'], ['on', 'Oui'], ['off', 'Non']]), ecoHint()) +
             ui.row('Ce que fait l\'économie', '', 'Pas de flou ni d\'animations, mises à jour espacées. En Auto : PC de 8 Go ou moins, ou sur batterie') +
             ui.row('En jeu ou en plein écran', '', 'AyBar se met en veille tout seul : presque 0 % de processeur, priorité basse')) +
-          ui.sec('Comportement',
+          ui.sec('Dock',
             ui.row('Réserver l\'espace du dock', sw('reserveSpace'), 'Les fenêtres maximisées s\'arrêtent au-dessus') +
             ui.row('S\'étendre avec une fenêtre maximisée', sw('expandOnMax'), 'Le dock devient une barre pleine largeur, sans espaces vides') +
             ui.row('Masquer automatiquement', sw('autoHide'), 'Cadenas en bas à droite ou Ctrl+Alt+B. Touche le bas de l\'écran pour le revoir') +
             ui.row('Coin droit du dock', seg('cornerAction', [['lock', 'Verrou'], ['desktop', 'Bureau']]), c.cornerAction === 'desktop' ? 'Clic : affiche le bureau, comme Windows 11' : 'Clic : verrouille ou déverrouille le dock') +
             ui.row('Masquer en plein écran', sw('hideOnFullscreen'), 'Touche le bord de l\'écran pour le faire revenir') +
+            '') +
+          ui.sec('Windows',
             ui.row('Barre Windows', seg('taskbarMode', [['hide', 'Masquée'], ['autohide', 'Auto'], ['off', 'Visible']]),
               { hide: 'Cachée tant qu\'AyBar tourne, rendue en quittant', autohide: 'Masquage automatique de Windows : elle revient en touchant le bas', off: 'AyBar ne touche pas à la barre Windows' }[c.taskbarMode] || '') +
-            ui.row('Lancer au démarrage', sw('launchAtLogin')) +
+            ui.row('Lancer au démarrage', sw('launchAtLogin'))) +
+          ui.sec('Écrans',
             ui.row('Dock sur chaque écran', sw('multiDock'), 'Un dock compact sur les autres écrans') +
-            ui.row('Apps de l\'écran seulement', sw('appsPerScreen'), 'Chaque dock montre les fenêtres de son écran') +
+            ui.row('Apps de l\'écran seulement', sw('appsPerScreen'), 'Chaque dock montre les fenêtres de son écran')) +
+          ui.sec('Horloge, agenda et météo',
             ui.row('Rappel des événements', seg('eventReminder', [[0, 'Off'], [5, '5 min'], [10, '10 min'], [15, '15 min'], [30, '30 min']])) +
             ui.row('Horloge : secondes', sw('clockSeconds')) +
             ui.row('Horloge : format 12 h', sw('clock12h'), 'Ex. 3:05 PM au lieu de 15:05') +
@@ -117,7 +126,8 @@
               <small class="muted" style="font-size:11px">${active.length} widgets</small></div>` +
             ui.row('Déplacer, ajouter, retirer', '', 'Glisse les widgets directement dans le dock · Alt + glisser à tout moment · clic droit sur le dock')) +
           ui.sec('Données', `<div class="pad row" style="gap:8px"><button class="btn small" style="flex:1" data-act="export">Exporter…</button>
-              <button class="btn small" style="flex:1" data-act="import">Importer…</button></div>`, 'réglages, tâches, notes, événements') +
+              <button class="btn small" style="flex:1" data-act="import">Importer…</button></div>
+              <div class="pad" style="padding-top:0"><small class="data-st" style="color:${dataMsg && dataMsg[1] ? 'var(--bad)' : 'var(--good)'}">${dataMsg ? esc(dataMsg[0]) : ''}</small></div>`, 'réglages, tâches, notes, événements') +
           (upd.status !== 'ready' ? updSection(ui) : '') +
           `<div class="pad row" style="gap:8px;padding-top:12px">
             <button class="btn small danger" style="flex:1" data-act="quit">Quitter AyBar</button>
@@ -162,16 +172,18 @@
         };
         p.querySelector('[data-act=edit]').onclick = () => AY.editDock(true);
         const wok = p.querySelector('[data-act=welcome-ok]'); if (wok) wok.onclick = () => { welcome = false; draw(); };
+        const dataStatus = (text, bad) => { dataMsg = [text, bad]; const n = p.querySelector('.data-st'); if (n) { n.textContent = text; n.style.color = bad ? 'var(--bad)' : 'var(--good)'; } };
         p.querySelector('[data-act=export]').onclick = () => {
           const local = {};
           for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('ay.') && !['ay.weather.loc', 'ay.pomo', 'ay.timer', 'ay.claude.alerts', 'ay.claude.chat', 'ay.claude.view'].includes(k)) local[k] = localStorage.getItem(k); }
-          window.ay.exportData(local).then((ok) => ok && AY.notify('AyBar', 'Données exportées.'));
+          window.ay.exportData(local).then((r) => r && dataStatus(r.error || '✓ Données exportées', !!r.error)).catch((e) => dataStatus(e.message, true));
         };
         p.querySelector('[data-act=import]').onclick = async () => {
           const r = await window.ay.importData();
           if (!r) return;
-          if (r.error) return AY.notify('AyBar', r.error);
+          if (r.error) return dataStatus(r.error, true);
           for (const [k, v] of Object.entries(r.local)) if (k.startsWith('ay.') && typeof v === 'string') localStorage.setItem(k, v);
+          sessionStorage.setItem('ay-imported', '1'); // message après le rechargement
           location.reload();
         };
         const q = p.querySelector('[data-act=quit]');

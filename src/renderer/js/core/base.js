@@ -153,7 +153,8 @@ window.AY = (() => {
   };
   // styles du dock (même liste que STYLES dans core/config.js)
   const STYLES = [['glass', 'Glass'], ['liquid', 'Liquid Glass'], ['solid', 'Solide'], ['midnight', 'Midnight'], ['pop', 'Pop'], ['mocha', 'Catppuccin'], ['terminal', 'Terminal'], ['clay', 'Clay']];
-  const AY = { _: K, STYLES, undo, register, registry, store, bus, fmt, ring, updateRing, spark, h, esc, set, ui, notify, uid, levelColor, secondary: SECONDARY };
+  const LAYOUTS = [['pill', 'Centrée'], ['left', 'À gauche'], ['full', 'Pleine largeur']]; // même liste que core/config.js
+  const AY = { _: K, STYLES, LAYOUTS, undo, register, registry, store, bus, fmt, ring, updateRing, spark, h, esc, set, ui, notify, uid, levelColor, secondary: SECONDARY };
   Object.defineProperties(AY, {
     config: { get: () => K.config },
     stats: { get: () => K.stats },
