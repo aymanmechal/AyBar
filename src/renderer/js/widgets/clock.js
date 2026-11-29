@@ -260,6 +260,7 @@
         dow.textContent = d.toLocaleDateString('fr-FR', { weekday: 'long' }).toUpperCase();
         date.textContent = d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }).replace('.', '');
         time.textContent = fmt.time(d, ctx.config.clockSeconds);
+        el.classList.toggle('ck-sec', !!ctx.config.clockSeconds); el.classList.toggle('ck-12', !!ctx.config.clock12h);
         const w = AY.weatherNow && AY.weatherNow(11);
         ctx.set(wx, w ? `${w.icon}<span class="num">${w.temp}°</span>` : '');
         el.dataset.tip = fmt.cap(d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })) + ` · semaine ${fmt.week(d)}`;
@@ -267,12 +268,14 @@
       draw();
       // à la minute pile (ou chaque seconde si les secondes sont affichées)
       let iv;
-      const step = () => (ctx.config.clockSeconds ? 1000 : 60000);
+      const step = () => (ctx.config.clockSeconds && !AY.asleep ? 1000 : 60000); // en veille (jeu plein écran) : à la minute
       const tick = () => { draw(); iv = setTimeout(tick, step() - (Date.now() % step()) + 20); };
       const to = setTimeout(tick, step() - (Date.now() % step()) + 20);
       const off = ctx.bus.on('weather', draw);
-      const offC = ctx.bus.on('config', () => { clearTimeout(to); clearTimeout(iv); tick(); }); // secondes ou 12 h changés : tout de suite
-      return () => { clearTimeout(to); clearTimeout(iv); off(); offC(); };
+      const now = () => { clearTimeout(to); clearTimeout(iv); tick(); };
+      const offC = ctx.bus.on('config', now); // secondes ou 12 h changés : tout de suite
+      const offS = ctx.bus.on('asleep', (v) => { if (!v) now(); }); // au réveil : l'heure juste sans attendre la minute
+      return () => { clearTimeout(to); clearTimeout(iv); off(); offC(); offS(); };
     },
     panel: calendarPanel,
   });
@@ -316,6 +319,10 @@
   css.textContent = `
     /* tuile horloge */
     .w-clock { width: calc(132 * var(--u)); justify-content: space-between !important; gap: 8px; }
+    .w-clock.ck-sec { width: calc(165 * var(--u)); }   /* largeur fixe pour « 12:59:59 PM » : la tuile ne bouge pas chaque seconde */
+    .w-clock.ck-12 { width: calc(167 * var(--u)); }
+    .w-clock.ck-sec.ck-12 { width: calc(195 * var(--u)); }
+    .w-clock .ck-time { font-variant-numeric: tabular-nums; }
     .ck-l, .ck-r { display: flex; flex-direction: column; justify-content: center; line-height: 1.12; }
     .ck-r { align-items: flex-end; }
     .ck-dow { font-size: 9.5px; font-weight: 800; color: var(--bad); letter-spacing: .03em; }

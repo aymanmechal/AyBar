@@ -42,6 +42,7 @@
     if (v === asleep) return;
     asleep = v;
     document.body.classList.toggle('ay-sleep', v);
+    AY.bus.emit('asleep', v);
     if (v) return;
     const l = [...missed]; missed.clear();
     l.forEach((f, i) => setTimeout(() => { try { f(); } catch (e) { console.error(e); } }, 30 * i));
