@@ -120,6 +120,12 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 8
         run: python scripts/install-test.py
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: AyBar-installeur
+          path: dist\AyBar-Setup-*.exe
+          if-no-files-found: ignore
       - name: Journal AyBar
         if: always()
         shell: pwsh
