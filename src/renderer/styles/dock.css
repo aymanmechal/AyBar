@@ -108,7 +108,9 @@ body[data-position="top"] #dock { animation-name: dock-in-top; }
   background: conic-gradient(var(--mc) calc(var(--mp) * 1%), var(--ring-bg) 0);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.8px), #000 calc(100% - 2.6px));
 }
-#dock > .w.tile.fold[data-mini]::after {
+/* au centre de l'anneau : l'icône du widget (on sait ce que c'est) ; au survol, la valeur */
+#dock > .w.tile.fold[data-mini]::after { width: 14px; height: 14px; }
+#dock > .w.tile.fold[data-mini]:hover::after {
   content: attr(data-mini); width: auto; height: auto; background: none; -webkit-mask: none; mask: none;
   font: 700 9.5px/1 var(--font-num); letter-spacing: -.03em; color: var(--fg); white-space: nowrap;
 }
