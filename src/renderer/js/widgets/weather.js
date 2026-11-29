@@ -60,8 +60,10 @@
   }
 
   // Couleurs des icônes météo (lisibles comme sur lumabar)
-  const TINT = { sun: '#ffcc00', moon: '#c7d2fe', cloudsun: '#ffd60a', cloudmoon: '#c7d2fe', cloud: 'var(--fg2)', fog: 'var(--fg2)', rain: '#64d2ff', snow: '#e5f6ff', storm: '#ffd60a' };
-  const wxIcon = (code, isDay, size) => { const i = info(code, isDay); return Icons.get(i.icon, size, `style="color:${TINT[i.icon] || 'var(--fg)'}"`); };
+  const TINT = { sun: '#ffcc00', moon: '#c7d2fe', cloudsun: '#ffd60a', cloudmoon: '#c7d2fe', cloud: 'var(--fg2)', fog: 'var(--fg2)', rain: 'var(--wx-rain)', snow: '#e5f6ff', storm: '#ffd60a' };
+  // en clair : teintes plus soutenues (neige, lune et soleil pâles disparaissent sur fond blanc)
+  const TINT_LIGHT = { ...TINT, sun: '#ff9500', moon: '#5e5ce6', cloudmoon: '#5e5ce6', snow: '#5ac8fa' };
+  const wxIcon = (code, isDay, size) => { const i = info(code, isDay), T = AY.scheme === 'light' ? TINT_LIGHT : TINT; return Icons.get(i.icon, size, `style="color:${T[i.icon] || 'var(--fg)'}"`); };
   // utilisé par l'horloge (« 11:09 / ☀ 12° » comme lumabar)
   AY.weatherNow = (size = 11) => (data && data.w ? { icon: wxIcon(data.w.current.weather_code, data.w.current.is_day, size), temp: Math.round(data.w.current.temperature_2m) } : null);
 
@@ -77,10 +79,11 @@
       };
       draw(data);
       const off = ctx.bus.on('weather', (d) => { draw(d); if (ctx.panelOpen) ctx.refreshPanel(); });
+      const offScheme = ctx.bus.on('scheme', () => draw(data));
       const offCfg = ctx.bus.on('config', (() => { let city = AY.config.city; return (c) => { if (c.city !== city) { city = c.city; load(); } }; })());
       if (!data) load();
       const t = setInterval(load, 15 * 60e3);
-      return () => { off(); offCfg(); clearInterval(t); };
+      return () => { off(); offCfg(); offScheme(); clearInterval(t); };
     },
     panel(p, ctx) {
       const { ui } = ctx;
@@ -103,14 +106,14 @@
           <div><div class="big" style="font-size:42px;line-height:1">${Math.round(c.temperature_2m)}°</div><div class="muted">${i.label}</div></div>
           <div class="wx-facts muted small">
             <span>Ressenti ${Math.round(c.apparent_temperature)}°</span>
-            <span class="row" style="gap:5px">${Icons.get('drop', 12)}${c.relative_humidity_2m}%</span>
+            <span class="row" style="gap:5px">${Icons.get('drop', 12)}${c.relative_humidity_2m}\u202f%</span>
             <span class="row" style="gap:5px">${Icons.get('wind', 12)}${Math.round(c.wind_speed_10m)} km/h</span>
           </div>
         </div>` +
-        ui.sec('Prochaines heures', `<div class="li wx-hours">${hours.map((x, k) => `<div><span class="muted small">${k === 0 ? 'Maint.' : x.h + 'h'}</span>${wxIcon(x.code, x.day, 20)}<b class="num">${Math.round(x.temp)}°</b></div>`).join('')}</div>`) +
+        ui.sec('Prochaines heures', `<div class="li wx-hours">${hours.map((x) => `<div><span class="muted small">${x.h} h</span>${wxIcon(x.code, x.day, 20)}<b class="num">${Math.round(x.temp)}°</b></div>`).join('')}</div>`) +
         ui.sec('Prévisions', days.map((x, k) => `<div class="li wx-day">
             <span style="width:62px">${k === 0 ? "Aujourd'hui" : ctx.fmt.cap(x.d.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', ''))}</span>
-            <span class="row" style="gap:6px;width:62px">${wxIcon(x.code, 1, 18)}<span class="small" style="color:#64d2ff;${x.rain >= 20 ? '' : 'visibility:hidden'}">${x.rain ?? 0}%</span></span>
+            <span class="row" style="gap:6px;width:62px">${wxIcon(x.code, 1, 18)}<span class="small" style="color:var(--wx-rain);${x.rain >= 20 ? '' : 'visibility:hidden'}">${x.rain ?? 0}\u202f%</span></span>
             <span class="muted num" style="width:28px;text-align:right">${Math.round(x.min)}°</span>
             <span class="bar" style="flex:1;margin:0 6px"><i style="margin-left:${((x.min - lo) / span) * 100}%;width:${Math.max(6, ((x.max - x.min) / span) * 100)}%;background:linear-gradient(90deg,#64d2ff,#ffd60a)"></i></span>
             <b class="num" style="width:28px">${Math.round(x.max)}°</b></div>`).join('')) +

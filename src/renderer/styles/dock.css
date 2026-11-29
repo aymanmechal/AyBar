@@ -135,7 +135,7 @@ body[data-size="large"] .t-label, body[data-size="large"] .t-sub { font-size: 11
 body[data-size="large"] .ring-in b { font-size: 11px; }
 
 /* bouton rond d'action dans une tuile (lecture, pause) */
-.t-play { width: calc(var(--item-h) - 10px); height: calc(var(--item-h) - 10px); border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; flex: none; margin-left: auto; transition: transform .2s var(--spring), filter .15s; }
+.t-play { width: calc(var(--item-h) - 10px); height: calc(var(--item-h) - 10px); border-radius: 50%; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; flex: none; margin-left: auto; transition: transform .2s var(--spring), filter .15s; }
 .t-play:hover { filter: brightness(1.12); transform: scale(1.06); }
 
 .sep { width: 1px !important; height: 22px; background: var(--border); margin: 0 3px; min-width: 0; padding: 0; }

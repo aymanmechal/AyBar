@@ -39,7 +39,7 @@
     if (!K.openPanel || !K.openPanel.anchor) return;
     const p = $('#panel');
     const a = K.openPanel.anchor.getBoundingClientRect();
-    const w = p.offsetWidth || parseFloat(p.style.width) || 320; // jamais 0 : sinon le panneau déborde de l'écran
+    const w = parseFloat(p.style.width) || p.offsetWidth || 320; // largeur visée, pas celle en cours d'animation
     const x = Math.min(Math.max(a.left + a.width / 2 - w / 2, 8), window.innerWidth - w - 8);
     p.style.left = Math.round(x) + 'px';
     p.style.setProperty('--arrow-x', Math.round(a.left + a.width / 2 - x) + 'px');

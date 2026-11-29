@@ -71,7 +71,7 @@
     render(el) {
       el.classList.add('clickable');
       let light = false;
-      const draw = () => { el.innerHTML = Icons.get(light ? 'sun' : 'moon', 17); el.dataset.tip = `Windows en mode ${light ? 'clair' : 'sombre'} · cliquer pour basculer`; };
+      const draw = () => { el.innerHTML = Icons.get(light ? 'sun' : 'moon', 17); el.dataset.tip = `Windows en mode ${light ? 'clair' : 'sombre'} · clic pour basculer`; };
       window.ay.theme().then((t) => { light = !!t.light; draw(); }).catch(() => {});
       // changé ailleurs (Paramètres, tuile d'un autre écran, thème planifié) : l'icône suit
       const off = window.ay.onScheme((x) => { light = x.system === 'light'; draw(); });
@@ -103,10 +103,11 @@
   ];
   const clocks = () => (AY.config && AY.config.worldClocks) || ['America/New_York', 'Asia/Tokyo'];
   const cityOf = (tz) => (CITIES.find((c) => c[1] === tz) || [tz.split('/').pop().replace(/_/g, ' ')])[0];
-  const timeIn = (tz) => new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: tz });
+  const timeIn = (tz) => { const c12 = AY.config && AY.config.clock12h; return new Date().toLocaleTimeString(c12 ? 'en-US' : 'fr-FR', { hour: c12 ? 'numeric' : '2-digit', minute: '2-digit', timeZone: tz }); };
   const offsetH = (tz) => {
     const n = new Date(); const a = new Date(n.toLocaleString('en-US', { timeZone: tz })); const b = new Date(n.toLocaleString('en-US'));
-    const h = Math.round((a - b) / 36e5 * 2) / 2; return h === 0 ? 'Même heure' : `${h > 0 ? '+' : ''}${h} h`;
+    const m = Math.round((a - b) / 18e5) * 30, abs = Math.abs(m);
+    return m === 0 ? 'Même heure' : `${m > 0 ? '+' : '−'}${Math.floor(abs / 60)} h${abs % 60 ? ' ' + abs % 60 : ''}`;
   };
   const isNight = (tz) => { const h = +new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: tz }); return h < 7 || h >= 20; };
   AY.register({
@@ -151,26 +152,30 @@
       const list = p.querySelector('.x-pl');
       let alive = true, timer = null;
       const icons = new Map();
-      const load = async () => {
+      // sous la souris, la liste ne bouge pas (sinon la confirmation de fin de tâche saute)
+      const load = async (force) => {
+        clearTimeout(timer);
+        if (!force && list.matches(':hover')) { timer = setTimeout(load, 2500); return; }
         const l = await window.ay.topProcs().catch(() => []);
         if (!alive) return;
         const max = Math.max(1, ...l.map((x) => x.cpu));
         list.innerHTML = l.map((x, i) => `<div class="x-pr" data-i="${i}"><span class="x-pi">${icons.get(x.path) ? `<img src="${icons.get(x.path)}">` : Icons.get('activity', 14)}</span>
             <span class="x-pn"><b class="ellipsis" title="${esc(x.name)}">${esc(x.title || x.name)}</b><span class="x-pb"><i style="width:${Math.min(100, x.cpu / max * 100)}%"></i></span></span>
-            <span class="x-pv num"><b>${x.cpu.toFixed(x.cpu < 10 ? 1 : 0)} %</b><small>${fmt.bytes(x.mem, 0)}</small></span>
+            <span class="x-pv num"><b>${x.cpu.toFixed(x.cpu < 10 ? 1 : 0).replace('.', ',')}\u202f%</b><small>${fmt.bytes(x.mem, 0)}</small></span>
             <button class="icon-btn x-pk" title="Fin de tâche">${Icons.get('x', 14)}</button></div>`).join('') || '<div class="muted small" style="padding:12px">Rien à afficher</div>';
         list.querySelectorAll('.x-pr').forEach((r) => {
           const x = l[+r.dataset.i];
           r.querySelector('.x-pk').onclick = async (e) => {
             const b = e.currentTarget;
             if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.classList.add('sure'); b.title = 'Cliquer encore pour forcer l\'arrêt'; return; }
-            r.style.opacity = '.4'; await window.ay.killProcs(x.ids); load();
+            r.style.opacity = '.4'; await window.ay.killProcs(x.ids); load(true);
           };
         });
         for (const x of l) if (x.path && !icons.has(x.path)) {
           icons.set(x.path, '');
           window.ay.appIcon(x.path).then((u) => { if (u) { icons.set(x.path, u); const r = list.querySelector(`.x-pr[data-i="${l.indexOf(x)}"] .x-pi`); if (r) r.innerHTML = `<img src="${u}">`; } }).catch(() => {});
         }
+        clearTimeout(timer);
         timer = setTimeout(load, 2500);
       };
       load();
@@ -196,7 +201,7 @@
     .x-wcd { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: var(--hover); color: var(--fg2); flex: none; }
     .x-wcn { flex: 1; display: flex; flex-direction: column; line-height: 1.2; } .x-wcn small { color: var(--fg2); font-size: 11px; }
     .x-wct { font-size: 18px; font-weight: 700; }
-    .x-wcr .icon-btn { opacity: 0; transition: opacity .15s; } .x-wcr:hover .icon-btn { opacity: 1; }
+    .x-wcr .icon-btn { opacity: 0; transition: opacity .15s; } .x-wcr:hover .icon-btn, .x-wcr:focus-within .icon-btn { opacity: 1; }
     .x-pl { display: flex; flex-direction: column; gap: 2px; margin: 0 6px 8px; }
     .x-pr { display: flex; align-items: center; gap: 10px; padding: 7px 6px 7px 8px; border-radius: 11px; transition: background .15s, opacity .2s; }
     .x-pr:hover { background: var(--hover); }
@@ -204,7 +209,7 @@
     .x-pn { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; } .x-pn b { font-size: 12.5px; font-weight: 600; }
     .x-pb { height: 3px; border-radius: 3px; background: var(--hover); overflow: hidden; } .x-pb i { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width .4s var(--ease); }
     .x-pv { display: flex; flex-direction: column; align-items: flex-end; min-width: 54px; line-height: 1.2; } .x-pv b { font-size: 12px; } .x-pv small { font-size: 10.5px; color: var(--fg2); }
-    .x-pk { opacity: 0; } .x-pr:hover .x-pk { opacity: 1; } .x-pk.sure { opacity: 1; color: #fff; background: var(--bad); }
+    .x-pk { opacity: 0; } .x-pr:hover .x-pk, .x-pr:focus-within .x-pk { opacity: 1; } .x-pk.sure { opacity: 1; color: #fff; background: var(--bad); }
   `;
   document.head.appendChild(css);
 })();

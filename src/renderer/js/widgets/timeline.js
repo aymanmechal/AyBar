@@ -66,7 +66,7 @@
           + (t.allDay.length ? `<div class="chips tl-all">${t.allDay.map((e) => `<span class="chip"><i style="background:${e.color}"></i>${esc(e.title)}</span>`).join('')}</div>` : '')
           + `<div class="tl-list" data-keep-scroll>${rows.join('')}</div>`
           + `<div class="sy-actions"><button class="btn small" data-act="agenda">${Icons.get('plus', 12)} Ajouter dans l'agenda</button></div>`;
-        p.querySelector('[data-act=agenda]').onclick = () => AY.togglePanel('agenda', document.querySelector('.w-agenda') || document.querySelector('.w-clock') || ctx.panelAnchor, true);
+        p.querySelector('[data-act=agenda]').onclick = () => AY.togglePanel('agenda', document.querySelector('.w-agenda:not(.idle)') || document.querySelector('.w-clock') || ctx.panelAnchor, true);
       };
       draw();
       const t = setInterval(draw, 30e3);
@@ -99,7 +99,7 @@
     .tl-row::before { content: ''; position: absolute; left: 58px; top: 0; bottom: 0; width: 2px; background: var(--sep); }
     .tl-row:first-child::before { top: 50%; } .tl-row:last-child::before { bottom: 50%; }
     .tl-t { font-size: 11.5px; color: var(--fg2); text-align: right; }
-    .tl-dot { position: relative; z-index: 1; width: 10px; height: 10px; border-radius: 50%; background: var(--fg2); box-shadow: 0 0 0 3px var(--panel-bg, var(--row)); justify-self: center; }
+    .tl-dot { position: relative; z-index: 1; width: 10px; height: 10px; border-radius: 50%; background: var(--fg2); box-shadow: 0 0 0 3px var(--panel); justify-self: center; }
     .tl-b { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; } .tl-b b { font-size: 12.5px; font-weight: 600; } .tl-b small { font-size: 11px; color: var(--fg2); }
     .tl-row.past { opacity: .5; }
     .tl-row.cur { background: var(--row); }

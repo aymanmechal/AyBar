@@ -39,7 +39,7 @@
               <span class="t-bar"><i style="width:${Math.min(x.pct, 100)}%;background:${ctx.levelColor(x.pct)}"></i></span>
               <span class="cl-r num">${x.resetsAt ? fmt.reset(x.resetsAt).replace(/^(\w+)\.? \d\d:\d\d$/, '$1') : ''}</span><b class="num">${x.pct}%</b></div>`).join('')}</div>`
             : `<div class="t-col"><span class="t-label">${ai.name}</span><span class="t-sub ellipsis">${esc(short(status(ai, a)))}</span></div>`}`);
-          el.dataset.tip = l.length ? `${ai.name} · ${l.map((x) => `${x.name.toLowerCase()} ${x.pct}%`).join(' · ')}` : `${ai.name} · ${status(ai, a)}`;
+          el.dataset.tip = l.length ? `${ai.name} · ${l.map((x) => `${x.name.toLowerCase()} ${x.pct}\u202f%`).join(' · ')}` : `${ai.name} · ${status(ai, a)}`;
           ctx.mini(el, l[0] && { pct: l[0].pct, color: ctx.levelColor(l[0].pct), text: l[0].pct + '%' }); // replié : anneau de la 1re limite
         };
         const off = ctx.bus.on('ailimits', draw);

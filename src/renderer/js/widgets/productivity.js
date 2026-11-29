@@ -48,11 +48,11 @@
   }
 
   AY.register({
-    id: 'todos', name: 'Todos', category: 'Productivité', panelWidth: 360, tile: true,
+    id: 'todos', name: 'Tâches', category: 'Productivité', panelWidth: 360, tile: true,
     render(el, ctx) {
       // Anneau (tâches faites aujourd'hui / total) + prochaine tâche cochable, comme lumabar
       el.innerHTML = `<div class="ring-wrap">${ctx.ring(0, 28, 3)}<div class="ring-in"><b class="num td-n" style="font-size:12px">0</b></div></div>
-        <button class="check td-chk" title="Terminer"></button><span class="td-text ellipsis"></span>`;
+        <button class="check td-chk" aria-label="Terminer"></button><span class="td-text ellipsis"></span>`;
       const svg = el.querySelector('svg.ring'), n = el.querySelector('.td-n'), chk = el.querySelector('.td-chk'), txt = el.querySelector('.td-text');
       let first = null;
       chk.addEventListener('click', (e) => {
@@ -72,9 +72,9 @@
         n.style.color = late ? 'var(--bad)' : '';
         chk.classList.remove('on'); chk.innerHTML = '';
         chk.style.display = first ? '' : 'none';
-        txt.textContent = first ? first.text : 'Todos';
+        txt.textContent = first ? first.text : 'Tâches';
         el.classList.toggle('empty', !first);
-        el.dataset.tip = open.length ? `${open.length} à faire${late ? ` · ${late} en retard` : ''}` : 'Todos';
+        el.dataset.tip = open.length ? `${open.length} à faire${late ? ` · ${late} en retard` : ''}` : 'Tâches';
       };
       draw();
       const t = setInterval(draw, 60e3);
@@ -85,7 +85,7 @@
       let filter = ctx.store.get('todos.filter', 'all');
       let editing = null;
       const FILTERS = [['all', 'À faire'], ['today', "Aujourd'hui"], ['upcoming', 'Planifiées'], ['done', 'Terminées']];
-      p.innerHTML = ctx.ui.head(Icons.get('checksq', 17), 'Todos', '<span class="td-count"></span>') + `
+      p.innerHTML = ctx.ui.head(Icons.get('checksq', 17), 'Tâches', '<span class="td-count"></span>') + `
         <form class="td-add">
           <input name="text" placeholder="Nouvelle tâche…" maxlength="200" autocomplete="off">
           <label class="td-opt" title="Échéance">${Icons.get('calendar', 14)}<input type="date" name="due"></label>
@@ -119,6 +119,7 @@
         const all = Todos.all();
         const t = Todos.sorted(all.filter(visible));
         p.querySelector('.td-count').textContent = `${all.filter((x) => !x.done).length} à faire`;
+        p.querySelector('[data-act=clear]').disabled = !all.some((x) => x.done);
         p.querySelectorAll('[data-f]').forEach((b) => b.classList.toggle('on', b.dataset.f === filter));
         list.innerHTML = t.length ? '' : `<div class="td-empty">${Icons.get('checksq', 26)}<span>${filter === 'done' ? 'Aucune tâche terminée' : 'Rien à faire'}</span></div>`;
         for (const todo of t) {
@@ -175,6 +176,7 @@
       };
       p.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { filter = b.dataset.f; ctx.store.set('todos.filter', filter); editing = null; draw(); }));
       p.querySelector('[data-act=clear]').onclick = () => { const before = Todos.all(), gone = new Set(before.filter((t) => t.done).map((t) => t.id));
+        if (!gone.size) return;
         Todos.save(before.filter((t) => !t.done)); AY.undo(p, 'Tâches terminées effacées', () => Todos.save(AY.undo.reinsert(Todos.all(), before, gone))); };
       draw();
       const off = ctx.bus.on('store:todos', () => { if (!editing) draw(); });
@@ -211,6 +213,9 @@
     savePomo();
   }
   AY.alarm(() => {
+    // le compteur de sessions repart à zéro chaque jour
+    const today = fmt.dayKey(Date.now());
+    if (pomo.day !== today && !AY.secondary) { pomo.day = today; pomo.done = 0; savePomo(); }
     if (pomo.running && remaining() <= 0 && !AY.secondary) {
       beep();
       AY.notify('AyBar · Pomodoro', pomo.mode === 'work' ? 'Bravo ! Place à une pause.' : 'Pause terminée, on reprend.');
@@ -264,7 +269,7 @@
     .td-opt:hover { background: var(--hover); color: var(--fg); }
     .td-opt.set { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
     .td-opt input { position: absolute; inset: 0; opacity: 0; pointer-events: none; width: 100%; }
-    .td-plus { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); color: #fff; display: grid; place-items: center; flex: none; }
+    .td-plus { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; flex: none; }
     .td-filters { display: flex; margin: 0 12px 6px; }
     .td-filters button { flex: 1; }
     .td-list { max-height: 300px; overflow: auto; padding: 2px 6px; display: flex; flex-direction: column; }
@@ -278,7 +283,7 @@
     .td-meta > span { display: inline-flex; align-items: center; gap: 4px; }
     .td-meta .late { color: var(--bad); font-weight: 600; }
     .td .icon-btn { opacity: 0; width: 24px; height: 24px; margin-top: -3px; }
-    .td:hover .icon-btn { opacity: 1; }
+    .td:hover .icon-btn, .td:focus-within .icon-btn { opacity: 1; }
     .td .del:hover { color: var(--bad); }
     .td-edit { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 10px; background: var(--row); margin: 2px 0; }
     .td-edit .input { padding: 6px 8px; font-size: 12.5px; }

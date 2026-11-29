@@ -39,7 +39,7 @@
     if (upd.status === 'off') return ui.sec('À propos', ui.row(`AyBar ${esc0(upd.current)}`, '', 'Nouvelle version : lance le nouvel installeur, réglages et données sont gardés'));
     const s = upd.status;
     const line = s === 'ready' ? `AyBar ${esc0(upd.version)} est téléchargée`
-      : s === 'downloading' ? `Téléchargement de la ${esc0(upd.version || '')}… ${upd.progress || 0} %`
+      : s === 'downloading' ? `Téléchargement de la ${esc0(upd.version || '')}… ${upd.progress || 0}\u202f%`
       : s === 'checking' ? 'Recherche…'
       : s === 'latest' ? 'À jour'
       : s === 'error' ? esc0(upd.error || 'Erreur')
@@ -95,7 +95,7 @@
           ui.sec('Performances',
             ui.row('Mode économie', seg('eco', [['auto', 'Auto'], ['on', 'Oui'], ['off', 'Non']]), ecoHint()) +
             ui.row('Ce que fait l\'économie', '', 'Pas de flou ni d\'animations, mises à jour espacées. En Auto : PC de 8 Go ou moins, ou sur batterie') +
-            ui.row('En jeu ou en plein écran', '', 'AyBar se met en veille tout seul : presque 0 % de processeur, priorité basse')) +
+            ui.row('En jeu ou en plein écran', '', 'AyBar se met en veille tout seul : presque 0\u202f% de processeur, priorité basse')) +
           ui.sec('Dock',
             ui.row('Réserver l\'espace du dock', sw('reserveSpace'), 'Les fenêtres maximisées s\'arrêtent au-dessus') +
             (c.reserveSpace === false || c.layout === 'full' ? ''
@@ -124,18 +124,18 @@
               <small class="ellipsis">${esc(a.email || a.dir)}${a.plan ? ' · ' + esc(a.plan) : ''}${a.error ? ' · ' + (a.error === 'expired' ? 'connexion expirée' : a.error === 'nocreds' ? 'non connecté' : 'hors ligne') : ''}</small></span>
               ${a.error && a.error !== 'network' ? `<button class="btn small" data-login="${esc(a.dir)}">Connecter</button>` : ''}
               <button class="icon-btn" data-rmacc="${esc(a.dir)}" title="Retirer">${Icons.get('trash', 13)}</button></div>`).join('') : ui.row('Aucun compte détecté', '', 'Clique sur « Ajouter un compte » pour te connecter')) +
-            ui.row('Alerte à', seg('claudeAlert', [[0, 'Non'], [70, '70 %'], [80, '80 %'], [90, '90 %']])) +
-            `<div class="li click" data-act="addacc"><span class="li-l" style="color:var(--accent)">${Icons.get('userplus', 14, 'style="display:inline;vertical-align:-2px"')} Ajouter un compte</span>
+            ui.row('Alerte à', seg('claudeAlert', [[0, 'Non'], [70, '70\u202f%'], [80, '80\u202f%'], [90, '90\u202f%']])) +
+            `<div class="li click" tabindex="0" role="button" data-act="addacc"><span class="li-l" style="color:var(--accent)">${Icons.get('userplus', 14, 'style="display:inline;vertical-align:-2px"')} Ajouter un compte</span>
               <small class="muted" style="font-size:11px">connexion dans le navigateur</small></div>`) +
-          ui.sec('Disques affichés', disks.map((d) => `<div class="li click" data-disk="${d.letter}"><span class="li-l">${d.label ? esc(d.label) + ' ' : 'Disque '}(${d.letter}:)<small>${ctx.fmt.bytes(d.free)} libres sur ${ctx.fmt.bytes(d.total)}</small></span>
+          ui.sec('Disques affichés', disks.map((d) => `<div class="li click" tabindex="0" role="button" data-disk="${d.letter}"><span class="li-l">${d.label ? esc(d.label) + ' ' : 'Disque '}(${d.letter}:)<small>${ctx.fmt.bytes(d.free)} libres sur ${ctx.fmt.bytes(d.total)}</small></span>
               <span class="check ${!pickDisks.length ? (!d.removable ? 'on' : '') : pickDisks.includes(d.letter) ? 'on' : ''}">${(!pickDisks.length ? !d.removable : pickDisks.includes(d.letter)) ? Icons.get('check', 11) : ''}</span></div>`).join('') || ui.row('Chargement…'), 'max. 2 dans la tuile') +
           ui.sec('Calendriers', (c.calendars || []).map((cal, i) => `<div class="li"><i class="cal-dot" style="background:${cal.color}"></i>
-              <span class="li-l" style="flex:1"><span>${esc(cal.name)}</span><small class="ellipsis">${esc(cal.url.replace(/^(https?|webcal):\/\//, '').slice(0, 40))}…</small></span>
+              <span class="li-l" style="flex:1"><span>${esc(cal.name)}</span><small class="ellipsis">${esc(cal.url.replace(/^(https?|webcal):\/\//, '').slice(0, 40))}</small></span>
               <button class="icon-btn" data-rmcal="${i}" title="Retirer">${Icons.get('trash', 13)}</button></div>`).join('') +
             `<form class="li cal-add"><input class="input" name="name" placeholder="Nom" style="width:84px" maxlength="40"><input class="input" name="url" placeholder="Lien iCal secret (.ics)">
               <button class="icon-btn" title="Connecter" style="color:var(--accent)">${Icons.get('plus', 16)}</button></form><small class="cal-err"></small>`, 'Google · Outlook · iCloud') +
-          ui.sec('Widgets', `<div class="li click" data-act="edit"><span class="li-l" style="color:var(--accent)">${Icons.get('grid', 14, 'style="display:inline;vertical-align:-2px"')} Personnaliser le dock…</span>
-              <small class="muted" style="font-size:11px">${active.length} widgets</small></div>` +
+          ui.sec('Widgets', `<div class="li click" tabindex="0" role="button" data-act="edit"><span class="li-l" style="color:var(--accent)">${Icons.get('grid', 14, 'style="display:inline;vertical-align:-2px"')} Personnaliser le dock…</span>
+              <small class="muted" style="font-size:11px">${active.length} widget${active.length > 1 ? 's' : ''}</small></div>` +
             ui.row('Déplacer, ajouter, retirer', '', 'Glisse les widgets directement dans le dock · Alt + glisser à tout moment · clic droit sur le dock')) +
           ui.sec('Données', `<div class="pad row" style="gap:8px"><button class="btn small" style="flex:1" data-act="export">Exporter…</button>
               <button class="btn small" style="flex:1" data-act="import">Importer…</button></div>
@@ -146,6 +146,7 @@
           </div>`;
 
         const set = async (patch) => { await window.ay.setConfig(patch); draw(); };
+        p.querySelectorAll('.li.click').forEach((b) => (b.onkeydown = (e) => { if (e.key === 'Enter') b.click(); }));
         p.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => set({ [b.dataset.k]: /^\d+$/.test(b.dataset.v) ? +b.dataset.v : b.dataset.v })));
         p.querySelectorAll('[data-accent]').forEach((b) => (b.onclick = () => set({ accent: b.dataset.accent })));
         p.querySelectorAll('[data-sw]').forEach((b) => (b.onclick = () => set({ [b.dataset.sw]: !c[b.dataset.sw] })));
@@ -227,7 +228,7 @@
   const css = document.createElement('style');
   css.textContent = `
     .w-settings { position: relative; }
-    .w-settings .upd-dot { display: none; position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--dock-solid, rgba(0,0,0,.5)); }
+    .w-settings .upd-dot { display: none; position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--dock-bg); }
     .w-settings.has-update .upd-dot { display: block; }
     .styles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%; }
     .style-pick { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 4px 5px; border-radius: 10px; font-size: 11px; white-space: nowrap; min-width: 0; color: var(--fg2); border: 1.5px solid transparent; transition: background .15s; }
@@ -254,6 +255,8 @@
     .acc-name { background: none; border: 0; outline: none; font-weight: 500; padding: 0; width: 100%; border-radius: 4px; }
     .acc-name:focus { background: var(--hover); }
     .acc-name::placeholder { color: var(--fg); }
+    .li a { color: var(--accent); text-decoration: none; }
+    .li a:hover { text-decoration: underline; }
     .li.wd { min-height: 36px; padding-top: 4px; padding-bottom: 4px; }
   `;
   document.head.appendChild(css);

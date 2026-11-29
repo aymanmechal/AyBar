@@ -77,7 +77,7 @@
           const id = `${a.dir}:${key}:${win}:${level}`;
           if (l.pct >= level && !sent[id]) {
             sent[id] = Date.now();
-            AY.notify(`Claude${many ? ' · ' + label(a) : ''} · ${level >= 100 ? 'limite atteinte' : l.pct + ' % utilisés'}`,
+            AY.notify(`Claude${many ? ' · ' + label(a) : ''} · ${level >= 100 ? 'limite atteinte' : l.pct + '\u202f% utilisés'}`,
               `Limite ${txt}${live(l) ? ` · revient ${when(l.resetsAt)} (dans ${left(l.resetsAt)})` : ''}`);
           }
         }
@@ -133,8 +133,8 @@
     else sub = `<span>${blocked ? '<b class="cl-bad">Bloqué</b> · revient ' : 'Se réinitialise '}${when(l.resetsAt)}</span><span class="cl-in num">dans ${left(l.resetsAt)}</span>`;
     const warn = p && p.hit && !blocked && l.pct >= 40 ? `<div class="cl-warn">${Icons.get('gauge', 12)} À ce rythme, limite atteinte ${when(p.hit)}</div>` : '';
     return `<div class="cl-g">
-      <div class="cl-gt"><span>${title}</span><b class="num" style="color:${color(l.pct)}">${l.pct} %</b></div>
-      <div class="cl-bar"><i style="width:${Math.min(l.pct, 100)}%;background:${color(l.pct)}"></i>${p ? `<em style="left:${p.el.toFixed(1)}%" title="Temps écoulé dans la fenêtre : ${Math.round(p.el)} %"></em>` : ''}</div>
+      <div class="cl-gt"><span>${title}</span><b class="num" style="color:${color(l.pct)}">${l.pct}\u202f%</b></div>
+      <div class="cl-bar"><i style="width:${Math.min(l.pct, 100)}%;background:${color(l.pct)}"></i>${p ? `<em style="left:${p.el.toFixed(1)}%" title="Temps écoulé dans la fenêtre : ${Math.round(p.el)}\u202f%"></em>` : ''}</div>
       <div class="cl-gs">${sub}</div>${warn}</div>`;
   }
 
@@ -150,14 +150,14 @@
     const acts = `<span class="cl-acts">
         ${a.session ? `<button class="icon-btn" data-chat="${i}" title="Discuter avec ce compte">${Icons.get('chat', 14)}</button>` : ''}
         <button class="icon-btn" data-ren="${i}" title="Renommer">${Icons.get('edit', 14)}</button>
-        ${many ? `<button class="icon-btn" data-rm="${i}" title="Retirer de AyBar">${Icons.get('trash', 14)}</button>` : ''}</span>`;
+        ${many ? `<button class="icon-btn" data-rm="${i}" title="Retirer d'AyBar">${Icons.get('trash', 14)}</button>` : ''}</span>`;
     const head = `<div class="cl-ch">${av}<span class="cl-who"><span class="cl-nm"><b class="ellipsis" data-name="${i}">${esc(name)}</b>${a.plan ? `<span class="cl-plan">${esc(a.plan)}</span>` : ''}</span>
         <small class="ellipsis">${esc(a.email || a.dir)}</small></span>${chip}${acts}</div>`;
     if (!a.session) {
       const why = a.error === 'network' ? 'Impossible de joindre Anthropic.' : a.error === 'ratelimit' ? 'Anthropic limite les requêtes, nouvel essai automatique.' : 'Reconnecte ce compte pour voir ses limites.';
       return `<div class="cl-card">${head}<div class="cl-err"><span>${why}</span>${a.error === 'nocreds' || a.error === 'expired' ? `<button class="btn small primary" data-login="${i}">Se connecter</button>` : ''}</div></div>`;
     }
-    const extra = a.extra ? `<div class="cl-x"><span>Usage supplémentaire</span><b class="num">${a.extra.pct ?? 0} %</b></div>` : '';
+    const extra = a.extra ? `<div class="cl-x"><span>Usage supplémentaire</span><b class="num">${a.extra.pct ?? 0}\u202f%</b></div>` : '';
     return `<div class="cl-card${backAt(a) ? ' blocked' : ''}">${head}
       ${gauge('session', 'Session · 5 h', a.session)}${gauge('weekly', 'Semaine · 7 j', a.weekly)}${gauge('opus', 'Opus · semaine', a.opus)}${gauge('sonnet', 'Sonnet · semaine', a.sonnet)}${extra}
       ${a.stale ? '<div class="cl-stale">Dernières valeurs connues (hors ligne)</div>' : ''}</div>`;
@@ -169,7 +169,7 @@
     const free = ok.filter((a) => !backAt(a)).sort((a, b) => worst(a) - worst(b));
     if (free.length) {
       const a = free[0];
-      return `<div class="cl-best">${Icons.get('check', 13)}<span>Le plus disponible : <b>${esc(label(a))}</b> · session ${a.session.pct} %${a.weekly ? `, semaine ${a.weekly.pct} %` : ''} utilisés</span></div>`;
+      return `<div class="cl-best">${Icons.get('check', 13)}<span>Le plus disponible : <b>${esc(label(a))}</b> · session ${a.session.pct}\u202f%${a.weekly ? `, semaine ${a.weekly.pct}\u202f%` : ''} utilisés</span></div>`;
     }
     const first = [...ok].sort((a, b) => backAt(a) - backAt(b))[0];
     return `<div class="cl-best bad">${Icons.get('clock', 13)}<span>Tous les comptes sont bloqués · <b>${esc(label(first))}</b> revient ${when(backAt(first))}</span></div>`;
@@ -229,8 +229,8 @@
   function chatTopHTML() {
     const ok = okAccounts(), a = chatAccount();
     const accSel = ok.length > 1
-      ? `<select class="cc-sel" data-acc title="Compte utilisé · % de la session déjà consommé">${ok.map((x) => `<option value="${esc(x.dir)}"${a && x.dir === a.dir ? ' selected' : ''}>${esc(label(x))} · ${backAt(x) ? 'bloqué → ' + fmt.time(backAt(x)) : x.session.pct + ' %'}</option>`).join('')}</select>`
-      : a ? `<span class="cc-acc"><span class="dot" style="background:${color(a.session.pct)}"></span>${esc(label(a))}<small class="muted">${a.session.pct} %</small></span>` : '';
+      ? `<select class="cc-sel" data-acc title="Compte utilisé · % de la session déjà consommé">${ok.map((x) => `<option value="${esc(x.dir)}"${a && x.dir === a.dir ? ' selected' : ''}>${esc(label(x))} · ${backAt(x) ? 'bloqué → ' + fmt.time(backAt(x)) : x.session.pct + '\u202f%'}</option>`).join('')}</select>`
+      : a ? `<span class="cc-acc"><span class="dot" style="background:${color(a.session.pct)}"></span>${esc(label(a))}<small class="muted">${a.session.pct}\u202f%</small></span>` : '';
     return `${accSel}<div class="seg cc-models">${MODELS.map(([k, n]) => `<button class="${chat.model === k ? 'on' : ''}" data-model="${k}">${n}</button>`).join('')}</div>
       <button class="icon-btn" data-act="new" title="Nouvelle discussion"${chat.messages.length ? '' : ' disabled'}>${Icons.get('compose', 15)}</button>`;
   }
@@ -285,7 +285,7 @@
       const draw = () => {
         el.classList.toggle('multi', okAccounts().length > 1);
         ctx.set(el, tileHTML());
-        el.dataset.tip = okAccounts().map((a) => `${label(a)} · session ${a.session.pct}%` + (a.weekly ? ` · semaine ${a.weekly.pct}%` : '')).join('  |  ') || 'Claude';
+        el.dataset.tip = okAccounts().map((a) => `${label(a)} · session ${a.session.pct}\u202f%` + (a.weekly ? ` · semaine ${a.weekly.pct}\u202f%` : '')).join('  |  ') || 'Claude';
         // replié : anneau de la session du premier compte
         const a0 = okAccounts()[0];
         ctx.mini(el, a0 && { pct: a0.session.pct, color: ctx.levelColor(a0.session.pct), text: a0.session.pct + '%' });
@@ -310,10 +310,10 @@
       const drawFoot = () => {
         foot.innerHTML = view() === 'limits'
           ? `<span class="muted">${data && data.at ? `Mis à jour à ${fmt.time(data.at)}` : ''}</span>
-             <span class="cl-fb"><button class="icon-btn" data-act="alert" title="Alerte à ${alert || '—'} % (Réglages)">${Icons.get('bell', 14)}</button>
+             <span class="cl-fb"><button class="icon-btn" data-act="alert" title="${alert ? `Alerte à ${alert}\u202f%` : 'Alerte désactivée'} (Réglages)">${Icons.get('bell', 14)}</button>
              <button class="icon-btn" data-act="open" title="Utilisation sur claude.ai">${Icons.get('external', 14)}</button>
              <button class="btn small" data-act="add">${Icons.get('userplus', 12)} Ajouter un compte</button></span>`
-          : `<span class="muted">Via Claude Code · sans outils · ${chat.model}</span>`;
+          : `<span class="muted">Via Claude Code · sans outils · ${Object.fromEntries(MODELS)[chat.model] || chat.model}</span>`;
         foot.querySelector('[data-act=add]') && (foot.querySelector('[data-act=add]').onclick = (e) => { e.currentTarget.textContent = 'Connexion dans le navigateur…'; window.ay.claudeAdd(); });
         foot.querySelector('[data-act=open]') && (foot.querySelector('[data-act=open]').onclick = () => window.ay.open('https://claude.ai/settings/usage'));
         foot.querySelector('[data-act=alert]') && (foot.querySelector('[data-act=alert]').onclick = () => AY.togglePanel('settings', document.querySelector('.w-settings') || p, true));

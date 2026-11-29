@@ -85,13 +85,15 @@
     for (const d of all) (cats[d.category || 'Autres'] = cats[d.category || 'Autres'] || []).push(d);
     const c = K.config;
     const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button data-k="${key}" data-v="${v}" class="${String(c[key]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-    tray.innerHTML = `<div class="et-head"><div><b>Personnaliser le dock</b><small>Glisse pour déplacer · tire hors du dock ou « − » pour retirer · glisse un widget ici dans le dock pour l'ajouter</small></div>
+    tray.innerHTML = `<div class="et-head"><div><b>Personnaliser le dock</b><small>Glisse pour déplacer · tire hors du dock ou « − » pour retirer · glisse un widget d'ici vers le dock</small></div>
         <button class="btn et-done">Terminé</button></div>
       <div class="et-gal">${all.length ? Object.entries(cats).map(([cat, l]) => `<div class="et-cat">${esc(cat)}</div>` + l.map((d) => `<button class="et-w" data-add="${d.id}" title="${esc(d.name)}"><span class="et-ic">${K.wIcon(d.id, 18)}</span><span class="ellipsis">${esc(d.name)}</span></button>`).join('')).join('') : '<p class="muted small">Tous les widgets sont déjà dans le dock.</p>'}</div>
       <div class="et-opts"><span>Taille</span>${seg('size', [['small', 'S'], ['medium', 'M'], ['large', 'L']])}<span>Position</span>${seg('position', [['bottom', 'Bas'], ['top', 'Haut']])}<span>Forme</span>${seg('layout', AY.LAYOUTS)}<span>Clair / sombre</span>${seg('mode', [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']])}<span>Style</span>${seg('style', AY.STYLES)}</div>`;
     tray.querySelector('.et-done').onclick = () => setEdit(false);
     tray.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => window.ay.setConfig({ [b.dataset.k]: b.dataset.v })));
     tray.querySelectorAll('[data-add]').forEach((b) => b.addEventListener('pointerdown', (e) => { if (e.button === 0) { e.preventDefault(); K.wadd = { id: b.dataset.add, src: b, x0: e.clientX, y0: e.clientY, on: false }; } }));
+    // au clavier (Entrée, Espace) : ajout direct
+    tray.querySelectorAll('[data-add]').forEach((b) => (b.onclick = (e) => { if (e.detail === 0) addWidget(b.dataset.add); }));
   }
 
   function flipDock(move) {

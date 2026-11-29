@@ -9,6 +9,12 @@
   const save = () => AY.store.set('timer', st);
   const tLeft = () => (st.timer.running ? Math.max(0, (st.timer.endAt - Date.now()) / 1000) : st.timer.left);
   const swElapsed = () => st.sw.acc + (st.sw.running ? Date.now() - st.sw.startAt : 0);
+  // « 45 s », « 5 min », « 1 h 30 »
+  const durLabel = (sec) => {
+    const m = Math.round(sec / 60), h = Math.floor(m / 60);
+    if (sec < 60) return `${Math.round(sec)} s`;
+    return h ? `${h} h${m % 60 ? ' ' + AY.fmt.pad(m % 60) : ''}` : `${m} min`;
+  };
   const swFmt = (ms) => `${AY.fmt.clock(ms / 1000)}<small>.${String(Math.floor((ms % 1000) / 10)).padStart(2, '0')}</small>`;
 
   function chime() {
@@ -53,7 +59,7 @@
     if (st.timer.running && tLeft() <= 0 && !AY.secondary) {
       st.timer.running = false; st.timer.left = 0; save();
       chime();
-      AY.notify('AyBar · Minuteur', `${AY.fmt.clock(st.timer.total)} écoulées.`);
+      AY.notify('AyBar · Minuteur', `Minuteur de ${durLabel(st.timer.total)} terminé`);
     }
     if (!AY.asleep) AY.bus.emit('timer');
   }, 500);
@@ -73,7 +79,7 @@
     render(el, ctx) {
       // Tuile façon lumabar : libellé coloré + temps + boutons ronds (passer, lecture)
       el.innerHTML = `<div class="t-col"><span class="tm-l"><b></b><span class="tm-k num"></span></span><span class="t-val num tm-v"></span></div>
-        <button class="tm-skip" title="Passer">${Icons.get('skip', 11)}</button><button class="t-play tm-p"></button>`;
+        <button class="tm-skip" aria-label="Passer">${Icons.get('skip', 11)}</button><button class="t-play tm-p"></button>`;
       const lb = el.querySelector('.tm-l b'), k = el.querySelector('.tm-k'), v = el.querySelector('.tm-v'), b = el.querySelector('.tm-p'), sk = el.querySelector('.tm-skip');
       b.addEventListener('click', (e) => {
         e.preventDefault(); e.stopPropagation();

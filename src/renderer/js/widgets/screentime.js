@@ -49,10 +49,10 @@
         const week = days7().map((x) => ({ d: x, t: total(dayOf(x)) }));
         const maxW = Math.max(1, ...week.map((w) => w.t));
         box.innerHTML = `<div class="sy-hero"><b class="num sy-big">${dur(t)}</b>
-            <span class="sy-sub">aujourd'hui${cmp == null ? '' : ` · ${cmp >= 0 ? '+' : ''}${cmp} % par rapport à la moyenne`}</span></div>
+            <span class="sy-sub">aujourd'hui${cmp == null ? '' : ` · ${cmp >= 0 ? '+' : ''}${cmp}\u202f% par rapport à la moyenne`}</span></div>
           <div class="stm-hours">${d.hours.map((s, h) => `<i class="${h === nowH ? 'now' : ''}" style="height:${Math.max(s ? 6 : 2, (s / maxH) * 100)}%" title="${h} h · ${dur(s)}"></i>`).join('')}</div>
           <div class="stm-axis"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div>
-          <div class="sec-h" style="padding-top:12px">Applis</div>
+          <div class="sec-h" style="padding-top:12px">Apps</div>
           <div class="x-pl stm-apps">${apps.map(([k, s]) => `<div class="x-pr" data-k="${esc(k)}"><span class="x-pi">${icons.get(k) ? `<img src="${icons.get(k)}">` : Icons.get('grid', 14)}</span>
               <span class="x-pn"><b class="ellipsis">${esc(appName(k))}</b><span class="x-pb"><i style="width:${(s / apps[0][1]) * 100}%"></i></span></span>
               <span class="x-pv num"><b>${dur(s)}</b></span></div>`).join('') || '<p class="empty">Rien pour l\'instant aujourd\'hui</p>'}</div>

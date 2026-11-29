@@ -34,8 +34,8 @@
   const devName = (n) => String(n || '').replace(/\s*\((.*)\)\s*$/, (m, inner) => (inner.length < 28 ? ` · ${inner}` : '')).trim();
   const speed = (bps) => {
     if (bps < 1000) return `${Math.round(bps)} o/s`;
-    if (bps < 1e6) return `${(bps / 1e3).toFixed(bps < 1e4 ? 1 : 0)} Ko/s`;
-    return `${(bps / 1e6).toFixed(bps < 1e7 ? 1 : 0)} Mo/s`;
+    if (bps < 1e6) return `${(bps / 1e3).toFixed(bps < 1e4 ? 1 : 0).replace('.', ',')} Ko/s`;
+    return `${(bps / 1e6).toFixed(bps < 1e7 ? 1 : 0).replace('.', ',')} Mo/s`;
   };
 
   // ---------- État partagé ----------
@@ -72,7 +72,7 @@
   function slider(sl, { get, onSet, onMute }) {
     let drag = false, last = 0, pending = null, hold = 0;
     const fill = sl.querySelector('.sl-fill'), pct = sl.querySelector('.sl-pct');
-    const show = (v) => { fill.style.width = `${v * 100}%`; if (pct) pct.textContent = `${Math.round(v * 100)}%`; };
+    const show = (v) => { fill.style.width = `${v * 100}%`; if (pct) pct.textContent = `${Math.round(v * 100)}\u202f%`; };
     const flush = () => { if (pending != null) { onSet(pending); pending = null; last = performance.now(); } };
     const set = (v, now) => {
       v = clamp(Math.round(v * 100) / 100);
@@ -115,7 +115,7 @@
       <div class="mx">
         <div class="mx-sec"><div class="mx-h">Sortie</div><div class="mx-devs" data-k="outs"></div>${sliderHtml('mx-master', volIcon(null, 18), null)}</div>
         <div class="mx-sec mx-micsec" hidden><div class="mx-h">Micro</div><div class="mx-devs" data-k="mics"></div>${sliderHtml('mx-mic', Icons.get('mic', 17), null)}</div>
-        <div class="mx-sec"><div class="mx-h">Applications</div><div class="mx-apps" data-keep-scroll></div></div>
+        <div class="mx-sec"><div class="mx-h">Apps</div><div class="mx-apps" data-keep-scroll></div></div>
       </div>
       ${ctx.ui.foot('<span class="muted">Molette ou flèches pour ajuster</span>', `<button class="btn small" data-open="ms-settings:apps-volume">Mélangeur Windows</button>`)}`;
     let st = null;
@@ -230,8 +230,8 @@
     const line = (a) => a.map((v, i) => `${i ? 'L' : 'M'}${((i / Math.max(a.length - 1, 1)) * w).toFixed(1)},${(h - 2 - (v / max) * (h - 4)).toFixed(1)}`).join('');
     const area = (a) => `${line(a)}L${w},${h}L0,${h}Z`;
     return `<svg width="100%" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" class="nt-chart">
-      <defs><linearGradient id="nt-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#64d2ff" stop-opacity=".35"/><stop offset="1" stop-color="#64d2ff" stop-opacity="0"/></linearGradient></defs>
-      ${rx.length > 1 ? `<path d="${area(rx)}" fill="url(#nt-g)"/><path d="${line(rx)}" fill="none" stroke="#64d2ff" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="${line(tx)}" fill="none" stroke="#bf5af2" stroke-width="2" vector-effect="non-scaling-stroke"/>` : ''}</svg>`;
+      <defs><linearGradient id="nt-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--net-rx)" stop-opacity=".35"/><stop offset="1" style="stop-color:var(--net-rx)" stop-opacity="0"/></linearGradient></defs>
+      ${rx.length > 1 ? `<path d="${area(rx)}" fill="url(#nt-g)"/><path d="${line(rx)}" fill="none" style="stroke:var(--net-rx)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="${line(tx)}" fill="none" stroke="#bf5af2" stroke-width="2" vector-effect="non-scaling-stroke"/>` : ''}</svg>`;
   }
   const netKind = (st) => {
     const n = st && st.net;
@@ -254,8 +254,8 @@
       p.querySelector('.nt-big').innerHTML = k.wifi ? wifiIcon(3, 22) : k.off ? Icons.get('wifioff', 22) : Icons.get('ethernet', 22);
       p.querySelector('.nt-big').classList.toggle('off', !!k.off);
       p.querySelector('.nt-who b').textContent = k.label;
-      p.querySelector('.nt-who small').textContent = m ? `Connecté${m.speed ? ` · ${m.speed >= 1e9 ? (m.speed / 1e9).toFixed(1) + ' Gb/s' : Math.round(m.speed / 1e6) + ' Mb/s'}` : ''}` : 'Aucune connexion';
-      p.querySelector('.nt-sig').textContent = n.wifi && n.wifi.signal ? `${n.wifi.signal}%` : '';
+      p.querySelector('.nt-who small').textContent = m ? `Connecté${m.speed ? ` · ${m.speed >= 1e9 ? (m.speed / 1e9).toFixed(1).replace('.', ',') + ' Gb/s' : Math.round(m.speed / 1e6) + ' Mb/s'}` : ''}` : 'Aucune connexion';
+      p.querySelector('.nt-sig').textContent = n.wifi && n.wifi.signal ? `${n.wifi.signal}\u202f%` : '';
       p.querySelector('.nt-down b').textContent = speed(n.rates.rx);
       p.querySelector('.nt-up b').textContent = speed(n.rates.tx);
       p.querySelector('.nt-ch').innerHTML = chart(S.hist.rx, S.hist.tx, 300, 54);
@@ -278,7 +278,7 @@
         p.querySelectorAll('[data-radio]').forEach((b) => {
           const v = r[b.dataset.radio];
           b.hidden = v == null; b.classList.toggle('on', v === 'On'); b.disabled = v === 'Disabled';
-          if (v === 'Disabled') b.dataset.tip = 'Désactivé par un interrupteur ou le pilote';
+          if (v === 'Disabled') b.title = 'Désactivé par un interrupteur ou le pilote';
         });
       } catch {}
     };
@@ -286,7 +286,7 @@
       if (b.classList.contains('busy')) return; // un double clic lancerait deux bascules dans le désordre
       const on = !b.classList.contains('on'); b.classList.toggle('on', on); b.classList.add('busy');
       const res = await window.ay.setRadio(b.dataset.radio, on).catch(() => '');
-      if (res && res !== 'Allowed') { b.dataset.tip = 'Refusé par Windows'; console.warn('radio', b.dataset.radio, res); }
+      if (res && res !== 'Allowed') { b.title = 'Refusé par Windows'; console.warn('radio', b.dataset.radio, res); }
       b.classList.remove('busy'); radios();
     }));
     p.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => { window.ay.open(b.dataset.open); ctx.closePanel(); }));
@@ -355,7 +355,7 @@
 
   // ================= Panneau Média =================
   function mediaPanel(p, ctx) {
-    p.innerHTML = `<div class="md-p"><div class="md-art"></div><div class="md-info"><b class="ellipsis"></b><span class="ellipsis"></span></div>
+    p.innerHTML = `${ctx.ui.head(Icons.get('music', 16), 'Lecture en cours')}<div class="md-p"><div class="md-art"></div><div class="md-info"><b class="ellipsis"></b><span class="ellipsis"></span></div>
       <div class="md-prog"><i></i></div><div class="md-times num"><span></span><span></span></div>
       <div class="md-ctl"><button data-c="prev">${Icons.get('skipBack', 20)}</button><button data-c="toggle" class="md-play"></button><button data-c="next">${Icons.get('skip', 20)}</button></div></div>`;
     const clock = (s) => (s > 0 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '');
@@ -453,7 +453,7 @@
         net.classList.toggle('off', !!nk.off);
         const a = st.audio && st.audio.out;
         ctx.set(snd, volIcon(a, 16));
-        snd.dataset.tip = a ? `${devName(a.name)} · ${a.mute ? 'coupé' : Math.round(a.vol * 100) + ' %'}` : 'Son';
+        snd.dataset.tip = a ? `${devName(a.name)} · ${a.mute ? 'coupé' : Math.round(a.vol * 100) + '\u202f%'}` : 'Son';
       };
       draw();
       const stop = use();
@@ -485,7 +485,7 @@
   AY.register({
     id: 'audio', name: 'Son (sortie)', category: 'Système', tile: true, panelWidth: 360,
     render(el, ctx) {
-      el.innerHTML = `<div class="au-top"><span class="au-ic" title="Couper / rétablir"></span><b class="au-name ellipsis"></b><span class="au-pct num"></span></div>
+      el.innerHTML = `<div class="au-top"><span class="au-ic" aria-label="Couper / rétablir"></span><b class="au-name ellipsis"></b><span class="au-pct num"></span></div>
         <div class="au-bar"><i></i></div>`;
       const ic = el.querySelector('.au-ic'), bar = el.querySelector('.au-bar');
       ic.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); toggleMute('out'); });
@@ -619,7 +619,7 @@
     .w-network { width: calc(128 * var(--u)); flex-direction: column; align-items: stretch !important; justify-content: center !important; gap: 2px !important; }
     .nw-r { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 700; line-height: 1; }
     .nw-r span { display: inline-flex; align-items: center; gap: 2px; }
-    .nw-d svg { color: #64d2ff; } .nw-u svg { color: #bf5af2; }
+    .nw-d svg { color: var(--net-rx); } .nw-u svg { color: #bf5af2; }
     .nw-ch { height: 12px; }
     /* média */
     .w-media { width: calc(176 * var(--u)); padding-left: 4px !important; gap: 7px !important; }
@@ -662,20 +662,21 @@
     /* réseau (panneau) */
     .nt { display: flex; flex-direction: column; gap: 10px; padding: 2px 14px 12px; }
     .nt-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--row); box-shadow: inset 0 0 0 1px var(--tile-line); }
-    .nt-big { width: 38px; height: 38px; border-radius: 11px; background: var(--accent); color: #fff; display: grid; place-items: center; flex: none; }
+    .nt-big { width: 38px; height: 38px; border-radius: 11px; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; flex: none; }
     .nt-big.off { background: var(--hover); color: var(--fg2); }
     .nt-who { flex: 1; min-width: 0; display: flex; flex-direction: column; } .nt-who b { font-size: 14px; } .nt-who small { font-size: 11.5px; color: var(--fg2); }
     .nt-sig { font-size: 12px; color: var(--fg2); font-weight: 650; }
     .nt-live { padding: 8px 10px 4px; border-radius: 14px; background: var(--row); box-shadow: inset 0 0 0 1px var(--tile-line); }
     .nt-rates { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; }
     .nt-rates span { display: inline-flex; align-items: center; gap: 4px; }
-    .nt-down svg { color: #64d2ff; } .nt-up svg { color: #bf5af2; }
+    .nt-down svg { color: var(--net-rx); } .nt-up svg { color: #bf5af2; }
     .nt-ch { margin-top: 4px; }
     .nt-toggles { display: flex; gap: 6px; }
     .qt { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 9px 4px 7px; border-radius: 14px; background: var(--row); font-size: 11px; font-weight: 600; color: var(--fg2); transition: background .15s, color .15s; box-shadow: inset 0 0 0 1px var(--tile-line); }
     .qt:hover { background: var(--hover); color: var(--fg); }
-    .qt.on { background: var(--accent); color: #fff; box-shadow: none; }
+    .qt.on { background: var(--accent); color: var(--accent-fg); box-shadow: none; }
     .qt.busy { opacity: .6; }
+    .qt[disabled] { opacity: .4; pointer-events: none; }
     .qt[hidden] { display: none; }
     .nt-rows { display: flex; flex-direction: column; }
     .nt-row { display: flex; justify-content: space-between; gap: 12px; padding: 5px 2px; font-size: 12px; } .nt-row span { color: var(--fg2); flex: none; } .nt-row b { font-weight: 600; min-width: 0; text-align: right; }
@@ -689,7 +690,7 @@
     .tr-grid.on-dark .tr-ic.ic-dark img { filter: brightness(0) invert(1) opacity(.9); }
     .tr-empty { grid-column: 1 / -1; color: var(--fg3); font-size: 12px; padding: 10px 4px; }
     /* média (panneau) */
-    .md-p { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .md-p { padding: 2px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
     .md-art { width: 100%; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--row); display: grid; place-items: center; color: var(--fg3); }
     .md-art img { width: 100%; height: 100%; object-fit: cover; }
     .md-info { display: flex; flex-direction: column; min-width: 0; } .md-info b { font-size: 15px; } .md-info span { font-size: 12.5px; color: var(--fg2); }
@@ -698,7 +699,8 @@
     .md-ctl { display: flex; justify-content: center; align-items: center; gap: 18px; }
     .md-ctl button { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; transition: background .12s; }
     .md-ctl button:hover { background: var(--hover); }
-    .md-ctl .md-play { width: 50px; height: 50px; background: var(--fg); color: var(--bg, #111); }
+    .md-ctl .md-play { width: 50px; height: 50px; background: var(--fg); color: #fff; }
+    body[data-scheme="dark"] .md-ctl .md-play { color: #111; }
     .md-ctl .md-play:hover { background: var(--fg); transform: scale(1.04); }
   `;
   document.head.appendChild(css);

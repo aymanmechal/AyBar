@@ -127,7 +127,7 @@ window.AY = (() => {
     row: (label, value = '', sub = '') => `<div class="li"><span class="li-l">${label}${sub ? `<small>${sub}</small>` : ''}</span><span class="li-r">${value}</span></div>`,
     // Ligne avec jauge : libellé, info, pourcentage, barre
     meter(label, info, pct, color) {
-      return `<div class="li meter"><div class="li-top"><span class="li-l">${label}</span><span class="muted small">${info}</span><b class="pct" style="color:${color || 'var(--fg)'}">${pct}%</b></div>
+      return `<div class="li meter"><div class="li-top"><span class="li-l">${label}</span><span class="muted small">${info}</span><b class="pct" style="color:${color || 'var(--fg)'}">${pct}\u202f%</b></div>
         <div class="bar"><i style="width:${Math.min(Math.max(pct, 0), 100)}%;background:${color || 'var(--accent)'}"></i></div></div>`;
     },
     foot: (left, right = '') => `<div class="pf"><span>${left}</span>${right}</div>`,

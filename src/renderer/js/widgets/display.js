@@ -15,7 +15,7 @@
         const s = screens && screens[0];
         ctx.set(el, `${Icons.get('sun', 16)}<b class="num">${s ? s.value + '%' : '—'}</b>`);
         el.dataset.tip = !screens ? 'Luminosité'
-          : s ? `${screens.map((x, i) => `${label(x, i)} ${x.value}%`).join(' · ')} · molette pour régler` : 'Luminosité non réglable sur cet écran';
+          : s ? `${screens.map((x, i) => `${label(x, i)} ${x.value}\u202f%`).join(' · ')} · molette pour régler` : 'Luminosité non réglable sur cet écran';
       };
       // molette : tous les écrans ensemble, par pas de 5 %
       el.addEventListener('wheel', (e) => {

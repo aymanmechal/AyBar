@@ -6,7 +6,7 @@
     event: { label: 'Événements', color: '#0a84ff', icon: 'calendar' },
     ical: { label: 'Calendriers', color: '#7d7aff', icon: 'calendar' },
     todo: { label: 'Échéances', color: '#ff9f0a', icon: 'check' },
-    claude: { label: 'Resets Claude', color: '#d97757' },
+    claude: { label: 'Réinitialisations Claude', color: '#d97757' },
   };
   const CAL_COLORS = ['#7d7aff', '#30d158', '#ff9f0a', '#ff453a', '#bf5af2', '#64d2ff'];
   let remote = { events: [], errors: [] };
@@ -106,8 +106,8 @@
         <span class="ph-act">
           <button class="btn small cal-cals" data-cals>Calendriers</button>
           <button class="cal-today" data-nav="0">Aujourd'hui</button>
-          <button class="icon-btn" data-nav="-1">${Icons.get('chevL', 17)}</button>
-          <button class="icon-btn" data-nav="1">${Icons.get('chevR', 17)}</button>
+          <button class="icon-btn" data-nav="-1" title="Mois précédent">${Icons.get('chevL', 17)}</button>
+          <button class="icon-btn" data-nav="1" title="Mois suivant">${Icons.get('chevR', 17)}</button>
           <button class="icon-btn" data-close title="Fermer">${Icons.get('x', 17)}</button>
         </span>
       </div>
@@ -196,7 +196,7 @@
     // Vue Calendriers : abonnements iCal (Google, Outlook, iCloud…). Ajout : même règle que dans les Réglages (AY.newCalendar)
     function drawCals() {
       const cals = ctx.config.calendars || [];
-      calsPane.innerHTML = `<div class="ag-head"><span class="ag-title">Calendriers</span><button class="icon-btn" data-back title="Retour">${Icons.get('x', 15)}</button></div>
+      calsPane.innerHTML = `<div class="ag-head"><span class="ag-title">Calendriers</span><button class="icon-btn" data-back title="Retour">${Icons.get('chevL', 15)}</button></div>
         <div class="cals-list">${cals.length ? cals.map((c, i) => `<div class="cals-row"><i style="background:${c.color || CAL_COLORS[i % CAL_COLORS.length]}"></i>
           <div class="ag-body"><span class="ag-name ellipsis">${ctx.esc(c.name || 'Calendrier')}</span><span class="ag-sub ellipsis">${ctx.esc(c.url)}</span></div>
           <button class="icon-btn" data-rm="${i}" title="Retirer">${Icons.get('trash', 13)}</button></div>`).join('')
@@ -320,10 +320,10 @@
   const css = document.createElement('style');
   css.textContent = `
     /* tuile horloge */
-    .w-clock { width: calc(132 * var(--u)); justify-content: space-between !important; gap: 8px; }
-    .w-clock.ck-sec { width: calc(165 * var(--u)); }   /* largeur fixe pour « 12:59:59 PM » : la tuile ne bouge pas chaque seconde */
-    .w-clock.ck-12 { width: calc(167 * var(--u)); }
-    .w-clock.ck-sec.ck-12 { width: calc(195 * var(--u)); }
+    .w-clock { min-width: calc(132 * var(--u)); justify-content: space-between !important; gap: 8px; }
+    .w-clock.ck-sec { min-width: calc(165 * var(--u)); }   /* largeur minimale pour « 12:59:59 PM » : la tuile ne bouge pas chaque seconde, et le texte n'est jamais coupé */
+    .w-clock.ck-12 { min-width: calc(167 * var(--u)); }
+    .w-clock.ck-sec.ck-12 { min-width: calc(195 * var(--u)); }
     .w-clock .ck-time { font-variant-numeric: tabular-nums; }
     .ck-l, .ck-r { display: flex; flex-direction: column; justify-content: center; line-height: 1.12; }
     .ck-r { align-items: flex-end; }
@@ -335,7 +335,8 @@
     body[data-size="large"] .ck-time { font-size: 17px; } body[data-size="large"] .ck-date { font-size: 14px; } body[data-size="large"] .ck-dow { font-size: 10.5px; }
     /* tuile agenda */
     .w-agenda { width: calc(186 * var(--u)); padding-left: 4px !important; transition: width .3s var(--ease), background .15s; }
-    .w-agenda.idle { display: none !important; }
+    /* sans événement, l'Agenda collé à l'Horloge se cache (sauf en personnalisation) */
+    body:not(.ay-edit) .w-agenda.idle:has(+ .w-clock) { display: none !important; }
     /* Agenda + Horloge = un seul bloc (comme lumabar : prochain événement collé à la date) */
     .w-agenda:not(.idle):has(+ .w-clock) { border-top-right-radius: 3px; border-bottom-right-radius: 3px; margin-right: -2px; }
     .w-agenda:not(.idle) + .w-clock { border-top-left-radius: 3px; border-bottom-left-radius: 3px; }
@@ -361,7 +362,7 @@
     .cal-month { font-family: var(--font-num); font-size: 24px; font-weight: 750; letter-spacing: -.6px; }
     .cal-top .ph-act { gap: 4px; }
     .cal-cals { border-radius: 99px; padding: 6px 14px; }
-    .cal-cals.on { background: var(--accent); color: #fff; }
+    .cal-cals.on { background: var(--accent); color: var(--accent-fg); }
     .cal-today { color: var(--accent); font-weight: 600; padding: 6px 10px; border-radius: 99px; }
     .cal-today:hover { background: var(--hover); }
     .cal-wrap { display: grid; grid-template-columns: 1fr 260px; gap: 14px; padding: 6px 16px 16px 20px; height: 430px; }
@@ -398,7 +399,7 @@
     .ag-name { font-weight: 600; font-size: 12.5px; }
     .ag-sub { font-size: 11px; color: var(--fg2); }
     .ag-ev.done .ag-name { text-decoration: line-through; color: var(--fg2); }
-    .ag-ev .del { opacity: 0; width: 24px; height: 24px; } .ag-ev:hover .del { opacity: 1; }
+    .ag-ev .del { opacity: 0; width: 24px; height: 24px; } .ag-ev:hover .del, .ag-ev:focus-within .del { opacity: 1; }
     .ag-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--fg3); padding: 30px 0; }
     .ag-add { display: flex; align-items: center; gap: 4px; margin-top: 8px; padding: 4px; border-radius: 99px; background: var(--hover); }
     .ag-add input { background: none; border: 0; outline: none; font-size: 12px; min-width: 0; }
@@ -408,7 +409,7 @@
     .ag-time input { width: 44px; font-size: 11.5px; }
     .ag-time input::-webkit-calendar-picker-indicator { display: none; }
     .ag-plus { width: 28px; height: 28px; border-radius: 50%; background: var(--tile-hover); color: var(--fg); display: grid; place-items: center; flex: none; transition: background .15s; }
-    .ag-plus:hover { background: var(--accent); color: #fff; }
+    .ag-plus:hover { background: var(--accent); color: var(--accent-fg); }
     .cals-list { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
     .cals-row { display: flex; align-items: center; gap: 9px; padding: 7px 6px; border-radius: 10px; }
     .cals-row > i { width: 10px; height: 10px; border-radius: 50%; flex: none; }

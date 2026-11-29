@@ -24,7 +24,7 @@
     return ctx.bus.on('stats', draw);
   }
 
-  const uptime = (s) => `${Math.floor(s / 86400)} j ${Math.floor((s % 86400) / 3600)} h ${fmt.pad(Math.floor((s % 3600) / 60))}`;
+  const uptime = (s) => { const d = Math.floor(s / 86400); return `${d ? d + ' j ' : ''}${Math.floor((s % 86400) / 3600)} h ${fmt.pad(Math.floor((s % 3600) / 60))}`; };
   const { fmt, esc } = AY;
 
   // Grand graphique (historique 2 min) avec grille, comme le Gestionnaire des tâches mais épuré
@@ -43,31 +43,35 @@
   }
   const stat = (k, v) => `<div class="sy-st"><small>${k}</small><b class="num">${v}</b></div>`;
 
-  // Liste des applis les plus gourmandes (CPU ou mémoire), avec icône et fin de tâche
+  // Liste des apps les plus gourmandes (CPU ou mémoire), avec icône et fin de tâche
   function procList(box, by) {
     let alive = true, timer = null;
     const icons = new Map();
-    const load = async () => {
+    // sous la souris, la liste ne bouge pas (sinon la confirmation de fin de tâche saute)
+    const load = async (force) => {
+      clearTimeout(timer);
+      if (!force && box.matches(':hover')) { timer = setTimeout(load, 3000); return; }
       const l = await window.ay.topProcs(by).catch(() => []);
       if (!alive) return;
       const top = l.slice(0, 5);
       const max = Math.max(1, ...top.map((x) => (by === 'mem' ? x.mem : x.cpu)));
       box.innerHTML = top.map((x, i) => `<div class="x-pr" data-i="${i}"><span class="x-pi">${icons.get(x.path) ? `<img src="${icons.get(x.path)}">` : Icons.get('activity', 14)}</span>
           <span class="x-pn"><b class="ellipsis" title="${esc(x.name)}">${esc(x.title || x.name)}</b><span class="x-pb"><i style="width:${Math.min(100, ((by === 'mem' ? x.mem : x.cpu) / max) * 100)}%"></i></span></span>
-          <span class="x-pv num">${by === 'mem' ? `<b>${fmt.bytes(x.mem, 0)}</b><small>${x.cpu.toFixed(1)} %</small>` : `<b>${x.cpu.toFixed(x.cpu < 10 ? 1 : 0)} %</b><small>${fmt.bytes(x.mem, 0)}</small>`}</span>
+          <span class="x-pv num">${by === 'mem' ? `<b>${fmt.bytes(x.mem, 0)}</b><small>${x.cpu.toFixed(1).replace('.', ',')}\u202f%</small>` : `<b>${x.cpu.toFixed(x.cpu < 10 ? 1 : 0).replace('.', ',')}\u202f%</b><small>${fmt.bytes(x.mem, 0)}</small>`}</span>
           <button class="icon-btn x-pk" title="Fin de tâche">${Icons.get('x', 14)}</button></div>`).join('') || '<div class="muted small" style="padding:10px">Rien à afficher</div>';
       box.querySelectorAll('.x-pr').forEach((r) => {
         const x = top[+r.dataset.i];
         r.querySelector('.x-pk').onclick = async (e) => {
           const b = e.currentTarget;
           if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.classList.add('sure'); b.title = 'Cliquer encore pour forcer l\'arrêt'; return; }
-          r.style.opacity = '.4'; await window.ay.killProcs(x.ids); load();
+          r.style.opacity = '.4'; await window.ay.killProcs(x.ids); load(true);
         };
       });
       for (const x of top) if (x.path && !icons.has(x.path)) {
         icons.set(x.path, '');
         window.ay.appIcon(x.path).then((u) => { if (u) { icons.set(x.path, u); const r = box.querySelector(`.x-pr[data-i="${top.indexOf(x)}"] .x-pi`); if (r) r.innerHTML = `<img src="${u}">`; } }).catch(() => {});
       }
+      clearTimeout(timer);
       timer = setTimeout(load, 3000);
     };
     box.innerHTML = '<div class="muted small" style="padding:10px">Mesure en cours…</div>';
@@ -75,7 +79,7 @@
     return () => { alive = false; clearTimeout(timer); };
   }
 
-  // Panneau « moniteur » : en-tête + graphique + chiffres + applis ; mis à jour en place toutes les 2 s
+  // Panneau « moniteur » : en-tête + graphique + chiffres + apps ; mis à jour en place toutes les 2 s
   function monitorPanel(p, ctx, o) {
     const { ui } = ctx;
     p.innerHTML = ui.head(Icons.get(o.icon, 18), o.title, '', `<button class="icon-btn" data-act="tm" title="Gestionnaire des tâches">${Icons.get('external', 15)}</button>`) +
@@ -93,7 +97,7 @@
       p.querySelector('.sy-cw').innerHTML = chart(hist, c);
       const avg = hist.length ? Math.round(hist.reduce((a, b) => a + b, 0) / hist.length) : pct;
       const peak = hist.length ? Math.max(...hist) : pct;
-      p.querySelector('.sy-stats').innerHTML = stat('Moyenne', avg + ' %') + stat('Pic', peak + ' %') + o.stats(s).map(([k, v]) => stat(k, v)).join('');
+      p.querySelector('.sy-stats').innerHTML = stat('Moyenne', avg + '\u202f%') + stat('Pic', peak + '\u202f%') + o.stats(s).map(([k, v]) => stat(k, v)).join('');
     };
     draw(ctx.stats);
     const off = ctx.bus.on('stats', draw);
@@ -103,9 +107,9 @@
 
   AY.register({
     id: 'cpu', name: 'CPU', category: 'Système', panelWidth: 360, tile: true,
-    render: (el, ctx) => ringTile(el, ctx, 'cpu', (s) => s.cpu, (s) => `Processeur · ${s.cpu}%`),
+    render: (el, ctx) => ringTile(el, ctx, 'cpu', (s) => s.cpu, (s) => `Processeur · ${s.cpu}\u202f%`),
     panel: (p, ctx) => monitorPanel(p, ctx, {
-      key: 'cpu', icon: 'cpu', title: 'Processeur', by: 'cpu', listTitle: 'Applis les plus actives',
+      key: 'cpu', icon: 'cpu', title: 'Processeur', by: 'cpu', listTitle: 'Apps les plus actives',
       pct: (s) => s.cpu,
       sub: (s) => `<span class="ellipsis">${esc(s.cpuModel.trim())}</span>`,
       stats: (s) => [['Cœurs', s.cores], ['Allumé', uptime(s.uptime)]],
@@ -116,7 +120,7 @@
     id: 'ram', name: 'RAM', category: 'Système', panelWidth: 360, tile: true,
     render: (el, ctx) => ringTile(el, ctx, 'ram', ramPct, (s) => `Mémoire · ${ctx.fmt.bytes(s.memTotal - s.memFree)} / ${ctx.fmt.bytes(s.memTotal)}`),
     panel: (p, ctx) => monitorPanel(p, ctx, {
-      key: 'ram', icon: 'ram', title: 'Mémoire', by: 'mem', listTitle: 'Applis les plus gourmandes',
+      key: 'ram', icon: 'ram', title: 'Mémoire', by: 'mem', listTitle: 'Apps les plus gourmandes',
       pct: ramPct,
       sub: (s) => `${fmt.bytes(s.memTotal - s.memFree)} utilisés sur ${fmt.bytes(s.memTotal)}`,
       stats: (s) => [['Disponible', fmt.bytes(s.memFree)], ['Total', fmt.bytes(s.memTotal)]],
@@ -143,7 +147,7 @@
         el.dataset.tip = s.disks.map((d) => `${d.letter}: ${ctx.fmt.bytes(d.free)} libres sur ${ctx.fmt.bytes(d.total)}`).join(' · ');
         // replié : anneau du disque principal + Go libres au centre
         const d0 = disks[0], gb = d0 && d0.free / 1024 ** 3;
-        ctx.mini(el, d0 && { pct: diskPct(d0), color: ctx.levelColor(diskPct(d0)), text: gb >= 1000 ? (gb / 1024).toFixed(1) + 'T' : Math.round(gb) + 'G' });
+        ctx.mini(el, d0 && { pct: diskPct(d0), color: ctx.levelColor(diskPct(d0)), text: gb >= 1000 ? (gb / 1024).toFixed(1).replace('.', ',') + 'T' : Math.round(gb) + 'G' });
       };
       draw(ctx.stats);
       return ctx.bus.on('stats', draw);
@@ -161,7 +165,7 @@
               <span class="sy-dinfo"><b class="ellipsis">${d.label ? esc(d.label) : d.removable ? 'Disque amovible' : 'Disque local'}</b>
                 <small>${fmt.bytes(d.free)} libres sur ${fmt.bytes(d.total)}</small>
                 <span class="sy-dbar"><i style="width:${pct}%;background:${c}"></i></span></span>
-              <b class="num sy-dpct" style="color:${c}">${pct} %</b></button>`;
+              <b class="num sy-dpct" style="color:${c}">${pct}\u202f%</b></button>`;
           }).join('')}</div>`;
       };
       p.innerHTML = ui.head(Icons.get('disk', 18), 'Stockage') + '<div class="sy-sbody"></div>' +
@@ -200,7 +204,7 @@
         el.classList.toggle('charging', !!bat.charging);
         el.classList.toggle('low', !bat.charging && pct <= 20);
         b.textContent = pct + '%';
-        el.dataset.tip = `Batterie ${pct}%` + (bat.charging ? ' · en charge' : '') + (t ? ` · ${t} ${bat.charging ? 'avant charge complète' : 'restantes'}` : '');
+        el.dataset.tip = `Batterie ${pct}\u202f%` + (bat.charging ? ' · en charge' : '') + (t ? ` · ${t} ${bat.charging ? 'avant charge complète' : 'restantes'}` : '');
       };
       onBat(() => { draw(); ['levelchange', 'chargingchange', 'chargingtimechange', 'dischargingtimechange'].forEach((e) => bat.addEventListener(e, draw)); });
     },
@@ -213,7 +217,7 @@
         const { pct, t, color } = batInfo();
         p.querySelector('.sy-bbody').innerHTML = `<div class="sy-bat">
             <span class="sy-bcell"><i style="width:${pct}%;background:${color}"></i>${bat.charging ? `<svg viewBox="0 0 24 24" width="22" height="22"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>` : ''}</span>
-            <span class="sy-binfo"><b class="num">${pct} %</b><small>${bat.charging ? (pct >= 100 ? 'Chargée' : 'En charge') : 'Sur batterie'}${t ? ` · ${t} ${bat.charging ? 'avant 100 %' : 'restantes'}` : ''}</small></span></div>`;
+            <span class="sy-binfo"><b class="num">${pct}\u202f%</b><small>${bat.charging ? (pct >= 100 ? 'Chargée' : 'En charge') : 'Sur batterie'}${t ? ` · ${t} ${bat.charging ? 'avant 100\u202f%' : 'restantes'}` : ''}</small></span></div>`;
       };
       const evs = ['levelchange', 'chargingchange', 'chargingtimechange', 'dischargingtimechange'];
       let alive = true;
@@ -234,6 +238,7 @@
     .batt-bolt { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); fill: var(--fg); stroke: var(--dock-bg); stroke-width: 2px; paint-order: stroke; display: none; }
     .w-battery.charging .batt-bolt { display: block; }
     .w-battery.low b { color: var(--bad); }
+    body.ay-edit .w-battery { display: flex !important; }
     .w-storage { width: calc(118 * var(--u)); }
     .w-storage.multi { width: calc(178 * var(--u)); }
     .st-col { flex-direction: row; gap: 10px; }

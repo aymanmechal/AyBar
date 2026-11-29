@@ -10,7 +10,7 @@
   box-shadow: var(--dock-hl), 0 24px 60px rgba(0,0,0,.4), 0 2px 8px rgba(0,0,0,.2);
   backdrop-filter: var(--panel-blur, blur(44px) saturate(1.9));
   opacity: 0; transform: translateY(8px) scale(.985);
-  transition: opacity .16s ease, transform .3s var(--ease), left .25s var(--ease), width .2s var(--ease);
+  transition: opacity .16s ease, transform .3s var(--ease), left .25s var(--ease), width .25s var(--ease);
 }
 body[data-scheme="light"] .panel { box-shadow: var(--dock-hl), 0 24px 60px rgba(0,0,0,.16), 0 2px 8px rgba(0,0,0,.06); }
 body[data-position="bottom"] .panel { bottom: calc(var(--dock-h) + 2 * var(--gap) + 4px); transform-origin: var(--arrow-x, 50%) bottom; }
@@ -83,9 +83,9 @@ body[data-scheme="light"] .seg button.on { background: #fff; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { font-size: 12px; padding: 5px 10px; border-radius: 8px; background: var(--hover); transition: background .15s; }
 .chip:hover { background: var(--tile-hover); }
-.chip.on { background: var(--accent); color: #fff; }
+.chip.on { background: var(--accent); color: var(--accent-fg); }
 
-.check { width: 18px; height: 18px; border-radius: 50%; border: 1.6px solid var(--fg3); display: grid; place-items: center; flex: none; color: #fff; transition: background .15s, border-color .15s, transform .2s var(--spring); }
+.check { width: 18px; height: 18px; border-radius: 50%; border: 1.6px solid var(--fg3); display: grid; place-items: center; flex: none; color: var(--accent-fg); transition: background .15s, border-color .15s, transform .2s var(--spring); }
 .check:hover { border-color: var(--accent); }
 .check.on { background: var(--accent); border-color: var(--accent); }
 .check:active { transform: scale(.85); }
@@ -97,6 +97,8 @@ body[data-scheme="light"] .seg button.on { background: #fff; }
   pointer-events: none; opacity: 0; transform: translateY(3px); transition: opacity .12s, transform .15s; white-space: nowrap; z-index: 10;
 }
 #tooltip.show { opacity: 1; transform: none; }
+body[data-position="top"] #tooltip { transform: translateY(-3px); }
+body[data-position="top"] #tooltip.show { transform: none; }
 
 /* ================= Espace (widget) ================= */
 .w.space { width: 14px; min-width: 0; padding: 0; }

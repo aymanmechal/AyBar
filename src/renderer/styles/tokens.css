@@ -13,6 +13,8 @@
   --warn: #ff9f0a;
   --bad: #ff453a;
   --claude: #d97757;
+  --wx-rain: #64d2ff;      /* pluie (météo) */
+  --net-rx: #64d2ff;       /* débit descendant (réseau) */
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-num: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --ease: cubic-bezier(.22, 1, .36, 1);
@@ -21,6 +23,7 @@
 }
 body[data-size="small"] { --dock-h: 40px; --item-h: 31px; --u: .9px; --radius: 13px; --tile-r: 9px; }
 body[data-size="large"] { --dock-h: 54px; --item-h: 44px; --u: 1.14px; --radius: 18px; --tile-r: 12px; }
+body[data-scheme="light"] { --wx-rain: #0a84ff; --net-rx: #0a84ff; }
 
 /* ================= Styles × mode (clair / sombre) =================
    body[data-style] choisit la famille, body[data-scheme] la variante. Sombre = règle de base, clair = surcharge. */

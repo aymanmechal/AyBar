@@ -57,7 +57,7 @@
     document.addEventListener('keydown', (e) => {
       if (K.kbd && !K.openPanel && !K.editing && kbdKey(e)) return;
       if (e.key === 'Escape') { if (K.editing) K.setEdit(false); else K.closePanel(); }
-      if (e.key === 'Enter' && K.editing && !e.target.closest('input')) K.setEdit(false);
+      if (e.key === 'Enter' && K.editing && !e.target.closest('input, button')) K.setEdit(false);
     });
     // un fichier lâché ailleurs que sur une icône ne doit jamais ouvrir le fichier dans le dock
     document.addEventListener('dragover', (e) => { if (!e.defaultPrevented) { e.preventDefault(); e.dataTransfer.dropEffect = 'none'; } });
@@ -126,7 +126,12 @@
       hide.innerHTML = `<i></i><b>${Icons.get(c.autoHide ? 'unlock' : 'lock', 13)}</b>`;
       hide.setAttribute('aria-label', c.autoHide ? 'Verrouiller le dock' : 'Déverrouiller le dock');
     }
-    if (c.accent) b.style.setProperty('--accent', c.accent); else b.style.removeProperty('--accent');
+    if (c.accent) {
+      b.style.setProperty('--accent', c.accent);
+      // texte sur l'accent : sombre si l'accent est clair
+      const [r, g, bl] = [1, 3, 5].map((i) => parseInt(c.accent.slice(i, i + 2), 16) / 255);
+      b.style.setProperty('--accent-fg', 0.2126 * r + 0.7152 * g + 0.0722 * bl > 0.6 ? '#111' : '#fff');
+    } else { b.style.removeProperty('--accent'); b.style.removeProperty('--accent-fg'); }
     if (prevWidgets !== widgetsOf(c).join(',')) {
       K.mountDock();
       if (K.editing) K.renderTray();

@@ -486,7 +486,7 @@
       const f = (ctx.config.pins || []).find((x) => x.id === openFolder && x.type === 'folder');
       if (!f) {
         // dossier tout juste créé : la config arrive dans un instant
-        p.innerHTML = '<p class="empty">Dossier introuvable</p>';
+        p.innerHTML = ctx.ui.head(Icons.get('folder', 16), 'Dossier');
         return ctx.bus.on('config', () => { if ((ctx.config.pins || []).some((x) => x.id === openFolder)) ctx.refreshPanel(); });
       }
       const save = (patch) => window.ay.setConfig({ pins: (ctx.config.pins || []).map((x) => (x.id === f.id ? { ...x, ...patch } : x)) });
