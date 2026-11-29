@@ -476,7 +476,7 @@
 
       loadPinned();
       winListeners.add(draw);
-      const t = setInterval(loadPinned, 60000);
+      const t = setInterval(loadPinned, 10 * 60e3); // épingles de Windows (reg.exe) : rarement modifiées ; celles d'AyBar arrivent par la config
       return () => { winListeners.delete(draw); clearInterval(t); offCfg(); offOpen(); zone.removeEventListener('dragover', onDragOver); zone.removeEventListener('dragleave', onDragLeave); zone.removeEventListener('drop', onDrop); };
     },
 

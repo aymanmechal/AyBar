@@ -42,11 +42,15 @@ async function checkSecondaryFullscreen() {
 }
 
 // ---------------- Plein écran : dock caché, révélé en touchant le bord (comme macOS) ----------------
-let fsAway = false;      // une app plein écran occupe l'écran principal
+let fsAway = false;
+let edgeX = 0;          // position de la souris quand elle a touché le bord      // une app plein écran occupe l'écran principal
 let edgeTimer = null, edgeSince = 0, leaveSince = 0, edgeArmed = false;
 let fsVotes = 0;
 
-function setAway(v) { fsAway = v; S.fullscreen = v; syncAway(); }
+function setAway(v) {
+  if (v !== fsAway) native.call('game-pause', { on: v }).catch(() => {}); // pas de crochet clavier pendant le jeu
+  fsAway = v; S.fullscreen = v; syncAway();
+}
 // Dock rangé : la fenêtre est déplacée hors de l'écran (rien au-dessus d'un jeu plein écran), entièrement
 // traversable et sans relais de la souris. Pas de hide()/show() : Electron ne transmet plus la souris ensuite.
 // Voir aussi main.js (CalculateNativeWinOcclusion) : sans ce réglage, le dock révélé perdait les appuis de souris.
@@ -102,9 +106,12 @@ function watchEdge() {
   const now = Date.now();
   if (!S.peek) {
     if (dist > (DOCK_H[config.size] || 46) + GAP * 2 + 8) edgeArmed = true; // la souris doit d'abord quitter la zone du dock (clic sur le coin qui vient de le masquer)
+    // Jeu plein écran : la caméra des jeux (LoL…) se déplace en touchant le bord. Le dock ne sort que si la souris
+    // reste 0,7 s au bord sans glisser le long ; en mode Jeu, il ne sort pas du tout (Ctrl+Alt+Espace reste possible).
+    if (fsAway && config.revealInFullscreen === false) return;
     if (edgeArmed && dist <= 1 && p.x >= bounds.x && p.x < bounds.x + bounds.width) {
-      if (!edgeSince) edgeSince = now;
-      if (now - edgeSince >= (fsAway ? 220 : 90)) { // petite pause au bord, pour éviter les apparitions accidentelles
+      if (!edgeSince || (fsAway && Math.abs(p.x - edgeX) > 24)) { edgeSince = now; edgeX = p.x; }
+      if (now - edgeSince >= (fsAway ? 700 : 90)) { // petite pause au bord, pour éviter les apparitions accidentelles
         S.peek = true; leaveSince = 0;
         log('bord touché : dock révélé');
         parkDock(false);

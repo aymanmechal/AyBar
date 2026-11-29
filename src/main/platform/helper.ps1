@@ -138,6 +138,8 @@ public static class AyNative {
   [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr w, IntPtr l);
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string n);
   [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr h);
+  [DllImport("user32.dll")] static extern bool PostThreadMessage(uint tid, uint msg, IntPtr w, IntPtr l);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
   [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
   static readonly IntPtr KEY_MARK = (IntPtr)0xA7BA;
   static volatile bool winKeysOn = false;
@@ -172,22 +174,32 @@ public static class AyNative {
     }
     return CallNextHookEx(IntPtr.Zero, code, w, l);
   }
+  // Jeu plein écran : le crochet est retiré (aucune frappe du jeu ne passe par AyBar), reposé à la sortie du jeu
+  static volatile bool gamePause = false;
+  static uint keyThreadId = 0;
   static void InstallKeyHook() {
     if (keyHook != IntPtr.Zero) UnhookWindowsHookEx(keyHook);
-    keyHook = SetWindowsHookEx(13, keyProc, GetModuleHandle(null), 0); // WH_KEYBOARD_LL
+    keyHook = IntPtr.Zero;
+    if (winKeysOn && !gamePause) keyHook = SetWindowsHookEx(13, keyProc, GetModuleHandle(null), 0); // WH_KEYBOARD_LL
+  }
+  public static void GamePause(bool on) {
+    gamePause = on;
+    if (keyThreadId != 0) PostThreadMessage(keyThreadId, 0x0401, IntPtr.Zero, IntPtr.Zero);
   }
   static void WinKeys(bool on) {
     winKeysOn = on;
+    if (keyThreadId != 0) { PostThreadMessage(keyThreadId, 0x0401, IntPtr.Zero, IntPtr.Zero); return; }
     if (!on || keyThread != null) return;
     keyProc = KeyHook;
     keyThread = new Thread(() => {
+      keyThreadId = GetCurrentThreadId();
       InstallKeyHook();
       EmitAsync("{\"event\":\"winkeys\",\"ok\":" + (keyHook != IntPtr.Zero ? "true" : "false") + "}");
       // Windows retire sans prévenir un crochet trop lent (PC très chargé) : on le repose toutes les 10 min
       SetTimer(IntPtr.Zero, IntPtr.Zero, 600000, IntPtr.Zero);
       MSG m;
       while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0) {
-        if (m.m == 0x0113) InstallKeyHook();
+        if (m.m == 0x0113 || m.m == 0x0401) InstallKeyHook(); // reposé toutes les 10 min, ou jeu / gardien changé
         else DispatchMessage(ref m);
       }
     });
@@ -575,6 +587,7 @@ while ($true) {
       'taskbar-get'  { $res = [string][AyNative]::GetTaskbarState() }
       'taskbar-set'  { [AyNative]::SetTaskbarState([int]$a.state) }
       'taskbar-show' { [AyNative]::ShowTaskbars([bool]$a.show) }
+      'game-pause'    { [AyNative]::GamePause([bool]$a.on) }
       'taskbar-guard' { if ($null -ne $a.restore) { [AyNative]::GuardRestoreTo([int]$a.restore) }; [AyNative]::Guard([bool]$a.on) }
       'windows'      { $res = [AyNative]::ListWindows([uint32]$a.excludePid) }
       'foreground'   { $res = [AyNative]::Foreground([uint32]$a.excludePid) }

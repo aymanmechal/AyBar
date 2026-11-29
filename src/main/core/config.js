@@ -20,6 +20,7 @@ const DEFAULT_CONFIG = {
   taskbarMode: 'hide',         // 'hide' | 'autohide' | 'off'
   reserveSpace: true,          // les fenêtres maximisées s'arrêtent au-dessus du dock
   hideOnFullscreen: true,      // caché en plein écran, réapparaît en touchant le bord
+  revealInFullscreen: true,    // plein écran : le dock sort en laissant la souris au bord (non en mode Jeu)
   expandOnMax: true,           // une fenêtre maximisée : le dock s'étend sur toute la largeur (plus d'espaces vides)
   autoHide: false,             // masquage automatique (coin droit du dock ou Ctrl+Alt+B), révélé en touchant le bord
   launchAtLogin: false,

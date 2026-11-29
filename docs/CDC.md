@@ -131,6 +131,9 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 | 8.30 | Écrans secondaires : engrenage des réglages présent par défaut (ajouté une fois aux configs existantes) | ✅ vérifié (migrate) |
 | 8.31 | Noms des fenêtres : le titre ne déborde plus sur l'icône (coupé par « … »), le point est sous l'icône ; les noms ne sont cachés qu'en dernier recours | ✅ vérifié en local (mesures) |
 | 8.32 | Modes Global / Dev / Jeu : chaque mode garde ses widgets, ses widgets en icône seule et son économie ; choix dans Réglages, clic droit sur le dock et icône AyBar | ✅ vérifié en local |
+| 8.33 | Jeux : en plein écran, le dock ne sort qu'après 0,7 s de souris immobile au bord (la caméra de LoL balaie le bord) ; en mode Jeu il ne sort pas (Ctrl+Alt+Espace) ; crochet clavier retiré pendant le jeu ; mémoire rendue au plus une fois par 5 min | 🟡 local OK ; vrai jeu non testable en CI |
+| 8.34 | Moins de processus lancés : thème relu toutes les 60 s (jamais si clair/sombre forcé), épingles Windows toutes les 10 min, Wi-Fi (netsh) toutes les 5 min hors panneau, liste des fenêtres en secours toutes les 1,5 s (le shell signale aussi les titres), Claude interrogé seulement si son widget est dans la barre | ✅ |
+| 8.35 | Veille : les minuteries des widgets sont vraiment arrêtées (0 réveil pendant un jeu), reprise 0,6 s après le réveil | ✅ vérifié en local |
 | 8.13 | Alignement du dock : centrée, à gauche (comme Windows 11 « Alignement : à gauche ») ou pleine largeur | ✅ vérifié en simulé (position mesurée) |
 | 8.12 | Plusieurs écrans : rappels, minuteur et Pomodoro sonnent et notifient une seule fois (dock principal) | ✅ |
 | 8.3 | Supprimer une tâche, effacer les terminées, supprimer un événement : bandeau « Annuler » pendant 5 s (remet seulement ce qui a été supprimé, sans défaire le reste) | ✅ vérifié en simulé |

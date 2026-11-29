@@ -4,6 +4,7 @@ const proc = require('../../core/proc');
 const { log } = require('../../core/log');
 const native = require('../../platform/native');
 const dock = require('../../dock/windows');
+const S = require('../../core/state');
 
 // ---------------- Coin système (son, icônes cachées, clavier, réseau, média) ----------------
 // Second helper dédié : les appels lents (média, réseau) ne retardent jamais la liste des fenêtres.
@@ -27,7 +28,7 @@ async function refreshTray() {
 // État léger sondé chaque seconde par le dock : son, langue, débit réseau
 let netPrev = null, netRates = { rx: 0, tx: 0 }, wifiInfo = null, wifiAt = 0;
 function wifiDetails() {
-  if (Date.now() - wifiAt < 30e3) return;
+  if (Date.now() - wifiAt < (S.panelOpen ? 30e3 : 300e3)) return; // netsh : toutes les 5 min, 30 s panneau ouvert
   wifiAt = Date.now();
   // netsh directement (pas de PowerShell lancé pour ça), sortie en UTF-8 pour les accents
   proc.run('cmd.exe', ['/d', '/c', 'chcp 65001>nul & netsh wlan show interfaces'], 6000).then(({ out }) => {

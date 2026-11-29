@@ -62,7 +62,7 @@ function loadStartApps() {
   return startAppsLoading;
 }
 async function storePins() {
-  if (Date.now() - storePinCache.at < 60e3) return storePinCache.list;
+  if (Date.now() - storePinCache.at < 10 * 60e3) return storePinCache.list;
   // reg.exe (léger) plutôt que PowerShell : réponse en ~50 ms au lieu de plusieurs secondes
   const { out } = await proc.run('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Taskband', '/v', 'Favorites'], 8000);
   const list = [];

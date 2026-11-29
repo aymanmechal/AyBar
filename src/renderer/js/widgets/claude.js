@@ -88,6 +88,9 @@
 
   function setData(d) { data = d; checkAlerts(); AY.claude = d; AY.bus.emit('claude', d); }
   async function load(force) {
+    // pas de widget Claude dans la barre actuelle (ex. mode Jeu) : pas de requête réseau
+    const c = AY._.config;
+    if (!force && c && !AY._.widgetsOf(c).includes('claude')) return;
     try { setData(await window.ay.claudeUsage(force)); } catch (e) { console.error('claude', e); }
   }
   AY.__setClaude = (d) => { data = d; AY.claude = d; AY.bus.emit('claude', d); }; // tests (captures)

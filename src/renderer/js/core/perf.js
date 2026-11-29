@@ -28,24 +28,35 @@
     });
   })();
   // ---------- Veille (mode jeu) : dock rangé ou session verrouillée ----------
-  // Toutes les minuteries des widgets sont suspendues ; au réveil, chacune ayant manqué un tour est relancée une fois.
+  // Toutes les minuteries des widgets sont vraiment arrêtées (aucun réveil pendant un jeu) ; au réveil, elles repartent
+  // et celles qui ont manqué un tour tournent une fois, étalées puis après une courte pause (pas de rafale si le dock ressort 1 s).
   // Les alarmes (minuteur, Pomodoro, rappels) utilisent AY.alarm et continuent de tourner.
-  const rawInterval = window.setInterval.bind(window);
-  let asleep = false;
-  const missed = new Set();
+  const rawInterval = window.setInterval.bind(window), rawClear = window.clearInterval.bind(window);
+  let asleep = false, nextId = 1e6, wakeT = 0;
+  const live = new Map(); // id -> { run, ms, raw }
   window.setInterval = (fn, ms, ...a) => {
     if (typeof fn !== 'function') return rawInterval(fn, ms, ...a);
-    const run = () => fn(...a);
-    return rawInterval(() => { if (asleep) missed.add(run); else run(); }, ms);
+    const e = { run: () => fn(...a), ms, raw: 0 };
+    if (!asleep) e.raw = rawInterval(e.run, ms);
+    live.set(++nextId, e);
+    return nextId;
   };
+  window.clearInterval = (id) => { const e = live.get(id); if (e) { rawClear(e.raw); live.delete(id); } else rawClear(id); };
   function setAsleep(v) {
     if (v === asleep) return;
     asleep = v;
     document.body.classList.toggle('ay-sleep', v);
     AY.bus.emit('asleep', v);
-    if (v) return;
-    const l = [...missed]; missed.clear();
-    l.forEach((f, i) => setTimeout(() => { try { f(); } catch (e) { console.error(e); } }, 30 * i));
+    clearTimeout(wakeT);
+    if (v) { for (const e of live.values()) { rawClear(e.raw); e.raw = 0; } return; }
+    wakeT = setTimeout(() => {
+      if (asleep) return;
+      [...live.values()].forEach((e, i) => {
+        if (e.raw) return;
+        e.raw = rawInterval(e.run, e.ms);
+        setTimeout(() => { try { e.run(); } catch (err) { console.error(err); } }, 30 * i);
+      });
+    }, 600);
   }
   K.setAsleep = setAsleep;
   // minuterie qui continue pendant la veille (alarmes). Rappels, sonneries et fins de minuteur : dock principal seulement

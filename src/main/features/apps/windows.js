@@ -47,7 +47,7 @@ async function shellHookInit() {
       const code = Number(wp.readBigUInt64LE(0)), h = Number(lp.readBigInt64LE(0));
       if (code === 0x8006) { if (!flashing.has(h)) { flashing.add(h); log('attention', h); } } // HSHELL_FLASH
       else if (code === 4 || code === 0x8004) flashing.delete(h);                       // fenêtre activée
-      else if (code !== 1 && code !== 2) return;                                          // créée / détruite
+      else if (code !== 1 && code !== 2 && code !== 6) return;                            // créée / détruite / titre changé
       clearTimeout(shellPollT); shellPollT = setTimeout(pollWindows, 60);
     });
     // Explorer redémarré (plantage, mise à jour…) : il a oublié l'espace réservé, le crochet du shell et la barre cachée

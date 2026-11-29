@@ -94,7 +94,8 @@ app.whenReady().then(async () => {
   }
   theme.readSysTheme();
   nativeTheme.on('updated', theme.readSysTheme);
-  timers.every(20e3, () => { if (!S.sleeping) theme.readSysTheme(); }); // pas de reg.exe en jeu ou dock rangé
+  // filet de sécurité (l'événement « updated » couvre la plupart des bascules) : pas de reg.exe en jeu, dock rangé ou thème forcé
+  timers.every(60e3, () => { if (!S.sleeping && config.mode !== 'light' && config.mode !== 'dark') theme.readSysTheme(); });
   dock.createWindow();
   // Arrêt, redémarrage ou déconnexion de Windows : « before-quit » n'arrive pas, on rend la barre tout de suite
   S.win.on('session-end', () => { log('fin de session Windows'); screentime.save(); taskbar.restoreSync(); flushData(); });
@@ -119,7 +120,7 @@ app.whenReady().then(async () => {
   dock.syncDocks();
   taskbar.apply(config.taskbarMode).catch(console.error);
   appsWin.pollWindows();
-  timers.every(1000, appsWin.pollWindows);
+  timers.every(1500, appsWin.pollWindows); // filet : le crochet du shell signale déjà création, fermeture, activation, titre
   timers.every(1200, away.checkFullscreen);
   timers.every(80, mouse.watchDockHover);
   timers.every(250, maximize.checkMaximized);

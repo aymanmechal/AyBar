@@ -42,10 +42,11 @@ function updateSleep() {
   log(v ? 'veille : pause du rendu et des sondages' : 'réveil');
   dock.send('power', v);
   setPrio(electronPids(), v ? PRIO.PRIORITY_BELOW_NORMAL : PRIO.PRIORITY_NORMAL);
-  if (v) setTimeout(() => { if (S.sleeping) trimMemory(); }, 1500);
+  // mémoire rendue au système, mais pas à chaque petit rangement (dock sorti puis rerangé en jeu)
+  if (v) setTimeout(() => { if (S.sleeping && Date.now() - trimAt > 5 * 60e3) { trimAt = Date.now(); trimMemory(); } }, 1500);
   else { bus.emit('wake'); maximize.checkMaximized(); }
 }
-let trimBusy = false;
+let trimBusy = false, trimAt = 0;
 async function trimMemory() {
   if (trimBusy) return;
   trimBusy = true;

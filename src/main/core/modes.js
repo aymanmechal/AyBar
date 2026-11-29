@@ -1,5 +1,5 @@
 'use strict';
-// Modes : chaque mode garde sa propre barre (widgets, widgets en icône seule, économie).
+// Modes : chaque mode garde sa propre barre (widgets, widgets en icône seule, économie, dock révélé ou non en jeu plein écran).
 // Changer de mode = enregistrer la barre actuelle dans le mode quitté, puis remettre celle du mode choisi.
 // Il suffit de changer `config.profile` (Réglages, menu du dock, icône AyBar) : le reste se fait ici.
 const cfg = require('./config');
@@ -7,11 +7,11 @@ const { config } = cfg;
 const { log } = require('./log');
 
 const MODES = [['global', 'Global'], ['dev', 'Dev'], ['jeu', 'Jeu']];
-const KEYS = ['widgets', 'iconWidgets', 'eco'];
+const KEYS = ['widgets', 'iconWidgets', 'eco', 'revealInFullscreen'];
 // Première visite d'un mode : une barre prête à l'emploi (modifiable ensuite comme d'habitude)
 const PRESETS = {
-  dev: { widgets: ['start', 'search', 'taskview', 'apps', 'claude', 'chatgpt', 'cursor', 'cpu', 'ram', 'timer', 'todos', 'notes', 'status', 'battery', 'clock', 'settings'], iconWidgets: [], eco: 'off' },
-  jeu: { widgets: ['start', 'apps', 'media', 'cpu', 'ram', 'status', 'battery', 'clock', 'settings'], iconWidgets: [], eco: 'on' },
+  dev: { widgets: ['start', 'search', 'taskview', 'apps', 'claude', 'chatgpt', 'cursor', 'cpu', 'ram', 'timer', 'todos', 'notes', 'status', 'battery', 'clock', 'settings'], iconWidgets: [], eco: 'off', revealInFullscreen: true },
+  jeu: { widgets: ['start', 'apps', 'media', 'cpu', 'ram', 'status', 'battery', 'clock', 'settings'], iconWidgets: [], eco: 'on', revealInFullscreen: false },
 };
 const pick = (c) => Object.fromEntries(KEYS.map((k) => [k, Array.isArray(c[k]) ? [...c[k]] : c[k]]));
 const nameOf = (id) => (MODES.find(([m]) => m === id) || [, id])[1];
