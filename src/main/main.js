@@ -112,7 +112,9 @@ app.whenReady().then(async () => {
   timers.every(250, maximize.checkMaximized);
   screentime.start();
   if (config.autoHide) setTimeout(away.syncAway, 1500); // masquage automatique gardé d'une session à l'autre
-  try { if (!globalShortcut.register('Control+Alt+B', away.toggleAutoHide)) log('raccourci Ctrl+Alt+B déjà pris'); } catch (e) { log('raccourci', e.message); }
+  for (const [keys, fn] of [['Control+Alt+B', away.toggleAutoHide], ['Control+Alt+Space', away.keyboardFocus]]) {
+    try { if (!globalShortcut.register(keys, fn)) log('raccourci déjà pris :', keys); } catch (e) { log('raccourci', e.message); }
+  }
   setTimeout(() => menus.recentFiles().catch(() => {}), 4000);
   setTimeout(() => status.refreshTray(), 1500);
   // Session verrouillée / mise en veille : rien à afficher

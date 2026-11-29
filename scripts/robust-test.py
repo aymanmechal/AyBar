@@ -140,7 +140,7 @@ def scenarios():
     for p in pids: subprocess.run(f'taskkill /f /pid {p}', shell=True, capture_output=True)
     time.sleep(8)
     t = log_text()
-    expect('rendu tué : détecté', 'render-process-gone' in t, f'{len(pids)} rendu(s) tué(s)')
+    expect('rendu tué : détecté', 'render-process-gone' in t, f'{len(pids)} rendu(s) tué(s) ; restants {renderer_pids()} ; fin du journal : {t.splitlines()[-4:]}')
     expect('rendu tué : dock rechargé', len(renderer_pids()) >= 1 and t.count('render-process-gone') >= 1)
 
     # 4. Fin de session : la barre Windows revient sans attendre la fermeture

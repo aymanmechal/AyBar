@@ -2,8 +2,39 @@
 (() => {
   const K = AY._;
   const { $, bus, FORCE_POS, SECONDARY, widgetsOf } = K;
+  // ---------- Dock au clavier (Ctrl+Alt+Espace) ----------
+  const tiles = () => [...$('#dock').querySelectorAll('[data-id]')].filter((n) => n.offsetParent && !n.closest('.fold'));
+  function kbdOn() {
+    K.kbd = true; document.body.classList.add('kbd');
+    const l = tiles(); const t = l.find((n) => n.dataset.id === 'start') || l[0];
+    if (t) { t.tabIndex = -1; t.focus(); }
+  }
+  function kbdOff() {
+    if (!K.kbd) return;
+    K.kbd = false; document.body.classList.remove('kbd');
+    if (document.activeElement) document.activeElement.blur();
+    window.ay.keyboardOff();
+    if (!K.openPanel) window.ay.setFocusable(false);
+  }
+  function kbdKey(e) {
+    const l = tiles(), i = l.indexOf(document.activeElement);
+    const go = (j) => { const t = l[(j + l.length) % l.length]; t.tabIndex = -1; t.focus(); };
+    if (e.key === 'ArrowRight' || (e.key === 'Tab' && !e.shiftKey)) go(i + 1);
+    else if (e.key === 'ArrowLeft' || (e.key === 'Tab' && e.shiftKey)) go(i - 1);
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(l.length - 1);
+    else if ((e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowUp') && i >= 0) l[i].click();
+    else if (e.key === 'Escape') kbdOff();
+    else return false;
+    e.preventDefault();
+    return true;
+  }
+  K.kbdOff = kbdOff;
+
   function initEvents() {
+    window.ay.onKeyboard(kbdOn);
     document.addEventListener('keydown', (e) => {
+      if (K.kbd && !K.openPanel && !K.editing && kbdKey(e)) return;
       if (e.key === 'Escape') { if (K.editing) K.setEdit(false); else K.closePanel(); }
       if (e.key === 'Enter' && K.editing && !e.target.closest('input')) K.setEdit(false);
     });
@@ -11,7 +42,7 @@
     document.addEventListener('dragover', (e) => { if (!e.defaultPrevented) { e.preventDefault(); e.dataTransfer.dropEffect = 'none'; } });
     document.addEventListener('drop', (e) => e.preventDefault());
     $('#panel').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) K.closePanel(); });
-    window.addEventListener('blur', () => setTimeout(() => { if (!document.hasFocus()) { K.closePanel(); if (K.editing && !K.wdrag && !K.wadd) K.setEdit(false); } }, 50));
+    window.addEventListener('blur', () => setTimeout(() => { if (!document.hasFocus()) { kbdOff(); K.closePanel(); if (K.editing && !K.wdrag && !K.wadd) K.setEdit(false); } }, 50));
     K.initEdit();
     window.addEventListener('resize', K.positionPanel);
     window.ay.onDockLeave(() => K.hideTip()); // la souris a quitté le dock (même sans événement « mouseout »)

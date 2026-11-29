@@ -13,7 +13,8 @@
     K.openPanel = null;
     setTimeout(() => { if (!K.openPanel) { p.hidden = true; p.innerHTML = ''; } }, 160);
     void closing;
-    window.ay.setFocusable(false);
+    if (K.kbd) closing.anchor.focus(); // au clavier : on revient sur le widget
+    else window.ay.setFocusable(false);
     window.ay.panelState(false);
     K.updatePointer();
   }
@@ -74,6 +75,8 @@
     window.ay.setFocusable(true);   // permet de taper dans les champs, et blur => fermeture
     window.ay.panelState(true);
     hideTip();
+    // au clavier : focus sur le premier contrôle du panneau (sauf si le panneau a déjà placé le focus)
+    if (K.kbd) setTimeout(() => { if (!p.contains(document.activeElement)) { const f = p.querySelector('input, button, [tabindex], select, textarea'); if (f) f.focus(); } }, 80);
   }
   // ---------- Tooltips ----------
   let tipTimer = null;

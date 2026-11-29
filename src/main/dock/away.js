@@ -1,5 +1,5 @@
 'use strict';
-const { screen } = require('electron');
+const { screen, ipcMain } = require('electron');
 const { log } = require('../core/log');
 const cfg = require('../core/config');
 const { config } = cfg;
@@ -114,7 +114,7 @@ function watchEdge() {
     return;
   }
   const zone = (DOCK_H[config.size] || 46) + GAP * 2 + 24;
-  if (dist <= zone || S.panelOpen) { leaveSince = 0; return; }
+  if (dist <= zone || S.panelOpen || S.kbd) { leaveSince = 0; return; }
   if (!leaveSince) leaveSince = now;
   if (now - leaveSince > 600) {
     S.peek = false; edgeSince = 0; edgeArmed = false;
@@ -168,6 +168,16 @@ async function checkFullscreenOnce() {
   } catch {}
 }
 
+// Ctrl+Alt+Espace : le dock prend le clavier (←/→ pour choisir un widget, Entrée pour l'ouvrir, Échap pour sortir)
+function keyboardFocus() {
+  if (!S.win || S.win.isDestroyed()) return;
+  if (S.away && !S.peek) { S.peek = true; leaveSince = 0; parkDock(false); dock.sendPrimary('dock:away', false); }
+  S.kbd = true;
+  S.win.setFocusable(true); S.win.focus(); mouse.applyMouse(S.win, true);
+  dock.sendPrimary('dock:keyboard', true);
+}
+ipcMain.on('dock:keyboard-off', () => { S.kbd = false; });
+
 function toggleAutoHide() {
   config.autoHide = !config.autoHide;
   cfg.save();
@@ -180,4 +190,4 @@ cfg.events.on('change', (p) => {
   if ('autoHide' in p) syncAway();
 });
 
-Object.assign(module.exports, { setAway, setSecAway, syncAway, parkDock, onFullscreenSignal, checkFullscreen, checkSecondaryFullscreen, toggleAutoHide, stop });
+Object.assign(module.exports, { setAway, setSecAway, syncAway, parkDock, onFullscreenSignal, checkFullscreen, checkSecondaryFullscreen, toggleAutoHide, keyboardFocus, stop });

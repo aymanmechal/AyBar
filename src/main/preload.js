@@ -33,6 +33,8 @@ contextBridge.exposeInMainWorld('ay', {
   onPower: (cb) => on('power', cb),
   onMax: (cb) => on('dock:max', cb),
   onDockLeave: (cb) => on('dock:leave', cb),
+  onKeyboard: (cb) => on('dock:keyboard', cb),
+  keyboardOff: () => ipcRenderer.send('dock:keyboard-off'),
 
   stats: () => invoke('stats'),
   claudeUsage: (force) => invoke('claude:usage', force),
