@@ -19,7 +19,7 @@ ipcMain.handle('extra:theme', async () => {
 ipcMain.handle('extra:setTheme', async (_e, light) => {
   const v = light ? 1 : 0;
   // Explorer ne relit le thème qu'après WM_SETTINGCHANGE « ImmersiveColorSet »
-  return psOut(`Set-ItemProperty '${THEME_KEY}' AppsUseLightTheme ${v}; Set-ItemProperty '${THEME_KEY}' SystemUsesLightTheme ${v}
+  await psOut(`Set-ItemProperty '${THEME_KEY}' AppsUseLightTheme ${v}; Set-ItemProperty '${THEME_KEY}' SystemUsesLightTheme ${v}
 Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern System.IntPtr SendMessageTimeout(System.IntPtr h,uint m,System.UIntPtr w,string l,uint f,uint t,out System.UIntPtr r);'
 $r=[UIntPtr]::Zero; [void][W.U]::SendMessageTimeout([IntPtr]0xffff,0x1A,[UIntPtr]::Zero,'ImmersiveColorSet',2,3000,[ref]$r)`, 15000);
   theme.readSysTheme(); // le dock en mode Auto suit tout de suite

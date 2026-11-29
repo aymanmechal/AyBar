@@ -6,11 +6,12 @@ Après chaque manipulation (panneaux, menu, glisser une app, verrou, Maj+clic, C
 Prévu pour la barre en bas d'un écran principal 1920x1080 (positions des widgets par défaut).
 La config est sauvegardée puis restaurée. Code de sortie 1 en cas d'échec.
 """
-import ctypes, ctypes.wintypes as W, json, os, shutil, subprocess, sys, time
+import ctypes, ctypes.wintypes as W, json, os, re, shutil, subprocess, sys, time
 
 u, k = ctypes.windll.user32, ctypes.windll.kernel32
 SW, SH = u.GetSystemMetrics(0), u.GetSystemMetrics(1)
 CFG = os.path.expandvars(r'%APPDATA%\aybar\config.json')
+LOG = os.path.expandvars(r'%APPDATA%\aybar\aybar.log')
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = [(960, 700), (200, 300), (1700, 850), (960, 990)]  # points hors de la barre
 ESC = 0x1B
@@ -138,9 +139,8 @@ def with_key(vk, fn):
     finally: u.keybd_event(vk, 0, 2, 0); time.sleep(0.05)
 
 
-def apps_scenarios():
-    """Bloc-notes seul épinglé en tête : clic, Maj+clic (nouvelle fenêtre), Ctrl+clic (passe par les 3 fenêtres)."""
-    x, y = 110, 1050
+def apps_scenarios(x, y):
+    """Bloc-notes épinglé, icône en (x, y) : clic, Maj+clic (nouvelle fenêtre), Ctrl+clic (passe par les 3 fenêtres)."""
     for _ in range(30):
         if ours(x, y): break
         time.sleep(1)
@@ -192,9 +192,17 @@ def main():
         c['pins'] = [p for p in c.get('pins', []) if p.get('type') != 'app'] + [{'id': 'uitest', 'type': 'app', 'path': np, 'name': 'Bloc-notes'}]
         c['pinOrder'] = [np.lower()]
         json.dump(c, open(CFG, 'w', encoding='utf8'), indent=2, ensure_ascii=False)
-        subprocess.Popen('npm start', shell=True, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        mv(960, 300); time.sleep(13)
-        apps_scenarios()
+        # le dock donne lui-même la position de l'icône (sa largeur dépend des apps épinglées dans Windows)
+        js = ("(async () => { for (let i = 0; i < 40; i++) { const b = [...document.querySelectorAll('button.app')].find((n) => /notepad\\.exe/i.test(n.dataset.key || ''));"
+              " if (b) { const r = b.getBoundingClientRect(); console.warn('UITEST_POS', Math.round(window.screenX + r.x + r.width / 2), Math.round(window.screenY + r.y + r.height / 2)); return; }"
+              " await new Promise((r) => setTimeout(r, 250)); } console.warn('UITEST_POS absent'); })()")
+        env = {**os.environ, 'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'uitest.png'), 'AYBAR_SNAPSHOT_JS': js, 'AYBAR_SNAPSHOT_QUIT': '0'}
+        subprocess.Popen('npm start', shell=True, cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        mv(960, 300); time.sleep(16)
+        pos = [l for l in open(LOG, encoding='utf8', errors='replace').read().splitlines() if 'UITEST_POS' in l]
+        m = re.search(r'UITEST_POS (\d+) (\d+)', pos[-1] if pos else '')
+        if m: apps_scenarios(int(m.group(1)), int(m.group(2)))
+        else: fail('icone du Bloc-notes introuvable dans le dock : ' + (pos[-1] if pos else 'pas de position dans le journal'))
     finally:
         kill(); subprocess.run('taskkill /f /im notepad.exe', shell=True, capture_output=True); time.sleep(2)
         shutil.copy(CFG + '.uitest', CFG); os.remove(CFG + '.uitest')
