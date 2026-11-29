@@ -107,3 +107,5 @@ body[data-layout="full"] .w.space { flex: 1 1 0; }
   border-radius: 10px; background: rgba(28,28,30,.96); color: #fff; font-size: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.3); animation: undo-in .2s var(--ease); }
 .undo-bar .btn { background: transparent; color: #64d2ff; font-weight: 650; }
 @keyframes undo-in { from { opacity: 0; transform: translateY(6px); } }
+.cal-err { display: block; padding: 0 14px; color: var(--bad); font-size: 11px; }
+.cal-err:empty { display: none; }

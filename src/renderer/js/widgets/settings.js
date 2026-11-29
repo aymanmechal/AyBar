@@ -1,7 +1,6 @@
 // Widget Réglages : apparence, comportement, comptes Claude, disques, calendriers, widgets
 (() => {
   const ACCENTS = ['', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff'];
-  const CAL_COLORS = ['#bf5af2', '#64d2ff', '#ff9f0a', '#ff375f', '#30d158'];
   const { STYLES } = AY;
   // État des mises à jour (processus principal)
   let upd = { status: 'idle', current: '' };
@@ -111,7 +110,7 @@
               <span class="li-l" style="flex:1"><span>${esc(cal.name)}</span><small class="ellipsis">${esc(cal.url.replace(/^(https?|webcal):\/\//, '').slice(0, 40))}…</small></span>
               <button class="icon-btn" data-rmcal="${i}" title="Retirer">${Icons.get('trash', 13)}</button></div>`).join('') +
             `<form class="li cal-add"><input class="input" name="name" placeholder="Nom" style="width:84px" maxlength="40"><input class="input" name="url" placeholder="Lien iCal secret (.ics)">
-              <button class="icon-btn" title="Connecter" style="color:var(--accent)">${Icons.get('plus', 16)}</button></form>`, 'Google · Outlook · iCloud') +
+              <button class="icon-btn" title="Connecter" style="color:var(--accent)">${Icons.get('plus', 16)}</button></form><small class="cal-err"></small>`, 'Google · Outlook · iCloud') +
           ui.sec('Dock', `<div class="li click" data-act="edit"><span class="li-l" style="color:var(--accent)">${Icons.get('grid', 14, 'style="display:inline;vertical-align:-2px"')} Personnaliser le dock…</span>
               <small class="muted" style="font-size:11px">${active.length} widgets</small></div>` +
             ui.row('Déplacer, ajouter, retirer', '', 'Glisse les widgets directement dans le dock · Alt + glisser à tout moment · clic droit sur le dock')) +
@@ -140,13 +139,9 @@
         const calForm = p.querySelector('.cal-add');
         calForm.onsubmit = (e) => {
           e.preventDefault();
-          const url = calForm.url.value.trim();
-          if (!/^(https?|webcal):\/\//i.test(url)) { calForm.url.focus(); calForm.url.style.borderColor = 'var(--bad)'; return; }
-          const l = [...(c.calendars || [])];
-          const host = (/(google|outlook|live|icloud|apple)/i.exec(url) || [])[1];
-          const name = calForm.name.value.trim() || (host ? { google: 'Google', outlook: 'Outlook', live: 'Outlook', icloud: 'iCloud', apple: 'iCloud' }[host.toLowerCase()] : 'Calendrier ' + (l.length + 1));
-          l.push({ name, url, color: CAL_COLORS[l.length % CAL_COLORS.length] });
-          set({ calendars: l });
+          const r = AY.newCalendar(calForm.name.value, calForm.url.value, c.calendars || []);
+          if (r.error) { calForm.url.focus(); calForm.url.style.borderColor = 'var(--bad)'; p.querySelector('.cal-err').textContent = r.error; return; }
+          set({ calendars: [...(c.calendars || []), r.cal] });
         };
         const city = p.querySelector('.city');
         const cst = p.querySelector('.city-st');

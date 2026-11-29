@@ -55,6 +55,16 @@
   }
   AY.calendarItems = collect;
 
+  // Nouvel abonnement iCal : lien vérifié, nom deviné (Google, Outlook, iCloud), couleur suivante de la palette
+  AY.newCalendar = (name, url, list) => {
+    url = String(url || '').trim();
+    if (!/^(https?|webcal):\/\/\S+$/i.test(url)) return { error: 'Le lien doit commencer par https:// ou webcal://' };
+    if (list.some((c) => c.url === url)) return { error: 'Ce calendrier est déjà ajouté' };
+    const host = (/(google|outlook|live|icloud|apple)/i.exec(url) || [])[1];
+    const guess = host ? { google: 'Google', outlook: 'Outlook', live: 'Outlook', icloud: 'iCloud', apple: 'iCloud' }[host.toLowerCase()] : 'Calendrier ' + (list.length + 1);
+    return { cal: { name: String(name || '').trim() || guess, url, color: CAL_COLORS[list.length % CAL_COLORS.length] } };
+  };
+
   // Rappel avant les événements avec heure (délai choisi dans les Réglages, 10 min par défaut ; continue pendant la veille)
   const notified = new Set();
   AY.alarm(() => {
@@ -181,7 +191,7 @@
       }));
     }
 
-    // Vue Calendriers : abonnements iCal (Google, Outlook, iCloud…)
+    // Vue Calendriers : abonnements iCal (Google, Outlook, iCloud…). Ajout : même règle que dans les Réglages (AY.newCalendar)
     function drawCals() {
       const cals = ctx.config.calendars || [];
       calsPane.innerHTML = `<div class="ag-head"><span class="ag-title">Calendriers</span><button class="icon-btn" data-back title="Retour">${Icons.get('x', 15)}</button></div>
@@ -189,14 +199,16 @@
           <div class="ag-body"><span class="ag-name ellipsis">${ctx.esc(c.name || 'Calendrier')}</span><span class="ag-sub ellipsis">${ctx.esc(c.url)}</span></div>
           <button class="icon-btn" data-rm="${i}" title="Retirer">${Icons.get('trash', 13)}</button></div>`).join('')
         : '<p class="muted small" style="padding:4px 6px;line-height:1.5">Colle le lien iCal secret d\'un agenda Google, Outlook ou iCloud. Lecture seule, actualisé toutes les 15 min.</p>'}</div>
-        <form class="cals-add"><input class="input" name="name" placeholder="Nom (ex. Travail)" maxlength="40"><input class="input" name="url" placeholder="https://…/basic.ics" required><button class="btn primary small">Ajouter</button></form>`;
+        <form class="cals-add"><input class="input" name="name" placeholder="Nom (ex. Travail)" maxlength="40"><input class="input" name="url" placeholder="https://…/basic.ics" required><button class="btn primary small">Ajouter</button></form>
+        <small class="cal-err"></small>`;
       calsPane.querySelector('[data-back]').onclick = () => toggleCals(false);
       calsPane.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => window.ay.setConfig({ calendars: cals.filter((_, i) => i !== +b.dataset.rm) })));
       const f = calsPane.querySelector('.cals-add');
       f.onsubmit = (e) => {
         e.preventDefault();
-        const url = f.url.value.trim(); if (!/^(https?|webcal):\/\//i.test(url)) { f.url.focus(); return; }
-        window.ay.setConfig({ calendars: [...cals, { name: f.name.value.trim() || 'Calendrier', url, color: CAL_COLORS[cals.length % CAL_COLORS.length] }] });
+        const r = AY.newCalendar(f.name.value, f.url.value, cals);
+        if (r.error) { f.url.focus(); f.url.style.borderColor = 'var(--bad)'; calsPane.querySelector('.cal-err').textContent = r.error; return; }
+        window.ay.setConfig({ calendars: [...cals, r.cal] });
       };
     }
     function toggleCals(on) {
