@@ -27,7 +27,14 @@ jobs:
         run: |
           $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
           if ("v$v" -ne "${{ github.ref_name }}") { Write-Host "tag ${{ github.ref_name }} ≠ version $v"; exit 1 }
-      - name: Construction et publication
+      - name: Construction de l'installeur
+        run: npx electron-builder --win nsis --publish never
+      # Publication en une seule fois : l'envoi direct par electron-builder crée parfois la release deux fois
+      # et perd l'installeur. latest.yml est le fichier que lisent les AyBar installés.
+      - name: Publication dans Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx electron-builder --win nsis --publish always
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          gh release create "v$v" --title "AyBar $v" --notes "Installe AyBar-Setup-$v.exe. Les versions déjà installées se mettent à jour toutes seules." --latest "dist/AyBar-Setup-$v.exe" "dist/AyBar-Setup-$v.exe.blockmap" "dist/latest.yml"
