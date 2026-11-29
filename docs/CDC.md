@@ -109,10 +109,13 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 | # | Fonction | État |
 |---|---|---|
 | 8.1 | Premier lancement (version installée) : les Réglages s'ouvrent sur un mot d'accueil (barre Windows masquée avec bouton « La garder », démarrage avec Windows, gestes clés), une seule fois | ✅ vérifié en simulé (section affichée) ; pas montré en version de dev ni sur la CI |
-| 8.2 | Dock au clavier : Ctrl+Alt+Espace, ←/→ (ou Tab) pour choisir un widget, Entrée pour l'ouvrir (focus dans le panneau), Échap pour revenir puis sortir | ✅ vérifié en simulé ; test avec le vrai clavier ajouté à la CI Windows |
-| 8.3 | Supprimer une tâche, effacer les terminées, supprimer un événement : bandeau « Annuler » pendant 5 s | ✅ vérifié en simulé |
+| 8.2 | Dock au clavier : Ctrl+Alt+Espace, ←/→ (ou Tab) pour choisir un widget ou une app (une étape par app, widgets repliés compris), Entrée pour l'ouvrir (focus dans le panneau), touche Menu ou Maj+F10 pour le clic droit, Échap pour revenir puis sortir | ✅ testé avec le vrai clavier sur la CI Windows |
+| 8.10 | Narrateur : chaque widget et chaque app a un nom lu à voix haute (« Code · 2 fenêtres ») ; interrupteurs avec `role="switch"` | ✅ vérifié en simulé ; pas écouté avec le vrai Narrateur |
+| 8.11 | Exécuter en tant qu'administrateur : Ctrl+Maj+clic sur une app ou clic droit (comme Windows) | ✅ lancement testé sur la CI Windows (déjà administrateur : la demande UAC n'y apparaît pas) |
+| 8.12 | Plusieurs écrans : rappels, minuteur et Pomodoro sonnent et notifient une seule fois (dock principal) | ✅ |
+| 8.3 | Supprimer une tâche, effacer les terminées, supprimer un événement : bandeau « Annuler » pendant 5 s (remet seulement ce qui a été supprimé, sans défaire le reste) | ✅ vérifié en simulé |
 | 8.4 | « Forcer l'arrêt » et « Quitter AyBar » demandent une confirmation | ✅ |
-| 8.5 | Réglages → Données : exporter / importer réglages, tâches, notes et événements dans un fichier JSON | ✅ test Windows avec les vraies boîtes de dialogue |
+| 8.5 | Réglages → Données : exporter / importer réglages, tâches, notes et événements dans un fichier JSON ; à l'import, les anciennes versions sont migrées, et ce qui est propre à l'autre PC (comptes Claude, disques, apps absentes) est laissé de côté | ✅ test Windows avec les vraies boîtes de dialogue |
 | 8.6 | Horloge : secondes et format 12 h en option, numéro de semaine dans l'infobulle ; rappel des événements au choix (Off, 5 à 30 min) | ✅ vérifié en simulé |
 | 8.7 | Ville météo vérifiée à la saisie (« ✓ Paris · Île-de-France » ou « Ville introuvable ») ; ajout de calendrier avec message d'erreur clair, doublon refusé | ✅ vérifié en simulé |
 | 8.8 | Réglages et temps d'écran jamais perdus : écriture atomique, copie `.bak`, fichier abîmé mis de côté en `.corrupt` | ✅ testé (fichier tronqué → copie de secours) |
