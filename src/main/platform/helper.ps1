@@ -200,16 +200,11 @@ public static class AyNative {
   public static void GuardRestoreTo(int state) { guardRestore = state; }
   // Fin de l'entrée standard : AyBar fermé. Gardien encore actif = AyBar tué ou planté (une fermeture normale le coupe avant)
   public static void HostEnd() {
-    string trace = Environment.GetEnvironmentVariable("AYBAR_HOSTEND_TRACE"); // diagnostic des tests (robust-test)
-    var log = new System.Text.StringBuilder();
-    log.Append("guardOn=" + guardOn + " restore=" + guardRestore + " state=" + GetTaskbarState() + " tray=" + RealTray() + " visible=" + IsWindowVisible(RealTray()) + "\n");
-    if (guardOn) {
-      guardOn = false;
-      if (guardRestore >= 0) SetTaskbarState(guardRestore);
-      // Explorer applique le changement d'état de façon asynchrone et peut recacher la barre juste après : on la remontre
-      for (int i = 0; i < 6; i++) { ShowTaskbars(true); Thread.Sleep(250); log.Append("show " + i + " visible=" + IsWindowVisible(RealTray()) + " state=" + GetTaskbarState() + "\n"); }
-    }
-    if (!string.IsNullOrEmpty(trace)) { try { System.IO.File.WriteAllText(trace, log.ToString()); } catch { } }
+    if (!guardOn) return;
+    guardOn = false;
+    if (guardRestore >= 0) SetTaskbarState(guardRestore);
+    // Explorer applique le changement d'état de façon asynchrone et peut recacher la barre juste après : on la remontre
+    for (int i = 0; i < 6; i++) { ShowTaskbars(true); Thread.Sleep(250); }
   }
   public static void Guard(bool on) {
     guardOn = on;

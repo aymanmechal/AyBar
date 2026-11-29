@@ -292,9 +292,7 @@ def scenarios():
         subprocess.Popen('explorer.exe'); time.sleep(12)
         print(f'     explorer relancé : barre Explorer {real_tray()}', flush=True)
     set_cfg(taskbarMode='hide')
-    trace = os.path.join(os.environ['TEMP'], 'aybar-hostend.txt')
-    if os.path.exists(trace): os.remove(trace)
-    start({'AYBAR_HOSTEND_TRACE': trace})
+    start()
     hidden = not tray_visible() and taskbar_state() & 1
     subprocess.run('taskkill /f /im electron.exe', shell=True, capture_output=True)   # comme « Fin de tâche » : aucun code d'AyBar ne tourne
     seen = []
@@ -304,7 +302,7 @@ def scenarios():
         time.sleep(0.5)
     natives = [l.split()[0] + ' ' + l.split()[1] for l in subprocess.run('tasklist /nh', shell=True, capture_output=True, text=True).stdout.splitlines() if 'aybar-native' in l.lower()]
     expect('AyBar tué : barre Windows rendue par le helper', hidden and tray_visible() and not taskbar_state() & 1,
-           f'cachée avant={bool(hidden)}, visible après={tray_visible()}, état={taskbar_state()}, suivi={sorted(set(seen))}, hôtes restants={natives}, trace={open(trace).read().splitlines() if os.path.exists(trace) else "absente"}')
+           f'cachée avant={bool(hidden)}, visible après={tray_visible()}, état={taskbar_state()}, suivi={sorted(set(seen))}, hôtes restants={natives}')
     subprocess.run('taskkill /f /im aybar-native-*', shell=True, capture_output=True)
     if os.path.exists(ORIG): os.remove(ORIG)
     # 7. Vidéo plein écran dans un navigateur (comme YouTube) : le dock se range, puis revient après Échap
