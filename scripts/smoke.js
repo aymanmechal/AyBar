@@ -55,8 +55,8 @@ for (const panel of panels) {
   const png = path.join(OUT, (panel || 'dock') + '.png');
   try { fs.unlinkSync(png); } catch {}
   const t = Date.now();
-  spawnSync(electron, ARGS, {
-    cwd: ROOT, timeout: 90e3, windowsHide: true,
+  const run = spawnSync(electron, ARGS, {
+    cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
     env: { ...process.env, CODEX_HOME: CODEX, GEMINI_CLI_HOME: path.join(OUT, 'gemini'), CURSOR_STATE_DB: path.join(OUT, 'cursor', 'state.vscdb'), AYBAR_SNAPSHOT: png, AYBAR_SNAPSHOT_PANEL: panel, AYBAR_SNAPSHOT_DELAY: '6000' },
   });
   const log = fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8') : '';
@@ -66,6 +66,10 @@ for (const panel of panels) {
   if (!ok) failed++;
   console.log(`${ok ? '✓' : '✗'} ${panel || 'dock'} (${((Date.now() - t) / 1000).toFixed(1)} s)${fs.existsSync(png) ? '' : ' : pas de capture'}`);
   for (const e of errors.slice(0, 8)) console.log('    ' + e.slice(0, 300));
+  if (!ok) { // contexte : messages du helper (sortie d'erreur) et fin du journal
+    for (const l of String(run.stderr || '').split('\n').filter((x) => /helper/i.test(x)).slice(-8)) console.log('    stderr ' + l.slice(0, 300));
+    for (const l of log.trim().split('\n').slice(-6)) console.log('    journal ' + l.slice(0, 300));
+  }
 }
 console.log(failed ? `${failed} échec(s)` : `Tout est bon. Captures dans ${OUT}`);
 process.exit(failed ? 1 : 0);
