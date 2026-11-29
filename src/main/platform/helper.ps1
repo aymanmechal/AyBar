@@ -202,9 +202,21 @@ public static class AyNative {
   public static void HostEnd() {
     if (!guardOn) return;
     guardOn = false;
-    if (guardRestore >= 0) SetTaskbarState(guardRestore);
-    // Explorer applique le changement d'état de façon asynchrone et peut recacher la barre juste après : on la remontre
-    for (int i = 0; i < 6; i++) { ShowTaskbars(true); Thread.Sleep(250); }
+    int before = GetTaskbarState();
+    // Explorer applique les changements de façon asynchrone et peut recacher la barre juste après : on insiste 1,5 s
+    for (int i = 0; i < 6; i++) {
+      if (guardRestore >= 0 && GetTaskbarState() != guardRestore) SetTaskbarState(guardRestore);
+      ShowTaskbars(true);
+      Thread.Sleep(250);
+    }
+    // AyBar n'est plus là pour l'écrire : le helper note lui-même dans aybar.log ce qu'il a rendu
+    string logf = Environment.GetEnvironmentVariable("AYBAR_LOG");
+    if (!string.IsNullOrEmpty(logf)) {
+      try {
+        System.IO.File.AppendAllText(logf, "[" + DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ") + "] helper : AyBar fermé sans prévenir, barre Windows rendue (état " +
+          before + " -> " + GetTaskbarState() + ", attendu " + guardRestore + ", visible " + IsWindowVisible(RealTray()) + ")\r\n");
+      } catch { }
+    }
   }
   public static void Guard(bool on) {
     guardOn = on;

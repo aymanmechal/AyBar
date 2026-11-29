@@ -302,7 +302,7 @@ def scenarios():
         time.sleep(0.5)
     natives = [l.split()[0] + ' ' + l.split()[1] for l in subprocess.run('tasklist /nh', shell=True, capture_output=True, text=True).stdout.splitlines() if 'aybar-native' in l.lower()]
     expect('AyBar tué : barre Windows rendue par le helper', hidden and tray_visible() and not taskbar_state() & 1,
-           f'cachée avant={bool(hidden)}, visible après={tray_visible()}, état={taskbar_state()}, suivi={sorted(set(seen))}, hôtes restants={natives}')
+           f'cachée avant={bool(hidden)}, visible après={tray_visible()}, état={taskbar_state()}, suivi={sorted(set(seen))}, hôtes restants={natives}, journal={[l for l in log_text().splitlines() if "helper :" in l][-2:]}')
     subprocess.run('taskkill /f /im aybar-native-*', shell=True, capture_output=True)
     if os.path.exists(ORIG): os.remove(ORIG)
     # 7. Vidéo plein écran dans un navigateur (comme YouTube) : le dock se range, puis revient après Échap

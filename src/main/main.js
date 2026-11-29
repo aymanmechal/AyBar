@@ -28,7 +28,7 @@ if (process.argv.includes('--quit')) { app.exit(0); process.exit(0); }
 let quitByInstaller = false;
 app.on('second-instance', (_e, argv) => { if (argv.includes('--quit')) { quitByInstaller = true; app.quit(); } });
 
-const { log, resetLog } = require('./core/log');
+const { log, resetLog, logFile } = require('./core/log');
 if (process.env.AYBAR_PROFILE) require('./core/profile').start();
 const cfg = require('./core/config');
 const { config } = cfg;
@@ -78,6 +78,7 @@ const { setLogin, loginState } = require('./app/login');
 app.whenReady().then(async () => {
   resetLog();
   log('démarrage', process.versions.electron, app.getVersion());
+  process.env.AYBAR_LOG = logFile(); // le helper y écrit s'il doit rendre la barre après un AyBar tué
   cfg.load();
   claude.loadCache();
   native.Native.onBlocked = (file, why) => {
