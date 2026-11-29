@@ -101,3 +101,9 @@ body[data-scheme="light"] .seg button.on { background: #fff; }
 /* ================= Espace (widget) ================= */
 .w.space { width: 14px; min-width: 0; padding: 0; }
 body[data-layout="full"] .w.space { flex: 1 1 0; }
+
+/* Bandeau « Supprimé · Annuler » */
+.undo-bar { position: sticky; bottom: 10px; z-index: 5; width: fit-content; margin: 8px auto; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px;
+  border-radius: 10px; background: rgba(28,28,30,.96); color: #fff; font-size: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.3); animation: undo-in .2s var(--ease); }
+.undo-bar .btn { background: transparent; color: #64d2ff; font-weight: 650; }
+@keyframes undo-in { from { opacity: 0; transform: translateY(6px); } }

@@ -174,8 +174,9 @@
         </div>`).join('') : `<div class="ag-empty">${Icons.get('calendar', 26)}<span>Rien de prévu</span></div>`) +
         (remote.errors.length ? `<p class="small" style="color:var(--warn);padding:0 4px">Synchro impossible : ${remote.errors.map((x) => ctx.esc(x.name)).join(', ')}</p>` : ''));
       list.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => {
-        const ref = items[+b.dataset.del].ref;
-        local.save(local.all().filter((x) => x.id !== ref.id));
+        const ref = items[+b.dataset.del].ref, before = local.all();
+        local.save(before.filter((x) => x.id !== ref.id));
+        AY.undo(p, 'Événement supprimé', () => local.save(before));
       }));
     }
 

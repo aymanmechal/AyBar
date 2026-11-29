@@ -157,7 +157,7 @@
             if (!todo.done) { chk.classList.add('on'); chk.innerHTML = Icons.get('check', 11); row.classList.add('done'); }
             setTimeout(() => Todos.update(todo.id, { done: !todo.done, doneAt: Date.now() }), todo.done ? 0 : 300);
           };
-          row.querySelector('.del').onclick = () => Todos.remove(todo.id);
+          row.querySelector('.del').onclick = () => { const before = Todos.all(); Todos.remove(todo.id); AY.undo(p, 'Tâche supprimée', () => Todos.save(before)); };
           const edit = () => { editing = todo.id; draw(); };
           row.querySelector('.edit').onclick = edit;
           row.querySelector('.td-t').ondblclick = edit;
@@ -173,7 +173,7 @@
         if (filter === 'done') { filter = 'all'; ctx.store.set('todos.filter', filter); }
       };
       p.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { filter = b.dataset.f; ctx.store.set('todos.filter', filter); editing = null; draw(); }));
-      p.querySelector('[data-act=clear]').onclick = () => Todos.save(Todos.all().filter((t) => !t.done));
+      p.querySelector('[data-act=clear]').onclick = () => { const before = Todos.all(); Todos.save(before.filter((t) => !t.done)); AY.undo(p, 'Tâches terminées effacées', () => Todos.save(before)); };
       draw();
       const off = ctx.bus.on('store:todos', () => { if (!editing) draw(); });
       setTimeout(() => form.text.focus(), 60);

@@ -134,9 +134,19 @@ window.AY = (() => {
     };
   }
   Object.assign(K, { registry, SECONDARY, FORCE_POS, widgetsOf, $, h, esc, set, store, bus, fmt, ring, updateRing, spark, levelColor, ui, notify, uid, register, ctxFor, pollStats });
+  // Bandeau « Supprimé · Annuler » (5 s) en bas d'un panneau, après une suppression
+  function undo(panel, text, restore) {
+    panel.querySelectorAll('.undo-bar').forEach((n) => n.remove());
+    const bar = document.createElement('div');
+    bar.className = 'undo-bar';
+    bar.innerHTML = `<span>${esc(text)}</span><button class="btn small">Annuler</button>`;
+    const t = setTimeout(() => bar.remove(), 5000);
+    bar.querySelector('button').onclick = () => { clearTimeout(t); bar.remove(); restore(); };
+    panel.appendChild(bar);
+  }
   // styles du dock (même liste que STYLES dans core/config.js)
   const STYLES = [['glass', 'Glass'], ['liquid', 'Liquid Glass'], ['solid', 'Solide'], ['midnight', 'Midnight'], ['pop', 'Pop'], ['mocha', 'Catppuccin'], ['terminal', 'Terminal'], ['clay', 'Clay']];
-  const AY = { _: K, STYLES, register, registry, store, bus, fmt, ring, updateRing, spark, h, esc, set, ui, notify, uid, levelColor, secondary: SECONDARY };
+  const AY = { _: K, STYLES, undo, register, registry, store, bus, fmt, ring, updateRing, spark, h, esc, set, ui, notify, uid, levelColor, secondary: SECONDARY };
   Object.defineProperties(AY, {
     config: { get: () => K.config },
     stats: { get: () => K.stats },
