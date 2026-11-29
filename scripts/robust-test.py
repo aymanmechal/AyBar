@@ -149,7 +149,7 @@ def scenarios():
 
     # 2. Explorer redémarré : espace réservé et barre cachée redéclarés
     set_cfg(taskbarMode='hide', reserveSpace=True)
-    start()
+    start({'AYBAR_PROFILE': '1'})   # diagnostic : boucle bloquée et appels lents dans le journal (scénario 3 instable)
     before = workarea_bottom()
     subprocess.run('taskkill /f /im explorer.exe', shell=True, capture_output=True)
     time.sleep(3)
@@ -171,7 +171,8 @@ def scenarios():
     expect('rendu tué : dock rechargé', len(renderer_pids()) >= 1 and t.count('render-process-gone') >= 1)
     if 'render-process-gone' not in t:   # diagnostic : en retard (processus principal occupé) ou jamais ?
         time.sleep(30); t2 = log_text().splitlines()
-        print(f'     30 s plus tard : rendus {renderer_pids()} ; journal : {t2[len(t.splitlines()):][-8:]}', flush=True)
+        procs = subprocess.run(['powershell', '-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"Name='electron.exe'\" | % { $_.ProcessId.ToString() + ' ' + ($_.CommandLine -replace '.*--type=(\\S+).*', '$1') }"], capture_output=True, text=True).stdout.split()
+        print(f'     30 s plus tard : rendus {renderer_pids()} ; electron {procs} ; journal : {t2[len(t.splitlines()):][-8:]} ; PROFILE {[l for l in t2 if "PROFILE" in l][-6:]}', flush=True)
 
     # 4. Fin de session : la barre Windows revient sans attendre la fermeture
     for h in dock_hwnds(): u.SendMessageTimeoutW(h, 0x0011, 0, 0x80000000, 2, 3000, None); u.SendMessageTimeoutW(h, 0x0016, 1, 0x80000000, 2, 3000, None)
@@ -280,11 +281,13 @@ def scenarios():
     start()
     hidden = not tray_visible() and taskbar_state() & 1
     subprocess.run('taskkill /f /im electron.exe', shell=True, capture_output=True)   # comme « Fin de tâche » : aucun code d'AyBar ne tourne
+    seen = []
     for _ in range(20):
+        seen.append((tray_visible(), taskbar_state()))
         if tray_visible() and not taskbar_state() & 1: break
         time.sleep(0.5)
     expect('AyBar tué : barre Windows rendue par le helper', hidden and tray_visible() and not taskbar_state() & 1,
-           f'cachée avant={bool(hidden)}, visible après={tray_visible()}, état={taskbar_state()}')
+           f'cachée avant={bool(hidden)}, visible après={tray_visible()}, état={taskbar_state()}, suivi={sorted(set(seen))}')
     subprocess.run('taskkill /f /im aybar-native-*', shell=True, capture_output=True)
     if os.path.exists(ORIG): os.remove(ORIG)
     # 7. Vidéo plein écran dans un navigateur (comme YouTube) : le dock se range, puis revient après Échap

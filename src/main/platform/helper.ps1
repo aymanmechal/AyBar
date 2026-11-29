@@ -203,7 +203,8 @@ public static class AyNative {
     if (!guardOn) return;
     guardOn = false;
     if (guardRestore >= 0) SetTaskbarState(guardRestore);
-    ShowTaskbars(true);
+    // Explorer applique le changement d'état de façon asynchrone et peut recacher la barre juste après : on la remontre
+    for (int i = 0; i < 6; i++) { ShowTaskbars(true); Thread.Sleep(250); }
   }
   public static void Guard(bool on) {
     guardOn = on;
