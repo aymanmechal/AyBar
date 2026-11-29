@@ -114,6 +114,8 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 | 8.11 | Exécuter en tant qu'administrateur : Ctrl+Maj+clic sur une app ou clic droit (comme Windows) | ✅ lancement testé sur la CI Windows (déjà administrateur : la demande UAC n'y apparaît pas) |
 | 8.14 | Raccourcis de la barre Windows cachée : Win+T (apps au clavier), Win+B (icônes cachées), Win+Alt+D (calendrier) viennent sur AyBar (crochet clavier du helper tant que la barre Windows est cachée ; Windows refuse de les céder autrement) | 🟡 test Win+T sur la CI Windows en cours |
 | 8.15 | Noms des fenêtres : option qui affiche le titre de la fenêtre à côté de l'icône des apps ouvertes (comme « Ne jamais combiner ») ; le dock se resserre s'il déborde | ✅ vérifié en simulé (largeurs mesurées) |
+| 8.16 | Aperçu du bureau au survol du coin (Aero Peek) | ❌ volontairement pas fait : seule une fonction cachée de Windows (non documentée, change selon les versions) le permet ; le clic sur le coin affiche le bureau |
+| 8.17 | Écran tactile : appui long = clic droit (fourni par Windows/Chromium), toucher le bord pour révéler le dock masqué | 🟡 non testable sur la CI (pas d'écran tactile) |
 | 8.13 | Alignement du dock : centrée, à gauche (comme Windows 11 « Alignement : à gauche ») ou pleine largeur | ✅ vérifié en simulé (position mesurée) |
 | 8.12 | Plusieurs écrans : rappels, minuteur et Pomodoro sonnent et notifient une seule fois (dock principal) | ✅ |
 | 8.3 | Supprimer une tâche, effacer les terminées, supprimer un événement : bandeau « Annuler » pendant 5 s (remet seulement ce qui a été supprimé, sans défaire le reste) | ✅ vérifié en simulé |
