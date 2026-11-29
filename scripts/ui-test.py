@@ -89,6 +89,7 @@ def scenarios():
     click(650, 1050); time.sleep(1.2); key(ESC); time.sleep(0.6); check('claude + Echap')
     click(1884, 1050); time.sleep(1.5); key(ESC); time.sleep(0.6); check('reglages + Echap')
     click(1593, 1052); time.sleep(1.2); key(ESC); time.sleep(0.6); check('icones cachees + Echap')
+    keyboard_scenario()
     click(110, 1050, right=True); time.sleep(1.2); key(ESC); time.sleep(0.6); check('menu clic droit + Echap')
     drag(110, 1050, 150, 1050); time.sleep(0.6); drag(150, 1050, 110, 1050); time.sleep(0.8); check('glisser app aller-retour')
     drag(110, 1050, 110, 900); time.sleep(1.0); check('glisser app hors barre')
@@ -137,6 +138,23 @@ def with_key(vk, fn):
     u.keybd_event(vk, 0, 0, 0); time.sleep(0.05)
     try: fn()
     finally: u.keybd_event(vk, 0, 2, 0); time.sleep(0.05)
+
+
+def keyboard_scenario():
+    """Ctrl+Alt+Espace : le dock prend le clavier ; Fin (Réglages) + Entrée ouvre le panneau ; Échap ×2 ressort."""
+    mv(960, 500); time.sleep(0.4)
+    with_key(0x11, lambda: with_key(0x12, lambda: key(0x20))); time.sleep(1.0)
+    fg = exe_of(u.GetForegroundWindow())
+    key(0x23); time.sleep(0.3); key(0x0D); time.sleep(1.5)
+    opened = ours(1700, 600)
+    key(ESC); time.sleep(0.6)
+    closed = not ours(1700, 600)
+    key(ESC); time.sleep(0.6)
+    if fg not in ('electron.exe', 'aybar.exe') or not opened or not closed:
+        screenshot('clavier.png')
+        fail(f'clavier Ctrl+Alt+Espace  premier plan={fg} panneau ouvert={opened} refermé={closed}')
+    else: print('OK   clavier : Ctrl+Alt+Espace, Fin, Entree, Echap', flush=True)
+    check('apres le clavier')
 
 
 def apps_scenarios(x, y):
