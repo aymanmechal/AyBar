@@ -1,0 +1,33 @@
+# Publication d'une version d'AyBar : pousser un tag « vX.Y.Z » (même numéro que package.json).
+# GitHub construit l'installeur et le publie dans Releases ; les AyBar installés le voient (vérification toutes
+# les 4 h, ou « Vérifier » dans Réglages) et se mettent à jour tout seuls.
+name: Publication
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Installeur Windows → Releases
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Le tag correspond à la version de package.json
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ("v$v" -ne "${{ github.ref_name }}") { Write-Host "tag ${{ github.ref_name }} ≠ version $v"; exit 1 }
+      - name: Construction et publication
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --win nsis --publish always

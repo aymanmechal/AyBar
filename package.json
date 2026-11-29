@@ -1,11 +1,11 @@
 {
   "name": "aybar",
   "productName": "AyBar",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Dock intelligent qui remplace la barre des tâches Windows (inspiré de lumabar)",
   "main": "src/main/main.js",
   "private": true,
-  "aybarUpdates": false,
+  "aybarUpdates": true,
   "scripts": {
     "start": "electron .",
     "lint": "eslint src eslint.config.js",
@@ -67,7 +67,7 @@
       {
         "provider": "github",
         "owner": "aymanmechal",
-        "repo": "AyBar-releases",
+        "repo": "AyBar",
         "releaseType": "release"
       }
     ]
