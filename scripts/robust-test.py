@@ -11,7 +11,9 @@ Chaque scénario lance AyBar, provoque un incident réel et vérifie l'état de 
   8. export puis import des données par les vraies boîtes de dialogue ;
   7. vidéo plein écran dans un navigateur (requestFullscreen, comme YouTube) : le dock se range puis revient ;
  11. chat rapide Claude : Claude Code trouvé hors du PATH ;
- 12. Boost : plan Performances élevées, app de fond fermée puis relancée, plan d'avant rendu.
+ 12. Boost : plan Performances élevées, app de fond fermée puis relancée, plan d'avant rendu ;
+ 20. Garder éveillé : demande « écran allumé » vue par powercfg, retirée à l'arrêt ;
+ 21. Extraits : presse-papiers de Windows lu puis écrit.
 La config est sauvegardée puis restaurée. Code de sortie 1 en cas d'échec.
 """
 import ctypes, ctypes.wintypes, glob, json, os, shutil, subprocess, sys, time, winreg
@@ -413,6 +415,31 @@ def scenarios():
     quit_app()
     subprocess.run('taskkill /f /im bgdummy.exe', shell=True, capture_output=True)
     set_cfg(boost=False, boostKill=[])
+
+    # 20. Garder éveillé : Windows voit la demande « écran allumé » d'AyBar (powercfg /requests), puis plus rien à l'arrêt
+    def display_requests():
+        out = subprocess.run('powercfg /requests', shell=True, capture_output=True, text=True, errors='replace').stdout
+        sec = out.split('DISPLAY:')[1].split('SYSTEM:')[0] if 'DISPLAY:' in out else ''
+        return sec.strip()
+    set_cfg(taskbarMode='off')
+    start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-awake.png'), 'AYBAR_SNAPSHOT_QUIT': '0',
+           'AYBAR_SNAPSHOT_JS': "window.ay.setAwake(60); setTimeout(() => window.ay.setAwake(0), 15000); 0"}, wait=12)
+    on = display_requests()
+    expect('garder éveillé : demande « écran allumé » visible par Windows', 'electron' in on.lower(), f'powercfg DISPLAY : {on[:300]!r}')
+    time.sleep(10)
+    off = display_requests()
+    expect('garder éveillé arrêté : demande retirée', 'electron' not in off.lower(), f'powercfg DISPLAY : {off[:300]!r} ; journal : {[l for l in log_text().splitlines() if "éveil" in l][-2:]}')
+    quit_app()
+
+    # 21. Extraits : le presse-papiers de Windows est lu puis écrit par AyBar (texte accentué)
+    subprocess.run(['powershell', '-NoProfile', '-Command', "Set-Clipboard -Value 'Clé épinglée 42'"], capture_output=True, timeout=30)
+    clip_js = ("window.ay.clipRead().then((t) => { console.warn('CLIP', JSON.stringify(t)); return window.ay.clipWrite('Écrit par AyBar'); }); 0")
+    start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-clip.png'), 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_JS': clip_js}, wait=12)
+    got = [l for l in log_text().splitlines() if 'CLIP' in l]
+    expect('extraits : presse-papiers lu', any('Clé épinglée 42' in l for l in got), str(got[-2:]))
+    back = subprocess.run(['powershell', '-NoProfile', '-Command', '[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Clipboard'], capture_output=True, text=True, encoding='utf8', timeout=30).stdout.strip()
+    expect('extraits : presse-papiers écrit', back == 'Écrit par AyBar', repr(back))
+    quit_app()
 
 
 def main():

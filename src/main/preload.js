@@ -116,4 +116,9 @@ contextBridge.exposeInMainWorld('ay', {
   setBoost: (on) => invoke('boost:set', on),
   boostSuggest: () => invoke('boost:suggest'),
   onBoost: (cb) => on('boost', cb),
+  awake: () => invoke('awake:get'),
+  setAwake: (minutes) => invoke('awake:set', minutes),
+  onAwake: (cb) => on('awake', cb),
+  clipRead: () => invoke('clip:read'),
+  clipWrite: (text) => invoke('clip:write', text),
 });

@@ -16,6 +16,17 @@ const ROOT = path.join(__dirname, '..');
   const { splitArgs } = require('../src/main/core/util');
   assert.deepStrictEqual(splitArgs('--profile-directory="Profile 1" --x "C:\\a b\\c.txt"'), ['--profile-directory=Profile 1', '--x', 'C:\\a b\\c.txt']);
   assert.deepStrictEqual(splitArgs(''), []);
+  // moteur du widget Calcul (rendu, sans DOM)
+  const box = { window: {} };
+  require('vm').runInNewContext(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'js', 'calc-engine.js'), 'utf8'), box);
+  const calc = (s) => box.window.AyCalc.evaluate(s);
+  assert.strictEqual(calc('(12 + 8) × 3').copy, '60');
+  assert.strictEqual(calc('0,1 + 0,2').copy, '0,3');
+  assert.strictEqual(calc('200 + 10 %').value, 220);
+  assert.strictEqual(calc('15 % de 80').value, 12);
+  assert.strictEqual(calc('20 °C en °F').text, '68 °F');
+  assert.strictEqual(calc('1 Go en Mo').value, 1024);
+  assert.ok(calc('5 kg en km').error && calc('1/0').error && calc('(1+2').error);
 }
 // Journal d'AyBar : %APPDATA%\aybar sous Windows, ~/.config/AyBar ailleurs (mode simulé, voir platform/fake-helper.js)
 const WIN = process.platform === 'win32';
@@ -27,7 +38,7 @@ const ARGS = WIN ? ['.'] : ['.', '--no-sandbox'];
 const OUT = process.env.AYBAR_SMOKE_OUT || path.join(os.tmpdir(), 'aybar-smoke');
 fs.mkdirSync(OUT, { recursive: true });
 const panels = process.argv.slice(2).length ? process.argv.slice(2)
-  : ['', 'agenda', 'claude', 'status', 'settings', 'timer', 'todos', 'brightness', 'screentime', 'chatgpt', 'gemini', 'cursor', 'timeline', 'recycle'];
+  : ['', 'agenda', 'claude', 'status', 'settings', 'timer', 'todos', 'brightness', 'screentime', 'chatgpt', 'gemini', 'cursor', 'timeline', 'recycle', 'awake', 'snippets', 'calc'];
 const BAD = /\bERR\b|uncaught|render-process-gone|renderer error|TypeError|ReferenceError|is not a function|is not defined|compilation impossible|illisible/i;
 
 // Faux dossier Codex (limites ChatGPT) : un journal de session avec un relevé récent
