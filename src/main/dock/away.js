@@ -169,14 +169,14 @@ async function checkFullscreenOnce() {
 }
 
 // Ctrl+Alt+Espace : le dock prend le clavier (←/→ pour choisir un widget, Entrée pour l'ouvrir, Échap pour sortir)
-function keyboardFocus() {
+function keyboardFocus(target) {
   if (!S.win || S.win.isDestroyed()) return;
   if (S.away && !S.peek) { S.peek = true; leaveSince = 0; parkDock(false); dock.sendPrimary('dock:away', false); }
   S.kbd = true;
   // focus() met la fenêtre devant ; webContents.focus() donne aussi le clavier à la page (sinon les touches n'arrivent pas sous Windows)
   S.win.setFocusable(true); S.win.focus(); S.win.webContents.focus(); mouse.applyMouse(S.win, true);
-  dock.sendPrimary('dock:keyboard', true);
-  log('dock au clavier');
+  dock.sendPrimary('dock:keyboard', typeof target === 'string' ? target : '');
+  log('dock au clavier', target || '');
 }
 ipcMain.on('dock:keyboard-off', () => { S.kbd = false; log('dock au clavier : fini'); });
 

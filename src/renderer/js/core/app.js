@@ -6,10 +6,19 @@
   // widgets visibles (repliés compris) ; la rangée d'apps compte une étape par app
   const tiles = () => [...$('#dock').querySelectorAll(':scope > [data-id]')].filter((n) => n.offsetParent && n.dataset.id !== 'sep')
     .flatMap((n) => (n.dataset.id === 'apps' ? [...n.querySelectorAll('button.app')].filter((b) => b.offsetParent) : [n]));
-  function kbdOn() {
+  // raccourcis de Windows (Win+T, Win+B, Win+Alt+D) : même cible que dans la barre Windows
+  const KBD_TARGET = {
+    apps: '#dock [data-id=apps] button.app',
+    tray: '#dock [data-id=tray], #dock [data-id=status] [data-seg=tray]',
+    clock: '#dock [data-id=clock], #dock [data-id=agenda]',
+  };
+  function kbdOn(target) {
     K.kbd = true; document.body.classList.add('kbd');
-    const l = tiles(); const t = l.find((n) => n.dataset.id === 'start') || l[0];
-    if (t) { t.tabIndex = -1; t.focus(); }
+    const l = tiles(), want = KBD_TARGET[target] && [...$('#dock').querySelectorAll(KBD_TARGET[target])].find((n) => n.offsetParent);
+    const t = want || l.find((n) => n.dataset.id === 'start') || l[0];
+    if (!t) return;
+    t.tabIndex = -1; t.focus();
+    if (want && target !== 'apps') t.click(); // Win+B / Win+Alt+D : le panneau s'ouvre directement
   }
   function kbdOff() {
     if (!K.kbd) return;
@@ -36,7 +45,7 @@
     e.preventDefault();
     return true;
   }
-  K.kbdOff = kbdOff;
+  Object.assign(K, { kbdOn, kbdOff });
 
   function initEvents() {
     window.ay.onKeyboard(kbdOn);

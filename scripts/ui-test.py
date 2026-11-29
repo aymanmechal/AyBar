@@ -90,6 +90,7 @@ def scenarios():
     click(1884, 1050); time.sleep(1.5); key(ESC); time.sleep(0.6); check('reglages + Echap')
     click(1593, 1052); time.sleep(1.2); key(ESC); time.sleep(0.6); check('icones cachees + Echap')
     keyboard_scenario()
+    win_keys_scenario()
     click(110, 1050, right=True); time.sleep(1.2); key(ESC); time.sleep(0.6); check('menu clic droit + Echap')
     drag(110, 1050, 150, 1050); time.sleep(0.6); drag(150, 1050, 110, 1050); time.sleep(0.8); check('glisser app aller-retour')
     drag(110, 1050, 110, 900); time.sleep(1.0); check('glisser app hors barre')
@@ -158,6 +159,22 @@ def keyboard_scenario():
         fail(f'clavier Ctrl+Alt+Espace  premier plan={fg} panneau ouvert={opened} refermé={closed} journal={t}')
     else: print('OK   clavier : Ctrl+Alt+Espace, Maj+Tab, Entree, Echap', flush=True)
     check('apres le clavier')
+
+
+def win_keys_scenario():
+    """Win+T : si Windows laisse le raccourci à AyBar, le dock prend le clavier sur la première app (sinon : signalé)."""
+    log = lambda: open(LOG, encoding='utf8', errors='replace').read().splitlines()
+    reg = [l for l in log() if 'raccourci Super+T' in l][-1:]
+    if not reg or 'pris' not in reg[0]:
+        print(f'INFO Win+T garde par Windows : {reg}', flush=True); return
+    n0 = len(log())
+    u.keybd_event(0x5B, 0, 1, 0); time.sleep(0.05); key(0x54); u.keybd_event(0x5B, 0, 3, 0); time.sleep(1.2)   # Win (touche étendue) + T
+    got = [l for l in log()[n0:] if 'dock au clavier' in l]
+    fg = exe_of(u.GetForegroundWindow())
+    key(ESC); time.sleep(0.6)
+    if not any('apps' in l for l in got) or fg not in ('electron.exe', 'aybar.exe'): fail(f'Win+T  journal={got} premier plan={fg}')
+    else: print('OK   Win+T : le dock prend le clavier sur les apps', flush=True)
+    check('apres Win+T')
 
 
 def apps_scenarios(x, y):

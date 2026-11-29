@@ -116,6 +116,10 @@ app.whenReady().then(async () => {
   for (const [keys, fn] of [['Control+Alt+B', away.toggleAutoHide], ['Control+Alt+Space', away.keyboardFocus]]) {
     try { if (!globalShortcut.register(keys, fn)) log('raccourci déjà pris :', keys); } catch (e) { log('raccourci', e.message); }
   }
+  // La barre Windows est cachée : ses raccourcis viennent sur AyBar quand Windows les laisse libres
+  for (const [keys, target] of [['Super+T', 'apps'], ['Super+B', 'tray'], ['Super+Alt+D', 'clock']]) {
+    try { log('raccourci', keys, globalShortcut.register(keys, () => away.keyboardFocus(target)) ? 'pris' : 'refusé par Windows'); } catch (e) { log('raccourci', keys, e.message); }
+  }
   setTimeout(() => menus.recentFiles().catch(() => {}), 4000);
   setTimeout(() => status.refreshTray(), 1500);
   // Session verrouillée / mise en veille : rien à afficher
