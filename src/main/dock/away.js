@@ -169,8 +169,10 @@ async function checkFullscreenOnce() {
 }
 
 // Ctrl+Alt+Espace : le dock prend le clavier (←/→ pour choisir un widget, Entrée pour l'ouvrir, Échap pour sortir)
-function keyboardFocus(target) {
+function keyboardFocus(target, fromHook) {
   if (!S.win || S.win.isDestroyed()) return;
+  // touche reçue par le helper (crochet clavier) : c'est lui qui a le droit de passer une fenêtre devant
+  if (fromHook && S.hwnd) native.call('focus', { hwnd: S.hwnd, toggle: false }).catch(() => {});
   if (S.away && !S.peek) { S.peek = true; leaveSince = 0; parkDock(false); dock.sendPrimary('dock:away', false); }
   S.kbd = true;
   // focus() met la fenêtre devant ; webContents.focus() donne aussi le clavier à la page (sinon les touches n'arrivent pas sous Windows)

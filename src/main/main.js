@@ -102,6 +102,11 @@ app.whenReady().then(async () => {
   trayIcon.createTray();
   for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, dock.syncDocks);
 
+  // Win+T / Win+B / Win+Alt+D gardés par le crochet clavier du helper pendant que la barre Windows est cachée
+  native.onEvent = (m) => {
+    if (m.event === 'winkey') away.keyboardFocus(m.key, true);
+    else if (m.event === 'winkeys') log('raccourcis Win : crochet clavier', m.ok ? 'actif' : 'refusé');
+  };
   try { await native.start(); } catch (e) { console.error(e); }
   appsWin.shellHookInit();
   dock.syncDocks();
@@ -116,7 +121,7 @@ app.whenReady().then(async () => {
   for (const [keys, fn] of [['Control+Alt+B', away.toggleAutoHide], ['Control+Alt+Space', away.keyboardFocus]]) {
     try { if (!globalShortcut.register(keys, fn)) log('raccourci déjà pris :', keys); } catch (e) { log('raccourci', e.message); }
   }
-  // La barre Windows est cachée : ses raccourcis viennent sur AyBar quand Windows les laisse libres
+  // Hors Windows (ou si Windows les laisse libres) : les mêmes raccourcis par Electron
   for (const [keys, target] of [['Super+T', 'apps'], ['Super+B', 'tray'], ['Super+Alt+D', 'clock']]) {
     try { log('raccourci', keys, globalShortcut.register(keys, () => away.keyboardFocus(target)) ? 'pris' : 'refusé par Windows'); } catch (e) { log('raccourci', keys, e.message); }
   }

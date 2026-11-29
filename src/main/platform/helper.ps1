@@ -129,8 +129,59 @@ public static class AyNative {
     // explorer redémarré : il oublie le masquage automatique
     if (main != IntPtr.Zero && (GetTaskbarState() & 1) == 0) SetTaskbarState(1);
   }
+  // ---------- Raccourcis de la barre Windows (Win+T, Win+B, Win+Alt+D) ----------
+  // La barre Windows est cachée : Windows lui donnerait le clavier sans rien montrer. Un crochet clavier bas niveau
+  // les garde pour AyBar (événement « winkey ») tant que la barre est cachée.
+  delegate IntPtr LLKeyProc(int code, IntPtr w, IntPtr l);
+  [StructLayout(LayoutKind.Sequential)] struct KBDLL { public uint vk, scan, flags, time; public IntPtr extra; }
+  [DllImport("user32.dll", SetLastError = true)] static extern IntPtr SetWindowsHookEx(int id, LLKeyProc fn, IntPtr mod, uint tid);
+  [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr w, IntPtr l);
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string n);
+  static volatile bool winKeysOn = false;
+  static bool winDown = false;
+  static uint swallowed = 0;
+  static LLKeyProc keyProc;
+  static Thread keyThread;
+  static void EmitAsync(string json) {
+    ThreadPool.QueueUserWorkItem(_ => { try { Console.Out.WriteLine(json); Console.Out.Flush(); } catch { } });
+  }
+  static IntPtr KeyHook(int code, IntPtr w, IntPtr l) {
+    if (code >= 0) {
+      var k = (KBDLL)Marshal.PtrToStructure(l, typeof(KBDLL));
+      int msg = (int)w; bool down = msg == 0x100 || msg == 0x104, up = msg == 0x101 || msg == 0x105;
+      if ((k.flags & 0x10) == 0) { // touches réelles seulement (pas celles qu'on injecte)
+        if (k.vk == 0x5B || k.vk == 0x5C) winDown = down || (!up && winDown);
+        else if (k.vk == swallowed && up) { swallowed = 0; return (IntPtr)1; }
+        else if (winKeysOn && winDown && down) {
+          bool alt = (k.flags & 0x20) != 0;
+          string target = k.vk == 0x54 && !alt ? "apps" : k.vk == 0x42 && !alt ? "tray" : k.vk == 0x44 && alt ? "clock" : null;
+          if (target != null) {
+            swallowed = k.vk;
+            keybd_event(0xFF, 0, 0, UIntPtr.Zero); keybd_event(0xFF, 0, 2, UIntPtr.Zero); // sinon Windows ouvre Démarrer au relâchement de Win
+            EmitAsync("{\"event\":\"winkey\",\"key\":\"" + target + "\"}");
+            return (IntPtr)1;
+          }
+        }
+      }
+    }
+    return CallNextHookEx(IntPtr.Zero, code, w, l);
+  }
+  static void WinKeys(bool on) {
+    winKeysOn = on;
+    if (!on || keyThread != null) return;
+    keyProc = KeyHook;
+    keyThread = new Thread(() => {
+      IntPtr h = SetWindowsHookEx(13, keyProc, GetModuleHandle(null), 0); // WH_KEYBOARD_LL
+      EmitAsync("{\"event\":\"winkeys\",\"ok\":" + (h != IntPtr.Zero ? "true" : "false") + "}");
+      MSG m;
+      while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0) DispatchMessage(ref m);
+    });
+    keyThread.IsBackground = true;
+    keyThread.Start();
+  }
   public static void Guard(bool on) {
     guardOn = on;
+    WinKeys(on);
     if (!on) return;
     if (guardThread == null) {
       guardProc = (hook, ev, h, idObj, idChild, thread, time) => {

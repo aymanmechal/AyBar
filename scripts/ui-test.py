@@ -164,9 +164,9 @@ def keyboard_scenario():
 def win_keys_scenario():
     """Win+T : si Windows laisse le raccourci à AyBar, le dock prend le clavier sur la première app (sinon : signalé)."""
     log = lambda: open(LOG, encoding='utf8', errors='replace').read().splitlines()
-    reg = [l for l in log() if 'raccourci Super+T' in l][-1:]
-    if not reg or 'pris' not in reg[0]:
-        print(f'INFO Win+T garde par Windows : {reg}', flush=True); return
+    reg = [l for l in log() if 'raccourci Super+T' in l or 'crochet clavier' in l]
+    if not any('pris' in l or 'actif' in l for l in reg):
+        fail(f'Win+T : ni raccourci ni crochet clavier ({reg})'); return
     n0 = len(log())
     u.keybd_event(0x5B, 0, 1, 0); time.sleep(0.05); key(0x54); u.keybd_event(0x5B, 0, 3, 0); time.sleep(1.2)   # Win (touche étendue) + T
     got = [l for l in log()[n0:] if 'dock au clavier' in l]
