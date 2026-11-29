@@ -177,8 +177,20 @@ public static class AyNative {
     if (!GetMonitorInfo(MonitorFromWindow(h, 2), ref mi)) return "";
     return mi.rcMonitor.L + "," + mi.rcMonitor.T;
   }
+  // Chemin de l'exe par processus, gardé d'un appel à l'autre (ListWindows tourne chaque seconde) ;
+  // un processus sans fenêtre au tour suivant est oublié (un PID réutilisé repart de zéro)
+  static Dictionary<uint, string> pathCache = new Dictionary<uint, string>();
+  static string CachedPath(uint pid, HashSet<uint> seen) {
+    seen.Add(pid);
+    string p;
+    lock (pathCache) { if (pathCache.TryGetValue(pid, out p) && p != "") return p; }
+    p = ProcPath(pid);
+    lock (pathCache) pathCache[pid] = p;
+    return p;
+  }
   public static string ListWindows(uint excludePid) {
     var items = new List<string>();
+    var seen = new HashSet<uint>();
     IntPtr fg = GetForegroundWindow();
     EnumWindows((h, l) => {
       if (!IsWindowVisible(h)) return true;
@@ -195,13 +207,18 @@ public static class AyNative {
       if (cls == "Progman" || cls == "Shell_TrayWnd" || cls == "WorkerW") return true;
       uint pid; GetWindowThreadProcessId(h, out pid);
       if (pid == excludePid) return true;
-      string pp = ProcPath(pid);
-      if (cls == "ApplicationFrameWindow") { uint cp = CoreWindowPid(h, pid); if (cp != 0) { pid = cp; pp = ProcPath(cp); } }
+      string pp = CachedPath(pid, seen);
+      if (cls == "ApplicationFrameWindow") { uint cp = CoreWindowPid(h, pid); if (cp != 0) { pid = cp; pp = CachedPath(cp, seen); } }
       items.Add("{\"hwnd\":" + h.ToInt64() + ",\"pid\":" + pid + ",\"mon\":\"" + MonKey(h) + "\",\"title\":\"" + Esc(t.ToString()) +
                 "\",\"cls\":\"" + Esc(cls) + "\",\"path\":\"" + Esc(pp) + "\",\"aumid\":\"" + Esc(WindowAumid(h, pid)) +
                 "\",\"active\":" + (h == fg ? "true" : "false") + ",\"minimized\":" + (IsIconic(h) ? "true" : "false") + "}");
       return true;
     }, IntPtr.Zero);
+    lock (pathCache) {
+      var gone = new List<uint>();
+      foreach (var x in pathCache.Keys) if (!seen.Contains(x)) gone.Add(x);
+      foreach (var x in gone) pathCache.Remove(x);
+    }
     return "[" + string.Join(",", items) + "]";
   }
   // Fenêtre au premier plan (temps d'écran) : app réelle (UWP : processus de la CoreWindow), null pour le bureau et la barre
