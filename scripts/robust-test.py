@@ -6,10 +6,11 @@ Chaque scénario lance AyBar, provoque un incident réel et vérifie l'état de 
   3. processus de rendu tué : le dock se recharge ;
   4. fin de session Windows (WM_ENDSESSION) : la barre Windows est rendue tout de suite ;
   5. « Lancer avec Windows » en version de dev : l'entrée Run lance bien AyBar (dossier de l'app en argument) ;
-  6. bascule de thème : le registre de Windows change, la tuile et le dock (mode Auto) suivent.
+  6. bascule de thème : le registre de Windows change, la tuile et le dock (mode Auto) suivent ;
+  7. vidéo plein écran dans un navigateur (requestFullscreen, comme YouTube) : le dock se range puis revient.
 La config est sauvegardée puis restaurée. Code de sortie 1 en cas d'échec.
 """
-import ctypes, glob, json, os, shutil, subprocess, sys, time, winreg
+import ctypes, ctypes.wintypes, glob, json, os, shutil, subprocess, sys, time, winreg
 
 u = ctypes.windll.user32
 APPDATA = os.environ['APPDATA']
@@ -38,6 +39,9 @@ def taskbar_state(): return int(native(('taskbar-get', {}))[0])
 def workarea_bottom(): return native(('workarea', {}))[0][3]
 def tray_visible(): return bool(u.IsWindowVisible(u.FindWindowW('Shell_TrayWnd', None)))
 def screen_h(): return u.GetSystemMetrics(1)
+def click(x, y):
+    u.SetCursorPos(x, y); time.sleep(0.3); u.mouse_event(2, 0, 0, 0, 0); time.sleep(0.05); u.mouse_event(4, 0, 0, 0, 0)
+def key(vk): u.keybd_event(vk, 0, 0, 0); time.sleep(0.05); u.keybd_event(vk, 0, 2, 0)
 def log_text():
     try: return open(LOG, encoding='utf8', errors='replace').read()
     except OSError: return ''
@@ -161,6 +165,34 @@ def scenarios():
     quit_app()
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, PERS, 0, winreg.KEY_SET_VALUE) as k:
         winreg.SetValueEx(k, 'AppsUseLightTheme', 0, winreg.REG_DWORD, before[0]); winreg.SetValueEx(k, 'SystemUsesLightTheme', 0, winreg.REG_DWORD, before[1])
+
+
+    # 7. Vidéo plein écran dans un navigateur (comme YouTube) : le dock se range, puis revient après Échap
+    browser = next((b for b in (r'C:\Program Files\Google\Chrome\Application\chrome.exe', r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe') if os.path.exists(b)), None)
+    if not browser: expect('plein écran navigateur : navigateur trouvé', False); return
+    page = os.path.join(os.environ['TEMP'], 'aybar-fs.html')
+    open(page, 'w', encoding='utf8').write('<body style="margin:0;background:#123"><button style="width:100vw;height:100vh;font-size:40px" '
+        'onclick="document.documentElement.requestFullscreen()">plein écran</button></body>')
+    set_cfg(taskbarMode='hide', autoHide=False, hideOnFullscreen=True)
+    start()
+    prof = os.path.join(os.environ['TEMP'], 'aybar-fs-prof')
+    br = subprocess.Popen([browser, '--no-first-run', '--no-default-browser-check', '--disable-features=Translate', f'--user-data-dir={prof}', '--start-maximized', '--new-window', page])
+    time.sleep(8)
+    sw, sh = u.GetSystemMetrics(0), screen_h()
+    click(sw // 2, sh // 3); time.sleep(5)
+    def dock_y():
+        ys = []
+        for h in dock_hwnds():
+            r = ctypes.wintypes.RECT(); u.GetWindowRect(h, ctypes.byref(r)); ys.append(r.top)
+        return ys
+    lines = [l for l in log_text().splitlines() if 'écran couvert' in l or 'plein écran' in l]
+    ys = dock_y()
+    expect('plein écran navigateur : dock rangé', any(y < -1000 for y in ys) and any('dock masqué' in l for l in lines), f'fenêtres du dock y={ys} ; journal : {lines[-3:]}')
+    key(0x1B); time.sleep(4)
+    ys = dock_y()
+    expect('plein écran navigateur : dock revenu après Échap', ys and not any(y < -1000 for y in ys), f'y={ys}')
+    br.kill(); subprocess.run(f'taskkill /f /im {os.path.basename(browser)}', shell=True, capture_output=True)
+    quit_app()
 
 
 def main():

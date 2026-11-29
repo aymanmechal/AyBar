@@ -124,6 +124,7 @@ function watchEdge() {
 
 // Signal officiel du shell (le même que celui utilisé par la barre des tâches Windows)
 let shellFullscreen = false;
+let lastWhy = '';
 function onFullscreenSignal(on) {
   shellFullscreen = on;
   if (!config.hideOnFullscreen) return;
@@ -143,7 +144,10 @@ async function checkFullscreen() {
     if (fsWin) {
       const state = Number(await native.call('notifstate'));
       confirmed = shellFullscreen || state === 2 || state === 3 || state === 4;
-    }
+      // journal : pourquoi une fenêtre qui couvre l'écran n'est pas (ou est) prise pour du plein écran
+      const why = `${fsWin} · état ${state} · signal ${shellFullscreen}`;
+      if (why !== lastWhy) { lastWhy = why; log('écran couvert :', why, confirmed ? '' : '(ignoré)'); }
+    } else lastWhy = '';
     if (confirmed) {
       fsVotes = Math.min(fsVotes + 1, 2);
       if (fsVotes >= 2 && !fsAway) { log('plein écran :', fsWin); setAway(true); }
