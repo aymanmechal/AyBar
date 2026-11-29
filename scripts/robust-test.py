@@ -249,12 +249,17 @@ def scenarios():
         for h in dock_hwnds():
             r = ctypes.wintypes.RECT(); u.GetWindowRect(h, ctypes.byref(r)); ys.append(r.top)
         return ys
-    bw = 0
+    def browser_win():   # même classe de fenêtre que le dock (Electron) : on cherche par le titre
+        found = []
+        def cb(h, _):
+            t = ctypes.create_unicode_buffer(200); u.GetWindowTextW(h, t, 200)
+            if 'aybar-fs' in t.value and u.IsWindowVisible(h): found.append(h)
+            return True
+        u.EnumWindows(ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.wintypes.HWND, ctypes.wintypes.LPARAM)(cb), 0)
+        return found[0] if found else 0
     for _ in range(30):
-        bw = u.FindWindowW('Chrome_WidgetWin_1', None)
-        t = ctypes.create_unicode_buffer(200)
-        if bw: u.GetWindowTextW(bw, t, 200)
-        if bw and 'aybar-fs' in t.value: break
+        bw = browser_win()
+        if bw: break
         time.sleep(1)
     # Windows refuse parfois le premier plan à une fenêtre lancée en arrière-plan : Alt appuyé débloque SetForegroundWindow
     u.keybd_event(0x12, 0, 0, 0); u.SetForegroundWindow(bw); u.keybd_event(0x12, 0, 2, 0); time.sleep(3)

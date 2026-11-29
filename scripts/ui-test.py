@@ -146,9 +146,11 @@ def keyboard_scenario():
     with_key(0x11, lambda: with_key(0x12, lambda: key(0x20))); time.sleep(1.0)
     fg = exe_of(u.GetForegroundWindow())
     with_key(0x10, lambda: key(0x09)); time.sleep(0.3); key(0x0D); time.sleep(1.5)   # Maj+Tab : du bouton Démarrer au dernier widget (Réglages)
+    mv(1700, 600); time.sleep(0.6)   # la fenêtre du dock ne prend la souris que sous le curseur : on regarde à cet endroit
     opened = ours(1700, 600)
     key(ESC); time.sleep(0.6)
     closed = not ours(1700, 600)
+    mv(960, 500); time.sleep(0.3)
     key(ESC); time.sleep(0.6)
     if fg not in ('electron.exe', 'aybar.exe') or not opened or not closed:
         screenshot('clavier.png')
