@@ -199,7 +199,11 @@
           if (q.dataset.sure === '1') return window.ay.quit();
           q.dataset.sure = '1'; q.textContent = c.taskbarMode === 'off' ? 'Confirmer ?' : 'Confirmer ? La barre Windows revient';
         };
-        const ui1 = p.querySelector('[data-act=upd-install]'); if (ui1) ui1.onclick = () => { ui1.disabled = true; ui1.textContent = 'Installation…'; window.ay.installUpdate(); };
+        const ui1 = p.querySelector('[data-act=upd-install]'); if (ui1) ui1.onclick = async () => {
+          ui1.disabled = true; ui1.textContent = 'Installation…';
+          const r = await window.ay.installUpdate().catch((e) => ({ error: e.message }));
+          if (r && r.error) { upd = { ...upd, status: 'error', error: r.error }; draw(); } // le bouton revient avec la raison
+        };
         const uc = p.querySelector('[data-act=upd-check]'); if (uc) uc.onclick = () => window.ay.checkUpdate();
       };
       draw();
