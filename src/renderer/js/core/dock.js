@@ -76,8 +76,9 @@
   function needsFit() {
     const dock = $('#dock');
     if (!dock) return false;
-    const shrunk = dock.style.getPropertyValue('--u') || dock.style.getPropertyValue('--lbl-w') || dock.style.zoom || dock.querySelector(':scope > .fold');
-    return !!shrunk || dock.scrollWidth > availW() || document.body.dataset.max === '1';
+    const shrunk = dock.style.getPropertyValue('--u') || dock.style.getPropertyValue('--lbl-w') || dock.style.zoom || dock.querySelector(':scope > .fold:not([data-pin-fold])');
+    if (document.body.dataset.max === '1') return true; // barre pleine largeur : fitDock mesure son contenu
+    return !!shrunk || dock.scrollWidth > availW();
   }
   function fitDock() {
     const dock = $('#dock');
@@ -85,28 +86,42 @@
     clearMaxLayout();
     const prev = (dock.getAttribute('style') || '') + dock.className + [...dock.querySelectorAll('.fold')].map((n) => n.dataset.id).join();
     dock.style.removeProperty('--u'); dock.style.removeProperty('zoom'); dock.style.removeProperty('--lbl-w'); dock.classList.remove('lbl-off');
-    dock.querySelectorAll(':scope > .fold').forEach((n) => n.classList.remove('fold'));
+    dock.querySelectorAll(':scope > .fold').forEach((n) => { n.classList.remove('fold'); delete n.dataset.pinFold; });
+    // widgets que l'utilisateur veut toujours en icône seule (clic droit → « en icône seule »)
+    const iconOnly = new Set(K.config.iconWidgets || []);
+    for (const n of dock.children) {
+      if (!n.classList.contains('tile') || !iconOnly.has(n.dataset.id)) continue;
+      foldIcon(n.dataset.id); n.classList.add('fold'); n.dataset.pinFold = '1';
+      if (!n.dataset.tip) n.dataset.tip = (K.registry.get(n.dataset.id) || {}).name || n.dataset.id;
+    }
     const base = parseFloat(getComputedStyle(document.body).getPropertyValue('--u')) || 1;
     // le coin droit (verrou) garde sa place
-    const avail = availW();
+    // Barre pleine largeur : le dock fait 100 % de l'écran, on compare donc la largeur de son contenu à la sienne
+    const full = document.body.dataset.max === '1';
+    const avail = full ? dock.clientWidth : availW();
+    const used = () => {
+      if (!full) return dock.scrollWidth;
+      const last = dock.lastElementChild;
+      return last ? last.offsetLeft + last.offsetWidth + (parseFloat(getComputedStyle(dock).paddingRight) || 0) : 0;
+    };
     // noms des fenêtres : raccourcis, puis cachés, avant de toucher au reste du dock
     if (document.body.classList.contains('app-labels')) {
-      for (const w of [3.4, 2.6, 2]) { if (dock.scrollWidth <= avail) break; dock.style.setProperty('--lbl-w', w); }
-      dock.classList.toggle('lbl-off', dock.scrollWidth > avail);
+      for (const w of [3.4, 2.6, 2]) { if (used() <= avail) break; dock.style.setProperty('--lbl-w', w); }
+      dock.classList.toggle('lbl-off', used() > avail);
     }
     let u = base;
-    while (dock.scrollWidth > avail && u > base * 0.86) { u -= base * 0.035; dock.style.setProperty('--u', u + 'px'); }
-    if (dock.scrollWidth > avail && !K.editing) {
+    while (used() > avail && u > base * 0.86) { u -= base * 0.035; dock.style.setProperty('--u', u + 'px'); }
+    if (used() > avail && !K.editing) {
       const tiles = [...dock.children].filter((n) => n.classList.contains('tile') && n.dataset.id);
       const rank = (n) => { const i = FOLD_ORDER.indexOf(n.dataset.id); return i < 0 ? FOLD_ORDER.length : i; };
-      for (const n of tiles.filter((t) => t.dataset.id !== 'clock').sort((a, b) => rank(a) - rank(b))) {
-        if (dock.scrollWidth <= avail) break;
+      for (const n of tiles.filter((t) => t.dataset.id !== 'clock' && !t.classList.contains('fold')).sort((a, b) => rank(a) - rank(b))) {
+        if (used() <= avail) break;
         foldIcon(n.dataset.id);
         n.classList.add('fold');
         if (!n.dataset.tip) n.dataset.tip = (K.registry.get(n.dataset.id) || {}).name || n.dataset.id;
       }
     }
-    if (dock.scrollWidth > avail) dock.style.zoom = String(Math.max(0.5, avail / dock.scrollWidth));
+    if (used() > avail) dock.style.zoom = String(Math.max(0.5, avail / used()));
     layoutMax();
     const now = (dock.getAttribute('style') || '') + dock.className + [...dock.querySelectorAll('.fold')].map((n) => n.dataset.id).join();
     if (now !== prev) requestAnimationFrame(K.positionPanel);

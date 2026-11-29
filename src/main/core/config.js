@@ -46,6 +46,8 @@ const DEFAULT_CONFIG = {
   widgets: ['start', 'search', 'taskview', 'apps', 'weather', 'claude', 'cpu', 'ram', 'storage', 'timer', 'media', 'todos', 'notes', 'status', 'battery', 'agenda', 'clock', 'settings'],
   multiDock: true,             // un dock compact sur chaque écran secondaire
   appsPerScreen: true,         // chaque dock montre les fenêtres de son écran (les épingles partout)
+  iconWidgets: [],
+  folderAppsOutside: false,      // une app ouverte rangée dans un dossier s'affiche aussi hors du dossier               // widgets toujours en icône seule (clic droit sur le widget)
   widgetsSecondary: ['start', 'search', 'taskview', 'apps', 'clock'],
 };
 const STYLES = ['glass', 'liquid', 'solid', 'midnight', 'pop', 'mocha', 'terminal', 'clay'];

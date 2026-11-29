@@ -146,7 +146,8 @@
       const w = e.target.closest('#dock > .w');
       const id = w && w.dataset.id;
       const index = w ? [...dock.children].filter((n) => n.dataset.id).indexOf(w) : -1;
-      window.ay.dockMenu({ id, index, name: id ? (K.registry.get(id) || {}).name || id : '', removable: !!id && !LOCKED.has(id) });
+      window.ay.dockMenu({ id, index, name: id ? (K.registry.get(id) || {}).name || id : '', removable: !!id && !LOCKED.has(id),
+        tile: !!w && w.classList.contains('tile') && id !== 'clock' });
     });
     window.ay.onDockCmd((c) => {
       if (c.cmd === 'edit') setEdit(true);

@@ -88,7 +88,8 @@
             ui.row('Taille', seg('size', [['small', 'S'], ['medium', 'M'], ['large', 'L']])) +
             ui.row('Position', seg('position', [['bottom', 'Bas'], ['top', 'Haut']])) +
             ui.row('Forme', seg('layout', AY.LAYOUTS)) +
-            ui.row('Noms des fenêtres', sw('appLabels'), 'Le titre de la fenêtre s\'affiche à côté de l\'icône des apps ouvertes')) +
+            ui.row('Noms des fenêtres', sw('appLabels'), 'Le titre de la fenêtre s\'affiche à côté de l\'icône des apps ouvertes') +
+            ui.row('Apps ouvertes hors de leur dossier', sw('folderAppsOutside'), 'Non : une app rangée dans un dossier reste dans le dossier quand elle est ouverte (le dossier montre un point)')) +
           ui.sec('Performances',
             ui.row('Mode économie', seg('eco', [['auto', 'Auto'], ['on', 'Oui'], ['off', 'Non']]), ecoHint()) +
             ui.row('Ce que fait l\'économie', '', 'Pas de flou ni d\'animations, mises à jour espacées. En Auto : PC de 8 Go ou moins, ou sur batterie') +

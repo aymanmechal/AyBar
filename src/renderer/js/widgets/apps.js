@@ -127,7 +127,11 @@
         draw();
       }
       let pinSig = '';
-      const onConfig = (c) => { const s = JSON.stringify([c.pins, c.hiddenPins, c.pinOrder]); if (s !== pinSig) { const first = !pinSig; pinSig = s; if (!first) loadPinned(); } };
+      let outside = !!ctx.config.folderAppsOutside;
+      const onConfig = (c) => {
+        const s = JSON.stringify([c.pins, c.hiddenPins, c.pinOrder]); if (s !== pinSig) { const first = !pinSig; pinSig = s; if (!first) loadPinned(); }
+        if (!!c.folderAppsOutside !== outside) { outside = !!c.folderAppsOutside; draw(); }
+      };
       onConfig(ctx.config);
       const offCfg = ctx.bus.on('config', onConfig);
       const offOpen = window.ay.onFolderOpen((v) => { const [id, mode] = String(v).split('#'); pendingOpen = id; pendingRename = mode === 'rename'; draw(); });
@@ -155,8 +159,13 @@
           if (k) groups.delete(k);
           items.push({ name: p.name, icon: p.icon, lnk: p.lnk, target: p.target, wins, pinned: true });
         }
-        // un dossier montre un point si une de ses apps est ouverte
-        for (const f of folders) f.run = f.apps.some((a) => a.key && groups.has(a.key));
+        // un dossier montre un point si une de ses apps est ouverte ; ses fenêtres restent dans le dossier
+        // (sauf réglage « Apps d'un dossier ouvertes : aussi dans le dock »), sinon Spotify apparaîtrait deux fois
+        for (const f of folders) {
+          f.run = f.apps.some((a) => a.key && groups.has(a.key));
+          if (ctx.config.folderAppsOutside) continue;
+          for (const a of f.apps) if (a.key && groups.has(a.key)) { f.wins.push(...groups.get(a.key)); groups.delete(a.key); }
+        }
         for (const [, wins] of groups) {
           const w = wins[0];
           const name = w.path && !/ApplicationFrameHost/i.test(w.path) ? w.path.split('\\').pop().replace(/\.exe$/i, '') : w.title;
@@ -493,7 +502,14 @@
       p.querySelectorAll('.fd-app[data-i]').forEach((b) => {
         const a = f.apps[+b.dataset.i];
         getIcon(a.path).then((u) => { if (u) b.querySelector('img').src = u; });
-        b.addEventListener('click', () => { if (sup) return; launchApp(a.path, a); ctx.closePanel(); });
+        b.addEventListener('click', (e) => {
+          if (sup) return;
+          const k = keys.get(norm(a.path)) || norm(a.path);
+          const wins = windows.filter((w) => winKey(w) === k);
+          // ouverte : ramène ses fenêtres (Maj+clic : nouvelle fenêtre), comme une icône du dock
+          if (wins.length && !e.shiftKey) window.ay.toggleApp(wins.map((w) => w.hwnd)); else launchApp(a.path, a);
+          ctx.closePanel();
+        });
         b.addEventListener('contextmenu', (e) => { e.preventDefault(); window.ay.pinMenu(f.id, +b.dataset.i); });
         b.addEventListener('pointerdown', (e) => { if (e.button === 0) dg = { b, x0: e.clientX, y0: e.clientY, on: false }; });
         b.addEventListener('pointermove', (e) => move(e, b));

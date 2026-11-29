@@ -18,11 +18,16 @@ const { splitArgs } = require('../../core/util');
 const appsWin = require('./windows');
 
 // Clic droit sur le dock (fond ou widget) : personnalisation, comme la barre Windows / la barre de menus du Mac
-ipcMain.on('menu:dock', (e, { id, index, name, removable }) => {
+ipcMain.on('menu:dock', (e, { id, index, name, removable, tile }) => {
   const w = dock.senderWin(e);
   const cmd = (o) => w && !w.isDestroyed() && w.webContents.send('dock:cmd', o);
   const tpl = [{ label: 'Personnaliser le dock…', click: () => cmd({ cmd: 'edit' }) }];
   if (id && removable) tpl.push({ label: `Retirer « ${name} » du dock`, click: () => cmd({ cmd: 'remove', id, index }) });
+  if (tile) {
+    const icons = config.iconWidgets || [];
+    tpl.push({ label: `« ${name} » en icône seule`, type: 'checkbox', checked: icons.includes(id),
+      click: () => cfg.update({ iconWidgets: icons.includes(id) ? icons.filter((x) => x !== id) : [...icons, id] }) });
+  }
   tpl.push({ type: 'separator' });
   tpl.push({ label: 'Masquer automatiquement le dock', type: 'checkbox', checked: !!config.autoHide, accelerator: 'Ctrl+Alt+B', registerAccelerator: false, click: away.toggleAutoHide });
   tpl.push({ label: 'Barre pleine largeur avec une fenêtre maximisée', type: 'checkbox', checked: config.expandOnMax !== false, click: () => { config.expandOnMax = config.expandOnMax === false; cfg.save(); maximize.checkMaximized(); } });
