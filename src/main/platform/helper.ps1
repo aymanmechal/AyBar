@@ -365,7 +365,27 @@ public static class AyNative {
     SetForegroundWindow(h);
   }
   // Vrai si la fenêtre au premier plan couvre tout son écran (vidéo, jeu...)
-  public static string ForegroundFullscreen(uint excludePid) { return FullscreenCheck(excludePid, true); }
+  // Jeu sans bordure sur l'écran principal et clic sur un autre écran (Discord…) : le jeu reste plein écran
+  // tant qu'il couvre toujours l'écran principal et n'est pas réduit.
+  static IntPtr lastFull = IntPtr.Zero;
+  public static string ForegroundFullscreen(uint excludePid) {
+    string s = FullscreenCheck(excludePid, true);
+    if (s != "") { lastFull = GetForegroundWindow(); return s; }
+    IntPtr g = lastFull;
+    if (g == IntPtr.Zero) return "";
+    var fm = new MONITORINFO(); fm.cbSize = Marshal.SizeOf(fm);
+    IntPtr fg = GetForegroundWindow();
+    bool otherScreen = fg != IntPtr.Zero && GetMonitorInfo(MonitorFromWindow(fg, 2), ref fm) && (fm.dwFlags & 1) == 0;
+    var mi = new MONITORINFO(); mi.cbSize = Marshal.SizeOf(mi);
+    RECT r;
+    if (otherScreen && IsWindowVisible(g) && !IsIconic(g) && GetWindowRect(g, out r) && GetMonitorInfo(MonitorFromWindow(g, 2), ref mi)
+        && (mi.dwFlags & 1) != 0 && r.L <= mi.rcMonitor.L && r.T <= mi.rcMonitor.T && r.R >= mi.rcMonitor.R && r.B >= mi.rcMonitor.B) {
+      var t = new StringBuilder(256); GetWindowText(g, t, 256);
+      return "* (focus sur un autre écran) " + t.ToString();
+    }
+    lastFull = IntPtr.Zero;
+    return "";
+  }
   // Comme ci-dessus, mais sur n'importe quel écran : renvoie "L,T" de l'écran concerné (docks secondaires)
   public static string FullscreenMonitor(uint excludePid) {
     string s = FullscreenCheck(excludePid, false);
