@@ -27,8 +27,10 @@ async function doApply(mode) {
     await native.call('taskbar-show', { show: false });
     // Le helper recache la barre dès qu'Explorer la réaffiche (hook d'événements).
     // Rappel régulier : réarme le gardien si le helper a redémarré.
-    await native.call('taskbar-guard', { on: true }).catch(() => {});
-    guardTimer = setInterval(() => native.call('taskbar-guard', { on: true }).catch(() => {}), 3000);
+    // restore : état d'origine, que le helper remet lui-même si AyBar est tué ou plante (fin de son entrée)
+    const guard = () => native.call('taskbar-guard', { on: true, restore: savedOriginal() }).catch(() => {});
+    await guard();
+    guardTimer = setInterval(guard, 3000);
   } else {
     await native.call('taskbar-show', { show: true });
   }
@@ -52,13 +54,18 @@ function restoreSync() {
   clearInterval(guardTimer);
   const original = savedOriginal();
   if (original == null || native.Native.fake) return;
+  // le helper en cours coupe son gardien et rend la barre en voyant son entrée fermée (sinon il recacherait la barre)
+  try { if (native.proc) native.proc.stdin.end(); } catch {}
   const input = [{ id: 1, cmd: 'taskbar-guard', args: { on: false } }, { id: 2, cmd: 'taskbar-set', args: { state: original } },
     { id: 3, cmd: 'taskbar-show', args: { show: true } }].map((l) => JSON.stringify(l)).join('\n') + '\n';
   const script = path.join(__dirname, 'helper.ps1').replace('app.asar', 'app.asar.unpacked');
   const [exe, args] = native.Native.exe && !native.Native.noExe ? [native.Native.exe, ['helper']]
     : ['powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script]];
-  const r = spawnSync(exe, args, { input, timeout: 4000, windowsHide: true, encoding: 'utf8' });
+  // PowerShell compile son C# au départ : plus lent que l'hôte natif
+  const r = spawnSync(exe, args, { input, timeout: exe === 'powershell.exe' ? 9000 : 4000, windowsHide: true, encoding: 'utf8' });
   if (/"id":2,"ok":true/.test(r.stdout || '')) { try { fs.unlinkSync(stateFile()); } catch {} }
 }
 
-module.exports = { apply, restore, restoreSync };
+const pending = () => savedOriginal() != null;
+
+module.exports = { apply, restore, restoreSync, pending };

@@ -15,8 +15,9 @@
     const m = document.querySelector('.w-settings');
     if (!m) return;
     welcome = true;
-    window.ay.setConfig({ welcomed: true });
     AY.togglePanel('settings', m, true);
+    // vu = resté ouvert 6 s (ou « C'est compris ») ; fermé tout de suite par un clic ailleurs : il revient au prochain lancement
+    setTimeout(() => { if (AY._.openPanel && AY._.openPanel.id === 'settings') window.ay.setConfig({ welcomed: true }); }, 6000);
   };
   window.ay.getUpdate().then((u) => setTimeout(() => { if (u.packaged && AY.config && !AY.config.welcomed) AY.welcome(); }, 2500)).catch(() => {});
   const welcomeSection = (ui, c) => ui.sec('Bienvenue dans AyBar',
@@ -171,7 +172,7 @@
           }
         };
         p.querySelector('[data-act=edit]').onclick = () => AY.editDock(true);
-        const wok = p.querySelector('[data-act=welcome-ok]'); if (wok) wok.onclick = () => { welcome = false; draw(); };
+        const wok = p.querySelector('[data-act=welcome-ok]'); if (wok) wok.onclick = () => { welcome = false; window.ay.setConfig({ welcomed: true }); draw(); };
         const dataStatus = (text, bad) => { dataMsg = [text, bad]; const n = p.querySelector('.data-st'); if (n) { n.textContent = text; n.style.color = bad ? 'var(--bad)' : 'var(--good)'; } };
         p.querySelector('[data-act=export]').onclick = () => {
           const local = {};

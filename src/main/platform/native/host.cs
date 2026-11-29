@@ -49,6 +49,7 @@ public static class AyHost {
         Write("{\"id\":" + Num(id) + ",\"ok\":false,\"error\":" + J(ex.Message) + "}");
       }
     }
+    if (mode == "helper") AyNative.HostEnd(); // AyBar tué ou planté : la barre Windows revient
     return 0;
   }
 
@@ -60,7 +61,7 @@ public static class AyHost {
       case "taskbar-get": return AyNative.GetTaskbarState().ToString(Inv);
       case "taskbar-set": AyNative.SetTaskbarState(I(a, "state")); return null;
       case "taskbar-show": AyNative.ShowTaskbars(Bo(a, "show")); return null;
-      case "taskbar-guard": AyNative.Guard(Bo(a, "on")); return null;
+      case "taskbar-guard": if (a != null && a.ContainsKey("restore")) AyNative.GuardRestoreTo(I(a, "restore")); AyNative.Guard(Bo(a, "on")); return null;
       case "windows": return AyNative.ListWindows(U(a, "excludePid"));
       case "foreground": return AyNative.Foreground(U(a, "excludePid"));
       case "fullscreen": return J(AyNative.ForegroundFullscreen(U(a, "excludePid")));

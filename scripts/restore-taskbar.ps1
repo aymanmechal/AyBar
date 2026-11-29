@@ -10,7 +10,7 @@ public static class TB {
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
   public static void Restore(int state) {
     var d = new APPBARDATA(); d.cbSize = Marshal.SizeOf(d); d.hWnd = FindWindow("Shell_TrayWnd", null); d.lParam = (IntPtr)state;
-    SHAppBarMessage(10, ref d);
+    if (state >= 0) SHAppBarMessage(10, ref d); // état inconnu : le réglage « masquer automatiquement » de l'utilisateur reste tel quel
     ShowWindow(d.hWnd, 5);
     IntPtr h = IntPtr.Zero;
     while ((h = FindWindowEx(IntPtr.Zero, h, "Shell_SecondaryTrayWnd", null)) != IntPtr.Zero) ShowWindow(h, 5);
@@ -18,8 +18,8 @@ public static class TB {
 }
 "@
 Add-Type -TypeDefinition $src
-$state = 2
+$state = -1   # pas de fichier : AyBar n'a pas touché au réglage (ou l'a déjà rendu)
 $file = Join-Path $env:APPDATA 'aybar\taskbar-original.json'
 if (Test-Path $file) { $state = (Get-Content $file | ConvertFrom-Json).state; Remove-Item $file }
 [TB]::Restore([int]$state)
-Write-Host "Barre des tâches restaurée (état $state)."
+Write-Host "Barre des tâches restaurée$(if ($state -ge 0) { " (état $state)" })."

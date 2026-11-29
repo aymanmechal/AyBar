@@ -108,6 +108,14 @@ jobs:
         if: ${{ !cancelled() && steps.uitest.conclusion != 'skipped' }}
         timeout-minutes: 9
         run: python scripts/robust-test.py
+      - name: Installeur (compilation NSIS, build/installer.nsh)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          npx electron-builder --win nsis --publish never
+          Get-ChildItem dist\*.exe | Format-Table Name, Length
+          if (-not (Get-ChildItem dist\*Setup*.exe, dist\*.exe -ErrorAction SilentlyContinue)) { exit 1 }
       - name: Journal AyBar
         if: always()
         shell: pwsh

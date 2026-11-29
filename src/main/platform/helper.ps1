@@ -195,6 +195,16 @@ public static class AyNative {
     keyThread.Priority = ThreadPriority.Highest; // toutes les frappes passent par ici : jamais en retard, même si le helper est en priorité basse
     keyThread.Start();
   }
+  // État d'origine de la barre Windows (donné par AyBar avec le gardien) : rendu par HostEnd si AyBar disparaît
+  static int guardRestore = -1;
+  public static void GuardRestoreTo(int state) { guardRestore = state; }
+  // Fin de l'entrée standard : AyBar fermé. Gardien encore actif = AyBar tué ou planté (une fermeture normale le coupe avant)
+  public static void HostEnd() {
+    if (!guardOn) return;
+    guardOn = false;
+    if (guardRestore >= 0) SetTaskbarState(guardRestore);
+    ShowTaskbars(true);
+  }
   public static void Guard(bool on) {
     guardOn = on;
     WinKeys(on);
@@ -541,7 +551,7 @@ function Reply($id, $ok, $payload) {
 
 while ($true) {
   $line = [Console]::In.ReadLine()
-  if ($null -eq $line) { break }
+  if ($null -eq $line) { [AyNative]::HostEnd(); break }
   if ($line.Trim() -eq '') { continue }
   $req = $null
   try {
@@ -552,7 +562,7 @@ while ($true) {
       'taskbar-get'  { $res = [string][AyNative]::GetTaskbarState() }
       'taskbar-set'  { [AyNative]::SetTaskbarState([int]$a.state) }
       'taskbar-show' { [AyNative]::ShowTaskbars([bool]$a.show) }
-      'taskbar-guard' { [AyNative]::Guard([bool]$a.on) }
+      'taskbar-guard' { if ($null -ne $a.restore) { [AyNative]::GuardRestoreTo([int]$a.restore) }; [AyNative]::Guard([bool]$a.on) }
       'windows'      { $res = [AyNative]::ListWindows([uint32]$a.excludePid) }
       'foreground'   { $res = [AyNative]::Foreground([uint32]$a.excludePid) }
       'fullscreen'   { $res = '"' + ([AyNative]::ForegroundFullscreen([uint32]$a.excludePid) -replace '\\', '\\' -replace '"', '\"') + '"' }

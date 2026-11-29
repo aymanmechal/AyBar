@@ -313,7 +313,9 @@ function launchPath(p) {
   if (!p) return;
   log('lancer', p);
   if (/^shell:/i.test(p)) { spawn('explorer.exe', [p], { detached: true, stdio: 'ignore' }).unref(); return; }
-  return shell.openPath(p);
+  if (!/^[a-z][a-z0-9+.-]+:\/\//i.test(p) && !fs.existsSync(expandEnv(p))) { log('lancer : introuvable', p); return 'introuvable'; } // app désinstallée ou déplacée
+  // renvoie '' si c'est parti, sinon une raison montrée à l'utilisateur
+  return shell.openPath(p).then((err) => { if (err) log('lancer : refusé', p, err); return err ? 'refusé' : ''; });
 }
 
 // Exécuter en tant qu'administrateur (Ctrl+Maj+clic, comme Windows) : Windows affiche sa demande de confirmation (UAC)

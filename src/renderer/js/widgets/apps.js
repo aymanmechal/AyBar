@@ -2,6 +2,12 @@
 // Widget Épingles : apps et dossiers d'apps épinglés dans AyBar (comme lumabar)
 (() => {
   const norm = (p) => (p || '').toLowerCase();
+  // lancement qui échoue (app désinstallée ou déplacée) : on le dit, au lieu d'un clic sans effet
+  const launchApp = (p, it, admin) => window.ay.launch(p, admin).then((r) => {
+    const name = (it && (it.appName || it.name)) || 'cette app';
+    if (r === 'introuvable') AY.notify('AyBar', `${name} est introuvable (désinstallée ou déplacée). Clic droit pour la désépingler.`);
+    else if (r) AY.notify('AyBar', `Windows n'a pas pu ouvrir ${name}.`);
+  }).catch(() => {});
   // Clé de regroupement d'une fenêtre : les apps du Store (hébergées) par AppUserModelID, les autres par exécutable
   const winKey = (w) => (w.aumid && /ApplicationFrameHost|\\WindowsApps\\/i.test(w.path || '') ? 'aumid:' + norm(w.aumid) : norm(w.path) || 'hwnd:' + w.hwnd);
   let windows = [];
@@ -178,8 +184,8 @@
               pvHide();
               const cur = b._it;
               if (cur.folder) return openFolderPanel(b);
-              if (e.ctrlKey && e.shiftKey) return window.ay.launch(pinPathOf(cur), true); // en administrateur
-              if (!cur.wins.length || e.shiftKey) return window.ay.launch(pinPathOf(cur));
+              if (e.ctrlKey && e.shiftKey) return launchApp(pinPathOf(cur), cur, true); // en administrateur
+              if (!cur.wins.length || e.shiftKey) return launchApp(pinPathOf(cur), cur);
               // Ctrl+clic : passe d'une fenêtre à l'autre (comme Windows), dans l'ordre d'ouverture
               if (e.ctrlKey && cur.wins.length > 1) {
                 const ring = [...cur.wins].sort((x, z) => seen.get(x.hwnd) - seen.get(z.hwnd));
@@ -188,7 +194,7 @@
               }
               window.ay.toggleApp(cur.wins.map((w) => w.hwnd));
             });
-            b.addEventListener('auxclick', (e) => { if (e.button === 1 && !b._it.folder) window.ay.launch(pinPathOf(b._it)); });
+            b.addEventListener('auxclick', (e) => { if (e.button === 1 && !b._it.folder) launchApp(pinPathOf(b._it), b._it); });
             b.addEventListener('mouseenter', () => { if (!drag) pvEnter(b); });
             b.addEventListener('mouseleave', pvLeave);
             b.addEventListener('pointerdown', (e) => dragDown(e, b));
@@ -487,7 +493,7 @@
       p.querySelectorAll('.fd-app[data-i]').forEach((b) => {
         const a = f.apps[+b.dataset.i];
         getIcon(a.path).then((u) => { if (u) b.querySelector('img').src = u; });
-        b.addEventListener('click', () => { if (sup) return; window.ay.launch(a.path); ctx.closePanel(); });
+        b.addEventListener('click', () => { if (sup) return; launchApp(a.path, a); ctx.closePanel(); });
         b.addEventListener('contextmenu', (e) => { e.preventDefault(); window.ay.pinMenu(f.id, +b.dataset.i); });
         b.addEventListener('pointerdown', (e) => { if (e.button === 0) dg = { b, x0: e.clientX, y0: e.clientY, on: false }; });
         b.addEventListener('pointermove', (e) => move(e, b));

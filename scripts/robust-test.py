@@ -261,6 +261,21 @@ def scenarios():
     subprocess.run('taskkill /f /im notepad.exe', shell=True, capture_output=True)
     quit_app()
 
+
+    # 10. AyBar tué de force (Gestionnaire des tâches) ou planté : le helper voit son entrée fermée et rend la barre Windows
+    if os.path.exists(ORIG): os.remove(ORIG)
+    native(('taskbar-set', {'state': 0}), ('taskbar-show', {'show': True}))
+    set_cfg(taskbarMode='hide')
+    start()
+    hidden = not tray_visible() and taskbar_state() & 1
+    subprocess.run('taskkill /f /im electron.exe', shell=True, capture_output=True)   # comme « Fin de tâche » : aucun code d'AyBar ne tourne
+    for _ in range(20):
+        if tray_visible() and not taskbar_state() & 1: break
+        time.sleep(0.5)
+    expect('AyBar tué : barre Windows rendue par le helper', hidden and tray_visible() and not taskbar_state() & 1,
+           f'cachée avant={bool(hidden)}, visible après={tray_visible()}, état={taskbar_state()}')
+    subprocess.run('taskkill /f /im aybar-native-*', shell=True, capture_output=True)
+    if os.path.exists(ORIG): os.remove(ORIG)
     # 7. Vidéo plein écran dans un navigateur (comme YouTube) : le dock se range, puis revient après Échap
     browser = next((b for b in (r'C:\Program Files\Google\Chrome\Application\chrome.exe', r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe') if os.path.exists(b)), None)
     if not browser: expect('plein écran navigateur : navigateur trouvé', False); return

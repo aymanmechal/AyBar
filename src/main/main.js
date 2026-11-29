@@ -7,7 +7,7 @@
 //   features/  une fonctionnalité = un dossier qui déclare ses propres canaux IPC
 //   app/       icône de notification, mises à jour
 const path = require('path');
-const { app, ipcMain, screen, globalShortcut, nativeTheme, powerMonitor } = require('electron');
+const { app, ipcMain, screen, globalShortcut, nativeTheme, powerMonitor, session, Notification } = require('electron');
 const { LOW_RAM } = require('./core/constants');
 
 // ---------- Avant le démarrage d'Electron ----------
@@ -94,10 +94,14 @@ app.whenReady().then(async () => {
   timers.every(20e3, () => { if (!S.sleeping) theme.readSysTheme(); }); // pas de reg.exe en jeu ou dock rangé
   dock.createWindow();
   // Arrêt, redémarrage ou déconnexion de Windows : « before-quit » n'arrive pas, on rend la barre tout de suite
-  S.win.on('session-end', () => { log('fin de session Windows'); screentime.save(); taskbar.restoreSync(); });
+  S.win.on('session-end', () => { log('fin de session Windows'); screentime.save(); taskbar.restoreSync(); flushData(); });
   // Le rendu du dock a planté trois fois de suite : AyBar ne peut plus rien afficher. On quitte proprement
   // (barre Windows rendue, espace réservé libéré) plutôt que de laisser une bande vide.
-  bus.on('dock:dead', () => { log('dock perdu : AyBar se ferme'); app.quit(); });
+  bus.on('dock:dead', () => {
+    log('dock perdu : AyBar se ferme');
+    try { new Notification({ title: 'AyBar s\'est fermé', body: 'Problème d\'affichage répété. La barre Windows est rendue ; relance AyBar depuis le menu Démarrer.' }).show(); } catch {}
+    app.quit();
+  });
   bus.on('explorer:restarted', () => taskbar.apply(config.taskbarMode).catch(console.error));
   trayIcon.createTray();
   for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, dock.syncDocks);
@@ -151,6 +155,9 @@ app.whenReady().then(async () => {
   updates.initUpdater();
 });
 
+// Tâches, notes, événements (stockage local du dock) : écrits sur le disque tout de suite, Chromium le fait en différé
+const flushData = () => { try { session.defaultSession.flushStorageData(); } catch (e) { console.error('flush', e); } };
+
 // ---------- Arrêt : on rend TOUJOURS la barre Windows ----------
 let quitting = false;
 app.on('before-quit', async (e) => {
@@ -164,6 +171,8 @@ app.on('before-quit', async (e) => {
   await Promise.race([appbar.appbarRemove(), timeout(1500)]);
   for (const d of S.secondary.values()) if (d.appbar) await Promise.race([native.call('appbar-remove', { hwnd: d.hwnd }).catch(() => {}), timeout(800)]);
   await Promise.race([taskbar.restore(), timeout(4000)]);
+  if (taskbar.pending()) { log('barre Windows pas encore rendue : nouvel essai'); taskbar.restoreSync(); } // PC lent, helper occupé
+  flushData();
   native.stop();
   native.sys.stop();
   require('./core/proc').stop();

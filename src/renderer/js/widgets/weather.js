@@ -52,7 +52,8 @@
         AY.bus.emit('weather', data);
       } catch (e) {
         console.warn('météo', e.message); // réseau ou service indisponible : pas une erreur d'AyBar
-        AY.bus.emit('weather', data || { error: e.message });
+        const msg = /introuvable/.test(e.message) ? e.message : navigator.onLine === false || /fetch|network/i.test(e.message) ? 'Hors ligne : météo indisponible' : 'Service météo indisponible';
+        AY.bus.emit('weather', data || { error: msg });
       } finally { loading = null; }
     })();
     return loading;
