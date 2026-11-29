@@ -70,6 +70,14 @@
     if (!st) { st = document.createElement('style'); st.id = 'ay-fold-css'; document.head.appendChild(st); }
     st.textContent += `.w-${id} { --fold-ic: ${url};${color ? ` --fold-c: ${color};` : ''} }\n`;
   }
+  const availW = () => window.innerWidth - 2 * (parseFloat(getComputedStyle(document.body).getPropertyValue('--gap')) || 6) - (SECONDARY ? 2 : 14);
+  // Rien à refaire si le dock tient sans réduction (cas courant) : évite de défaire et refaire la mise en page toutes les 2 s
+  function needsFit() {
+    const dock = $('#dock');
+    if (!dock) return false;
+    const shrunk = dock.style.getPropertyValue('--u') || dock.style.zoom || dock.querySelector(':scope > .fold');
+    return !!shrunk || dock.scrollWidth > availW() || document.body.dataset.max === '1';
+  }
   function fitDock() {
     const dock = $('#dock');
     if (!dock) return;
@@ -79,7 +87,7 @@
     dock.querySelectorAll(':scope > .fold').forEach((n) => n.classList.remove('fold'));
     const base = parseFloat(getComputedStyle(document.body).getPropertyValue('--u')) || 1;
     // le coin droit (verrou) garde sa place
-    const avail = window.innerWidth - 2 * (parseFloat(getComputedStyle(document.body).getPropertyValue('--gap')) || 6) - (SECONDARY ? 2 : 14);
+    const avail = availW();
     let u = base;
     while (dock.scrollWidth > avail && u > base * 0.86) { u -= base * 0.035; dock.style.setProperty('--u', u + 'px'); }
     if (dock.scrollWidth > avail && !K.editing) {
@@ -154,6 +162,6 @@
     }
   }
   window.addEventListener('resize', () => fitDock());
-  setInterval(() => { if (!document.hidden) fitDock(); }, 2000);
+  setInterval(() => { if (!document.hidden && needsFit()) fitDock(); else reportDockRect(); }, 2000);
   Object.assign(K, { mountDock, fitDock, layoutMax, clearMaxLayout, reportDockRect, wIcon, WICON });
 })();
