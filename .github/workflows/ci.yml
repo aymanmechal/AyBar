@@ -116,6 +116,10 @@ jobs:
           npx electron-builder --win nsis --publish never
           Get-ChildItem dist\*.exe | Format-Table Name, Length
           if (-not (Get-ChildItem dist\*Setup*.exe, dist\*.exe -ErrorAction SilentlyContinue)) { exit 1 }
+      - name: Version installée (installation, lancement, --quit, désinstallation)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        run: python scripts/install-test.py
       - name: Journal AyBar
         if: always()
         shell: pwsh
