@@ -285,6 +285,12 @@ def scenarios():
     # 10. AyBar tué de force (Gestionnaire des tâches) ou planté : le helper voit son entrée fermée et rend la barre Windows
     if os.path.exists(ORIG): os.remove(ORIG)
     native(('taskbar-set', {'state': 0}), ('taskbar-show', {'show': True}))
+    exp = [l.split()[1] for l in subprocess.run('tasklist /fi "imagename eq explorer.exe" /nh', shell=True, capture_output=True, text=True).stdout.splitlines() if 'explorer' in l.lower()]
+    print(f'     avant : explorer {exp}, barre Explorer {real_tray()}', flush=True)
+    if not real_tray():   # Explorer relancé par le scénario 2 sans barre (session de CI) : on le relance pour avoir une barre à rendre
+        subprocess.run('taskkill /f /im explorer.exe', shell=True, capture_output=True); time.sleep(2)
+        subprocess.Popen('explorer.exe'); time.sleep(12)
+        print(f'     explorer relancé : barre Explorer {real_tray()}', flush=True)
     set_cfg(taskbarMode='hide')
     trace = os.path.join(os.environ['TEMP'], 'aybar-hostend.txt')
     if os.path.exists(trace): os.remove(trace)
