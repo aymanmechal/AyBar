@@ -11,8 +11,8 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 | 1.1 | Les apps épinglées dans la barre Windows sont reprises automatiquement | ✅ |
 | 1.2 | Les fenêtres ouvertes sont regroupées par app (exe ou AppUserModelID pour le Store) | ✅ |
 | 1.3 | Clic : ouvre l'app si elle est fermée, la ramène si elle est derrière, **la réduit si elle est déjà devant** (toutes ses fenêtres) | ✅ |
-| 1.4 | Maj+clic ou clic molette : nouvelle fenêtre | ✅ clic molette · 🟡 Maj+clic |
-| 1.5 | Ctrl+clic : passe à la fenêtre suivante de l'app | 🟡 |
+| 1.4 | Maj+clic ou clic molette : nouvelle fenêtre | ✅ (Maj+clic testé sur la CI Windows : 3 fenêtres Bloc-notes) |
+| 1.5 | Ctrl+clic : passe à la fenêtre suivante de l'app | ✅ (testé sur la CI Windows : passe par les 3 fenêtres) |
 | 1.6 | Aperçu au survol : miniature réelle, titre, **réduire, agrandir/restaurer, fermer** ; clic molette pour fermer ; badge « Réduite » | ✅ |
 | 1.7 | Indicateurs : ouverte, au premier plan, nombre de fenêtres (points) | ✅ |
 | 1.8 | Clic droit : ouvrir / nouvelle fenêtre, épingler / désépingler, ajouter à un dossier, emplacement du fichier, réduire, fermer, **forcer l'arrêt** | ✅ |
@@ -81,7 +81,7 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 | 5.2b | Panneaux détaillés CPU / RAM (graphique 2 min, moyenne, pic, applis les plus gourmandes + fin de tâche), Stockage (anneau par disque), Batterie (autonomie) ; mis à jour sans recharger | ✅ |
 | 5.3 | Focus, minuteur et chronomètre dans une seule case | ✅ |
 | 5.4 | Todos, notes | ✅ |
-| 5.5 | Corbeille, thème, horloges du monde, processus, capture, presse-papiers | ✅ corbeille lue et vidée par appel Windows direct (testé sur la CI) · 🟡 bascule de thème à tester sur un vrai PC |
+| 5.5 | Corbeille, thème, horloges du monde, processus, capture, presse-papiers | ✅ corbeille lue et vidée par appel Windows direct (testé sur la CI) · ✅ bascule de thème (registre, tuile et dock testés sur la CI) |
 | 5.6 | **Luminosité** (écran du portable par WMI, écrans externes par DDC/CI ; curseur par écran, molette sur la tuile), **temps d'écran** (app au premier plan toutes les 5 s, sans compter l'inactivité ni la session verrouillée ; par app, par heure, 7 jours ; gardé 30 jours), **limites des autres IA**, une tuile par IA : ChatGPT (session 5 h et semaine, lues dans les journaux de Codex CLI, sans réseau), Gemini (quota du jour Pro et Flash, avec la connexion de Gemini CLI ; comptes Workspace et Code Assist seulement, Google refuse les comptes perso depuis juin 2026), Cursor (forfait du mois, avec la session de l'app Cursor), **timeline du jour** (barre de la journée avec événements, échéances et repère « maintenant ») | 🟡 testé en simulé ; commandes Windows (luminosité, premier plan) vérifiées par la CI ; pas testé sur un vrai écran ni avec de vrais comptes Codex, Gemini ou Cursor · ❌ Copilot, Antigravity |
 
 ## 6. Légèreté (joueurs, streamers)
