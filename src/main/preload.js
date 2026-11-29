@@ -47,6 +47,7 @@ contextBridge.exposeInMainWorld('ay', {
   claudeRename: (dir, name) => invoke('claude:rename', dir, name),
   claudeChat: (id, o) => invoke('claude:chat', id, o),
   claudeChatStop: (id) => invoke('claude:chatStop', id),
+  claudeInstall: () => invoke('claude:install'),
   onClaudeChat: (cb) => on('claude:chat', cb),
   calendarEvents: (force) => invoke('calendar:events', force),
   notify: (title, body) => invoke('notify', { title, body }),

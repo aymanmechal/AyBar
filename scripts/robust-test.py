@@ -358,6 +358,29 @@ def scenarios():
     br.kill(); subprocess.run(f'taskkill /f /im {os.path.basename(browser)}', shell=True, capture_output=True)
     quit_app()
 
+    # 11. Chat rapide Claude : Claude Code trouvé hors du PATH d'AyBar (~\.local\bin, installeur officiel), sinon « pas installé »
+    fake_dir = os.path.join(os.path.expanduser('~'), '.local', 'bin')
+    fake = os.path.join(fake_dir, 'claude.cmd')
+    real = shutil.which('claude')
+    os.makedirs(fake_dir, exist_ok=True)
+    if not os.path.exists(os.path.join(fake_dir, 'claude.exe')) and not os.path.exists(fake):
+        with open(fake, 'w') as f:
+            f.write('@echo off\r\necho {"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"pong"}}}\r\n'
+                    'echo {"type":"result","is_error":false,"session_id":"x"}\r\n')
+        chat_js = ("window.ay.onClaudeChat((e) => console.warn('CHAT', JSON.stringify(e))); "
+                   "window.ay.claudeChat('t1', { text: 'ping' }); 0")
+        env = dict(os.environ); env['PATH'] = ';'.join(p for p in env['PATH'].split(';') if '.local' not in p.lower())
+        start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-chat.png'), 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_JS': chat_js, 'PATH': env['PATH']}, wait=14)
+        got = [l for l in log_text().splitlines() if 'CHAT' in l or 'claude chat' in l]
+        expect('chat Claude : Claude Code trouvé hors du PATH', any('"text":"pong"' in l for l in got), str(got[-4:]))
+        quit_app()
+        os.remove(fake)
+        if not real:
+            start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-chat2.png'), 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_JS': chat_js.replace('t1', 't2')}, wait=12)
+            got = [l for l in log_text().splitlines() if 'CHAT' in l]
+            expect('chat Claude : absent → bouton « Installer »', any('"missing":true' in l for l in got), str(got[-3:]))
+            quit_app()
+
 
 def main():
     if not EXE: print('hôte natif absent : lancer npm run check avant', flush=True); sys.exit(1)

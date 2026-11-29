@@ -213,7 +213,7 @@
   const msgHTML = (m, i) => m.role === 'note'
     ? `<div class="cc-note">${esc(m.text)}</div>`
     : `<div class="cc-msg ${m.role}${m.err ? ' err' : ''}" data-i="${i}">${m.role === 'assistant' ? `<span class="cc-av">${Icons.claude(12, '#fff')}</span>` : ''}
-        <div class="cc-txt">${m.text ? md(m.text) : '<span class="cc-dots"><i></i><i></i><i></i></span>'}</div>
+        <div class="cc-txt">${m.text ? md(m.text) : '<span class="cc-dots"><i></i><i></i><i></i></span>'}${m.missing ? '<button class="btn small primary cc-install" data-install>Installer Claude Code</button>' : ''}</div>
         ${m.role === 'assistant' && m.text && !m.err ? `<button class="cc-copy" data-copy="${i}" title="Copier">${Icons.get('copy', 12)}</button>` : ''}</div>`;
 
   const SUGG = ['Explique-moi simplement…', 'Corrige ce texte : ', 'Traduis en anglais : ', 'Donne-moi une idée de…'];
@@ -271,7 +271,7 @@
       const n = panelEl && panelEl.querySelector(`.cc-msg[data-i="${chat.messages.length - 1}"] .cc-txt`);
       if (n) { const l = logEl(); const stick = l && l.scrollHeight - l.scrollTop - l.clientHeight < 40; n.innerHTML = md(last.text); if (stick) scrollLog(); }
     } else if (ev.type === 'done') { if (ev.session) chat.session = ev.session; }
-    else if (ev.type === 'error' && last) { if (!last.text) { last.text = ev.text; last.err = true; } }
+    else if (ev.type === 'error' && last) { if (!last.text) { last.text = ev.text; last.err = true; last.missing = !!ev.missing; } }
     else if (ev.type === 'end') {
       if (last && !last.text) { last.text = 'Réponse interrompue.'; last.err = true; }
       chat.busy = null; saveChat(); AY.bus.emit('claude:chatui');
@@ -353,6 +353,8 @@
         if (log) {
           log.querySelectorAll('[data-sugg]').forEach((b) => (b.onclick = () => { ta.value = b.dataset.sugg; chat.draft = ta.value; ta.focus(); fit(); }));
           log.onclick = (e) => {
+            const ins = e.target.closest('[data-install]');
+            if (ins) { window.ay.claudeInstall(); ins.disabled = true; ins.textContent = 'Installation dans la fenêtre ouverte…'; return; }
             const c = e.target.closest('[data-copy]'); if (!c) return;
             navigator.clipboard.writeText(chat.messages[+c.dataset.copy].text).catch(() => {});
             c.innerHTML = Icons.get('check', 12); setTimeout(() => (c.innerHTML = Icons.get('copy', 12)), 1200);
@@ -476,6 +478,7 @@
     .cc-msg.user .cc-txt { background: var(--accent); color: var(--accent-fg, #fff); border-radius: 14px 14px 4px 14px; padding: 7px 11px; max-width: 82%; }
     .cc-msg.assistant .cc-txt { max-width: calc(100% - 30px); padding-top: 2px; }
     .cc-msg.err .cc-txt { color: var(--bad); }
+    .cc-install { display: block; margin-top: 8px; }
     .cc-av { width: 22px; height: 22px; border-radius: 7px; background: var(--claude); display: grid; place-items: center; flex: none; }
     .cc-txt { font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; min-width: 0; }
     .cc-txt code { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; background: var(--hover); padding: 1px 4px; border-radius: 4px; }
