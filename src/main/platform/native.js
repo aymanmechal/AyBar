@@ -81,6 +81,9 @@ class Native {
     if (this.stopped) return null; // AyBar se ferme : plus aucun appel n'aboutit, sans erreur
     const t0 = Date.now();
     await this.start();
+    // parti avant d'être prêt (hôte natif refusé → PowerShell) : un second départ
+    if (!this.proc && !this.stopped) await this.start();
+    if (this.stopped) return null; // AyBar s'est fermé pendant l'attente du démarrage
     if (!this.proc || this.proc.stdin.writableEnded) throw new Error('helper arrêté');
     const id = this.nextId++;
     const sent = Date.now();
