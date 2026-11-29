@@ -40,6 +40,8 @@ class Native {
         stdio: ['pipe', 'pipe', 'pipe'],
       });
     this.proc.stdin.setDefaultEncoding('utf8');
+    // helper parti pendant une écriture (EPIPE) : la sortie du processus s'occupe du relancement
+    this.proc.stdin.on('error', (e) => console.error('[helper] écriture impossible', this.file, e.code || e.message));
     const rl = readline.createInterface({ input: this.proc.stdout });
     let ready = false, done;
 
