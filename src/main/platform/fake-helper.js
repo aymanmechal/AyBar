@@ -46,6 +46,7 @@ const helper = {
   foreground: () => { const w = win(fg); return w && !w.minimized ? { path: w.path, aumid: w.aumid, title: w.title } : null; },
   fullscreen: () => '',
   'fullscreen-mon': () => '',
+  'covered-mons': () => [],
   zoomed: () => [...new Set(wins.filter((w) => w.maximized && !w.minimized).map((w) => w.mon))],
   assoc: (a) => Object.fromEntries((a.exts || []).map((e) => [e, 'C:\\Windows\\System32\\notepad.exe'])),
   peek: () => null,

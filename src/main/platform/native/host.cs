@@ -67,6 +67,7 @@ public static class AyHost {
       case "foreground": return AyNative.Foreground(U(a, "excludePid"));
       case "fullscreen": return J(AyNative.ForegroundFullscreen(U(a, "excludePid")));
       case "fullscreen-mon": return J(AyNative.FullscreenMonitor(U(a, "excludePid")));
+      case "covered-mons": return AyNative.CoveredMonitors(U(a, "excludePid"));
       case "zoomed": return AyNative.ZoomedMonitors(U(a, "excludePid"));
       case "assoc": return AyNative.Assoc(Arr(a, "exts").Select(x => Convert.ToString(x, Inv)).ToArray());
       case "peek": AyNative.Peek(L(a, "hwnd")); return null;

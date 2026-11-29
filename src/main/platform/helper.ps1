@@ -364,27 +364,54 @@ public static class AyNative {
     keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero); // astuce ALT pour SetForegroundWindow
     SetForegroundWindow(h);
   }
-  // Vrai si la fenêtre au premier plan couvre tout son écran (vidéo, jeu...)
-  // Jeu sans bordure sur l'écran principal et clic sur un autre écran (Discord…) : le jeu reste plein écran
-  // tant qu'il couvre toujours l'écran principal et n'est pas réduit.
-  static IntPtr lastFull = IntPtr.Zero;
+  // Fenêtre sans cadre au premier rang de chaque écran qu'elle couvre entièrement (jeu ou vidéo plein écran),
+  // même sans le focus : clic sur Discord sur l'autre écran, plein écran sur un écran sur le côté…
+  // Clé "L,T" de l'écran -> fenêtre. Les petites fenêtres « toujours au-dessus » (lecteur flottant) sont ignorées.
+  static Dictionary<string, IntPtr> CoveredWindows(uint excludePid) {
+    var seen = new HashSet<string>();
+    var res = new Dictionary<string, IntPtr>();
+    EnumWindows((h, l) => {
+      if (!IsWindowVisible(h) || IsIconic(h) || GetWindow(h, 4) != IntPtr.Zero) return true;
+      int ex = GetWindowLong(h, -20);
+      if ((ex & 0x80) != 0 || (ex & 0x20) != 0) return true;
+      int cloaked; DwmGetWindowAttribute(h, 14, out cloaked, 4);
+      if (cloaked != 0) return true;
+      uint pid; GetWindowThreadProcessId(h, out pid);
+      if (pid == excludePid) return true;
+      var c = new StringBuilder(256); GetClassName(h, c, 256);
+      string cls = c.ToString();
+      if (cls == "Progman" || cls == "WorkerW" || cls == "Shell_TrayWnd" || cls == "Shell_SecondaryTrayWnd" || cls == "Windows.UI.Core.CoreWindow"
+          || cls == "XamlWindow" || cls == "ForegroundStaging" || cls == "MultitaskingViewFrame" || cls == "XamlExplorerHostIslandWindow") return true;
+      RECT r; var mi = new MONITORINFO(); mi.cbSize = Marshal.SizeOf(mi);
+      if (!GetWindowRect(h, out r) || !GetMonitorInfo(MonitorFromWindow(h, 2), ref mi)) return true;
+      string k = mi.rcMonitor.L + "," + mi.rcMonitor.T;
+      if (seen.Contains(k)) return true;
+      bool full = r.L <= mi.rcMonitor.L && r.T <= mi.rcMonitor.T && r.R >= mi.rcMonitor.R && r.B >= mi.rcMonitor.B;
+      if (!full && (ex & 0x8) != 0) return true; // WS_EX_TOPMOST : petite fenêtre au-dessus, on regarde derrière
+      seen.Add(k);
+      bool frameless = (GetWindowLong(h, -16) & 0x00C40000) == 0;
+      var t = new StringBuilder(8); GetWindowText(h, t, 8);
+      if (full && frameless && t.Length > 0) res[k] = h;
+      return true;
+    }, IntPtr.Zero);
+    return res;
+  }
+  public static string CoveredMonitors(uint excludePid) {
+    var l = new List<string>();
+    foreach (var k in CoveredWindows(excludePid).Keys) l.Add("\"" + k + "\"");
+    return "[" + string.Join(",", l.ToArray()) + "]";
+  }
+  // Vrai si la fenêtre au premier plan couvre l'écran principal (vidéo, jeu...) ; sinon, une fenêtre sans cadre
+  // qui le couvre encore alors que le focus est ailleurs (jeu sans bordure + Discord sur l'autre écran)
   public static string ForegroundFullscreen(uint excludePid) {
     string s = FullscreenCheck(excludePid, true);
-    if (s != "") { lastFull = GetForegroundWindow(); return s; }
-    IntPtr g = lastFull;
-    if (g == IntPtr.Zero) return "";
-    var fm = new MONITORINFO(); fm.cbSize = Marshal.SizeOf(fm);
-    IntPtr fg = GetForegroundWindow();
-    bool otherScreen = fg != IntPtr.Zero && GetMonitorInfo(MonitorFromWindow(fg, 2), ref fm) && (fm.dwFlags & 1) == 0;
+    if (s != "") return s;
     var mi = new MONITORINFO(); mi.cbSize = Marshal.SizeOf(mi);
-    RECT r;
-    if (otherScreen && IsWindowVisible(g) && !IsIconic(g) && GetWindowRect(g, out r) && GetMonitorInfo(MonitorFromWindow(g, 2), ref mi)
-        && (mi.dwFlags & 1) != 0 && r.L <= mi.rcMonitor.L && r.T <= mi.rcMonitor.T && r.R >= mi.rcMonitor.R && r.B >= mi.rcMonitor.B) {
-      var t = new StringBuilder(256); GetWindowText(g, t, 256);
-      return "* (focus sur un autre écran) " + t.ToString();
-    }
-    lastFull = IntPtr.Zero;
-    return "";
+    if (!GetMonitorInfo(MonitorFromWindow(IntPtr.Zero, 1), ref mi)) return ""; // MONITOR_DEFAULTTOPRIMARY
+    IntPtr g;
+    if (!CoveredWindows(excludePid).TryGetValue(mi.rcMonitor.L + "," + mi.rcMonitor.T, out g)) return "";
+    var t = new StringBuilder(256); GetWindowText(g, t, 256);
+    return "* (sans le focus) " + t.ToString();
   }
   // Comme ci-dessus, mais sur n'importe quel écran : renvoie "L,T" de l'écran concerné (docks secondaires)
   public static string FullscreenMonitor(uint excludePid) {
@@ -612,6 +639,7 @@ while ($true) {
       'windows'      { $res = [AyNative]::ListWindows([uint32]$a.excludePid) }
       'foreground'   { $res = [AyNative]::Foreground([uint32]$a.excludePid) }
       'fullscreen'   { $res = '"' + ([AyNative]::ForegroundFullscreen([uint32]$a.excludePid) -replace '\\', '\\' -replace '"', '\"') + '"' }
+      'covered-mons' { $res = [AyNative]::CoveredMonitors([uint32]$a.excludePid) }
       'fullscreen-mon' { $res = '"' + [AyNative]::FullscreenMonitor([uint32]$a.excludePid) + '"' }
       'zoomed'       { $res = [AyNative]::ZoomedMonitors([uint32]$a.excludePid) }
       'assoc'        { $res = [AyNative]::Assoc([string[]]@($a.exts)) }

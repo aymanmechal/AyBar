@@ -25,17 +25,20 @@ function setSecAway(d, v) {
 // Plein écran sur un écran secondaire : le dock de cet écran s'efface (pas de révélation au bord ici)
 async function checkSecondaryFullscreen() {
   if (!S.secondary.size) return;
-  let mon = '', state = 0, sure = false;
+  let mon = '', state = 0, sure = false, covered = [];
   if (config.hideOnFullscreen) {
     try {
       mon = await native.call('fullscreen-mon', { excludePid: process.pid });
       sure = mon.startsWith('* '); mon = mon.replace(/^\* /, ''); // « * » : fenêtre sans cadre, plein écran sûr
       if (mon && !sure) state = Number(await native.call('notifstate'));
+      // plein écran sans cadre qui n'a plus le focus (clic sur un autre écran) : il couvre toujours son écran
+      covered = await native.call('covered-mons', { excludePid: process.pid });
     } catch {}
   }
   for (const d of S.secondary.values()) {
     if (d.display.fake) continue;
-    const hit = !!mon && mon === dock.monKey(d.display) && (sure || d.fsSignal || state === 2 || state === 3 || state === 4);
+    const key = dock.monKey(d.display);
+    const hit = (!!mon && mon === key && (sure || d.fsSignal || state === 2 || state === 3 || state === 4)) || covered.includes(key);
     d.votes = hit ? Math.min(d.votes + 1, 2) : 0;
     if (d.votes >= 2) setSecAway(d, true); else if (!hit) setSecAway(d, false);
   }
