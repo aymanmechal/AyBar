@@ -96,9 +96,21 @@ body[data-position="top"] #dock { animation-name: dock-in-top; }
 /* Écran étroit : un widget « replié » ne montre plus que son icône (clic = même panneau, infobulle = son nom) */
 #dock > .w.tile.fold { width: calc(var(--item-h) + 4px) !important; padding: 0 !important; justify-content: center !important; }
 #dock > .w.tile.fold > * { display: none !important; }
+#dock > .w.tile.fold { position: relative; }
 #dock > .w.tile.fold::after {
   content: ''; width: 18px; height: 18px; background: var(--fold-c, currentColor);
-  -webkit-mask: var(--fold-ic) center / contain no-repeat; mask: var(--fold-ic) center / contain no-repeat;
+  -webkit-mask: var(--mini-ic, var(--fold-ic)) center / contain no-repeat; mask: var(--mini-ic, var(--fold-ic)) center / contain no-repeat;
+}
+#dock > .w.tile.fold[style*="--mini-ic"]::after { background: currentColor; }
+/* replié avec une valeur : anneau (piste + arc) et nombre au centre, comme Processeur/Mémoire */
+#dock > .w.tile.fold[data-mini]::before {
+  content: ''; position: absolute; width: 30px; height: 30px; border-radius: 50%;
+  background: conic-gradient(var(--mc) calc(var(--mp) * 1%), var(--ring-bg) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.8px), #000 calc(100% - 2.6px));
+}
+#dock > .w.tile.fold[data-mini]::after {
+  content: attr(data-mini); width: auto; height: auto; background: none; -webkit-mask: none; mask: none;
+  font: 700 9.5px/1 var(--font-num); letter-spacing: -.03em; color: var(--fg); white-space: nowrap;
 }
 .ring circle:last-child { transition: stroke-dashoffset .7s var(--ease), stroke .3s; }
 

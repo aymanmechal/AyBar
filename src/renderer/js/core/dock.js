@@ -104,11 +104,9 @@
       const last = dock.lastElementChild;
       return last ? last.offsetLeft + last.offsetWidth + (parseFloat(getComputedStyle(dock).paddingRight) || 0) : 0;
     };
-    // noms des fenêtres : raccourcis, puis cachés, avant de toucher au reste du dock
-    if (document.body.classList.contains('app-labels')) {
-      for (const w of [3.4, 2.6, 2]) { if (used() <= avail) break; dock.style.setProperty('--lbl-w', w); }
-      dock.classList.toggle('lbl-off', used() > avail);
-    }
+    // noms des fenêtres (choisis par l'utilisateur) : raccourcis d'abord ; cachés seulement si replier les widgets ne suffit pas
+    const labels = document.body.classList.contains('app-labels');
+    if (labels) for (const w of [3.4, 2.8]) { if (used() <= avail) break; dock.style.setProperty('--lbl-w', w); }
     let u = base;
     while (used() > avail && u > base * 0.86) { u -= base * 0.035; dock.style.setProperty('--u', u + 'px'); }
     if (used() > avail && !K.editing) {
@@ -121,6 +119,7 @@
         if (!n.dataset.tip) n.dataset.tip = (K.registry.get(n.dataset.id) || {}).name || n.dataset.id;
       }
     }
+    if (labels && used() > avail) dock.classList.add('lbl-off');
     if (used() > avail) dock.style.zoom = String(Math.max(0.5, avail / used()));
     layoutMax();
     const now = (dock.getAttribute('style') || '') + dock.className + [...dock.querySelectorAll('.fold')].map((n) => n.dataset.id).join();

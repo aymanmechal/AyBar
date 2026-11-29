@@ -600,10 +600,11 @@
     .app:hover { background: var(--hover); }
     .app-lbl { display: none; }
     /* largeur fixe : le dock ne bouge pas quand un titre change (onglet, morceau…) */
-    body.app-labels .app.running { width: calc(var(--item-h) * var(--lbl-w, 4.2)); grid-auto-flow: column; justify-content: start; gap: 7px; padding: 0 8px 0 calc(var(--item-h) * .13); }
-    body.app-labels #dock.lbl-off .app.running { width: var(--item-h); justify-content: center; padding: 0; gap: 0; }
+    body.app-labels .app.running { width: calc(var(--item-h) * var(--lbl-w, 4.2)); grid-template-columns: auto minmax(0, 1fr); grid-auto-flow: column; justify-content: stretch; gap: 7px; padding: 0 8px 0 calc(var(--item-h) * .13); }
+    body.app-labels #dock:not(.lbl-off) .app.running .dots { left: calc(var(--item-h) * .13 + 13.5px); transform: translateX(-50%); }
+    body.app-labels #dock.lbl-off .app.running { width: var(--item-h); grid-template-columns: auto; justify-content: center; padding: 0; gap: 0; }
     body.app-labels #dock.lbl-off .app.running .app-lbl { display: none; }
-    body.app-labels .app.running .app-lbl { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; color: var(--fg); }
+    body.app-labels .app.running .app-lbl { display: block; justify-self: stretch; text-align: left; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; color: var(--fg); }
     .app-ic { display: grid; place-items: center; transform: translateY(-1px); }
     .app img { width: calc(var(--item-h) * .74); height: calc(var(--item-h) * .74); object-fit: contain; transition: transform .25s var(--spring); }
     .app:hover img { transform: scale(1.07); }

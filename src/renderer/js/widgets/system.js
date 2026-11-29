@@ -141,6 +141,9 @@
             <span class="t-bar"><i style="width:${pct}%;background:${ctx.levelColor(pct)}"></i></span></div></div>`;
         }).join('')}</div>` : `${Icons.get('disk', 16)}`);
         el.dataset.tip = s.disks.map((d) => `${d.letter}: ${ctx.fmt.bytes(d.free)} libres sur ${ctx.fmt.bytes(d.total)}`).join(' · ');
+        // replié : anneau du disque principal + Go libres au centre
+        const d0 = disks[0], gb = d0 && d0.free / 1024 ** 3;
+        ctx.mini(el, d0 && { pct: diskPct(d0), color: ctx.levelColor(diskPct(d0)), text: gb >= 1000 ? (gb / 1024).toFixed(1) + 'T' : Math.round(gb) + 'G' });
       };
       draw(ctx.stats);
       return ctx.bus.on('stats', draw);

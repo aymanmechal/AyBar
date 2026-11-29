@@ -9,7 +9,7 @@ window.AY = (() => {
   const QS = new URLSearchParams(location.search);
   const SECONDARY = QS.has('screen');
   const FORCE_POS = QS.get('pos');
-  const widgetsOf = (c) => (SECONDARY ? c.widgetsSecondary || ['start', 'search', 'taskview', 'apps', 'clock'] : c.widgets);
+  const widgetsOf = (c) => (SECONDARY ? c.widgetsSecondary || ['start', 'search', 'taskview', 'apps', 'clock', 'settings'] : c.widgets);
   if (SECONDARY) document.documentElement.classList.add('secondary');
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -89,6 +89,20 @@ window.AY = (() => {
     c.setAttribute('stroke-dashoffset', (len * (1 - Math.min(Math.max(pct, 0), 100) / 100)).toFixed(2));
     if (color) c.setAttribute('stroke', color);
   }
+  // Widget replié en icône : anneau + valeur au centre (comme Processeur/Mémoire), ou icône qui suit l'état (lecture/pause).
+  // Tout passe par des variables CSS sur la tuile : le contenu de la tuile peut être redessiné sans perdre la version repliée.
+  const miniIcons = new Map();
+  function mini(el, o) {
+    el.style.removeProperty('--mini-ic');
+    if (o && o.icon) {
+      if (!miniIcons.has(o.icon)) miniIcons.set(o.icon, `url("data:image/svg+xml,${encodeURIComponent(Icons.get(o.icon, 18).replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"'))}")`);
+      el.style.setProperty('--mini-ic', miniIcons.get(o.icon));
+    }
+    if (!o || o.pct == null) { delete el.dataset.mini; return; }
+    el.dataset.mini = o.text;
+    el.style.setProperty('--mp', Math.min(100, Math.max(0, o.pct)).toFixed(1));
+    el.style.setProperty('--mc', o.color || 'var(--accent)');
+  }
   const levelColor = (p) => (p >= 90 ? 'var(--bad)' : p >= 70 ? 'var(--warn)' : 'var(--good)');
 
   // Mini graphique (sparkline)
@@ -123,7 +137,7 @@ window.AY = (() => {
 
   function ctxFor(id) {
     return {
-      id, store, bus, fmt, ring, updateRing, spark, levelColor, h, esc, set, ui, Icons, notify, uid,
+      id, store, bus, fmt, ring, updateRing, mini, spark, levelColor, h, esc, set, ui, Icons, notify, uid,
       get config() { return K.config; },
       get stats() { return K.stats; },
       openPanel: (anchor) => K.togglePanel(id, anchor, true),
@@ -154,7 +168,7 @@ window.AY = (() => {
   // styles du dock (même liste que STYLES dans core/config.js)
   const STYLES = [['glass', 'Glass'], ['liquid', 'Liquid Glass'], ['solid', 'Solide'], ['midnight', 'Midnight'], ['pop', 'Pop'], ['mocha', 'Catppuccin'], ['terminal', 'Terminal'], ['clay', 'Clay']];
   const LAYOUTS = [['pill', 'Centrée'], ['left', 'À gauche'], ['full', 'Pleine largeur']]; // même liste que core/config.js
-  const AY = { _: K, STYLES, LAYOUTS, undo, register, registry, store, bus, fmt, ring, updateRing, spark, h, esc, set, ui, notify, uid, levelColor, secondary: SECONDARY };
+  const AY = { _: K, STYLES, LAYOUTS, undo, register, registry, store, bus, fmt, ring, updateRing, mini, spark, h, esc, set, ui, notify, uid, levelColor, secondary: SECONDARY };
   Object.defineProperties(AY, {
     config: { get: () => K.config },
     stats: { get: () => K.stats },

@@ -112,6 +112,12 @@
         sk.classList.toggle('on', m === 'focus');
         ctx.set(b, Icons.get(done ? 'reset' : running ? 'pauseFill' : 'playFill', 12));
         el.dataset.tip = `${label} · ${val}  (molette : changer de mode)`;
+        // replié : anneau du temps restant tant qu'un décompte est en cours (ou en pause), sinon l'icône
+        let pct = null;
+        if (m === 'focus' && P() && (running || P().remaining() < P().POMO[P().state.mode])) pct = (P().remaining() / (P().POMO[P().state.mode])) * 100;
+        else if (m === 'timer' && !done && (running || st.timer.left < st.timer.total)) pct = (tLeft() / Math.max(1, st.timer.total)) * 100;
+        else if (m === 'sw' && (running || swElapsed() > 0)) pct = ((swElapsed() / 1000) % 60) / 0.6;
+        ctx.mini(el, pct == null ? null : { pct, color: color, text: val.length > 5 ? val.replace(/:\d\d$/, '') : val });
       };
       draw();
       const offs = [ctx.bus.on('timer', draw), ctx.bus.on('pomo', draw)];

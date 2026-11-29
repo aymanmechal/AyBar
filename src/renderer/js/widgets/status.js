@@ -298,17 +298,48 @@
   }
 
   // ================= Panneau Icônes cachées =================
+  // Beaucoup d'icônes de la zone de notification sont blanches (faites pour la barre Windows sombre) ou noires :
+  // on repère les icônes monochromes claires / sombres pour les foncer en thème clair et les éclaircir en thème sombre.
+  const tones = new Map();
+  function toneOf(src) {
+    if (!tones.has(src)) tones.set(src, new Promise((res) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const c = document.createElement('canvas'); c.width = c.height = 16;
+          const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, 16, 16);
+          const d = g.getImageData(0, 0, 16, 16).data;
+          let n = 0, lum = 0, sat = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] < 128) continue;
+            const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+            n++; lum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255; sat += mx ? (mx - mn) / mx : 0;
+          }
+          if (!n || sat / n > 0.25) return res('');
+          res(lum / n > 0.75 ? 'light' : lum / n < 0.22 ? 'dark' : '');
+        } catch { res(''); }
+      };
+      img.onerror = () => res('');
+      img.src = src;
+    }));
+    return tones.get(src);
+  }
   function trayPanel(p, ctx) {
     p.innerHTML = `${ctx.ui.head(Icons.get('up', 16), 'Icônes cachées')}<div class="tr-grid"></div>
       ${ctx.ui.foot('Clic droit : menu de l\'app')}`;
     const grid = p.querySelector('.tr-grid');
     const draw = () => {
+      // fond du panneau clair ou sombre selon le style : on regarde la couleur du texte (sombre = fond clair)
+      const [r, g, b] = (getComputedStyle(grid).color.match(/[\d.]+/g) || [255, 255, 255]).map(Number);
+      const light = 0.2126 * r + 0.7152 * g + 0.0722 * b < 128;
+      grid.classList.toggle('on-light', light); grid.classList.toggle('on-dark', !light);
       const l = S.tray;
       const sig = l.map((t) => t.key + t.icon.length + t.tip).join('|');
       if (grid._sig === sig) return; grid._sig = sig;
       grid.innerHTML = l.length ? '' : '<div class="tr-empty">Aucune icône</div>';
       for (const t of l) {
         const b = ctx.h(`<button class="tr-ic" title="${esc(t.tip)}"><img src="${t.icon}" draggable="false"></button>`);
+        toneOf(t.icon).then((tone) => { if (tone) b.classList.add('ic-' + tone); });
         const go = (button) => { ctx.closePanel(); setTimeout(() => window.ay.trayClick(t.key, button), 60); };
         b.addEventListener('click', (e) => { e.preventDefault(); if (e.detail === 2) return; b._t = setTimeout(() => go('left'), 220); });
         b.addEventListener('dblclick', () => { clearTimeout(b._t); go('double'); });
@@ -525,10 +556,16 @@
         if (S.media) { S.media.playing = !S.media.playing; draw(); }
         await window.ay.mediaCmd('toggle'); setTimeout(pollMedia, 300);
       });
+      // replié en icône : l'icône est lecture/pause et un clic met en pause ou relance (le panneau reste au clic sur la tuile entière)
+      el.addEventListener('click', (e) => {
+        if (!el.classList.contains('fold') || !S.media) return;
+        e.preventDefault(); el.querySelector('.me-pp').click();
+      });
       el.addEventListener('wheel', (e) => { e.preventDefault(); volStep(e.deltaY < 0 ? 0.02 : -0.02); }, { passive: false });
       const draw = () => {
         const m = S.media;
         el.classList.toggle('none', !m);
+        ctx.mini(el, m && { icon: m.playing ? 'pauseFill' : 'playFill' });
         if (!m) return;
         ctx.set(el.querySelector('.me-art'), m.art ? `<img src="${m.art}" draggable="false">` : Icons.get('music', 15));
         el.querySelector('.me-t b').textContent = m.title || 'Lecture';
@@ -648,6 +685,8 @@
     .tr-ic:hover { background: var(--hover); }
     .tr-ic:active { transform: scale(.9); }
     .tr-ic img { width: 20px; height: 20px; object-fit: contain; image-rendering: -webkit-optimize-contrast; }
+    .tr-grid.on-light .tr-ic.ic-light img { filter: brightness(0) opacity(.78); }
+    .tr-grid.on-dark .tr-ic.ic-dark img { filter: brightness(0) invert(1) opacity(.9); }
     .tr-empty { grid-column: 1 / -1; color: var(--fg3); font-size: 12px; padding: 10px 4px; }
     /* média (panneau) */
     .md-p { padding: 16px; display: flex; flex-direction: column; gap: 10px; }

@@ -99,7 +99,10 @@ const system = {
   recycle: () => ({ ...bin }),
   'recycle-empty': () => { bin = { count: 0, size: 0 }; return null; },
   'tray-start': () => true,
-  tray: () => [],
+  // icônes de la zone de notification : une blanche (faite pour la barre sombre), une noire, une en couleur
+  tray: () => [['#ffffff', 'Steam'], ['#111111', 'OneDrive'], ['#2f80ff', 'Discord']].map(([c, tip], i) => ({
+    key: 'tray' + i, tip, icon: 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="7" fill="${c}"/></svg>`),
+  })),
   'tray-click': () => 'absent',
   media: () => ({ ...media, pos: media.playing ? media.pos + (Date.now() - media.at) / 1000 : media.pos, at: Date.now() }),
   'media-cmd': (a) => { if (a.cmd === 'toggle') { media.pos += media.playing ? (Date.now() - media.at) / 1000 : 0; media.at = Date.now(); media.playing = !media.playing; } return null; },

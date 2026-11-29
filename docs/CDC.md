@@ -126,6 +126,11 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 | 8.25 | Barre pleine largeur (fenêtre maximisée) : les widgets ne sont plus réduits en icônes alors qu'il reste de la place (la largeur du contenu est comparée à celle de la barre) | ✅ vérifié en local (11 widgets réduits → 0) |
 | 8.26 | Clic droit sur un widget → « en icône seule » : le widget reste en icône même quand la place ne manque pas (réglage `iconWidgets`) | ✅ vérifié en local |
 | 8.27 | Apps ouvertes rangées dans un dossier : par défaut elles restent dans le dossier (point sur le dossier, aperçu au survol, clic dans le dossier = ramène la fenêtre) ; Réglages → « Apps ouvertes hors de leur dossier » pour les montrer aussi dans le dock | ✅ vérifié en local (Spotify dans un dossier : 1 seule icône) |
+| 8.28 | Widgets en icône seule « vivants » : Stockage = anneau + Go libres, Minuteur/Focus/Chrono = anneau du temps qui tourne, Claude/ChatGPT/Gemini/Cursor = anneau de la limite, Lecture en cours = icône lecture/pause (clic = pause/lecture) | ✅ vérifié en local |
+| 8.29 | Icônes cachées : icônes blanches foncées sur fond clair, icônes noires éclaircies sur fond sombre (selon le fond réel du style) | ✅ vérifié en local (faux helper : icône blanche, noire, couleur) |
+| 8.30 | Écrans secondaires : engrenage des réglages présent par défaut (ajouté une fois aux configs existantes) | ✅ vérifié (migrate) |
+| 8.31 | Noms des fenêtres : le titre ne déborde plus sur l'icône (coupé par « … »), le point est sous l'icône ; les noms ne sont cachés qu'en dernier recours | ✅ vérifié en local (mesures) |
+| 8.32 | Modes Global / Dev / Jeu : chaque mode garde ses widgets, ses widgets en icône seule et son économie ; choix dans Réglages, clic droit sur le dock et icône AyBar | ✅ vérifié en local |
 | 8.13 | Alignement du dock : centrée, à gauche (comme Windows 11 « Alignement : à gauche ») ou pleine largeur | ✅ vérifié en simulé (position mesurée) |
 | 8.12 | Plusieurs écrans : rappels, minuteur et Pomodoro sonnent et notifient une seule fois (dock principal) | ✅ |
 | 8.3 | Supprimer une tâche, effacer les terminées, supprimer un événement : bandeau « Annuler » pendant 5 s (remet seulement ce qui a été supprimé, sans défaire le reste) | ✅ vérifié en simulé |

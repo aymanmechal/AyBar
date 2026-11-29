@@ -46,9 +46,11 @@ const DEFAULT_CONFIG = {
   widgets: ['start', 'search', 'taskview', 'apps', 'weather', 'claude', 'cpu', 'ram', 'storage', 'timer', 'media', 'todos', 'notes', 'status', 'battery', 'agenda', 'clock', 'settings'],
   multiDock: true,             // un dock compact sur chaque écran secondaire
   appsPerScreen: true,         // chaque dock montre les fenêtres de son écran (les épingles partout)
+  profile: 'global',            // mode actuel (Global / Dev / Jeu), voir src/main/core/modes.js
+  profiles: {},                  // barre enregistrée de chaque mode
   iconWidgets: [],
   folderAppsOutside: false,      // une app ouverte rangée dans un dossier s'affiche aussi hors du dossier               // widgets toujours en icône seule (clic droit sur le widget)
-  widgetsSecondary: ['start', 'search', 'taskview', 'apps', 'clock'],
+  widgetsSecondary: ['start', 'search', 'taskview', 'apps', 'clock', 'settings'],
 };
 const STYLES = ['glass', 'liquid', 'solid', 'midnight', 'pop', 'mocha', 'terminal', 'clay'];
 const configPath = () => path.join(app.getPath('userData'), 'config.json');
@@ -97,6 +99,12 @@ function migrate(saved) {
     const i = config.widgets.indexOf('pomodoro');
     if (config.widgets.includes('timer')) config.widgets.splice(i, 1); else config.widgets[i] = 'timer';
     changed = true;
+  }
+  // Écrans secondaires : l'engrenage des réglages y est par défaut, pour personnaliser facilement (une seule fois)
+  if (!config.seenWidgets.includes('settings@secondary')) {
+    config.seenWidgets.push('settings@secondary'); changed = true;
+    config.widgetsSecondary = [...(config.widgetsSecondary || DEFAULT_CONFIG.widgetsSecondary)];
+    if (!config.widgetsSecondary.includes('settings')) config.widgetsSecondary.push('settings');
   }
   if (!Array.isArray(config.pins)) config.pins = [];
   if (saved.installedOnce && saved.welcomed === undefined) { config.welcomed = true; changed = true; } // déjà installé avant l'accueil

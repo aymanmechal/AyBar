@@ -282,6 +282,9 @@
         el.classList.toggle('multi', okAccounts().length > 1);
         ctx.set(el, tileHTML());
         el.dataset.tip = okAccounts().map((a) => `${label(a)} · session ${a.session.pct}%` + (a.weekly ? ` · semaine ${a.weekly.pct}%` : '')).join('  |  ') || 'Claude';
+        // replié : anneau de la session du premier compte
+        const a0 = okAccounts()[0];
+        ctx.mini(el, a0 && { pct: a0.session.pct, color: ctx.levelColor(a0.session.pct), text: a0.session.pct + '%' });
       };
       draw();
       const off = ctx.bus.on('claude', draw);

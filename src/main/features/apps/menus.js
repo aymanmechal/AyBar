@@ -7,6 +7,7 @@ const proc = require('../../core/proc');
 const { log } = require('../../core/log');
 const cfg = require('../../core/config');
 const { config } = cfg;
+const modes = require('../../core/modes');
 const native = require('../../platform/native');
 const { readLink } = require('../../platform/shortcut');
 const dock = require('../../dock/windows');
@@ -28,6 +29,7 @@ ipcMain.on('menu:dock', (e, { id, index, name, removable, tile }) => {
     tpl.push({ label: `« ${name} » en icône seule`, type: 'checkbox', checked: icons.includes(id),
       click: () => cfg.update({ iconWidgets: icons.includes(id) ? icons.filter((x) => x !== id) : [...icons, id] }) });
   }
+  tpl.push({ label: 'Mode', submenu: modes.menuItems() });
   tpl.push({ type: 'separator' });
   tpl.push({ label: 'Masquer automatiquement le dock', type: 'checkbox', checked: !!config.autoHide, accelerator: 'Ctrl+Alt+B', registerAccelerator: false, click: away.toggleAutoHide });
   tpl.push({ label: 'Barre pleine largeur avec une fenêtre maximisée', type: 'checkbox', checked: config.expandOnMax !== false, click: () => { config.expandOnMax = config.expandOnMax === false; cfg.save(); maximize.checkMaximized(); } });
