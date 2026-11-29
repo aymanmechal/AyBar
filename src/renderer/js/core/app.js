@@ -13,12 +13,17 @@
     clock: '#dock [data-id=clock], #dock [data-id=agenda]',
   };
   function kbdOn(target) {
+    const l = tiles(), cand = KBD_TARGET[target] ? [...$('#dock').querySelectorAll(KBD_TARGET[target])].filter((n) => n.offsetParent) : [];
+    // Win+T de nouveau (Win gardé) : app suivante, comme Windows
+    const i = target === 'apps' && K.kbd ? cand.indexOf(document.activeElement) : -1;
+    const want = i >= 0 ? cand[(i + 1) % cand.length] : cand[0];
     K.kbd = true; document.body.classList.add('kbd');
-    const l = tiles(), want = KBD_TARGET[target] && [...$('#dock').querySelectorAll(KBD_TARGET[target])].find((n) => n.offsetParent);
     const t = want || l.find((n) => n.dataset.id === 'start') || l[0];
     if (!t) return;
     t.tabIndex = -1; t.focus();
-    if (want && target !== 'apps') t.click(); // Win+B / Win+Alt+D : le panneau s'ouvre directement
+    // Win+B / Win+Alt+D : le panneau s'ouvre directement (déjà ouvert : il reste ouvert)
+    const id = t.closest('[data-id]') && t.closest('[data-id]').dataset.id;
+    if (want && target !== 'apps' && !(K.openPanel && K.openPanel.id === id)) t.click();
   }
   function kbdOff() {
     if (!K.kbd) return;

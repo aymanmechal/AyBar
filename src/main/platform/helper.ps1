@@ -137,11 +137,14 @@ public static class AyNative {
   [DllImport("user32.dll", SetLastError = true)] static extern IntPtr SetWindowsHookEx(int id, LLKeyProc fn, IntPtr mod, uint tid);
   [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr w, IntPtr l);
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string n);
+  [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr h);
+  [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+  static readonly IntPtr KEY_MARK = (IntPtr)0xA7BA;
   static volatile bool winKeysOn = false;
-  static bool winDown = false;
   static uint swallowed = 0;
   static LLKeyProc keyProc;
   static Thread keyThread;
+  static IntPtr keyHook = IntPtr.Zero;
   static void EmitAsync(string json) {
     ThreadPool.QueueUserWorkItem(_ => { try { Console.Out.WriteLine(json); Console.Out.Flush(); } catch { } });
   }
@@ -149,15 +152,18 @@ public static class AyNative {
     if (code >= 0) {
       var k = (KBDLL)Marshal.PtrToStructure(l, typeof(KBDLL));
       int msg = (int)w; bool down = msg == 0x100 || msg == 0x104, up = msg == 0x101 || msg == 0x105;
-      if ((k.flags & 0x10) == 0) { // touches réelles seulement (pas celles qu'on injecte)
-        if (k.vk == 0x5B || k.vk == 0x5C) winDown = down || (!up && winDown);
-        else if (k.vk == swallowed && up) { swallowed = 0; return (IntPtr)1; }
-        else if (winKeysOn && winDown && down) {
+      if (k.extra != KEY_MARK) { // pas la touche que l'on injecte soi-même
+        if (k.vk == swallowed && up) { swallowed = 0; return (IntPtr)1; }
+        if (down && k.vk == swallowed) return (IntPtr)1; // répétition automatique de la touche gardée
+        if (down) swallowed = 0;
+        // état réel de Win (et pas suivi à la main : après Win+L, le relâchement se fait sur l'écran verrouillé, invisible ici)
+        bool win = (GetAsyncKeyState(0x5B) & 0x8000) != 0 || (GetAsyncKeyState(0x5C) & 0x8000) != 0;
+        if (winKeysOn && win && down) {
           bool alt = (k.flags & 0x20) != 0;
           string target = k.vk == 0x54 && !alt ? "apps" : k.vk == 0x42 && !alt ? "tray" : k.vk == 0x44 && alt ? "clock" : null;
           if (target != null) {
             swallowed = k.vk;
-            keybd_event(0xFF, 0, 0, UIntPtr.Zero); keybd_event(0xFF, 0, 2, UIntPtr.Zero); // sinon Windows ouvre Démarrer au relâchement de Win
+            keybd_event(0xE8, 0, 0, (UIntPtr)0xA7BA); keybd_event(0xE8, 0, 2, (UIntPtr)0xA7BA); // touche non attribuée : sinon Démarrer s'ouvre au relâchement de Win
             EmitAsync("{\"event\":\"winkey\",\"key\":\"" + target + "\"}");
             return (IntPtr)1;
           }
@@ -166,17 +172,27 @@ public static class AyNative {
     }
     return CallNextHookEx(IntPtr.Zero, code, w, l);
   }
+  static void InstallKeyHook() {
+    if (keyHook != IntPtr.Zero) UnhookWindowsHookEx(keyHook);
+    keyHook = SetWindowsHookEx(13, keyProc, GetModuleHandle(null), 0); // WH_KEYBOARD_LL
+  }
   static void WinKeys(bool on) {
     winKeysOn = on;
     if (!on || keyThread != null) return;
     keyProc = KeyHook;
     keyThread = new Thread(() => {
-      IntPtr h = SetWindowsHookEx(13, keyProc, GetModuleHandle(null), 0); // WH_KEYBOARD_LL
-      EmitAsync("{\"event\":\"winkeys\",\"ok\":" + (h != IntPtr.Zero ? "true" : "false") + "}");
+      InstallKeyHook();
+      EmitAsync("{\"event\":\"winkeys\",\"ok\":" + (keyHook != IntPtr.Zero ? "true" : "false") + "}");
+      // Windows retire sans prévenir un crochet trop lent (PC très chargé) : on le repose toutes les 10 min
+      SetTimer(IntPtr.Zero, IntPtr.Zero, 600000, IntPtr.Zero);
       MSG m;
-      while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0) DispatchMessage(ref m);
+      while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0) {
+        if (m.m == 0x0113) InstallKeyHook();
+        else DispatchMessage(ref m);
+      }
     });
     keyThread.IsBackground = true;
+    keyThread.Priority = ThreadPriority.Highest; // toutes les frappes passent par ici : jamais en retard, même si le helper est en priorité basse
     keyThread.Start();
   }
   public static void Guard(bool on) {

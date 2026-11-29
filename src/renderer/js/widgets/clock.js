@@ -69,7 +69,7 @@
   const notified = new Set();
   AY.alarm(() => {
     const now = Date.now(), before = AY.config ? AY.config.eventReminder : 10;
-    if (!before) return;
+    if (!before || AY.secondary) return; // rappel : dock principal seulement
     for (const e of collect()) {
       if (e.allDay || (e.kind !== 'event' && e.kind !== 'ical')) continue;
       const id = e.title + e.start;

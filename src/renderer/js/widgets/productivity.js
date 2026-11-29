@@ -28,6 +28,7 @@
 
   // Rappel à l'heure d'échéance (continue pendant la veille)
   AY.alarm(() => {
+    if (AY.secondary) return; // le dock principal s'en charge (sinon un écran marque « rappelé » sans notifier)
     const l = Todos.all(); let ch = false;
     for (const t of l) {
       if (t.done || !t.due || !t.time || t.notified) continue;
@@ -191,7 +192,6 @@
   const pomoColor = () => (pomo.mode === 'work' ? 'var(--bad)' : 'var(--good)');
 
   function beep() {
-    if (AY._.muteNotify) return; // écran secondaire : le son vient du dock principal
     try {
       const ac = new AudioContext();
       [0, 0.22, 0.44].forEach((t) => {
@@ -211,7 +211,7 @@
     savePomo();
   }
   AY.alarm(() => {
-    if (pomo.running && remaining() <= 0) {
+    if (pomo.running && remaining() <= 0 && !AY.secondary) {
       beep();
       AY.notify('AyBar · Pomodoro', pomo.mode === 'work' ? 'Bravo ! Place à une pause.' : 'Pause terminée, on reprend.');
       if (pomo.mode === 'work') { pomo.done++; setMode(pomo.done % 4 === 0 ? 'long' : 'short'); }
@@ -219,6 +219,9 @@
     }
     if (!AY.asleep) AY.bus.emit('pomo');
   }, 1000);
+
+  // un autre dock (autre écran) a changé le Pomodoro : on reprend son état
+  window.addEventListener('storage', (e) => { if (e.key === 'ay.pomo' && e.newValue) { try { Object.assign(pomo, JSON.parse(e.newValue)); AY.bus.emit('pomo'); } catch {} } });
 
   // Le Pomodoro s'affiche dans la tuile Minuteur (timer.js) : Focus / Minuteur / Chrono au même endroit
   AY.Pomo = {

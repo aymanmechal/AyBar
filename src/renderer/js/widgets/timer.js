@@ -12,7 +12,6 @@
   const swFmt = (ms) => `${AY.fmt.clock(ms / 1000)}<small>.${String(Math.floor((ms % 1000) / 10)).padStart(2, '0')}</small>`;
 
   function chime() {
-    if (AY._.muteNotify) return; // écran secondaire : le son vient du dock principal
     try {
       const ac = new AudioContext();
       [0, 0.18, 0.36, 0.9, 1.08, 1.26].forEach((t, i) => {
@@ -51,13 +50,16 @@
   };
 
   AY.alarm(() => {
-    if (st.timer.running && tLeft() <= 0) {
+    if (st.timer.running && tLeft() <= 0 && !AY.secondary) {
       st.timer.running = false; st.timer.left = 0; save();
       chime();
       AY.notify('AyBar · Minuteur', `${AY.fmt.clock(st.timer.total)} écoulées.`);
     }
     if (!AY.asleep) AY.bus.emit('timer');
   }, 500);
+
+  // un autre dock (autre écran) a changé le minuteur : on reprend son état
+  window.addEventListener('storage', (e) => { if (e.key === 'ay.timer' && e.newValue) { try { Object.assign(st, JSON.parse(e.newValue)); AY.bus.emit('timer'); } catch {} } });
 
   const P = () => AY.Pomo;
   const MODES = [['focus', 'Focus'], ['timer', 'Minuteur'], ['sw', 'Chrono']];

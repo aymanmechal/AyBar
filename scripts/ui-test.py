@@ -168,12 +168,17 @@ def win_keys_scenario():
     if not any('pris' in l or 'actif' in l for l in reg):
         fail(f'Win+T : ni raccourci ni crochet clavier ({reg})'); return
     n0 = len(log())
-    u.keybd_event(0x5B, 0, 1, 0); time.sleep(0.05); key(0x54); u.keybd_event(0x5B, 0, 3, 0); time.sleep(1.2)   # Win (touche étendue) + T
+    u.keybd_event(0x5B, 0, 1, 0); time.sleep(0.05); key(0x54); time.sleep(0.4); key(0x54); u.keybd_event(0x5B, 0, 3, 0); time.sleep(1.2)   # Win (touche étendue) + T, T
     got = [l for l in log()[n0:] if 'dock au clavier' in l]
     fg = exe_of(u.GetForegroundWindow())
     key(ESC); time.sleep(0.6)
-    if not any('apps' in l for l in got) or fg not in ('electron.exe', 'aybar.exe'): fail(f'Win+T  journal={got} premier plan={fg}')
-    else: print('OK   Win+T : le dock prend le clavier sur les apps', flush=True)
+    if not any('apps' in l for l in got) or fg not in ('electron.exe', 'aybar.exe'): fail(f'Win+T  journal={got} premier plan={fg} raccourcis={reg}')
+    else: print(f'OK   Win+T : le dock prend le clavier sur les apps, sans ouvrir Demarrer ({len(got)} appuis)', flush=True)
+    key(ESC); time.sleep(0.4)
+    n1 = len(log())
+    key(0x54); time.sleep(0.8)   # T seul (sans Win) : ne doit jamais etre pris
+    if any('dock au clavier' in l for l in log()[n1:]): fail('T seul pris par le crochet clavier')
+    else: print('OK   T seul : laisse a l app', flush=True)
     check('apres Win+T')
 
 
