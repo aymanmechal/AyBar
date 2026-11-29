@@ -168,7 +168,7 @@
           if (!b || b.dataset.sig !== sig) {
             const nb = it.folder
               ? ctx.h('<button class="app folder"><span class="fd-tile"><span class="fd-grid"></span></span><span class="dots"></span></button>')
-              : ctx.h(`<button class="app"><span class="app-ic">${appIcon(ctx, it.icon, it.appName || it.name)}</span><span class="dots"></span></button>`);
+              : ctx.h(`<button class="app"><span class="app-ic">${appIcon(ctx, it.icon, it.appName || it.name)}</span><span class="app-lbl"></span><span class="dots"></span></button>`);
             nb.dataset.key = key; nb.dataset.sig = sig;
             if (b) { if (ctx.panelAnchor === b) ctx.closePanel(); b.replaceWith(nb); }
             b = nb;
@@ -226,6 +226,9 @@
             ctx.set(b.querySelector('.dots'), it.wins.slice(0, 3).map(() => '<i></i>').join(''));
             // avec des fenêtres ouvertes, l'aperçu remplace l'infobulle (comme Windows)
             if (it.wins.length) delete b.dataset.tip; else b.dataset.tip = it.name;
+            const lw = it.wins.find((w) => w.active) || it.wins[0];
+            const lb = b.querySelector('.app-lbl');
+            if (lb) ctx.set(lb, lw ? ctx.esc(lw.title || it.appName || it.name || '') : '');
           }
           const label = it.folder ? b.dataset.tip : (it.appName || it.name) + (it.wins.length ? ` · ${it.wins.length} fenêtre${it.wins.length > 1 ? 's' : ''}` : '');
           if (b.getAttribute('aria-label') !== label) b.setAttribute('aria-label', label); // Narrateur
@@ -573,6 +576,9 @@
     .w.apps.clickable:active { transform: none; }
     .app { position: relative; width: var(--item-h); height: var(--item-h); border-radius: var(--tile-r); display: grid; place-items: center; transition: background .15s; flex: none; }
     .app:hover { background: var(--hover); }
+    .app-lbl { display: none; }
+    body.app-labels .app.running { width: auto; grid-auto-flow: column; gap: 7px; padding: 0 10px 0 calc(var(--item-h) * .13); }
+    body.app-labels .app.running .app-lbl { display: block; max-width: calc(var(--item-h) * 3.4); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; color: var(--fg); }
     .app-ic { display: grid; place-items: center; transform: translateY(-1px); }
     .app img { width: calc(var(--item-h) * .74); height: calc(var(--item-h) * .74); object-fit: contain; transition: transform .25s var(--spring); }
     .app:hover img { transform: scale(1.07); }

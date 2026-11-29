@@ -11,6 +11,7 @@ const { writeJson, readJson } = require('./util');
 
 const DEFAULT_CONFIG = {
   position: 'bottom',          // 'bottom' | 'top'
+  appLabels: false,            // titre de la fenêtre à côté de l'icône (Windows : « Ne jamais combiner »)
   layout: 'pill',              // 'pill' (centrée) | 'left' (pilule à gauche) | 'full'
   style: 'glass',              // 'glass' | 'liquid' | 'solid' | 'midnight' | 'pop' | 'mocha' | 'terminal' | 'clay'
   mode: 'auto',                // 'auto' (suit Windows) | 'light' | 'dark'

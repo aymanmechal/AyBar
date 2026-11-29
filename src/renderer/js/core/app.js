@@ -106,6 +106,7 @@
     const b = document.body;
     b.dataset.position = c.position;
     b.dataset.layout = c.layout;
+    b.classList.toggle('app-labels', !!c.appLabels);
     b.dataset.style = c.style;
     applyScheme();
     b.dataset.size = c.size || 'medium';
