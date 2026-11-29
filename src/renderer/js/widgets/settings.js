@@ -85,6 +85,7 @@
             ui.row('Réserver l\'espace du dock', sw('reserveSpace'), 'Les fenêtres maximisées s\'arrêtent au-dessus') +
             ui.row('S\'étendre avec une fenêtre maximisée', sw('expandOnMax'), 'Le dock devient une barre pleine largeur, sans espaces vides') +
             ui.row('Masquer automatiquement', sw('autoHide'), 'Cadenas en bas à droite ou Ctrl+Alt+B. Touche le bas de l\'écran pour le revoir') +
+            ui.row('Coin droit du dock', seg('cornerAction', [['lock', 'Verrou'], ['desktop', 'Bureau']]), c.cornerAction === 'desktop' ? 'Clic : affiche le bureau, comme Windows 11' : 'Clic : verrouille ou déverrouille le dock') +
             ui.row('Masquer en plein écran', sw('hideOnFullscreen'), 'Touche le bord de l\'écran pour le faire revenir') +
             ui.row('Barre Windows', seg('taskbarMode', [['hide', 'Masquée'], ['autohide', 'Auto'], ['off', 'Visible']]),
               { hide: 'Cachée tant qu\'AyBar tourne, rendue en quittant', autohide: 'Masquage automatique de Windows : elle revient en touchant le bas', off: 'AyBar ne touche pas à la barre Windows' }[c.taskbarMode] || '') +

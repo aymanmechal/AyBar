@@ -78,7 +78,8 @@
       K.hideTip(); K.closePanel();
       const hide = $('#dock-hide');
       hide.classList.remove('flash'); void hide.offsetWidth; hide.classList.add('flash');
-      window.ay.setConfig({ autoHide: !K.config.autoHide });
+      if (K.config.cornerAction === 'desktop') window.ay.showDesktop(); // comme le coin de la barre Windows 11
+      else window.ay.setConfig({ autoHide: !K.config.autoHide });
     });
   }
   // ---------- Config / thème ----------
@@ -94,7 +95,11 @@
     b.dataset.size = c.size || 'medium';
     b.dataset.autohide = c.autoHide ? '1' : '0';
     const hide = $('#dock-hide');
-    if (hide) {
+    if (hide && c.cornerAction === 'desktop') {
+      hide.dataset.tip = 'Afficher le bureau (verrou du dock : Ctrl+Alt+B)';
+      hide.innerHTML = `<i></i><b>${Icons.get('desktop', 13)}</b>`;
+      hide.setAttribute('aria-label', 'Afficher le bureau');
+    } else if (hide) {
       hide.dataset.tip = c.autoHide ? 'Déverrouillé : se masque tout seul. Clic pour verrouiller (Ctrl+Alt+B)' : 'Verrouillé : toujours affiché. Clic pour déverrouiller (Ctrl+Alt+B)';
       hide.innerHTML = `<i></i><b>${Icons.get(c.autoHide ? 'unlock' : 'lock', 13)}</b>`;
       hide.setAttribute('aria-label', c.autoHide ? 'Verrouiller le dock' : 'Déverrouiller le dock');
