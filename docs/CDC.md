@@ -135,6 +135,7 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 | 8.34 | Moins de processus lancés : thème relu toutes les 60 s (jamais si clair/sombre forcé), épingles Windows toutes les 10 min, Wi-Fi (netsh) toutes les 5 min hors panneau, liste des fenêtres en secours toutes les 1,5 s (le shell signale aussi les titres), Claude interrogé seulement si son widget est dans la barre | ✅ |
 | 8.35 | Veille : les minuteries des widgets sont vraiment arrêtées (0 réveil pendant un jeu), reprise 0,6 s après le réveil | ✅ vérifié en local |
 | 8.36 | Jeu sans bordure sur l'écran principal : cliquer sur un autre écran (Discord, navigateur) ne fait plus revenir le dock par-dessus le jeu, tant que le jeu couvre l'écran et n'est pas réduit | 🟡 compile en CI Windows ; 2e écran non testable en CI |
+| 8.37 | Vraie mise à jour automatique : 1.0.4 publiée → trouve 1.0.5, la télécharge, l'installe (bouton « Mettre à jour ») et AyBar redémarre en 1.0.5 ; testé après chaque publication (workflow « Mise à jour réelle ») | ✅ CI Windows run 46270141487 |
 | 8.13 | Alignement du dock : centrée, à gauche (comme Windows 11 « Alignement : à gauche ») ou pleine largeur | ✅ vérifié en simulé (position mesurée) |
 | 8.12 | Plusieurs écrans : rappels, minuteur et Pomodoro sonnent et notifient une seule fois (dock principal) | ✅ |
 | 8.3 | Supprimer une tâche, effacer les terminées, supprimer un événement : bandeau « Annuler » pendant 5 s (remet seulement ce qui a été supprimé, sans défaire le reste) | ✅ vérifié en simulé |
