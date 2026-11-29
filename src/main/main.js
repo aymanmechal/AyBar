@@ -152,7 +152,7 @@ app.whenReady().then(async () => {
   }
   // Hors Windows (ou si Windows les laisse libres) : les mêmes raccourcis par Electron
   for (const [keys, target] of [['Super+T', 'apps'], ['Super+B', 'tray'], ['Super+Alt+D', 'clock']]) {
-    try { log('raccourci', keys, globalShortcut.register(keys, () => away.keyboardFocus(target)) ? 'pris' : 'refusé par Windows'); } catch (e) { log('raccourci', keys, e.message); }
+    try { log('raccourci', keys, globalShortcut.register(keys, () => away.keyboardFocus(target)) ? 'pris' : 'refusé par le système'); } catch (e) { log('raccourci', keys, e.message); }
   }
   setTimeout(() => menus.recentFiles().catch(() => {}), 4000);
   setTimeout(() => status.refreshTray(), 1500);

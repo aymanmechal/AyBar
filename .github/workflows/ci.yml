@@ -34,6 +34,16 @@ jobs:
         env:
           AYBAR_SMOKE_OUT: ${{ runner.temp }}/aybar-smoke
         run: xvfb-run -a -s "-screen 0 1920x1080x24" npm run check
+      - name: Paquet Linux construit et lancé avec le vrai helper Linux (wmctrl, xdotool)
+        run: |
+          sudo apt-get install -y --no-install-recommends wmctrl xdotool
+          npx electron-builder --linux dir --publish never
+          export XDG_CONFIG_HOME=$RUNNER_TEMP/cfg-lx
+          xvfb-run -a -s "-screen 0 1920x1080x24" env AYBAR_SNAPSHOT=$RUNNER_TEMP/lx.png timeout 90 dist/linux-unpacked/aybar --no-sandbox
+          cat $XDG_CONFIG_HOME/AyBar/aybar.log
+          test -s $RUNNER_TEMP/lx.png
+          grep -q "helper du système" $XDG_CONFIG_HOME/AyBar/aybar.log
+          ! grep -qE "Cannot find module|Uncaught|TypeError" $XDG_CONFIG_HOME/AyBar/aybar.log
       - uses: actions/upload-artifact@v7
         if: always()
         with:

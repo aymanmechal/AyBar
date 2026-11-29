@@ -38,3 +38,25 @@ jobs:
         run: |
           $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
           gh release create "v$v" --title "AyBar $v" --notes "Installe AyBar-Setup-$v.exe. Les versions déjà installées se mettent à jour toutes seules." --latest "dist/AyBar-Setup-$v.exe" "dist/AyBar-Setup-$v.exe.blockmap" "dist/latest.yml"
+
+  # Linux (aperçu) : AppImage et .deb ajoutés à la même release, une fois celle-ci créée par le job Windows
+  linux:
+    name: Paquets Linux → Releases
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Construction AppImage et .deb
+        run: npx electron-builder --linux AppImage deb --publish never
+      - name: Ajout à la release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          gh release upload "v$v" dist/AyBar-$v-*.AppImage dist/AyBar-$v-*.deb dist/latest-linux.yml
