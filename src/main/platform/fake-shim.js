@@ -1,5 +1,5 @@
 'use strict';
-// Mode simulé hors Windows : quelques API Electron n'existent que sous Windows (messages Win32, conversion
+// Hors Windows (mode simulé ou helper Linux) : quelques API Electron n'existent que sous Windows (messages Win32, conversion
 // DIP -> pixels physiques). On les remplace par des équivalents neutres, seulement si elles manquent :
 // sous Windows ce fichier ne change rien. À appeler une fois l'app prête (le module screen l'exige).
 const { BrowserWindow, screen } = require('electron');

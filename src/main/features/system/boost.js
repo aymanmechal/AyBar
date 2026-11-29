@@ -31,7 +31,7 @@ const setActive = (v) => { active = v; dock.send('boost', v); };
 
 async function apply() {
   if (active) return;
-  if (native.Native.fake) { log('boost : activé (simulé, rien de changé)'); return setActive(true); }
+  if (!native.Native.windows) { log('boost : activé (hors Windows, rien de changé)'); return setActive(true); }
   const st = {};
   writeState(st);
   // 1. Plan d'alimentation (masqué sur certains PC : on en crée une copie, supprimée à l'arrêt)
@@ -73,7 +73,7 @@ $apps=@($p | ?{ $ids -notcontains $_.ParentProcessId -and $_.ExecutablePath } | 
 async function restore() {
   const st = readState();
   if (!st && !active) return;
-  if (st && !native.Native.fake) {
+  if (st && native.Native.windows) {
     if (st.scheme) await run('powercfg', ['/setactive', st.scheme]);
     if (st.created) await run('powercfg', ['/delete', st.created]);
     if (st.gameMode === 0) await run('reg', ['add', GAMEBAR, '/v', 'AutoGameModeEnabled', '/t', 'REG_DWORD', '/d', '0', '/f']);
@@ -95,7 +95,7 @@ const init = () => chain(async () => { if (readState()) await restore(); if (con
 
 // Apps de fond lourdes : sans fenêtre, hors Windows, services, antivirus et AyBar ; une app qui a une fenêtre n'y est pas
 async function suggestions() {
-  if (native.Native.fake) return [];
+  if (!native.Native.windows) return [];
   const self = path.dirname(process.execPath);
   return asList(await psOut(`$skip=@('MsMpEng','NisSrv','SecurityHealthService','SecurityHealthSystray','explorer','dwm','electron','AyBar','msedgewebview2','powershell','conhost')
 $svc=@{}; Get-CimInstance Win32_Service -Filter "State='Running'" | %{ $svc[[int]$_.ProcessId]=1 }

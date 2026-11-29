@@ -30,9 +30,10 @@ class Native {
     const exe = !Native.noExe && Native.exe;
     const mode = this.file === 'system.ps1' ? 'system' : 'helper';
     this.native = !!exe;
-    this.proc = Native.fake
-      // mode simulé (hors Windows ou AYBAR_FAKE=1) : faux helper en Node, données inventées
-      ? spawn(process.execPath, [path.join(__dirname, 'fake-helper.js').replace('app.asar', 'app.asar.unpacked'), mode], {
+    const nodeHelper = Native.fake ? 'fake-helper.js' : Native.linux ? 'linux-helper.js' : null;
+    this.proc = nodeHelper
+      // hors Windows : helper en Node (simulé : données inventées ; Linux : commandes du système)
+      ? spawn(process.execPath, [path.join(__dirname, nodeHelper).replace('app.asar', 'app.asar.unpacked'), mode], {
         stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
       })
       : exe
@@ -120,5 +121,8 @@ module.exports.sys = new Native('system.ps1');
 Native.exe = null;    // chemin de aybar-native.exe (fixé par main.js)
 Native.gate = null;   // promesse : hôte natif prêt (ou abandonné)
 Native.noExe = false; // repli PowerShell
-Native.fake = process.platform !== 'win32' || !!process.env.AYBAR_FAKE; // mode simulé (voir fake-helper.js)
+// AYBAR_FAKE=1 force le mode simulé partout (tests, CI) ; sinon Linux a son vrai helper, macOS reste simulé
+Native.linux = process.platform === 'linux' && !process.env.AYBAR_FAKE; // voir linux-helper.js
+Native.fake = !Native.linux && (process.platform !== 'win32' || !!process.env.AYBAR_FAKE); // voir fake-helper.js
+Native.windows = !Native.fake && !Native.linux; // vrai Windows : PowerShell, registre, barre des tâches
 Native.onSlow = null;  // (fichier, commande, attente ms, traitement ms) : fixé par main.js

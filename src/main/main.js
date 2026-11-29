@@ -96,7 +96,7 @@ app.whenReady().then(async () => {
   };
   native.Native.onSlow = (file, cmd, wait, run) => log('appel lent', file, cmd, `attente ${wait} ms`, `traitement ${run} ms`);
   // hôte natif léger (compilé une fois, puis en cache) ; désactivable avec AYBAR_POWERSHELL=1
-  if (native.Native.fake) { require('./platform/fake-shim').install(); log('mode simulé : faux helper, aucun appel Windows'); }
+  if (!native.Native.windows) { require('./platform/fake-shim').install(); log(native.Native.linux ? 'Linux : helper du système (linux-helper.js)' : 'mode simulé : faux helper, aucun appel Windows'); }
   else if (!process.env.AYBAR_POWERSHELL) {
     native.Native.gate = Promise.race([buildNative(path.join(app.getPath('userData'), 'bin'), log), timeout(45000).then(() => null)])
       .then((exe) => { native.Native.exe = exe; log(exe ? 'hôte natif : ' + path.basename(exe) : 'hôte PowerShell'); });

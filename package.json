@@ -3,6 +3,7 @@
   "productName": "AyBar",
   "version": "1.0.8",
   "description": "Dock intelligent qui remplace la barre des tâches Windows (inspiré de lumabar)",
+  "homepage": "https://github.com/aymanmechal/AyBar",
   "main": "src/main/main.js",
   "private": true,
   "aybarUpdates": true,
@@ -30,7 +31,8 @@
     ],
     "asarUnpack": [
       "src/main/platform/*.ps1",
-      "src/main/platform/native/**"
+      "src/main/platform/native/**",
+      "src/main/platform/linux-helper.js"
     ],
     "extraResources": [
       {
@@ -49,6 +51,17 @@
       ],
       "icon": "assets/icon.ico",
       "artifactName": "AyBar-Setup-${version}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "assets/icon.png",
+      "category": "Utility",
+      "maintainer": "AyBar <aybar@local>",
+      "synopsis": "Dock pour le bureau",
+      "artifactName": "AyBar-${version}-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": true,

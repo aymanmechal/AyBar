@@ -53,7 +53,7 @@ async function doRestore() {
 function restoreSync() {
   clearInterval(guardTimer);
   const original = savedOriginal();
-  if (original == null || native.Native.fake) return;
+  if (original == null || !native.Native.windows) return;
   // le helper en cours coupe son gardien et rend la barre en voyant son entrée fermée (sinon il recacherait la barre)
   try { if (native.proc) native.proc.stdin.end(); } catch {}
   const input = [{ id: 1, cmd: 'taskbar-guard', args: { on: false } }, { id: 2, cmd: 'taskbar-set', args: { state: original } },

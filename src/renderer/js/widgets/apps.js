@@ -168,7 +168,7 @@
         }
         for (const [, wins] of groups) {
           const w = wins[0];
-          const name = w.path && !/ApplicationFrameHost/i.test(w.path) ? w.path.split('\\').pop().replace(/\.exe$/i, '') : w.title;
+          const name = w.path && !/ApplicationFrameHost/i.test(w.path) ? w.path.split(/[\\/]/).pop().replace(/\.exe$/i, '') : w.title;
           items.push({ name: wins.length === 1 ? w.title : name, appName: name, icon: w.icon, path: w.path, aumid: w.aumid, wins });
         }
 

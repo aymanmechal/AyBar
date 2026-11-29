@@ -37,6 +37,8 @@ function newDockWindow(query) {
     minimizable: false, maximizable: false, fullscreenable: false,
     skipTaskbar: true, alwaysOnTop: true, hasShadow: false,
     focusable: false, show: false,
+    // Linux : fenêtre de type « dock » (au-dessus, sans décoration, hors des listes de fenêtres) ; espace réservé par linux-helper.js
+    ...(native.Native.linux ? { type: 'dock' } : {}),
     backgroundColor: '#00000000',
     webPreferences: {
       preload: paths.PRELOAD,
@@ -49,8 +51,8 @@ function newDockWindow(query) {
   w.setIgnoreMouseEvents(true, { forward: true });
   w.loadFile(paths.RENDERER_INDEX, query ? { query } : undefined);
   w.once('ready-to-show', () => w.showInactive());
-  // Mode simulé (Linux) : « ready-to-show » ne vient pas toujours pour une fenêtre transparente cachée
-  if (native.Native.fake) w.webContents.once('did-finish-load', () => setTimeout(() => { if (!w.isDestroyed() && !w.isVisible()) w.showInactive(); }, 300));
+  // Hors Windows : « ready-to-show » ne vient pas toujours pour une fenêtre transparente cachée
+  if (!native.Native.windows) w.webContents.once('did-finish-load', () => setTimeout(() => { if (!w.isDestroyed() && !w.isVisible()) w.showInactive(); }, 300));
   w.webContents.on('did-finish-load', () => { maximize.maxState.delete(w); bus.emit('dock:loaded', w); });
   w.webContents.on('console-message', (e) => { if (e.level !== 'info' && e.level !== 'debug') log('renderer', e.level, e.message, e.sourceId + ':' + e.lineNumber); });
   // Rendu planté (mémoire, pilote graphique après la veille…) : on recharge, sinon le dock reste vide et invisible
