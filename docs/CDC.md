@@ -159,6 +159,14 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 | 8.7 | Ville météo vérifiée à la saisie (« ✓ Paris · Île-de-France » ou « Ville introuvable ») ; ajout de calendrier avec message d'erreur clair, doublon refusé | ✅ vérifié en simulé |
 | 8.8 | Réglages et temps d'écran jamais perdus : écriture atomique, copie `.bak`, fichier abîmé mis de côté en `.corrupt` | ✅ testé (fichier tronqué → copie de secours) |
 | 8.9 | Galerie « Personnaliser le dock » : les 8 styles et le mode Clair / Sombre ; un style inconnu est refusé | ✅ |
+| 8.56 | Linux : vrai helper (`platform/linux-helper.js`, même protocole que le faux) choisi sous Linux sans `AYBAR_FAKE` ; commandes du système quand elles existent, sinon valeur vide (rien d'inventé) | ✅ vérifié sous Xvfb : dock lancé, journal « helper du système », liste des fenêtres lue ; ⚠️ jamais testé dans une vraie session de bureau |
+| 8.57 | Linux X11 : fenêtres ouvertes (`_NET_CLIENT_LIST`, titre, classe, exécutable par `/proc`, active, maximisées) ; activer / réduire / fermer par `wmctrl` ou `xdotool` | 🟡 lecture vérifiée sous Xvfb avec une liste posée à la main (pas de gestionnaire de fenêtres) ; actions non testées : `wmctrl` et `xdotool` absents sur la machine de test |
+| 8.58 | Linux : fenêtre du dock de type `dock` et espace réservé (`_NET_WM_STRUT_PARTIAL`) | ✅ propriétés vérifiées avec `xprop` sous Xvfb ; ⚠️ effet réel dépendant du gestionnaire de fenêtres, non vérifié ; Wayland : seules les fenêtres XWayland |
+| 8.59 | Linux : son par `pactl` (PulseAudio / PipeWire : sorties, micros, volume, muet, appareil par défaut, volume par app) ; niveaux (crêtes) non fournis | ✅ testé avec un serveur PulseAudio privé (sorties factices) |
+| 8.60 | Linux : média MPRIS (titre, artiste, lecture / pause, suivant) par `busctl --user` | ✅ testé avec un faux lecteur MPRIS sur un bus D-Bus privé |
+| 8.61 | Linux : réseau (`/sys/class/net`, `ip -j`), clavier (`setxkbmap`, première disposition = active), luminosité du portable (`/sys/class/backlight`, réglage par logind), corbeille XDG (`gio trash --empty`), disques (`df`, point de montage à la place de la lettre) | 🟡 lecture vérifiée sur la machine de test ; réglage de luminosité et vidage de la corbeille non testés (pour ne pas toucher la vraie session) ; écrans externes (DDC) et zone de notification non pris en charge |
+| 8.62 | Test de fumée et CI Linux restent en mode simulé (`AYBAR_FAKE=1` forcé hors Windows par `smoke.js`) | ✅ |
+| 8.63 | Paquets Linux : cibles AppImage et deb dans `build.linux` (cible Windows inchangée) | 🟡 AppImage construit et lancé (version dépaquetée) sous Xvfb ; .deb construit aussi (`dist/AyBar-1.0.8-amd64.deb`, contient le helper), non installé ; mises à jour automatiques absentes du paquet (dépendances d'`electron-updater` non trouvées par electron-builder, erreur rattrapée au lancement) |
 
 ## Priorités suivantes
 1. Tester sur un vrai 2ᵉ écran (4.8).

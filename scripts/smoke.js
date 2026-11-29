@@ -68,7 +68,8 @@ for (const panel of panels) {
   const t = Date.now();
   const run = spawnSync(electron, ARGS, {
     cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
-    env: { ...process.env, CODEX_HOME: CODEX, GEMINI_CLI_HOME: path.join(OUT, 'gemini'), CURSOR_STATE_DB: path.join(OUT, 'cursor', 'state.vscdb'), AYBAR_SNAPSHOT: png, AYBAR_SNAPSHOT_PANEL: panel, AYBAR_SNAPSHOT_DELAY: '6000' },
+    // hors Windows : toujours le mode simulé (données connues), même là où le vrai helper Linux existe
+    env: { ...process.env, ...(WIN ? {} : { AYBAR_FAKE: '1' }), CODEX_HOME: CODEX, GEMINI_CLI_HOME: path.join(OUT, 'gemini'), CURSOR_STATE_DB: path.join(OUT, 'cursor', 'state.vscdb'), AYBAR_SNAPSHOT: png, AYBAR_SNAPSHOT_PANEL: panel, AYBAR_SNAPSHOT_DELAY: '6000' },
   });
   const log = fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8') : '';
   try { fs.writeFileSync(path.join(OUT, (panel || 'dock') + '.log'), log); } catch {}

@@ -66,7 +66,8 @@ for (const [f, t] of Object.entries(src)) {
 //    Les commandes dont on attend la sortie passent par core/proc.js (worker) ; spawn() direct seulement pour
 //    lancer une app détachée ou un hôte permanent (platform/native.js).
 //    platform/taskbar.js : à la fin de la session Windows, bloquer est voulu (rien d'asynchrone n'aboutit).
-const PROC_OK = new Set(['core/proc.js', 'platform/native-build.js', 'platform/taskbar.js']);
+//    platform/linux-helper.js : processus à part (lancé par native.js), jamais dans le fil principal.
+const PROC_OK = new Set(['core/proc.js', 'platform/native-build.js', 'platform/taskbar.js', 'platform/linux-helper.js']);
 for (const [f, t] of Object.entries(src)) {
   const r = rel(f);
   if (PROC_OK.has(r)) continue;
