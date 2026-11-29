@@ -49,8 +49,9 @@ json.dump({'taskbarMode': 'hide', 'welcomed': True}, open(CFG, 'w', encoding='ut
 js = ("window.ay.checkUpdate(); let n = 0; const t = setInterval(async () => { const s = await window.ay.getUpdate();"
       " if (s.status === 'ready' || s.status === 'error' || ++n > 240) { clearInterval(t); console.warn('MAJ', JSON.stringify(s));"
       " if (s.status === 'ready') setTimeout(() => window.ay.installUpdate(), 2000); } }, 1000); 0")
-subprocess.Popen([EXE], env={**os.environ, 'AYBAR_SNAPSHOT_JS': js}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-expect('mise à jour trouvée et téléchargée', wait(lambda: 'MAJ' in log(), 300), [l for l in log().splitlines() if 'MAJ' in l or 'maj' in l][-3:])
+SHOT = os.path.join(os.environ.get('RUNNER_TEMP', os.environ['TEMP']), 'maj.png')   # AYBAR_SNAPSHOT : nécessaire pour lancer le JS de test
+subprocess.Popen([EXE], env={**os.environ, 'AYBAR_SNAPSHOT': SHOT, 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_JS': js}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+expect('mise à jour trouvée et téléchargée', wait(lambda: f'mise à jour prête {NEW}' in log() and 'MAJ' in log(), 300), [l for l in log().splitlines() if 'MAJ' in l or 'mise à jour' in l][-3:])
 info = next((l for l in log().splitlines() if 'MAJ' in l), '')
 expect(f'version proposée = {NEW}', '"status":"ready"' in info and f'"version":"{NEW}"' in info, info[-300:])
 
