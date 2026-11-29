@@ -66,7 +66,8 @@
   };
 
   // Rappel avant les événements avec heure (délai choisi dans les Réglages, 10 min par défaut ; continue pendant la veille)
-  const notified = new Set();
+  // gardé (rechargement du dock, mise à jour, redémarrage) : un rappel n'arrive qu'une fois
+  const notified = new Set(AY.store.get('event.notified', []));
   AY.alarm(() => {
     const now = Date.now(), before = AY.config ? AY.config.eventReminder : 10;
     if (!before || AY.secondary) return; // rappel : dock principal seulement
@@ -75,6 +76,7 @@
       const id = e.title + e.start;
       if (e.start - now <= before * 60e3 && e.start > now - 60e3 && !notified.has(id)) {
         notified.add(id);
+        AY.store.set('event.notified', [...notified].slice(-200));
         AY.notify(`Dans ${fmt.until(e.start)} · ${fmt.time(e.start)}`, e.title);
       }
     }

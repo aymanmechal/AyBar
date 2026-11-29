@@ -184,7 +184,7 @@ async function claudeUsage(force = false) {
 const SCOPES = 'user:profile user:inference user:sessions:claude_code user:mcp_servers user:file_upload user:plugins';
 let loginPending = null;
 function openClaudeLogin(dir) {
-  if (loginPending) { try { loginPending.close(); } catch {} loginPending = null; }
+  if (loginPending) { loginPending.replaced = true; try { loginPending.close(); } catch {} loginPending = null; }
   fs.mkdirSync(dir, { recursive: true });
   const b64u = (b) => b.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const verifier = b64u(crypto.randomBytes(32));
@@ -226,6 +226,7 @@ function openClaudeLogin(dir) {
     function finish(ok) {
       clearTimeout(timer);
       setTimeout(() => { try { srv.close(); } catch {} }, 500);
+      if (srv.replaced) return resolve(false); // remplacée par une nouvelle connexion : pas de fausse « annulée »
       if (loginPending === srv) loginPending = null;
       if (ok) { backoff.delete(dir); profileCache.delete(dir); claudeCache = null; setTimeout(() => claudeUsage(true).then((d) => dock.send('claude', d)).catch(() => {}), 300); }
       dock.send('claude:login', { dir, ok });

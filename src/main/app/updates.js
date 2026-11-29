@@ -1,5 +1,7 @@
 'use strict';
-const { app, ipcMain, Notification } = require('electron');
+const { app, ipcMain, Notification, powerMonitor } = require('electron');
+const cfg = require('../core/config');
+const { config } = cfg;
 const { log } = require('../core/log');
 const S = require('../core/state');
 const paths = require('../core/paths');
@@ -32,7 +34,11 @@ function initUpdater() {
   updater.on('update-downloaded', (i) => {
     log('mise à jour prête', i.version);
     setUpdate({ status: 'ready', version: i.version, progress: 100, notes: typeof i.releaseNotes === 'string' ? i.releaseNotes.replace(/<[^>]+>/g, '').trim().slice(0, 600) : '' });
-    try { new Notification({ title: `AyBar ${i.version} est prête`, body: 'Clique sur Réglages → Mettre à jour, ou elle s\'installera à la prochaine fermeture.', silent: true }).show(); } catch {}
+    // une seule notification par version (sinon elle revient à chaque démarrage tant que ce n'est pas installé)
+    if (config.updNotified !== i.version) {
+      cfg.update({ updNotified: i.version });
+      try { new Notification({ title: `AyBar ${i.version} est prête`, body: 'Elle s\'installera toute seule quand tu ne seras pas sur le PC, ou tout de suite depuis Réglages → Mettre à jour.', silent: true }).show(); } catch {}
+    }
   });
   updater.on('error', (e) => {
     const m = String(e && e.message);
@@ -41,9 +47,12 @@ function initUpdater() {
       : /net::|ENOTFOUND|ETIMEDOUT|ECONN|EAI_AGAIN/i.test(m) ? 'Hors ligne ou serveur injoignable' : 'Échec de la vérification';
     setUpdate({ status: 'error', error });
     manualDone('AyBar · Mises à jour', error);
+    if (/Hors ligne/.test(error)) setTimeout(tick, 10 * 60e3); // réseau revenu : l'erreur ne reste pas affichée 4 h
   });
   // téléchargement figé sans erreur (réseau coupé net) : on le dit et la prochaine vérification réessaie
   timers.every(60e3, () => {
+    // prête depuis un moment et personne devant le PC (ni jeu, ni vidéo) : installée et AyBar relancé, sans déranger
+    if (updateState.status === 'ready' && !S.fullscreen && powerMonitor.getSystemIdleTime() > 20 * 60) { log('maj : installée pendant une absence'); installUpdate(); return; }
     if (updateState.status === 'downloading' && Date.now() - progressAt > 10 * 60e3) { log('maj : téléchargement bloqué'); setUpdate({ status: 'error', error: 'Téléchargement bloqué · nouvel essai plus tard' }); }
   });
   const tick = () => { if (!S.fullscreen && updateState.status !== 'ready' && updateState.status !== 'downloading') updater.checkForUpdates().catch(() => {}); };

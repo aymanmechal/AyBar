@@ -64,6 +64,7 @@
 
   // ---------- Alertes : une par compte, par fenêtre et par seuil ----------
   function checkAlerts() {
+    if (AY.secondary) return; // une seule alerte, depuis le dock principal
     const seuil = AY.config && AY.config.claudeAlert;
     if (!seuil || !data) return;
     const sent = AY.store.get('claude.alerts', {});
@@ -96,7 +97,7 @@
   AY.__setClaude = (d) => { data = d; AY.claude = d; AY.bus.emit('claude', d); }; // tests (captures)
   setTimeout(load, 1200);
   window.ay.onClaude(setData);
-  window.ay.onClaudeLogin((r) => { if (!r.ok) AY.notify('AyBar', 'Connexion Claude annulée ou impossible.'); });
+  window.ay.onClaudeLogin((r) => { if (!r.ok && !AY.secondary) AY.notify('AyBar', 'Connexion Claude annulée ou impossible.'); });
   setInterval(load, 60e3);
   AY.bus.on('config', (() => { let k = ''; return (c) => { const n = JSON.stringify([c.claudeDirs, c.claudeHidden]); if (k && n !== k) load(true); k = n; }; })());
 

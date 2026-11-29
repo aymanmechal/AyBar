@@ -23,14 +23,14 @@
     // vu = resté ouvert 6 s (ou « C'est compris ») ; fermé tout de suite par un clic ailleurs : il revient au prochain lancement
     setTimeout(() => { if (AY._.openPanel && AY._.openPanel.id === 'settings') window.ay.setConfig({ welcomed: true }); }, 6000);
   };
-  window.ay.getUpdate().then((u) => setTimeout(() => { if (u.packaged && AY.config && !AY.config.welcomed) AY.welcome(); }, 2500)).catch(() => {});
+  window.ay.getUpdate().then((u) => setTimeout(() => { if (u.packaged && !AY.secondary && AY.config && !AY.config.welcomed) AY.welcome(); }, 2500)).catch(() => {}); // un seul accueil, sur l'écran principal
   const welcomeSection = (ui, c) => ui.sec('Bienvenue dans AyBar',
     (c.taskbarMode === 'off' ? ui.row('La barre Windows reste visible', '<button class="btn small" data-k="taskbarMode" data-v="hide">La masquer</button>')
       : ui.row('La barre Windows est masquée', '<button class="btn small" data-k="taskbarMode" data-v="off">La garder</button>', 'Elle revient dès que tu quittes AyBar')) +
     ui.row('AyBar démarre avec Windows', `<button class="switch ${c.launchAtLogin ? 'on' : ''}" data-sw="launchAtLogin" role="switch" aria-checked="${!!c.launchAtLogin}"></button>`) +
     ui.row('Clic droit sur le dock', '', 'Personnaliser : ajouter, déplacer ou retirer des widgets') +
     ui.row('Alt + glisser', '', 'Déplacer un widget à tout moment') +
-    ui.row('Ctrl+Alt+B', '', 'Masquage automatique du dock (comme le cadenas en bas à droite)') +
+    ui.row('Ctrl+Alt+B', '', c.cornerAction === 'desktop' ? 'Masquage automatique du dock' : `Masquage automatique du dock (comme le cadenas ${c.position === 'top' ? 'en haut' : 'en bas'} à droite)`) +
     ui.row(c.taskbarMode === 'hide' ? 'Win+T ou Ctrl+Alt+Espace' : 'Ctrl+Alt+Espace', '', 'Le dock au clavier : ← → pour choisir, Entrée pour ouvrir, Échap pour sortir') +
     (c.taskbarMode === 'hide' ? ui.row('Win+B · Win+Alt+D', '', 'Icônes cachées · calendrier, comme avec la barre Windows') : '') +
     `<div class="pad"><button class="btn small" style="width:100%" data-act="welcome-ok">C'est compris</button></div>`);
@@ -98,11 +98,13 @@
             ui.row('En jeu ou en plein écran', '', 'AyBar se met en veille tout seul : presque 0 % de processeur, priorité basse')) +
           ui.sec('Dock',
             ui.row('Réserver l\'espace du dock', sw('reserveSpace'), 'Les fenêtres maximisées s\'arrêtent au-dessus') +
-            ui.row('S\'étendre avec une fenêtre maximisée', sw('expandOnMax'), 'Le dock devient une barre pleine largeur, sans espaces vides') +
-            ui.row('Masquer automatiquement', sw('autoHide'), 'Cadenas en bas à droite ou Ctrl+Alt+B. Touche le bas de l\'écran pour le revoir') +
+            (c.reserveSpace === false || c.layout === 'full' ? ''
+              : ui.row('Barre pleine largeur avec une fenêtre maximisée', sw('expandOnMax'), 'Le dock s\'étend sur toute la largeur, sans espaces vides')) +
+            ui.row('Masquer automatiquement', sw('autoHide'), `${c.cornerAction === 'desktop' ? 'Ctrl+Alt+B' : `Cadenas ${c.position === 'top' ? 'en haut' : 'en bas'} à droite ou Ctrl+Alt+B`}. Touche ${c.position === 'top' ? 'le haut' : 'le bas'} de l'écran pour le revoir${c.multiDock ? ' (écran principal)' : ''}`) +
             ui.row('Coin droit du dock', seg('cornerAction', [['lock', 'Verrou'], ['desktop', 'Bureau']]), c.cornerAction === 'desktop' ? 'Clic : affiche le bureau, comme Windows 11' : 'Clic : verrouille ou déverrouille le dock') +
-            ui.row('Masquer en plein écran', sw('hideOnFullscreen'), 'Touche le bord de l\'écran pour le faire revenir') +
-            '') +
+            ui.row('Masquer en plein écran', sw('hideOnFullscreen'), 'Vidéos et jeux en plein écran : le dock se range') +
+            (c.hideOnFullscreen === false ? '' : ui.row('Le faire revenir au bord', sw('revealInFullscreen'),
+              c.revealInFullscreen === false ? 'Non (jeux) : Ctrl+Alt+Espace pour le faire revenir' : 'Souris immobile au bord de l\'écran pendant 0,7 s'))) +
           ui.sec('Windows',
             ui.row('Barre Windows', seg('taskbarMode', [['hide', 'Masquée'], ['autohide', 'Auto'], ['off', 'Visible']]),
               { hide: 'Cachée tant qu\'AyBar tourne, rendue en quittant', autohide: 'Masquage automatique de Windows : elle revient en touchant le bas', off: 'AyBar ne touche pas à la barre Windows' }[c.taskbarMode] || '') +
@@ -112,7 +114,7 @@
             ui.row('Dock sur chaque écran', sw('multiDock'), 'Un dock compact sur les autres écrans') +
             ui.row('Apps de l\'écran seulement', sw('appsPerScreen'), 'Chaque dock montre les fenêtres de son écran')) +
           ui.sec('Horloge, agenda et météo',
-            ui.row('Rappel des événements', seg('eventReminder', [[0, 'Off'], [5, '5 min'], [10, '10 min'], [15, '15 min'], [30, '30 min']])) +
+            ui.row('Rappel des événements', seg('eventReminder', [[0, 'Jamais'], [5, '5 min'], [10, '10 min'], [15, '15 min'], [30, '30 min']])) +
             ui.row('Horloge : secondes', sw('clockSeconds')) +
             ui.row('Horloge : format 12 h', sw('clock12h'), 'Ex. 3:05 PM au lieu de 15:05') +
             ui.row('Ville météo', `<input class="input city" style="width:140px;padding:5px 9px" placeholder="Auto (IP)" value="${esc(c.city)}">`, `<span class="city-st">${c.city ? '' : 'Vide : position approximative (IP)'}</span>`)) +
@@ -122,7 +124,7 @@
               <small class="ellipsis">${esc(a.email || a.dir)}${a.plan ? ' · ' + esc(a.plan) : ''}${a.error ? ' · ' + (a.error === 'expired' ? 'connexion expirée' : a.error === 'nocreds' ? 'non connecté' : 'hors ligne') : ''}</small></span>
               ${a.error && a.error !== 'network' ? `<button class="btn small" data-login="${esc(a.dir)}">Connecter</button>` : ''}
               <button class="icon-btn" data-rmacc="${esc(a.dir)}" title="Retirer">${Icons.get('trash', 13)}</button></div>`).join('') : ui.row('Aucun compte détecté', '', 'Clique sur « Ajouter un compte » pour te connecter')) +
-            ui.row('Alerte à', seg('claudeAlert', [[0, 'Off'], [70, '70 %'], [80, '80 %'], [90, '90 %']])) +
+            ui.row('Alerte à', seg('claudeAlert', [[0, 'Non'], [70, '70 %'], [80, '80 %'], [90, '90 %']])) +
             `<div class="li click" data-act="addacc"><span class="li-l" style="color:var(--accent)">${Icons.get('userplus', 14, 'style="display:inline;vertical-align:-2px"')} Ajouter un compte</span>
               <small class="muted" style="font-size:11px">connexion dans le navigateur</small></div>`) +
           ui.sec('Disques affichés', disks.map((d) => `<div class="li click" data-disk="${d.letter}"><span class="li-l">${d.label ? esc(d.label) + ' ' : 'Disque '}(${d.letter}:)<small>${ctx.fmt.bytes(d.free)} libres sur ${ctx.fmt.bytes(d.total)}</small></span>
@@ -132,7 +134,7 @@
               <button class="icon-btn" data-rmcal="${i}" title="Retirer">${Icons.get('trash', 13)}</button></div>`).join('') +
             `<form class="li cal-add"><input class="input" name="name" placeholder="Nom" style="width:84px" maxlength="40"><input class="input" name="url" placeholder="Lien iCal secret (.ics)">
               <button class="icon-btn" title="Connecter" style="color:var(--accent)">${Icons.get('plus', 16)}</button></form><small class="cal-err"></small>`, 'Google · Outlook · iCloud') +
-          ui.sec('Dock', `<div class="li click" data-act="edit"><span class="li-l" style="color:var(--accent)">${Icons.get('grid', 14, 'style="display:inline;vertical-align:-2px"')} Personnaliser le dock…</span>
+          ui.sec('Widgets', `<div class="li click" data-act="edit"><span class="li-l" style="color:var(--accent)">${Icons.get('grid', 14, 'style="display:inline;vertical-align:-2px"')} Personnaliser le dock…</span>
               <small class="muted" style="font-size:11px">${active.length} widgets</small></div>` +
             ui.row('Déplacer, ajouter, retirer', '', 'Glisse les widgets directement dans le dock · Alt + glisser à tout moment · clic droit sur le dock')) +
           ui.sec('Données', `<div class="pad row" style="gap:8px"><button class="btn small" style="flex:1" data-act="export">Exporter…</button>
@@ -157,7 +159,7 @@
         p.querySelectorAll('.acc-name').forEach((inp) => (inp.onchange = async () => { await window.ay.claudeRename(inp.dataset.dir, inp.value.trim()); AY.bus.emit('claude', AY.claude); }));
         p.querySelectorAll('[data-login]').forEach((b) => (b.onclick = () => window.ay.claudeLogin(b.dataset.login)));
         p.querySelectorAll('[data-rmacc]').forEach((b) => (b.onclick = async () => { await window.ay.claudeRemove(b.dataset.rmacc); }));
-        p.querySelector('[data-act=addacc]').onclick = async () => { AY.notify('AyBar', 'Connecte le compte Claude dans le navigateur qui vient de s\'ouvrir.'); const ok = await window.ay.claudeAdd(); if (ok === false) AY.notify('AyBar', 'Connexion Claude annulée ou refusée.'); };
+        p.querySelector('[data-act=addacc]').onclick = async () => { AY.notify('AyBar', 'Connecte le compte Claude dans le navigateur qui vient de s\'ouvrir.'); await window.ay.claudeAdd(); }; // l'échec est signalé une fois par onClaudeLogin (claude.js)
         const calForm = p.querySelector('.cal-add');
         calForm.onsubmit = (e) => {
           e.preventDefault();
@@ -201,6 +203,7 @@
         q.onclick = () => {
           if (q.dataset.sure === '1') return window.ay.quit();
           q.dataset.sure = '1'; q.textContent = c.taskbarMode === 'off' ? 'Confirmer ?' : 'Confirmer ? La barre Windows revient';
+          setTimeout(() => { if (q.isConnected) { delete q.dataset.sure; q.textContent = 'Quitter AyBar'; } }, 4000); // pas de confirmation qui traîne
         };
         const ui1 = p.querySelector('[data-act=upd-install]'); if (ui1) ui1.onclick = async () => {
           ui1.disabled = true; ui1.textContent = 'Installation…';
@@ -215,7 +218,9 @@
       const off2 = ctx.bus.on('scheme', () => { if (!p.contains(document.activeElement) || document.activeElement === document.body) draw(); });
       const off3 = ctx.bus.on('eco', () => { if (!p.contains(document.activeElement) || document.activeElement === document.body) draw(); });
       const off4 = ctx.bus.on('update', () => { if (!p.contains(document.activeElement) || document.activeElement === document.body) draw(); });
-      return () => { off(); off2(); off3(); off4(); };
+      // réglage changé ailleurs (Ctrl+Alt+B, mode choisi depuis l'icône AyBar…) : le panneau suit
+      const off5 = ctx.bus.on('config', () => { if (!p.contains(document.activeElement) || document.activeElement === document.body) draw(); });
+      return () => { off(); off2(); off3(); off4(); off5(); };
     },
   });
 

@@ -139,6 +139,8 @@ async function seedPins(list) {
     const store = w.aumid && /ApplicationFrameHost|\\WindowsApps\\/i.test(w.path || '');
     const p = store ? 'shell:AppsFolder\\' + w.aumid : w.path;
     if (!p || /ApplicationFrameHost|\\(explorer|electron)\.exe$/i.test(p)) continue;
+    // fenêtres de passage (installeur d'AyBar encore ouvert, setup téléchargé…) : jamais épinglées d'office
+    if (/\\(Temp|Downloads|Téléchargements)\\|setup|install|unins|aybar/i.test(p)) continue;
     const k = matchKey(p, p);
     if (have.has(k)) continue;
     have.add(k);

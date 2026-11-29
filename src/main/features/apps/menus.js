@@ -1,5 +1,5 @@
 'use strict';
-const { app, ipcMain, shell, Menu, dialog } = require('electron');
+const { app, ipcMain, shell, Menu, dialog, Notification } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -12,11 +12,17 @@ const native = require('../../platform/native');
 const { readLink } = require('../../platform/shortcut');
 const dock = require('../../dock/windows');
 const away = require('../../dock/away');
-const maximize = require('../../dock/maximize');
+const S = require('../../core/state');
 const mouse = require('../../dock/mouse');
 const pinStore = require('./pins');
 const { splitArgs } = require('../../core/util');
 const appsWin = require('./windows');
+// « Ouvrir » au clic droit : même retour qu'un clic sur l'icône si l'app a disparu (sinon rien ne se passe)
+async function open(p, name) {
+  const r = await pinStore.launchPath(p);
+  if (!r) return;
+  try { new Notification({ title: 'AyBar', body: r === 'introuvable' ? `${name || 'Cette app'} est introuvable (désinstallée ou déplacée).` : `Windows n'a pas pu ouvrir ${name || 'cette app'}.` }).show(); } catch {}
+}
 
 // Clic droit sur le dock (fond ou widget) : personnalisation, comme la barre Windows / la barre de menus du Mac
 ipcMain.on('menu:dock', (e, { id, index, name, removable, tile }) => {
@@ -31,8 +37,9 @@ ipcMain.on('menu:dock', (e, { id, index, name, removable, tile }) => {
   }
   tpl.push({ label: 'Mode', submenu: modes.menuItems() });
   tpl.push({ type: 'separator' });
-  tpl.push({ label: 'Masquer automatiquement le dock', type: 'checkbox', checked: !!config.autoHide, accelerator: 'Ctrl+Alt+B', registerAccelerator: false, click: away.toggleAutoHide });
-  tpl.push({ label: 'Barre pleine largeur avec une fenêtre maximisée', type: 'checkbox', checked: config.expandOnMax !== false, click: () => { config.expandOnMax = config.expandOnMax === false; cfg.save(); maximize.checkMaximized(); } });
+  if (w === S.win) tpl.push({ label: 'Masquer automatiquement le dock', type: 'checkbox', checked: !!config.autoHide, accelerator: 'Ctrl+Alt+B', registerAccelerator: false, click: away.toggleAutoHide });
+  if (config.reserveSpace !== false && config.layout !== 'full') // sans effet sinon (même condition que dock/maximize)
+    tpl.push({ label: 'Barre pleine largeur avec une fenêtre maximisée', type: 'checkbox', checked: config.expandOnMax !== false, click: () => cfg.update({ expandOnMax: config.expandOnMax === false }) });
   tpl.push({ type: 'separator' });
   tpl.push({ label: 'Réglages AyBar', click: () => cmd({ cmd: 'settings' }) });
   tpl.push({ label: 'Gestionnaire des tâches', click: () => spawn('cmd.exe', ['/c', 'start', '', 'taskmgr.exe'], { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref() });
@@ -141,7 +148,7 @@ ipcMain.on('menu:pin', (_e, { id, appIndex }) => {
   const tpl = [];
   if (appIndex != null && p.type === 'folder') {
     const a = p.apps[appIndex]; if (!a) return;
-    tpl.push({ label: 'Ouvrir', click: () => pinStore.launchPath(a.path) });
+    tpl.push({ label: 'Ouvrir', click: () => open(a.path, a.name) });
     if (!/^shell:/i.test(a.path)) tpl.push({ label: 'Ouvrir l\'emplacement', click: () => shell.showItemInFolder(pinStore.targetOf(a.path) || a.path) });
     tpl.push({ type: 'separator' });
     tpl.push({ label: 'Remettre dans le dock', click: () => pinStore.folderRemoveApp(id, appIndex) });
@@ -150,11 +157,11 @@ ipcMain.on('menu:pin', (_e, { id, appIndex }) => {
     tpl.push({ label: 'Renommer…', click: () => pinStore.openFolderIn(id + '#rename') });
     tpl.push({ label: 'Couleur', submenu: pinStore.FOLDER_COLORS.map(([c, l]) => ({ label: l, type: 'radio', checked: (p.color || '') === c, icon: pinStore.dotIcon(c),
       click: () => pinStore.setPins((config.pins || []).map((x) => (x.id === id ? { ...x, color: c } : x))) })) });
-    tpl.push({ label: 'Tout ouvrir', enabled: p.apps.length > 0, click: () => p.apps.forEach((a) => pinStore.launchPath(a.path)) });
+    tpl.push({ label: 'Tout ouvrir', enabled: p.apps.length > 0, click: () => p.apps.forEach((a) => open(a.path, a.name)) });
     tpl.push({ type: 'separator' });
     tpl.push({ label: 'Supprimer le dossier (garder les apps)', click: () => pinStore.folderDelete(id) });
   } else {
-    tpl.push({ label: 'Ouvrir', click: () => pinStore.launchPath(p.path) });
+    tpl.push({ label: 'Ouvrir', click: () => open(p.path, p.name) });
     if (!/^shell:/i.test(p.path)) tpl.push({ label: 'Ouvrir l\'emplacement', click: () => shell.showItemInFolder(p.path) });
     tpl.push({ type: 'separator' });
     tpl.push({ label: 'Désépingler', click: () => pinStore.setPins(pins.filter((x) => x.id !== id)) });
@@ -172,7 +179,7 @@ ipcMain.on('menu:app', async (_e, item) => {
   const pids = [...new Set(item.pids || [])].filter((p) => p && p !== process.pid);
   const store = item.aumid && /ApplicationFrameHost|\\WindowsApps\\/i.test(item.path || '');
   const launch = item.lnk || item.target || (store ? 'shell:AppsFolder\\' + item.aumid : item.path);
-  if (launch) tpl.push({ label: hwnds.length ? 'Nouvelle fenêtre' : 'Ouvrir', click: () => pinStore.launchPath(launch) });
+  if (launch) tpl.push({ label: hwnds.length ? 'Nouvelle fenêtre' : 'Ouvrir', click: () => open(launch, item.appName || item.name) });
   sep();
   tpl.push(...pinStore.pinMenuItems(item));
   const loc = item.target || item.path;

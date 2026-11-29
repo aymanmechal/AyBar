@@ -26,7 +26,11 @@ if (process.argv.includes('--quit')) { app.exit(0); process.exit(0); }
 // « npm start -- --quit » ferme proprement l'instance en cours (barre Windows restaurée)
 // Fermeture par un installeur : il ne faut pas lancer en plus la mise à jour déjà téléchargée
 let quitByInstaller = false;
-app.on('second-instance', (_e, argv) => { if (argv.includes('--quit')) { quitByInstaller = true; app.quit(); } });
+app.on('second-instance', (_e, argv) => {
+  if (argv.includes('--quit')) { quitByInstaller = true; app.quit(); return; }
+  // AyBar relancé depuis le menu Démarrer alors qu'il tourne : on montre le dock et ses Réglages plutôt que rien
+  if (S.win && !S.win.isDestroyed()) { require('./dock/away').keyboardFocus(); S.win.webContents.send('dock:cmd', { cmd: 'settings' }); }
+});
 
 const { log, resetLog, logFile } = require('./core/log');
 if (process.env.AYBAR_PROFILE) require('./core/profile').start();
@@ -81,8 +85,11 @@ app.whenReady().then(async () => {
   process.env.AYBAR_LOG = logFile(); // le helper y écrit s'il doit rendre la barre après un AyBar tué
   cfg.load();
   claude.loadCache();
+  let blockedShown = false; // les deux helpers peuvent échouer : une seule notification
   native.Native.onBlocked = (file, why) => {
     log('helper : démarrage impossible', file, why);
+    if (blockedShown) return;
+    blockedShown = true;
     try { new Notification({ title: 'AyBar ne peut pas parler à Windows', body: 'PowerShell semble bloqué (antivirus ou règle d\'entreprise). Les apps et Démarrer ne répondront pas.' }).show(); } catch {}
   };
   native.Native.onSlow = (file, cmd, wait, run) => log('appel lent', file, cmd, `attente ${wait} ms`, `traitement ${run} ms`);

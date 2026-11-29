@@ -11,8 +11,12 @@ function createTray() {
   const img = nativeImage.createFromPath(paths.TRAY_ICON);
   tray = new Tray(img.isEmpty() ? nativeImage.createEmpty() : img);
   tray.setToolTip('AyBar');
-  // menu reconstruit à chaque ouverture : le mode coché reste juste
+  // clic sur l'icône (ou « Réglages AyBar ») : le dock se montre avec ses Réglages ouverts
+  const settings = () => { if (S.win && !S.win.isDestroyed()) { require('../dock/away').keyboardFocus(); S.win.webContents.send('dock:cmd', { cmd: 'settings' }); } };
+  tray.on('click', settings);
+  // menu reconstruit quand le mode change : le mode coché reste juste
   const build = () => Menu.buildFromTemplate([
+    { label: 'Réglages AyBar', click: settings },
     { label: 'Mode', submenu: modes.menuItems() },
     { type: 'separator' },
     { label: 'Recharger le dock', click: () => { if (S.win) S.win.reload(); for (const d of S.secondary.values()) if (!d.win.isDestroyed()) d.win.reload(); } },
