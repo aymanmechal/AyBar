@@ -68,11 +68,11 @@ function update(patch) {
   return config;
 }
 
-// Lecture + migrations des anciennes configs
-function load() {
-  let saved = {};
-  saved = readJson(configPath()) || {};
-  Object.assign(config, DEFAULT_CONFIG, saved);
+// Migrations des anciennes configs (au lancement et à l'import d'une sauvegarde) : renvoie une config complète
+function migrate(saved) {
+  const config = { ...DEFAULT_CONFIG, ...saved };
+  config.widgets = [...(config.widgets || DEFAULT_CONFIG.widgets)];
+  config.seenWidgets = [...(config.seenWidgets || [])];
   if (!DOCK_H[config.size]) config.size = 'medium';
   // White / Black sont devenus le style « Solide » en clair / sombre
   if (config.style === 'white' || config.style === 'black') { config.mode = config.style === 'white' ? 'light' : 'dark'; config.style = 'solid'; }
@@ -80,7 +80,6 @@ function load() {
   if (!['auto', 'light', 'dark'].includes(config.mode)) config.mode = 'auto';
   // Nouveaux widgets : ajoutés une seule fois aux configs existantes (l'utilisateur peut ensuite les retirer)
   const NEW = { claude: 'cpu', timer: 'todos', agenda: 'clock', status: 'agenda', media: 'todos', taskview: 'apps' }; // id -> inséré avant
-  config.seenWidgets = config.seenWidgets || [];
   let changed = false;
   for (const [id, before] of Object.entries(NEW)) {
     if (config.seenWidgets.includes(id)) continue;
@@ -122,7 +121,12 @@ function load() {
   for (const k of ['widgets', 'widgetsSecondary']) {
     if (Array.isArray(config[k]) && config[k].includes('pins')) { config[k] = config[k].filter((x) => x !== 'pins'); changed = true; }
   }
-  if (changed) { try { write(); } catch {} }
+  return { config, changed };
+}
+function load() {
+  const r = migrate(readJson(configPath()) || {});
+  Object.assign(config, r.config);
+  if (r.changed) { try { write(); } catch {} }
 }
 
-module.exports = { config, events, load, save, update, DEFAULT_CONFIG, STYLES };
+module.exports = { config, events, load, migrate, save, update, DEFAULT_CONFIG, STYLES };

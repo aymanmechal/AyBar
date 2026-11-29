@@ -47,6 +47,9 @@
     l.forEach((f, i) => setTimeout(() => { try { f(); } catch (e) { console.error(e); } }, 30 * i));
   }
   K.setAsleep = setAsleep;
-  AY.alarm = rawInterval; // minuterie qui continue pendant la veille (alarmes)
+  // minuterie qui continue pendant la veille (alarmes) ; sur un écran secondaire, elle tourne aussi (état à jour)
+  // mais sans notification : sinon chaque rappel arriverait une fois par écran
+  AY.alarm = !AY.secondary ? rawInterval
+    : (fn, ms) => rawInterval(() => { K.muteNotify = true; try { fn(); } finally { K.muteNotify = false; } }, ms);
   Object.defineProperty(AY, 'asleep', { get: () => asleep });
 })();

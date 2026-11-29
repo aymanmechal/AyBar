@@ -14,22 +14,32 @@ const splitArgs = (s) => (String(s || '').match(/(?:[^\s"]+|"[^"]*")+/g) || []).
 // Commande PowerShell ponctuelle : lancée hors du fil principal (voir proc.js)
 const { psOut } = require('./proc');
 
+// Renommage qui réessaie : sous Windows, l'antivirus ou l'indexeur tient parfois le fichier une fraction de seconde (EPERM, EBUSY)
+function renameRetry(from, to) {
+  for (let i = 0; ; i++) {
+    try { return fs.renameSync(from, to); } catch (e) {
+      if (i >= 4 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) { try { fs.unlinkSync(from); } catch {} throw e; }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    }
+  }
+}
+
 // Fichiers JSON de données : jamais à moitié écrits (coupure de courant, plantage pendant l'écriture).
 // On écrit un .tmp puis on le renomme ; la version précédente reste en .bak.
 function writeJson(file, obj, pretty) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file + '.tmp', JSON.stringify(obj, null, pretty ? 2 : 0));
   try { fs.copyFileSync(file, file + '.bak'); } catch {}
-  fs.renameSync(file + '.tmp', file);
+  renameRetry(file + '.tmp', file);
 }
-// Lecture : fichier abîmé -> mis de côté en .corrupt (jamais écrasé), et la copie .bak est utilisée
+// Lecture : fichier abîmé -> mis de côté en .<date>.corrupt (jamais écrasé), et la copie .bak est utilisée
 function readJson(file) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) {
     if (e.code === 'ENOENT') return null;
-    try { fs.renameSync(file, file + '.corrupt'); } catch {}
+    try { fs.renameSync(file, `${file}.${Date.now()}.corrupt`); } catch {}
     console.warn('fichier abîmé, copie de secours utilisée :', file);
   }
   try { return JSON.parse(fs.readFileSync(file + '.bak', 'utf8')); } catch { return null; }
 }
 
-module.exports = { norm, norm2, uid, expandEnv, timeout, splitArgs, psOut, writeJson, readJson };
+module.exports = { norm, norm2, uid, expandEnv, timeout, splitArgs, psOut, writeJson, readJson, renameRetry };

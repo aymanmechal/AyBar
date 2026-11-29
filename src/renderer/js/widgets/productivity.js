@@ -190,6 +190,7 @@
   const pomoColor = () => (pomo.mode === 'work' ? 'var(--bad)' : 'var(--good)');
 
   function beep() {
+    if (AY._.muteNotify) return; // écran secondaire : le son vient du dock principal
     try {
       const ac = new AudioContext();
       [0, 0.22, 0.44].forEach((t) => {

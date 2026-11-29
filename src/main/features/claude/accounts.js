@@ -8,7 +8,7 @@ const http = require('http');
 const { log } = require('../../core/log');
 const cfg = require('../../core/config');
 const { config } = cfg;
-const { norm } = require('../../core/util');
+const { norm, renameRetry } = require('../../core/util');
 const dock = require('../../dock/windows');
 
 // ---------------- Comptes Claude (connexion OAuth de Claude Code) ----------------
@@ -40,18 +40,21 @@ function readCred(dir) {
 
 // Le fichier appartient à Claude Code : on relit juste avant d'écrire, on ne remplace que claudeAiOauth
 // (ses autres clés restent), et l'écriture est atomique (.tmp puis renommage).
-function readCredFile(dir) { try { return JSON.parse(fs.readFileSync(credFile(dir), 'utf8')); } catch { return {}; } }
+// Absent = {} ; illisible (verrouillé, en cours d'écriture) = erreur : on n'écrit rien plutôt que d'effacer ses autres clés
+function readCredFile(dir) {
+  try { return JSON.parse(fs.readFileSync(credFile(dir), 'utf8')); } catch (e) { if (e.code === 'ENOENT') return {}; throw e; }
+}
 function writeCredFile(dir, obj) {
   const tmp = credFile(dir) + '.aybar-tmp';
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(tmp, JSON.stringify(obj));
-  fs.renameSync(tmp, credFile(dir));
+  renameRetry(tmp, credFile(dir));
 }
 
 async function refreshToken(dir) {
   const cred = readCredFile(dir).claudeAiOauth;
   if (!cred || !cred.refreshToken) throw new Error('pas de refresh token');
-  let lastErr;
+  let lastErr, j;
   for (const url of TOKEN_URLS) {
     try {
       const res = await net.fetch(url, {
@@ -59,18 +62,22 @@ async function refreshToken(dir) {
         headers: { 'Content-Type': 'application/json', 'User-Agent': 'AyBar' },
         body: JSON.stringify({ grant_type: 'refresh_token', refresh_token: cred.refreshToken, client_id: CLIENT_ID }),
       });
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok || !j.access_token) throw new Error(`HTTP ${res.status} ${j.error || ''}`);
-      // Claude Code a pu rafraîchir le jeton pendant la requête : on garde le sien (le nôtre serait refusé ensuite)
-      const now = readCredFile(dir);
-      if (now.claudeAiOauth && now.claudeAiOauth.refreshToken !== cred.refreshToken) { log('claude : jeton déjà rafraîchi par Claude Code', dir); return now.claudeAiOauth; }
-      now.claudeAiOauth = { ...cred, accessToken: j.access_token, refreshToken: j.refresh_token || cred.refreshToken, expiresAt: Date.now() + (j.expires_in || 3600) * 1000 };
-      writeCredFile(dir, now); // Claude Code relit ce fichier et profite du nouveau jeton
-      log('claude : jeton rafraîchi pour', dir);
-      return now.claudeAiOauth;
+      const r = await res.json().catch(() => ({}));
+      if (!res.ok || !r.access_token) throw new Error(`HTTP ${res.status} ${r.error || ''}`);
+      j = r; break; // le serveur a remplacé le refresh token : plus question de réessayer avec l'ancien
     } catch (e) { lastErr = e; }
   }
-  throw lastErr;
+  if (!j) throw lastErr;
+  const fresh = { ...cred, accessToken: j.access_token, refreshToken: j.refresh_token || cred.refreshToken, expiresAt: Date.now() + (j.expires_in || 3600) * 1000 };
+  try {
+    // Claude Code a pu rafraîchir le jeton pendant la requête : on garde le sien (le nôtre serait refusé ensuite)
+    const now = readCredFile(dir);
+    if (now.claudeAiOauth && now.claudeAiOauth.refreshToken !== cred.refreshToken) { log('claude : jeton déjà rafraîchi par Claude Code', dir); return now.claudeAiOauth; }
+    now.claudeAiOauth = fresh;
+    writeCredFile(dir, now); // Claude Code relit ce fichier et profite du nouveau jeton
+    log('claude : jeton rafraîchi pour', dir);
+  } catch (e) { log('claude : nouveau jeton non enregistré (fichier verrouillé ?)', dir, e.message); }
+  return fresh;
 }
 
 const profileCache = new Map(); // dir -> { at, data }

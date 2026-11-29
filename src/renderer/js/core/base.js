@@ -68,7 +68,7 @@ window.AY = (() => {
     fromKey: (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); },
     cap: (s) => s.charAt(0).toUpperCase() + s.slice(1),
   };
-  const notify = (title, body) => { try { window.ay.notify(title, body); } catch {} };
+  const notify = (title, body) => { if (K.muteNotify) return; try { window.ay.notify(title, body); } catch {} };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
   // Anneau de progression SVG (la piste et l'arc gardent la même structure pour animer les mises à jour)

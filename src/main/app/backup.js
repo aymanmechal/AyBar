@@ -6,8 +6,10 @@ const { app, ipcMain, dialog } = require('electron');
 const { log } = require('../core/log');
 const cfg = require('../core/config');
 const dock = require('../dock/windows');
+const { expandEnv } = require('../core/util');
 
-const LOCAL = ['installedOnce', 'welcomed']; // propres à ce PC : jamais exportés ni importés
+// propres à ce PC (chemins, disques, comptes Claude) : jamais exportés ni importés
+const LOCAL = ['installedOnce', 'welcomed', 'launchAtLogin', 'claudeDirs', 'claudeHidden', 'claudeNames', 'disks'];
 const strip = (c) => Object.fromEntries(Object.entries(c).filter(([k]) => !LOCAL.includes(k)));
 
 ipcMain.handle('data:export', async (e, local) => {
@@ -27,8 +29,13 @@ ipcMain.handle('data:import', async (e) => {
   if (canceled || !filePaths[0]) return null;
   let j;
   try { j = JSON.parse(fs.readFileSync(filePaths[0], 'utf8')); } catch { return { error: 'Fichier illisible' }; }
-  if (!j || j.aybar !== 1 || typeof j.config !== 'object') return { error: 'Ce fichier n\'est pas une sauvegarde AyBar' };
-  cfg.update(strip(j.config));
+  if (!j || j.aybar !== 1 || !j.config || typeof j.config !== 'object' || Array.isArray(j.config)) return { error: 'Ce fichier n\'est pas une sauvegarde AyBar' };
+  const mine = Object.fromEntries(LOCAL.filter((k) => k in cfg.config).map((k) => [k, cfg.config[k]]));
+  const next = cfg.migrate({ ...strip(j.config), ...mine }).config;   // une sauvegarde d'une ancienne version passe par les mêmes migrations
+  const exists = (p) => !p || /^shell:|^[a-z]+:\/\//i.test(p) || fs.existsSync(expandEnv(p));
+  const keep = (l) => l.filter((p) => !p || typeof p !== 'object' || exists(p.path));       // apps absentes de ce PC : retirées
+  if (Array.isArray(next.pins)) next.pins = keep(next.pins).map((p) => (p && Array.isArray(p.apps) ? { ...p, apps: keep(p.apps) } : p));
+  cfg.update(next);
   log('données importées', filePaths[0]);
   return { local: j.local && typeof j.local === 'object' ? j.local : {} };
 });

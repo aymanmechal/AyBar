@@ -163,7 +163,7 @@
         const wok = p.querySelector('[data-act=welcome-ok]'); if (wok) wok.onclick = () => { welcome = false; draw(); };
         p.querySelector('[data-act=export]').onclick = () => {
           const local = {};
-          for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('ay.') && k !== 'ay.weather.loc') local[k] = localStorage.getItem(k); }
+          for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('ay.') && !['ay.weather.loc', 'ay.pomo', 'ay.timer', 'ay.claude.alerts', 'ay.claude.chat', 'ay.claude.view'].includes(k)) local[k] = localStorage.getItem(k); }
           window.ay.exportData(local).then((ok) => ok && AY.notify('AyBar', 'Données exportées.'));
         };
         p.querySelector('[data-act=import]').onclick = async () => {

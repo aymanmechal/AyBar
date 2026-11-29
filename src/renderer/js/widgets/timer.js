@@ -12,6 +12,7 @@
   const swFmt = (ms) => `${AY.fmt.clock(ms / 1000)}<small>.${String(Math.floor((ms % 1000) / 10)).padStart(2, '0')}</small>`;
 
   function chime() {
+    if (AY._.muteNotify) return; // écran secondaire : le son vient du dock principal
     try {
       const ac = new AudioContext();
       [0, 0.18, 0.36, 0.9, 1.08, 1.26].forEach((t, i) => {
