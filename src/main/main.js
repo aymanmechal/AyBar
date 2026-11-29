@@ -65,6 +65,8 @@ require('./features/system/stats');
 require('./features/system/extras');
 require('./features/system/shell');
 require('./features/system/brightness');
+require('./features/system/awake');
+require('./features/system/clip');
 require('./features/ai');
 require('./app/backup');
 
