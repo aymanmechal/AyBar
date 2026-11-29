@@ -152,7 +152,8 @@ def keyboard_scenario():
     key(ESC); time.sleep(0.6)
     if fg not in ('electron.exe', 'aybar.exe') or not opened or not closed:
         screenshot('clavier.png')
-        fail(f'clavier Ctrl+Alt+Espace  premier plan={fg} panneau ouvert={opened} refermé={closed}')
+        t = [l for l in open(LOG, encoding='utf8', errors='replace').read().splitlines() if 'clavier' in l][-3:]
+        fail(f'clavier Ctrl+Alt+Espace  premier plan={fg} panneau ouvert={opened} refermé={closed} journal={t}')
     else: print('OK   clavier : Ctrl+Alt+Espace, Fin, Entree, Echap', flush=True)
     check('apres le clavier')
 

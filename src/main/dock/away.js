@@ -173,10 +173,12 @@ function keyboardFocus() {
   if (!S.win || S.win.isDestroyed()) return;
   if (S.away && !S.peek) { S.peek = true; leaveSince = 0; parkDock(false); dock.sendPrimary('dock:away', false); }
   S.kbd = true;
-  S.win.setFocusable(true); S.win.focus(); mouse.applyMouse(S.win, true);
+  // focus() met la fenêtre devant ; webContents.focus() donne aussi le clavier à la page (sinon les touches n'arrivent pas sous Windows)
+  S.win.setFocusable(true); S.win.focus(); S.win.webContents.focus(); mouse.applyMouse(S.win, true);
   dock.sendPrimary('dock:keyboard', true);
+  log('dock au clavier');
 }
-ipcMain.on('dock:keyboard-off', () => { S.kbd = false; });
+ipcMain.on('dock:keyboard-off', () => { S.kbd = false; log('dock au clavier : fini'); });
 
 function toggleAutoHide() {
   config.autoHide = !config.autoHide;

@@ -58,22 +58,26 @@ def fg_info():
 
 
 def fill_dialog(title, file):
-    """Boîte « Enregistrer / Ouvrir » de Windows : écrit le chemin dans le champ Nom du fichier, puis OK."""
+    """Boîte « Enregistrer / Ouvrir » de Windows : tape le chemin au clavier dans le champ Nom du fichier, puis Entrée."""
     for _ in range(40):
         h = u.FindWindowW('#32770', title)
         if h: break
         time.sleep(0.5)
     else: return False
-    edits = []
-    def cb(c, _):
-        cls = ctypes.create_unicode_buffer(64); u.GetClassNameW(c, cls, 64)
-        if cls.value == 'Edit' and u.IsWindowVisible(c): edits.append(c)
-        return True
-    u.EnumChildWindows(h, ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.wintypes.HWND, ctypes.wintypes.LPARAM)(cb), 0)
-    if not edits: return False
-    u.SendMessageW(edits[0], 0x000C, 0, ctypes.c_wchar_p(file)); time.sleep(0.3)  # WM_SETTEXT
-    u.SendMessageW(h, 0x0111, 1, 0)                                                 # WM_COMMAND IDOK
-    return True
+    u.SetForegroundWindow(h); time.sleep(0.8)
+    def press(vk, up=False): u.keybd_event(vk, 0, 2 if up else 0, 0); time.sleep(0.02)
+    press(0x12); press(0x4E); press(0x4E, True); press(0x12, True); time.sleep(0.3)   # Alt+N : champ Nom du fichier
+    press(0x11); press(0x41); press(0x41, True); press(0x11, True)                     # Ctrl+A
+    class KI(ctypes.Structure): _fields_ = [('vk', ctypes.c_ushort), ('scan', ctypes.c_ushort), ('flags', ctypes.c_ulong), ('time', ctypes.c_ulong), ('extra', ctypes.c_size_t)]
+    class INP(ctypes.Structure): _fields_ = [('type', ctypes.c_ulong), ('ki', KI), ('pad', ctypes.c_ubyte * 8)]
+    for ch in file:
+        for fl in (4, 6):  # KEYEVENTF_UNICODE, puis relâché
+            i = INP(1, KI(0, ord(ch), fl, 0, 0)); u.SendInput(1, ctypes.byref(i), ctypes.sizeof(INP))
+        time.sleep(0.01)
+    time.sleep(0.3); press(0x0D); press(0x0D, True); time.sleep(1)
+    if u.FindWindowW('#32770', title):  # « remplacer le fichier ? » ou boîte encore ouverte
+        press(0x0D); press(0x0D, True); time.sleep(1)
+    return not u.FindWindowW('#32770', title)
 
 
 def taskbar_state(): return int(native(('taskbar-get', {}))[0])
@@ -158,8 +162,10 @@ def scenarios():
     # 3. Rendu tué : le dock se recharge
     pids = renderer_pids()
     for p in pids: subprocess.run(f'taskkill /f /pid {p}', shell=True, capture_output=True)
-    time.sleep(8)
+    t0 = time.time()
+    while time.time() - t0 < 25 and not ('render-process-gone' in log_text() and renderer_pids()): time.sleep(1)
     t = log_text()
+    print(f'     rendu relancé après {time.time() - t0:.0f} s', flush=True)
     expect('rendu tué : détecté', 'render-process-gone' in t, f'{len(pids)} rendu(s) tué(s) ; restants {renderer_pids()} ; fin du journal : {t.splitlines()[-4:]}')
     expect('rendu tué : dock rechargé', len(renderer_pids()) >= 1 and t.count('render-process-gone') >= 1)
 
