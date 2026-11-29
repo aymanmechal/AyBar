@@ -23,6 +23,7 @@
     ui.row('Clic droit sur le dock', '', 'Personnaliser : ajouter, déplacer ou retirer des widgets') +
     ui.row('Alt + glisser', '', 'Déplacer un widget à tout moment') +
     ui.row('Ctrl+Alt+B', '', 'Masquage automatique du dock (comme le cadenas en bas à droite)') +
+    ui.row('Ctrl+Alt+Espace', '', 'Le dock au clavier : ← → pour choisir, Entrée pour ouvrir, Échap pour sortir') +
     `<div class="pad"><button class="btn small" style="width:100%" data-act="welcome-ok">C'est compris</button></div>`);
   const updSection = (ui) => {
     if (!upd.packaged) return ui.sec('Mises à jour', ui.row(`Version ${esc0(upd.current)}`, '', 'Version de développement (npm start) : pas de mises à jour automatiques'));

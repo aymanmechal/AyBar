@@ -84,10 +84,14 @@ only the changed blocks in the background, and install from Settings → Update,
   Auto / Light / Dark mode (Auto follows the Windows system theme live), accent colour, 3 sizes, bottom or top, pill or full width
 - **Reserved space** (Windows AppBar, like the macOS Dock): maximized windows stop above the dock
 - **Expands with a maximized window**: the pill becomes a full-width bar (Windows apps on the left, system items on the right, other widgets centered on screen), and shrinks back when nothing is maximized (option)
-- **Auto-hide**: click the bottom-right corner (like "Show desktop"), press Ctrl+Alt+B or use the right-click menu. Maximized apps get the whole screen; touch the bottom edge to reveal the dock, click the corner again to pin it
+- **Auto-hide**: click the bottom-right corner (like "Show desktop"), press Ctrl+Alt+B or use the right-click menu. Maximized apps get the whole screen; touch the bottom edge to reveal the dock, click the corner again to pin it.
+  The corner can show the desktop instead (Settings → Right corner: Lock / Desktop)
+- **Keyboard**: Ctrl+Alt+Space gives the dock the keyboard (← → or Tab to choose, Enter to open, Esc to go back)
+- **Backup**: Settings → Data exports or imports settings, todos, notes and events as one JSON file
+- **Undo**: deleting a todo or an event shows an "Annuler" bar for 5 s; force quit and quit ask first
 - **Full screen** (videos, games, F11): the dock slides away and comes back when the mouse touches the screen edge,
   then hides again when the mouse leaves. Detection uses the Windows full-screen state, so overlays
-  (Snipping Tool, popups) and maximized windows no longer hide it
+  (Snipping Tool, popups) and maximized windows no longer hide it. Browser full screen (YouTube) is detected too
 - Windows taskbar **hidden**, **auto-hidden** or **visible** (restored on exit, even after a crash)
 - **Several screens**: a compact dock on each extra screen (Start, Search, Task view, Apps, Clock) showing the windows of
   that screen, with its own reserved space and full-screen hiding. Settings → Behaviour. Widget list: `widgetsSecondary` in config.json.
