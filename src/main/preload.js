@@ -112,4 +112,8 @@ contextBridge.exposeInMainWorld('ay', {
   setBrightness: (id, value) => invoke('bright:set', id, value),
   screenTime: () => invoke('screentime:get'),
   aiLimits: (force) => invoke('ai:limits', force),
+  boostState: () => invoke('boost:state'),
+  setBoost: (on) => invoke('boost:set', on),
+  boostSuggest: () => invoke('boost:suggest'),
+  onBoost: (cb) => on('boost', cb),
 });

@@ -55,6 +55,7 @@ const menus = require('./features/apps/menus');
 const status = require('./features/system/status');
 const claude = require('./features/claude');
 const screentime = require('./features/screentime');
+const boost = require('./features/system/boost');
 const trayIcon = require('./app/tray');
 const updates = require('./app/updates');
 // Fonctionnalités qui n'exposent que des canaux IPC : les charger suffit
@@ -85,6 +86,7 @@ app.whenReady().then(async () => {
   process.env.AYBAR_LOG = logFile(); // le helper y écrit s'il doit rendre la barre après un AyBar tué
   cfg.load();
   claude.loadCache();
+  boost.init();
   let blockedShown = false; // les deux helpers peuvent échouer : une seule notification
   native.Native.onBlocked = (file, why) => {
     log('helper : démarrage impossible', file, why);
@@ -194,6 +196,7 @@ app.on('before-quit', async (e) => {
   await Promise.race([taskbar.restore(), timeout(4000)]);
   if (taskbar.pending()) { log('barre Windows pas encore rendue : nouvel essai'); taskbar.restoreSync(); } // PC lent, helper occupé
   flushData();
+  await Promise.race([boost.off(), timeout(8000)]);   // plan, mode Jeu et apps de fond rendus
   native.stop();
   native.sys.stop();
   require('./core/proc').stop();

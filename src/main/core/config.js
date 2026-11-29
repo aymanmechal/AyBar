@@ -25,6 +25,8 @@ const DEFAULT_CONFIG = {
   autoHide: false,             // masquage automatique (coin droit du dock ou Ctrl+Alt+B), révélé en touchant le bord
   launchAtLogin: false,
   eco: 'auto',                 // mode économie : 'auto' (PC ≤ 8 Go ou sur batterie) | 'on' | 'off'
+  boost: false,                // Boost : plan Performances élevées, mode Jeu Windows, apps de fond fermées (features/system/boost.js)
+  boostKill: [],               // apps de fond fermées par le Boost (noms d'exécutables, ex. 'OneDrive.exe')
   city: '',                    // vide = localisation automatique (IP)
   cornerAction: 'lock',        // coin droit du dock : 'lock' (verrou) | 'desktop' (afficher le bureau)
   eventReminder: 10,           // rappel des événements : minutes avant (0 = pas de rappel)

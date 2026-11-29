@@ -9,7 +9,9 @@ Chaque scénario lance AyBar, provoque un incident réel et vérifie l'état de 
   6. bascule de thème : le registre de Windows change, la tuile et le dock (mode Auto) suivent ;
   9. exécuter une app en administrateur ;
   8. export puis import des données par les vraies boîtes de dialogue ;
-  7. vidéo plein écran dans un navigateur (requestFullscreen, comme YouTube) : le dock se range puis revient.
+  7. vidéo plein écran dans un navigateur (requestFullscreen, comme YouTube) : le dock se range puis revient ;
+ 11. chat rapide Claude : Claude Code trouvé hors du PATH ;
+ 12. Boost : plan Performances élevées, app de fond fermée puis relancée, plan d'avant rendu.
 La config est sauvegardée puis restaurée. Code de sortie 1 en cas d'échec.
 """
 import ctypes, ctypes.wintypes, glob, json, os, shutil, subprocess, sys, time, winreg
@@ -380,6 +382,37 @@ def scenarios():
             got = [l for l in log_text().splitlines() if 'CHAT' in l]
             expect('chat Claude : absent, bouton « Installer »', any('"missing":true' in l for l in got), str(got[-3:]))
             quit_app()
+
+    # 12. Boost : plan Performances élevées, app de fond fermée puis relancée ; tout revient en l'arrêtant
+    HIGH, BALANCED = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', '381b4222-f694-41f0-9685-ff5bb260df2e'
+    def scheme(): return subprocess.run('powercfg /getactivescheme', shell=True, capture_output=True, text=True, errors='replace').stdout.strip()
+    def bg_pids(): return [l.split()[1] for l in subprocess.run('tasklist /fi "imagename eq bgdummy.exe" /nh', shell=True, capture_output=True, text=True).stdout.splitlines() if 'bgdummy' in l.lower()]
+    def wait_log(text, secs):
+        for _ in range(secs):
+            if text in log_text(): return True
+            time.sleep(1)
+        return False
+    if HIGH in scheme().lower(): subprocess.run(f'powercfg /setactive {BALANCED}', shell=True, capture_output=True)   # sinon rien à vérifier
+    bg_dir = os.path.join(os.environ['TEMP'], 'aybar-bg'); os.makedirs(bg_dir, exist_ok=True)
+    dummy = os.path.join(bg_dir, 'bgdummy.exe')
+    shutil.copy(os.path.join(os.environ['WINDIR'], 'System32', 'timeout.exe'), dummy)
+    subprocess.run(['powershell', '-NoProfile', '-Command', f"Start-Process -FilePath '{dummy}' -ArgumentList '/t 600 /nobreak' -WindowStyle Hidden"], capture_output=True, timeout=30)
+    time.sleep(2)
+    before, pids0 = scheme(), bg_pids()
+    set_cfg(boost=False, boostKill=['bgdummy.exe'], taskbarMode='off')
+    start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-boost.png'), 'AYBAR_SNAPSHOT_QUIT': '0',
+           'AYBAR_SNAPSHOT_JS': "window.ay.setConfig({ boost: true }); setTimeout(() => window.ay.setConfig({ boost: false }), 30000); 0"}, wait=5)
+    wait_log('boost : activé', 40)
+    on = scheme()
+    expect('boost : plan Performances élevées', HIGH in on.lower() or 'élevées' in on or 'high performance' in on.lower(), f'avant : {before} ; boost : {on}')
+    expect('boost : app de fond fermée', pids0 and not bg_pids(), f'avant {pids0}, pendant {bg_pids()} ; journal : {[l for l in log_text().splitlines() if "boost" in l][-2:]}')
+    wait_log('boost : arrêté', 50); time.sleep(4)
+    after = scheme()
+    expect('boost arrêté : plan d\'avant revenu', before and after == before, f'avant : {before} ; après : {after}')
+    expect('boost arrêté : app de fond relancée', bool(bg_pids()), f'journal : {[l for l in log_text().splitlines() if "boost" in l][-2:]}')
+    quit_app()
+    subprocess.run('taskkill /f /im bgdummy.exe', shell=True, capture_output=True)
+    set_cfg(boost=False, boostKill=[])
 
 
 def main():

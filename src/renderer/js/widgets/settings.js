@@ -13,6 +13,11 @@
   sessionStorage.removeItem('ay-imported');
   window.ay.getUpdate().then((u) => { upd = u; AY.bus.emit('update', upd); }).catch(() => {});
   window.ay.onUpdate((u) => { upd = u; AY.bus.emit('update', upd); });
+  // Boost réellement actif (processus principal) ; liste des apps de fond proposées (null = repliée)
+  let boost = false, boostApps = null;
+  const setBoost = (b) => { boost = !!b; AY.bus.emit('boost', boost); };
+  window.ay.boostState().then(setBoost).catch(() => {});
+  window.ay.onBoost(setBoost);
   // Premier lancement de la version installée : les Réglages s'ouvrent sur un mot d'accueil (une seule fois)
   let welcome = false;
   AY.welcome = () => {
@@ -57,17 +62,37 @@
     return (e.mode || 'auto') === 'auto' ? `${e.on ? 'Actif' : 'Inactif'} · ${why}` : '';
   };
 
+  // « Choisir les apps à fermer » : apps de fond lourdes du moment + celles déjà choisies qui ne tournent pas
+  const boostSection = (ui, esc, c) => {
+    const kill = c.boostKill || [];
+    const head = `<div class="li click" tabindex="0" role="button" data-act="boost-pick"><span class="li-l" style="color:var(--accent)">${Icons.get(boostApps ? 'up' : 'down', 14, 'style="display:inline;vertical-align:-2px"')} Choisir les apps à fermer</span>
+              <small class="muted" style="font-size:11px">${kill.length ? kill.length + ' choisie' + (kill.length > 1 ? 's' : '') : 'aucune'}</small></div>`;
+    if (!boostApps) return head;
+    if (boostApps === 'loading') return head + ui.row('Recherche des apps de fond…');
+    const has = (n) => kill.some((k) => k.toLowerCase() === n.toLowerCase());
+    const rows = [...boostApps, ...kill.filter((k) => !boostApps.some((a) => a.name.toLowerCase() === k.toLowerCase())).map((name) => ({ name }))];
+    return head + (rows.map((a) => `<div class="li click" tabindex="0" role="button" data-kill="${esc(a.name)}" title="${esc(a.path || '')}"><span class="li-l">${esc(a.name)}<small>${a.mem != null ? a.mem + ' Mo' : 'ne tourne pas'}</small></span>
+              <span class="check ${has(a.name) ? 'on' : ''}">${has(a.name) ? Icons.get('check', 11) : ''}</span></div>`).join('')
+      || ui.row('Aucune app de fond lourde', '', 'Seules les apps sans fenêtre et hors Windows sont proposées'));
+  };
+
   AY.register({
     id: 'settings', name: 'Réglages', category: 'Système', panelWidth: 380, tip: 'Réglages AyBar',
     render(el) {
-      el.innerHTML = Icons.get('settings', 17) + '<i class="upd-dot"></i>';
-      const draw = () => { el.classList.toggle('has-update', upd.status === 'ready'); el.dataset.tip = upd.status === 'ready' ? `AyBar ${upd.version} est prête · clic pour mettre à jour` : 'Réglages AyBar'; };
+      el.innerHTML = Icons.get('settings', 17) + '<i class="upd-dot"></i><i class="boost-mark">' + Icons.get('bolt', 9) + '</i>';
+      const draw = () => {
+        el.classList.toggle('has-update', upd.status === 'ready');
+        el.classList.toggle('boosted', boost);
+        el.dataset.tip = upd.status === 'ready' ? `AyBar ${upd.version} est prête · clic pour mettre à jour` : boost ? 'Réglages AyBar · Boost actif' : 'Réglages AyBar';
+      };
       draw();
       if (dataMsg && !AY.secondary) setTimeout(() => el.click(), 1200); // import terminé : on le montre
-      return AY.bus.on('update', draw);
+      const offs = [AY.bus.on('update', draw), AY.bus.on('boost', draw)];
+      return () => offs.forEach((f) => f());
     },
     panel(p, ctx) {
       const { ui, esc } = ctx;
+      boostApps = null;
       readLogin().then(() => p.isConnected && draw()); // l'utilisateur a pu le changer dans Windows depuis la dernière fois
       const draw = () => {
         const c = ctx.config;
@@ -95,7 +120,9 @@
           ui.sec('Performances',
             ui.row('Mode économie', seg('eco', [['auto', 'Auto'], ['on', 'Oui'], ['off', 'Non']]), ecoHint()) +
             ui.row('Ce que fait l\'économie', '', 'Pas de flou ni d\'animations, mises à jour espacées. En Auto : PC de 8 Go ou moins, ou sur batterie') +
-            ui.row('En jeu ou en plein écran', '', 'AyBar se met en veille tout seul : presque 0\u202f% de processeur, priorité basse')) +
+            ui.row('En jeu ou en plein écran', '', 'AyBar se met en veille tout seul : presque 0\u202f% de processeur, priorité basse') +
+            ui.row('Boost', sw('boost'), 'Plan Performances élevées, mode Jeu Windows, apps de fond fermées (tout revient en l\'arrêtant) · automatique en mode Jeu') +
+            boostSection(ui, esc, c)) +
           ui.sec('Dock',
             ui.row('Réserver l\'espace du dock', sw('reserveSpace'), 'Les fenêtres maximisées s\'arrêtent au-dessus') +
             (c.reserveSpace === false || c.layout === 'full' ? ''
@@ -155,6 +182,16 @@
           const l = b.dataset.disk;
           const next = cur.includes(l) ? cur.filter((x) => x !== l) : [...cur, l].sort();
           set({ disks: next });
+        }));
+        p.querySelector('[data-act=boost-pick]').onclick = async () => {
+          if (boostApps) { boostApps = null; return draw(); }
+          boostApps = 'loading'; draw();
+          boostApps = await window.ay.boostSuggest().catch(() => []);
+          if (p.isConnected) draw();
+        };
+        p.querySelectorAll('[data-kill]').forEach((b) => (b.onclick = () => {
+          const n = b.dataset.kill, kill = c.boostKill || [];
+          set({ boostKill: kill.some((k) => k.toLowerCase() === n.toLowerCase()) ? kill.filter((k) => k.toLowerCase() !== n.toLowerCase()) : [...kill, n] });
         }));
         p.querySelectorAll('[data-rmcal]').forEach((b) => (b.onclick = () => { const l = [...(c.calendars || [])]; l.splice(+b.dataset.rmcal, 1); set({ calendars: l }); }));
         p.querySelectorAll('.acc-name').forEach((inp) => (inp.onchange = async () => { await window.ay.claudeRename(inp.dataset.dir, inp.value.trim()); AY.bus.emit('claude', AY.claude); }));
@@ -232,6 +269,9 @@
     .w-settings { position: relative; }
     .w-settings .upd-dot { display: none; position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--dock-bg); }
     .w-settings.has-update .upd-dot { display: block; }
+    .w-settings .boost-mark { display: none; position: absolute; bottom: 5px; right: 5px; line-height: 0; color: var(--accent); }
+    .w-settings .boost-mark svg { fill: currentColor; }
+    .w-settings.boosted .boost-mark { display: block; }
     .styles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%; }
     .style-pick { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 4px 5px; border-radius: 10px; font-size: 11px; white-space: nowrap; min-width: 0; color: var(--fg2); border: 1.5px solid transparent; transition: background .15s; }
     .style-pick:hover { background: var(--hover); }
