@@ -88,7 +88,7 @@
     dock.style.removeProperty('--u'); dock.style.removeProperty('zoom'); dock.style.removeProperty('--lbl-w'); dock.classList.remove('lbl-off');
     dock.querySelectorAll(':scope > .fold').forEach((n) => { n.classList.remove('fold'); delete n.dataset.pinFold; });
     // widgets que l'utilisateur veut toujours en icône seule (clic droit → « en icône seule »)
-    const iconOnly = new Set(K.config.iconWidgets || []);
+    const iconOnly = new Set((K.config && K.config.iconWidgets) || []);
     for (const n of dock.children) {
       if (!n.classList.contains('tile') || !iconOnly.has(n.dataset.id)) continue;
       foldIcon(n.dataset.id); n.classList.add('fold'); n.dataset.pinFold = '1';
