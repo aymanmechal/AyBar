@@ -121,6 +121,7 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 | 8.20 | Installeur / désinstalleur : attendent la vraie fin d'AyBar (15 s max) au lieu d'un délai fixe ; installeur compilé sur la CI | 🟡 compilation testée sur la CI ; installation réelle non testée |
 | 8.21 | Messages clairs : app épinglée introuvable (désinstallée ou déplacée), météo hors ligne, dock fermé après plusieurs plantages d'affichage ; l'accueil revient s'il a été fermé tout de suite | ✅ vérifié en simulé (lancement introuvable) |
 | 8.22 | « Lancer au démarrage » : si Windows l'a désactivé (Gestionnaire des tâches → Démarrage), Réglages le dit avec un lien vers Paramètres → Applications de démarrage | 🟡 test CI ajouté (robust-test scénario 5) |
+| 8.23 | PowerShell bloqué (antivirus, règle d'entreprise) : après 5 démarrages ratés, une notification l'explique et AyBar réessaie une fois par minute au lieu de relancer sans fin | ✅ vérifié sous Node (12 appels → 5 essais, 1 notification) ; blocage réel non testé |
 | 8.13 | Alignement du dock : centrée, à gauche (comme Windows 11 « Alignement : à gauche ») ou pleine largeur | ✅ vérifié en simulé (position mesurée) |
 | 8.12 | Plusieurs écrans : rappels, minuteur et Pomodoro sonnent et notifient une seule fois (dock principal) | ✅ |
 | 8.3 | Supprimer une tâche, effacer les terminées, supprimer un événement : bandeau « Annuler » pendant 5 s (remet seulement ce qui a été supprimé, sans défaire le reste) | ✅ vérifié en simulé |

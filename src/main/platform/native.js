@@ -15,6 +15,8 @@ class Native {
 
   start() {
     if (this.readyPromise) return this.readyPromise;
+    if (this.failed >= 5 && Date.now() - (this.lastTry || 0) < 60e3) return Promise.resolve(); // nouvel essai dans 1 min
+    this.lastTry = Date.now();
     // attend que l'hôte natif soit prêt (compilation ou cache), pour ne pas démarrer PowerShell pour rien
     const p = Promise.resolve(Native.gate).catch(() => {}).then(() => (this.readyPromise === p ? this.spawnNow() : this.readyPromise));
     this.readyPromise = p;
@@ -66,6 +68,9 @@ class Native {
       if (!this.stopped) console.error('[helper] exit', this.file, why); // arrêt volontaire (fermeture) : rien à signaler
       // l'hôte natif n'a pas démarré (antivirus, fichier bloqué...) : retour définitif à PowerShell
       if (this.native && !ready) Native.noExe = true;
+      // démarrages ratés à la suite (PowerShell bloqué par l'entreprise, antivirus) : on espace les essais
+      this.failed = ready ? 0 : (this.failed || 0) + 1;
+      if (this.failed === 5 && Native.onBlocked) Native.onBlocked(this.file, why);
       for (const p of this.pending.values()) { if (this.stopped) p.resolve(null); else p.reject(new Error('helper exited')); }
       this.pending.clear();
       this.proc = null;

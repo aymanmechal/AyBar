@@ -80,6 +80,10 @@ app.whenReady().then(async () => {
   log('démarrage', process.versions.electron, app.getVersion());
   cfg.load();
   claude.loadCache();
+  native.Native.onBlocked = (file, why) => {
+    log('helper : démarrage impossible', file, why);
+    try { new Notification({ title: 'AyBar ne peut pas parler à Windows', body: 'PowerShell semble bloqué (antivirus ou règle d\'entreprise). Les apps et Démarrer ne répondront pas.' }).show(); } catch {}
+  };
   native.Native.onSlow = (file, cmd, wait, run) => log('appel lent', file, cmd, `attente ${wait} ms`, `traitement ${run} ms`);
   // hôte natif léger (compilé une fois, puis en cache) ; désactivable avec AYBAR_POWERSHELL=1
   if (native.Native.fake) { require('./platform/fake-shim').install(); log('mode simulé : faux helper, aucun appel Windows'); }
