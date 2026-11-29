@@ -187,7 +187,7 @@
       list.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => {
         const ref = items[+b.dataset.del].ref, before = local.all();
         local.save(before.filter((x) => x.id !== ref.id));
-        AY.undo(p, 'Événement supprimé', () => local.save(before));
+        AY.undo(p, 'Événement supprimé', () => local.save(AY.undo.reinsert(local.all(), before, new Set([ref.id]))));
       }));
     }
 

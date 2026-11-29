@@ -226,6 +226,8 @@
             // avec des fenêtres ouvertes, l'aperçu remplace l'infobulle (comme Windows)
             if (it.wins.length) delete b.dataset.tip; else b.dataset.tip = it.name;
           }
+          const label = it.folder ? b.dataset.tip : (it.appName || it.name) + (it.wins.length ? ` · ${it.wins.length} fenêtre${it.wins.length > 1 ? 's' : ''}` : '');
+          if (b.getAttribute('aria-label') !== label) b.setAttribute('aria-label', label); // Narrateur
           if (el.children[i] !== b) el.insertBefore(b, el.children[i] || null);
         });
         for (const n of old.values()) { if (ctx.panelAnchor === n) ctx.closePanel(); n.remove(); }

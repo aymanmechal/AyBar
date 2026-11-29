@@ -144,6 +144,13 @@ window.AY = (() => {
     bar.querySelector('button').onclick = () => { clearTimeout(t); bar.remove(); restore(); };
     panel.appendChild(bar);
   }
+  // Annuler : remet seulement les éléments supprimés (à leur ancienne place) dans la liste actuelle,
+  // sans effacer ce qui a été ajouté ou coché entre-temps
+  undo.reinsert = (cur, before, removed) => {
+    const have = new Set(cur.map((x) => x.id)), out = [...cur];
+    before.forEach((x, i) => { if (removed.has(x.id) && !have.has(x.id)) out.splice(Math.min(i, out.length), 0, x); });
+    return out;
+  };
   // styles du dock (même liste que STYLES dans core/config.js)
   const STYLES = [['glass', 'Glass'], ['liquid', 'Liquid Glass'], ['solid', 'Solide'], ['midnight', 'Midnight'], ['pop', 'Pop'], ['mocha', 'Catppuccin'], ['terminal', 'Terminal'], ['clay', 'Clay']];
   const AY = { _: K, STYLES, undo, register, registry, store, bus, fmt, ring, updateRing, spark, h, esc, set, ui, notify, uid, levelColor, secondary: SECONDARY };

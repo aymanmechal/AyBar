@@ -3,7 +3,9 @@
   const K = AY._;
   const { $, bus, FORCE_POS, SECONDARY, widgetsOf } = K;
   // ---------- Dock au clavier (Ctrl+Alt+Espace) ----------
-  const tiles = () => [...$('#dock').querySelectorAll('[data-id]')].filter((n) => n.offsetParent && !n.closest('.fold'));
+  // widgets visibles (repliés compris) ; la rangée d'apps compte une étape par app
+  const tiles = () => [...$('#dock').querySelectorAll(':scope > [data-id]')].filter((n) => n.offsetParent && n.dataset.id !== 'sep')
+    .flatMap((n) => (n.dataset.id === 'apps' ? [...n.querySelectorAll('button.app')].filter((b) => b.offsetParent) : [n]));
   function kbdOn() {
     K.kbd = true; document.body.classList.add('kbd');
     const l = tiles(); const t = l.find((n) => n.dataset.id === 'start') || l[0];
@@ -18,12 +20,17 @@
   }
   function kbdKey(e) {
     const l = tiles(), i = l.indexOf(document.activeElement);
+    if (!l.length) return false;
     const go = (j) => { const t = l[(j + l.length) % l.length]; t.tabIndex = -1; t.focus(); };
     if (e.key === 'ArrowRight' || (e.key === 'Tab' && !e.shiftKey)) go(i + 1);
     else if (e.key === 'ArrowLeft' || (e.key === 'Tab' && e.shiftKey)) go(i - 1);
     else if (e.key === 'Home') go(0);
     else if (e.key === 'End') go(l.length - 1);
     else if ((e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowUp') && i >= 0) l[i].click();
+    else if ((e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) && i >= 0) {   // menu du clic droit, comme dans Windows
+      const r = l[i].getBoundingClientRect();
+      l[i].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
+    }
     else if (e.key === 'Escape') kbdOff();
     else return false;
     e.preventDefault();

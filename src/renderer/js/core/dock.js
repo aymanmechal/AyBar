@@ -38,6 +38,7 @@
         const id = ids[i], def = K.registry.get(id);
         const el = h(`<div class="w w-${id} ${def.tile ? 'tile' : 'btn-w'}" data-id="${id}"></div>`);
         if (def.tip) el.dataset.tip = def.tip;
+        if (id !== 'apps' && id !== 'sep') { el.setAttribute('role', 'button'); el.setAttribute('aria-label', def.name || id); } // lu par le Narrateur
         dock.insertBefore(el, dock.children[i] || null);
         let cleanup = null;
         try { cleanup = def.render(el, K.ctxFor(id)); } catch (e) { console.error('widget', id, e); }
