@@ -92,6 +92,17 @@ def real_tray():
         pid = ctypes.c_ulong(); u.GetWindowThreadProcessId(h, ctypes.byref(pid))
         if 'explorer.exe' in subprocess.run(f'tasklist /fi "pid eq {pid.value}" /nh', shell=True, capture_output=True, text=True).stdout.lower(): return h
 def tray_visible(): return bool(u.IsWindowVisible(real_tray()))
+def ensure_explorer():
+    # Explorer relancé par le test peut s'éteindre tout seul sur la CI : sans lui, ni barre ni boîtes Ouvrir/Enregistrer
+    for _ in range(3):
+        if real_tray(): return True
+        subprocess.run('taskkill /f /im explorer.exe', shell=True, capture_output=True); time.sleep(2)
+        subprocess.Popen('explorer.exe')
+        for _ in range(24):
+            if real_tray(): break
+            time.sleep(0.5)
+    print(f'     explorer : barre {real_tray()}', flush=True)
+    return bool(real_tray())
 def screen_h(): return u.GetSystemMetrics(1)
 def click(x, y):
     u.SetCursorPos(x, y); time.sleep(0.3); u.mouse_event(2, 0, 0, 0, 0); time.sleep(0.05); u.mouse_event(4, 0, 0, 0, 0)
@@ -167,6 +178,7 @@ def scenarios():
     expect('Explorer redémarré : espace réservé', after < screen_h() and after == before, f'bas de la zone de travail {before} -> {after}, écran {screen_h()}')
     expect('Explorer redémarré : barre Windows recachée', not tray_visible())
     expect('Explorer redémarré : signalé dans le journal', 'Explorer redémarré' in log_text())
+    time.sleep(5); ensure_explorer()
 
     # 3. Rendu tué : le dock se recharge
     pids = renderer_pids()
@@ -241,6 +253,7 @@ def scenarios():
     # 8. Exporter puis importer les données (vraies boîtes de dialogue Windows, remplies comme un utilisateur)
     bk = os.path.join(os.environ['TEMP'], 'aybar-sauvegarde.json')
     if os.path.exists(bk): os.remove(bk)
+    ensure_explorer()
     set_cfg(city='Lyon', taskbarMode='off')
     shot = os.path.join(os.environ['TEMP'], 'aybar-bk.png')
     js = ("localStorage.setItem('ay.todos', JSON.stringify([{id:'x',text:'Sauvegarde'}]));"
@@ -285,12 +298,7 @@ def scenarios():
     # 10. AyBar tué de force (Gestionnaire des tâches) ou planté : le helper voit son entrée fermée et rend la barre Windows
     if os.path.exists(ORIG): os.remove(ORIG)
     native(('taskbar-set', {'state': 0}), ('taskbar-show', {'show': True}))
-    exp = [l.split()[1] for l in subprocess.run('tasklist /fi "imagename eq explorer.exe" /nh', shell=True, capture_output=True, text=True).stdout.splitlines() if 'explorer' in l.lower()]
-    print(f'     avant : explorer {exp}, barre Explorer {real_tray()}', flush=True)
-    if not real_tray():   # Explorer relancé par le scénario 2 sans barre (session de CI) : on le relance pour avoir une barre à rendre
-        subprocess.run('taskkill /f /im explorer.exe', shell=True, capture_output=True); time.sleep(2)
-        subprocess.Popen('explorer.exe'); time.sleep(12)
-        print(f'     explorer relancé : barre Explorer {real_tray()}', flush=True)
+    ensure_explorer()
     set_cfg(taskbarMode='hide')
     start()
     hidden = not tray_visible() and taskbar_state() & 1

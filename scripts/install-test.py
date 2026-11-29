@@ -34,7 +34,7 @@ def real_tray():
         if 'explorer.exe' in subprocess.run(f'tasklist /fi "pid eq {pid.value}" /nh', shell=True, capture_output=True, text=True).stdout.lower(): return h
 
 
-def log_new(start):
+def log_new(start):   # AyBar vide son journal au démarrage : start=0 après un lancement
     try: return open(LOG, encoding='utf8', errors='replace').read()[start:]
     except OSError: return ''
 
@@ -69,7 +69,7 @@ cfg.update(taskbarMode='hide', welcomed=True)
 json.dump(cfg, open(CFG, 'w', encoding='utf8'), indent=2, ensure_ascii=False)
 if os.path.exists(SHOT): os.remove(SHOT)
 os.makedirs(os.path.dirname(SHOT), exist_ok=True)
-mark = len(log_new(0))
+mark = 0   # le journal repart de zéro au lancement
 env = {**os.environ, 'AYBAR_SNAPSHOT': SHOT, 'AYBAR_SNAPSHOT_QUIT': '0',
        'AYBAR_SNAPSHOT_JS': "window.ay.getUpdate().then((s) => console.warn('INSTALLEE', JSON.stringify({ packaged: s.packaged, version: s.current, status: s.status, items: document.querySelectorAll('#dock > *').length }))); 0"}
 subprocess.Popen([EXE], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
