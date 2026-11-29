@@ -17,7 +17,7 @@ const mst = (w) => { if (!mouseState.has(w)) mouseState.set(w, { r: false, over:
 // Glisser en cours dans le rendu : honoré tant qu'il donne signe de vie (sinon un glisser « perdu » bloquerait l'écran)
 const dragAlive = (s) => s.drag && Date.now() - s.dragT < 4000;
 // Dock principal rangé : traversable sans relais de la souris (pas de crochet souris pendant un jeu)
-const isParked = (w) => w === S.win && S.parked;
+const isParked = (w) => (w === S.win ? S.parked : [...S.secondary.values()].some((d) => d.win === w && d.away));
 function applyMouse(w, force) {
   if (!w || w.isDestroyed()) return;
   const s = mst(w), parked = isParked(w), want = !parked && (dragAlive(s) || s.over);

@@ -147,7 +147,8 @@ function syncDocks() {
     d.display = disp;
     const b = disp.bounds;
     const top = disp.fake || config.position === 'top';
-    d.win.setBounds({ x: b.x, y: top ? b.y : b.y + b.height - winH(b), width: b.width, height: winH(b) });
+    const home = { x: b.x, y: top ? b.y : b.y + b.height - winH(b), width: b.width, height: winH(b) };
+    if (d.away) d.home = home; else d.win.setBounds(home); // rangé (plein écran) : il revient à la bonne place
     appbar.secAppbarApply(d);
   }
 }
