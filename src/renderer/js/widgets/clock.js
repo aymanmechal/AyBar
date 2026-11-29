@@ -245,16 +245,20 @@
         const d = new Date();
         dow.textContent = d.toLocaleDateString('fr-FR', { weekday: 'long' }).toUpperCase();
         date.textContent = d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }).replace('.', '');
-        time.textContent = fmt.time(d);
+        time.textContent = fmt.time(d, ctx.config.clockSeconds);
         const w = AY.weatherNow && AY.weatherNow(11);
         ctx.set(wx, w ? `${w.icon}<span class="num">${w.temp}°</span>` : '');
-        el.dataset.tip = fmt.cap(d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
+        el.dataset.tip = fmt.cap(d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })) + ` · semaine ${fmt.week(d)}`;
       };
       draw();
+      // à la minute pile (ou chaque seconde si les secondes sont affichées)
       let iv;
-      const to = setTimeout(() => { draw(); iv = setInterval(draw, 60000); }, 60000 - (Date.now() % 60000) + 50);
+      const step = () => (ctx.config.clockSeconds ? 1000 : 60000);
+      const tick = () => { draw(); iv = setTimeout(tick, step() - (Date.now() % step()) + 20); };
+      const to = setTimeout(tick, step() - (Date.now() % step()) + 20);
       const off = ctx.bus.on('weather', draw);
-      return () => { clearTimeout(to); clearInterval(iv); off(); };
+      const offC = ctx.bus.on('config', () => { clearTimeout(to); clearTimeout(iv); tick(); }); // secondes ou 12 h changés : tout de suite
+      return () => { clearTimeout(to); clearTimeout(iv); off(); offC(); };
     },
     panel: calendarPanel,
   });

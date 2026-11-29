@@ -24,6 +24,8 @@ const DEFAULT_CONFIG = {
   launchAtLogin: false,
   eco: 'auto',                 // mode économie : 'auto' (PC ≤ 8 Go ou sur batterie) | 'on' | 'off'
   city: '',                    // vide = localisation automatique (IP)
+  clockSeconds: false,         // horloge du dock avec les secondes
+  clock12h: false,             // format 12 h (3:05 PM)
   calendars: [],               // [{ name, url, color }] liens iCal secrets (Google, Outlook, iCloud)
   claudeAlert: 80,             // % d'utilisation Claude déclenchant une alerte (0 = jamais)
   claudeDirs: [],              // dossiers de config Claude Code ajoutés à la main

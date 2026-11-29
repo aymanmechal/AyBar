@@ -72,6 +72,8 @@
             ui.row('Lancer au démarrage', sw('launchAtLogin')) +
             ui.row('Dock sur chaque écran', sw('multiDock'), 'Un dock compact sur les autres écrans') +
             ui.row('Apps de l\'écran seulement', sw('appsPerScreen'), 'Chaque dock montre les fenêtres de son écran') +
+            ui.row('Horloge : secondes', sw('clockSeconds')) +
+            ui.row('Horloge : format 12 h', sw('clock12h'), 'Ex. 3:05 PM au lieu de 15:05') +
             ui.row('Ville météo', `<input class="input city" style="width:140px;padding:5px 9px" placeholder="Auto (IP)" value="${esc(c.city)}">`, `<span class="city-st">${c.city ? '' : 'Vide : position approximative (IP)'}</span>`)) +
           ui.sec('Comptes Claude', (accounts.length ? accounts.map((a, i) => `<div class="li">
               ${Icons.claudeTile(26)}

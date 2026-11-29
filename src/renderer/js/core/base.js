@@ -49,7 +49,9 @@ window.AY = (() => {
     duration(sec) { sec = Math.max(0, Math.round(sec)); return `${fmt.pad(Math.floor(sec / 60))}:${fmt.pad(sec % 60)}`; },
     // 1:05:09 ou 5:09
     clock(sec) { sec = Math.max(0, Math.ceil(sec)); const h = Math.floor(sec / 3600); return h ? `${h}:${fmt.pad(Math.floor((sec % 3600) / 60))}:${fmt.pad(sec % 60)}` : `${Math.floor(sec / 60)}:${fmt.pad(sec % 60)}`; },
-    time: (d) => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+    time: (d, sec) => new Date(d).toLocaleTimeString(K.config && K.config.clock12h ? 'en-US' : 'fr-FR', { hour: K.config && K.config.clock12h ? 'numeric' : '2-digit', minute: '2-digit', ...(sec ? { second: '2-digit' } : {}) }),
+    // numéro de semaine ISO (lundi = 1er jour, semaine du premier jeudi = 1)
+    week(d) { const t = new Date(d); t.setHours(0, 0, 0, 0); t.setDate(t.getDate() + 3 - ((t.getDay() + 6) % 7)); const y = new Date(t.getFullYear(), 0, 4); return 1 + Math.round(((t - y) / 864e5 - 3 + ((y.getDay() + 6) % 7)) / 7); },
     // « 2h 05 », « 45 min », « 3 j »
     until(ts) {
       const m = Math.max(0, Math.round((ts - Date.now()) / 60000));
