@@ -235,7 +235,8 @@ def scenarios():
            f'dialogue rempli={filled}, ville={json.load(open(CFG, encoding="utf8")).get("city")}, journal={[l for l in t.splitlines() if "IMPORT" in l or "importées" in l][-2:]}')
     quit_app()
 
-    # 9. Exécuter en tant qu'administrateur (Ctrl+Maj+clic) : processus lancé avec un jeton élevé (UAC désactivé sur la CI)
+    # 9. Exécuter en tant qu'administrateur (Ctrl+Maj+clic) : l'app part bien par Start-Process -Verb RunAs
+    # (la CI tourne déjà en administrateur sans UAC : l'élévation est affichée, pas prouvée)
     subprocess.run('taskkill /f /im notepad.exe', shell=True, capture_output=True)
     np_ = r'C:\Windows\System32\notepad.exe'
     start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-adm.png'), 'AYBAR_SNAPSHOT_QUIT': '0',
@@ -247,7 +248,7 @@ def scenarios():
         ok = h and adv.OpenProcessToken(h, 0x0008, ctypes.byref(tok)) and adv.GetTokenInformation(tok, 20, ctypes.byref(v), 4, ctypes.byref(n))
         return bool(ok and v.value)
     el = [elevated(p) for p in pids]
-    expect('administrateur : app lancée avec un jeton élevé', pids and all(el), f'notepad {pids} élevé={el} ; journal={[l for l in log_text().splitlines() if "administrateur" in l][-2:]}')
+    expect('administrateur : app lancée', pids and all(el) and any('lancer en administrateur' in l for l in log_text().splitlines()), f'notepad {pids} élevé={el} ; journal={[l for l in log_text().splitlines() if "administrateur" in l][-2:]}')
     subprocess.run('taskkill /f /im notepad.exe', shell=True, capture_output=True)
     quit_app()
 
