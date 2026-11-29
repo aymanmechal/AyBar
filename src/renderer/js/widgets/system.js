@@ -127,7 +127,7 @@
     }),
   });
 
-  // Stockage : une ligne par disque (comme lumabar : « 24 GB free » + barre)
+  // Stockage : une ligne par disque (« 24 Go libres » + barre)
   AY.register({
     id: 'storage', name: 'Stockage', category: 'Système', panelWidth: 360, tile: true,
     render(el, ctx) {

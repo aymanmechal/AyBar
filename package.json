@@ -2,7 +2,7 @@
   "name": "aybar",
   "productName": "AyBar",
   "version": "1.0.8",
-  "description": "Dock intelligent qui remplace la barre des tâches Windows (inspiré de lumabar)",
+  "description": "Dock léger qui remplace la barre des tâches Windows : modes, Boost, Claude intégré, widgets",
   "main": "src/main/main.js",
   "private": true,
   "aybarUpdates": true,

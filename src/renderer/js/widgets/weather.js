@@ -59,12 +59,12 @@
     return loading;
   }
 
-  // Couleurs des icônes météo (lisibles comme sur lumabar)
+  // Couleurs des icônes météo (lisibles sur tous les fonds)
   const TINT = { sun: '#ffcc00', moon: '#c7d2fe', cloudsun: '#ffd60a', cloudmoon: '#c7d2fe', cloud: 'var(--fg2)', fog: 'var(--fg2)', rain: 'var(--wx-rain)', snow: '#e5f6ff', storm: '#ffd60a' };
   // en clair : teintes plus soutenues (neige, lune et soleil pâles disparaissent sur fond blanc)
   const TINT_LIGHT = { ...TINT, sun: '#ff9500', moon: '#5e5ce6', cloudmoon: '#5e5ce6', snow: '#5ac8fa' };
   const wxIcon = (code, isDay, size) => { const i = info(code, isDay), T = AY.scheme === 'light' ? TINT_LIGHT : TINT; return Icons.get(i.icon, size, `style="color:${T[i.icon] || 'var(--fg)'}"`); };
-  // utilisé par l'horloge (« 11:09 / ☀ 12° » comme lumabar)
+  // utilisé par l'horloge (« 11:09 / ☀ 12° »)
   AY.weatherNow = (size = 11) => (data && data.w ? { icon: wxIcon(data.w.current.weather_code, data.w.current.is_day, size), temp: Math.round(data.w.current.temperature_2m) } : null);
 
   AY.register({

@@ -1,6 +1,6 @@
 // Widget Réglages : apparence, comportement, comptes Claude, disques, calendriers, widgets
 (() => {
-  const ACCENTS = ['', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff'];
+  const ACCENTS = ['', '#8470ff', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff'];
   const { STYLES } = AY;
   // État des mises à jour (processus principal)
   let upd = { status: 'idle', current: '' };
@@ -29,30 +29,40 @@
     setTimeout(() => { if (AY._.openPanel && AY._.openPanel.id === 'settings') window.ay.setConfig({ welcomed: true }); }, 6000);
   };
   window.ay.getUpdate().then((u) => setTimeout(() => { if (u.packaged && !AY.secondary && AY.config && !AY.config.welcomed) AY.welcome(); }, 2500)).catch(() => {}); // un seul accueil, sur l'écran principal
-  const welcomeSection = (ui, c) => ui.sec('Bienvenue dans AyBar',
-    (c.taskbarMode === 'off' ? ui.row('La barre Windows reste visible', '<button class="btn small" data-k="taskbarMode" data-v="hide">La masquer</button>')
-      : ui.row('La barre Windows est masquée', '<button class="btn small" data-k="taskbarMode" data-v="off">La garder</button>', 'Elle revient dès que tu quittes AyBar')) +
-    ui.row('AyBar démarre avec Windows', `<button class="switch ${c.launchAtLogin ? 'on' : ''}" data-sw="launchAtLogin" role="switch" aria-checked="${!!c.launchAtLogin}"></button>`) +
-    ui.row('Clic droit sur le dock', '', 'Personnaliser : ajouter, déplacer ou retirer des widgets') +
-    ui.row('Alt + glisser', '', 'Déplacer un widget à tout moment') +
-    ui.row('Ctrl+Alt+B', '', c.cornerAction === 'desktop' ? 'Masquage automatique du dock' : `Masquage automatique du dock (comme le cadenas ${c.position === 'top' ? 'en haut' : 'en bas'} à droite)`) +
-    ui.row(c.taskbarMode === 'hide' ? 'Win+T ou Ctrl+Alt+Espace' : 'Ctrl+Alt+Espace', '', 'Le dock au clavier : ← → pour choisir, Entrée pour ouvrir, Échap pour sortir') +
-    (c.taskbarMode === 'hide' ? ui.row('Win+B · Win+Alt+D', '', 'Icônes cachées · calendrier, comme avec la barre Windows') : '') +
-    `<div class="pad"><button class="btn small" style="width:100%" data-act="welcome-ok">C'est compris</button></div>`);
+  // Accueil : salutation, trois étapes, raccourcis en une ligne. Animé pendant la première seconde seulement
+  // (le panneau se redessine juste après l'ouverture, puis à chaque réglage)
+  let helloUntil = 0;
+  const step = (n, label, sub, ctl = '') => `<div class="li ay-step"><i class="ay-n">${n}</i><span class="li-l">${label}<small>${sub}</small></span>${ctl ? `<span class="li-r">${ctl}</span>` : ''}</div>`;
+  const welcomeSection = (ui, c) => {
+    if (!helloUntil) helloUntil = Date.now() + 1000;
+    const anim = Date.now() < helloUntil;
+    const keys = c.taskbarMode === 'hide' ? 'Win+T ou Ctrl+Alt+Espace' : 'Ctrl+Alt+Espace';
+    return `<div class="ay-hello ${anim ? 'anim' : ''}">${Icons.aybar(44)}<b>${AY.fmt.greet()}, bienvenue dans AyBar</b><span>Ta barre des tâches, en mieux. Trois choses à savoir :</span></div>` +
+      ui.sec('', (c.taskbarMode === 'off'
+        ? step(1, 'La barre Windows reste visible', 'AyBar s\'installe à côté', '<button class="btn small" data-k="taskbarMode" data-v="hide">La masquer</button>')
+        : step(1, 'La barre Windows est masquée', 'Elle revient dès que tu quittes AyBar', '<button class="btn small" data-k="taskbarMode" data-v="off">La garder</button>')) +
+        step(2, 'À ton goût', 'Clic droit sur le dock : widgets et modes Global, Dev, Jeu · Alt + glisser pour déplacer') +
+        step(3, 'Démarrer avec Windows', 'Ton dock est là dès l\'ouverture de session', `<button class="switch ${c.launchAtLogin ? 'on' : ''}" data-sw="launchAtLogin" role="switch" aria-checked="${!!c.launchAtLogin}"></button>`)) +
+      `<div class="pad ay-hello-f"><small class="muted">${keys} : le dock au clavier · Ctrl+Alt+B : le masquer${c.taskbarMode === 'hide' ? ' · Win+B : icônes cachées' : ''}</small>
+        <button class="btn small primary" style="width:100%" data-act="welcome-ok">C'est parti</button></div>`;
+  };
+  // Bloc d'identité de la section À propos
+  const brand = (line) => `<div class="li ay-brand">${Icons.aybar(34)}<span class="li-l"><b>AyBar</b><small>${line}</small></span></div>`;
   const updSection = (ui) => {
-    if (!upd.packaged) return ui.sec('Mises à jour', ui.row(`Version ${esc0(upd.current)}`, '', 'Version de développement (npm start) : pas de mises à jour automatiques'));
-    if (upd.status === 'off') return ui.sec('À propos', ui.row(`AyBar ${esc0(upd.current)}`, '', 'Nouvelle version : lance le nouvel installeur, réglages et données sont gardés'));
+    const ver = `Version ${esc0(upd.current)}`;
+    if (!upd.packaged) return ui.sec('À propos', brand(`${ver} · ta barre des tâches, en mieux`) + ui.row('Version de développement', '', 'npm start : pas de mises à jour automatiques'));
+    if (upd.status === 'off') return ui.sec('À propos', brand(`${ver} · ta barre des tâches, en mieux`) + ui.row('Nouvelle version', '', 'Lance le nouvel installeur : réglages et données sont gardés'));
     const s = upd.status;
     const line = s === 'ready' ? `AyBar ${esc0(upd.version)} est téléchargée`
       : s === 'downloading' ? `Téléchargement de la ${esc0(upd.version || '')}… ${upd.progress || 0}\u202f%`
       : s === 'checking' ? 'Recherche…'
-      : s === 'latest' ? 'À jour'
+      : s === 'latest' ? 'Tu as la dernière version'
       : s === 'error' ? esc0(upd.error || 'Erreur')
       : 'Vérification automatique toutes les 4 h';
     const btn = s === 'ready' ? '<button class="btn small primary" data-act="upd-install">Mettre à jour</button>'
       : `<button class="btn small" data-act="upd-check" ${s === 'checking' || s === 'downloading' ? 'disabled' : ''}>Vérifier</button>`;
-    return ui.sec('Mises à jour', ui.row(`Version ${esc0(upd.current)}`, btn, line) +
-      (s === 'ready' ? ui.row('Sans rien perdre', '', 'Réglages, dossiers, todos et comptes sont gardés. AyBar redémarre en quelques secondes.') : ''));
+    return ui.sec(s === 'ready' ? 'Mise à jour prête' : 'À propos', (s === 'ready' ? '' : brand(`${ver} · ta barre des tâches, en mieux`)) + ui.row(s === 'ready' ? ver : 'Mises à jour', btn, line) +
+      (s === 'ready' ? ui.row('Sans rien perdre', '', 'Réglages, dossiers, tâches et comptes sont gardés. AyBar redémarre en quelques secondes.') : ''));
   };
   const esc0 = (s) => AY.esc(s == null ? '' : s);
   // « Pas de flou ni d'animations » + pourquoi il est actif ou non en ce moment
@@ -111,7 +121,7 @@
           ui.sec('Apparence',
             `<div class="li"><div class="styles">${STYLES.map(([v, l]) => `<button class="style-pick ${c.style === v ? 'on' : ''}" data-k="style" data-v="${v}"><i class="sw-${v}"></i>${l}</button>`).join('')}</div></div>` +
             ui.row('Clair / sombre', seg('mode', [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']]), c.mode === 'auto' || !c.mode ? `Suit Windows · ${AY.scheme === 'light' ? 'clair' : 'sombre'} en ce moment` : '') +
-            ui.row('Accent', `<div class="accents">${ACCENTS.map((a) => `<button data-accent="${a}" class="${(c.accent || '') === a ? 'on' : ''}" style="--a:${a || 'conic-gradient(#0a84ff,#bf5af2,#ff453a,#ffd60a,#30d158,#0a84ff)'}" title="${a || 'Selon le style'}"></button>`).join('')}</div>`) +
+            ui.row('Accent', `<div class="accents">${ACCENTS.map((a) => `<button data-accent="${a}" class="${(c.accent || '') === a ? 'on' : ''}" style="--a:${a || 'conic-gradient(#0a84ff,#bf5af2,#ff453a,#ffd60a,#30d158,#0a84ff)'}" title="${a === '#8470ff' ? 'Iris AyBar' : a || 'Selon le style'}"></button>`).join('')}</div>`) +
             ui.row('Taille', seg('size', [['small', 'S'], ['medium', 'M'], ['large', 'L']])) +
             ui.row('Position', seg('position', [['bottom', 'Bas'], ['top', 'Haut']])) +
             ui.row('Forme', seg('layout', AY.LAYOUTS)) +
@@ -290,6 +300,20 @@
     .sw-terminal::after { content: '>_'; font: 700 10px Consolas, monospace; color: #3dff8a; }
     .sw-clay { background: linear-gradient(135deg, #f4efe9 0 50%, #2a2731 50%); box-shadow: inset 0 2px 1px rgba(255,255,255,.7), inset 0 -2px 3px rgba(0,0,0,.2); border-radius: 9px !important; }
     .sw-pop { background: linear-gradient(90deg, #ffd447 0 25%, #ff8a65 25% 50%, #7cc6fe 50% 75%, #ffa8d5 75%); border: 2px solid #141414 !important; box-shadow: 2px 2px 0 #141414; }
+    .ay-hello { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 18px 14px; text-align: center; }
+    .ay-hello .ay-logo { margin-bottom: 6px; filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--brand) 45%, transparent)); }
+    .ay-hello b { font-family: var(--font-num); font-size: 16px; font-weight: 650; letter-spacing: -.2px; }
+    .ay-hello span { color: var(--fg2); font-size: 12px; }
+    .ay-hello.anim .ay-logo { animation: ay-hello-in .6s var(--spring); }
+    .ay-hello.anim b, .ay-hello.anim span { animation: ay-fade-up .45s var(--ease) .08s backwards; }
+    @keyframes ay-hello-in { from { opacity: 0; transform: scale(.7) translateY(6px); } }
+    .ay-step { justify-content: flex-start; }
+    .ay-step .li-l { flex: 1; }
+    .ay-n { width: 20px; height: 20px; border-radius: 50%; flex: none; display: grid; place-items: center; font: 650 11px var(--font-num); font-style: normal; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+    .ay-hello-f { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; }
+    .ay-hello-f small { font-size: 11px; text-align: center; }
+    .ay-brand { justify-content: flex-start; }
+    .ay-brand b { font-family: var(--font-num); font-size: 14px; font-weight: 650; letter-spacing: -.1px; }
     .accents { display: flex; gap: 6px; }
     .accents button { width: 17px; height: 17px; border-radius: 50%; background: var(--a); transition: transform .2s var(--spring); }
     .accents button:hover { transform: scale(1.15); }

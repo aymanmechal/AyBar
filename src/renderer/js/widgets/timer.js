@@ -77,7 +77,7 @@
   AY.register({
     id: 'timer', name: 'Focus, minuteur & chrono', category: 'Productivité', panelWidth: 320, tile: true,
     render(el, ctx) {
-      // Tuile façon lumabar : libellé coloré + temps + boutons ronds (passer, lecture)
+      // Tuile : libellé coloré + temps + boutons ronds (passer, lecture)
       el.innerHTML = `<div class="t-col"><span class="tm-l"><b></b><span class="tm-k num"></span></span><span class="t-val num tm-v"></span></div>
         <button class="tm-skip" aria-label="Passer">${Icons.get('skip', 11)}</button><button class="t-play tm-p"></button>`;
       const lb = el.querySelector('.tm-l b'), k = el.querySelector('.tm-k'), v = el.querySelector('.tm-v'), b = el.querySelector('.tm-p'), sk = el.querySelector('.tm-skip');

@@ -18,5 +18,5 @@ body[data-style="solid"][data-scheme="light"] {
   --fg: #111114; --fg2: rgba(17,17,20,.55); --fg3: rgba(17,17,20,.48);
   --hover: rgba(0,0,0,.06); --ring-bg: rgba(0,0,0,.08); --border: rgba(0,0,0,.09);
   --shadow: 0 10px 30px rgba(0,0,0,.14), 0 1px 3px rgba(0,0,0,.08);
-  --accent: #007aff; --good: #34c759; --warn: #ff9500; --bad: #ff3b30;
+  --accent: var(--brand-light); --good: #34c759; --warn: #ff9500; --bad: #ff3b30;
 }

@@ -1,7 +1,32 @@
 # AyBar
 
-A smart dock that replaces the Windows taskbar, inspired by [lumabar](https://lumabar.xyz/).
-Built with Electron and no native module to compile: Win32 calls go through a small helper process.
+<img src="assets/icon.png" width="72" align="right" alt="AyBar">
+
+**A light, calm dock that replaces the Windows taskbar.** Your apps, a few useful widgets and Claude in one bar,
+with nothing to compile and almost no footprint.
+
+What makes AyBar different:
+
+- **Three modes, one click**: Global, Dev and Jeu (game). Each mode keeps its own bar, widgets and power settings.
+- **Boost**: high-performance power plan, Windows Game Mode, chosen background apps closed. Everything goes back
+  exactly as it was when you stop it. Automatic in Jeu mode, no admin rights needed.
+- **Claude built in**: usage limits of several Claude accounts, and a quick chat right from the dock (through your
+  Claude Code login).
+- **Widgets that stay out of the way**: weather, calendar, todos, timer, system, sound, network… Compact tiles with
+  fixed widths, so nothing shifts when values change.
+- **Zero native dependencies**: plain Electron. Win32 calls go through a small helper compiled on the spot by the C#
+  compiler that ships with Windows.
+- **Light**: under 1 % CPU when idle, and it sleeps in games and full screen.
+
+Its signature colour is **Iris**, the violet-to-blue of the icon: it is the accent of the default style (also Liquid
+Glass and Solid), and you can pick another one in Settings.
+
+> **En bref** : AyBar remplace la barre des tâches Windows par un dock léger et soigné. Trois modes (Global, Dev,
+> Jeu), un Boost réversible pour les jeux, Claude intégré (limites et chat rapide), des widgets compacts, aucune
+> dépendance native à compiler.
+
+### How it talks to Windows
+
 On first launch, the C# code embedded in `helper.ps1` / `system.ps1` is compiled into `aybar-native.exe` with the
 C# compiler that ships with Windows (.NET Framework 4), cached in `%APPDATA%\aybar\bin`. If that fails, AyBar falls
 back to running the PowerShell scripts (`AYBAR_POWERSHELL=1` forces it).
@@ -79,9 +104,9 @@ only the changed blocks in the background, and install from Settings → Update,
 
 ## Features
 
-- Lumabar-style dock: compact tiles with fixed widths (nothing shifts when values change), Lucide icons,
+- Dock with compact tiles of fixed width (nothing shifts when values change), Lucide icons,
   8 styles (Glass, Liquid Glass, Solid, Midnight, Pop, Catppuccin, Terminal, Clay), each in light and dark,
-  Auto / Light / Dark mode (Auto follows the Windows system theme live), accent colour, 3 sizes, bottom or top, pill or full width
+  Auto / Light / Dark mode (Auto follows the Windows system theme live), accent colour (Iris or the style's own), 3 sizes, bottom or top, pill or full width
 - **Reserved space** (Windows AppBar, like the macOS Dock): maximized windows stop above the dock
 - **Expands with a maximized window**: the pill becomes a full-width bar (Windows apps on the left, system items on the right, other widgets centered on screen), and shrinks back when nothing is maximized (option)
 - **Auto-hide**: click the bottom-right corner (like "Show desktop"), press Ctrl+Alt+B or use the right-click menu. Maximized apps get the whole screen; touch the bottom edge to reveal the dock, click the corner again to pin it.

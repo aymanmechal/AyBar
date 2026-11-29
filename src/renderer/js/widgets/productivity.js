@@ -50,7 +50,7 @@
   AY.register({
     id: 'todos', name: 'Tâches', category: 'Productivité', panelWidth: 360, tile: true,
     render(el, ctx) {
-      // Anneau (tâches faites aujourd'hui / total) + prochaine tâche cochable, comme lumabar
+      // Anneau (tâches faites aujourd'hui / total) + prochaine tâche cochable
       el.innerHTML = `<div class="ring-wrap">${ctx.ring(0, 28, 3)}<div class="ring-in"><b class="num td-n" style="font-size:12px">0</b></div></div>
         <button class="check td-chk" aria-label="Terminer"></button><span class="td-text ellipsis"></span>`;
       const svg = el.querySelector('svg.ring'), n = el.querySelector('.td-n'), chk = el.querySelector('.td-chk'), txt = el.querySelector('.td-text');
@@ -121,7 +121,7 @@
         p.querySelector('.td-count').textContent = `${all.filter((x) => !x.done).length} à faire`;
         p.querySelector('[data-act=clear]').disabled = !all.some((x) => x.done);
         p.querySelectorAll('[data-f]').forEach((b) => b.classList.toggle('on', b.dataset.f === filter));
-        list.innerHTML = t.length ? '' : `<div class="td-empty">${Icons.get('checksq', 26)}<span>${filter === 'done' ? 'Aucune tâche terminée' : 'Rien à faire'}</span></div>`;
+        list.innerHTML = t.length ? '' : `<div class="td-empty">${Icons.get('checksq', 26)}<span>${filter === 'done' ? 'Rien de coché pour l\'instant' : 'Tout est fait, profite'}</span></div>`;
         for (const todo of t) {
           if (editing === todo.id) {
             const row = ctx.h(`<form class="td-edit">
@@ -287,7 +287,7 @@
     .td .del:hover { color: var(--bad); }
     .td-edit { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 10px; background: var(--row); margin: 2px 0; }
     .td-edit .input { padding: 6px 8px; font-size: 12.5px; }
-    .td-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--fg3); padding: 26px 0; }
+    .td-empty { animation: ay-fade-up .35s var(--ease); display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--fg3); padding: 26px 0; }
     /* cadran pomodoro / minuteur */
     .dial { display: grid; place-items: center; margin: 16px 0; position: relative; }
     .dial-in { position: absolute; text-align: center; }

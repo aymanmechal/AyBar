@@ -1,4 +1,4 @@
-// Petits widgets façon lumabar : corbeille, thème clair/sombre, horloges du monde,
+// Petits widgets : corbeille, thème clair/sombre, horloges du monde,
 // capture d'écran, presse-papiers, processus actifs.
 (() => {
   const { fmt } = AY;
@@ -45,7 +45,7 @@
       // seuls les textes changent : une relecture n'annule ni la confirmation ni une suppression en cours
       const draw = () => {
         p.querySelector('.x-bin b').textContent = binErr && !bin.count ? 'Contenu inconnu' : bin.count ? `${bin.count} élément${bin.count > 1 ? 's' : ''}` : 'Vide';
-        p.querySelector('.x-bin span').textContent = binErr ? 'Lecture impossible pour le moment' : bin.count ? fmt.bytes(bin.size) + ' occupés' : 'Rien à supprimer';
+        p.querySelector('.x-bin span').textContent = binErr ? 'Lecture impossible pour le moment' : bin.count ? fmt.bytes(bin.size) + ' occupés' : 'Déjà toute propre';
         if (emptying) { em.disabled = true; em.textContent = 'Suppression…'; return; }
         em.disabled = !bin.count && !binErr;
         if (em.dataset.sure !== '1') em.innerHTML = VIDER;
@@ -130,7 +130,7 @@
         p.innerHTML = ctx.ui.head(Icons.get('earth', 16), 'Horloges du monde')
           + `<div class="x-wcl">${on.map((tz) => `<div class="x-wcr"><span class="x-wcd">${Icons.get(isNight(tz) ? 'moon' : 'sun', 15)}</span>
               <span class="x-wcn"><b>${esc(cityOf(tz))}</b><small>${offsetH(tz)}</small></span><b class="num x-wct">${timeIn(tz)}</b>
-              <button class="icon-btn" data-rm="${tz}" title="Retirer">${Icons.get('x', 14)}</button></div>`).join('') || '<div class="muted small" style="padding:10px">Aucune horloge</div>'}</div>`
+              <button class="icon-btn" data-rm="${tz}" title="Retirer">${Icons.get('x', 14)}</button></div>`).join('') || '<div class="muted small" style="padding:10px">Ajoute une ville pour voir son heure</div>'}</div>`
           + ctx.ui.sec('Ajouter', `<div class="chips x-pad">${CITIES.filter((c) => !on.includes(c[1])).map((c) => `<button class="chip" data-add="${c[1]}">${esc(c[0])}</button>`).join('')}</div>`);
         p.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => save(on.filter((x) => x !== b.dataset.rm))));
         p.querySelectorAll('[data-add]').forEach((b) => (b.onclick = () => save([...on, b.dataset.add])));

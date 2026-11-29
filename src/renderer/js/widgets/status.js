@@ -169,7 +169,7 @@
         appsBox._keys = keys;
         const old = new Map([...appsBox.children].map((n) => [n.dataset.key, n]));
         appsBox.innerHTML = '';
-        if (!list.length) appsBox.innerHTML = '<div class="mx-empty">Aucune app ne joue de son</div>';
+        if (!list.length) appsBox.innerHTML = '<div class="mx-empty">Tout est calme : aucune app ne joue de son</div>';
         for (const a of list) {
           let row = old.get(a.key);
           if (!row) {
@@ -463,7 +463,7 @@
     panel(p, ctx) { const a = ctx.panelAnchor; if (a && a.dataset.seg) seg = a.dataset.seg; return PANELS[seg][0](p, ctx); },
   });
 
-  // ================= Tuiles séparées (façon lumabar) =================
+  // ================= Tuiles séparées =================
   AY.register({
     id: 'tray', name: 'Icônes cachées', category: 'Système', panelWidth: 300, tip: 'Icônes cachées',
     render(el) { el.innerHTML = Icons.get('up', 17); },
@@ -598,7 +598,7 @@
     /* langue seule */
     .w-lang { width: calc(48 * var(--u)); justify-content: center !important; }
     .lg-code { font-size: 13px; font-weight: 800; letter-spacing: .03em; }
-    /* son (tuile lumabar) */
+    /* son (tuile) */
     .w-audio { width: calc(168 * var(--u)); flex-direction: column; align-items: stretch !important; justify-content: center !important; gap: 4px !important; }
     .au-top { display: flex; align-items: center; gap: 6px; line-height: 1; }
     .au-ic { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: var(--fg2); }

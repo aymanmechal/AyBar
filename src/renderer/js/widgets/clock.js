@@ -88,7 +88,7 @@
       .sort((a, b) => a.start - b.start)[0];
   }
   const dayShort = (d) => new Date(d).toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '').toUpperCase();
-  // Petite tuile d'icône d'un élément (comme les logos d'apps du calendrier lumabar)
+  // Petite tuile d'icône d'un élément (comme un logo d'app)
   const kindTile = (e, size) => (e.kind === 'claude' ? Icons.claudeTile(size)
     : `<span class="k-tile" style="width:${size}px;height:${size}px;background:${e.color}">${Icons.get(KIND[e.kind].icon, Math.round(size * .6))}</span>`);
 
@@ -184,7 +184,7 @@
           ${e.allDay ? `<span class="ag-bar" style="background:${e.color}"></span>` : kindTile(e, 30)}
           <div class="ag-body"><span class="ag-name ellipsis">${ctx.esc(e.title)}</span>${e.sub ? `<span class="ag-sub ellipsis">${ctx.esc(e.sub)}</span>` : ''}</div>
           ${e.kind === 'event' ? `<button class="icon-btn del" data-del="${i}" title="Supprimer">${Icons.get('trash', 13)}</button>` : ''}
-        </div>`).join('') : `<div class="ag-empty">${Icons.get('calendar', 26)}<span>Rien de prévu</span></div>`) +
+        </div>`).join('') : `<div class="ag-empty">${Icons.get('calendar', 26)}<span>Journée libre</span></div>`) +
         (remote.errors.length ? `<p class="small" style="color:var(--warn);padding:0 4px">Synchro impossible : ${remote.errors.map((x) => ctx.esc(x.name)).join(', ')}</p>` : ''));
       list.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => {
         const ref = items[+b.dataset.del].ref, before = local.all();
@@ -251,7 +251,7 @@
 
   const PANEL_W = 720;
 
-  // ---------- Tuile Horloge : « SAMEDI / 21 nov. » + « 11:09 / ☀ 12° » (comme lumabar) ----------
+  // ---------- Tuile Horloge : « SAMEDI / 21 nov. » + « 11:09 / ☀ 12° » ----------
   AY.register({
     id: 'clock', name: 'Horloge', category: 'Météo & heure', panelWidth: PANEL_W, tile: true,
     render(el, ctx) {
@@ -265,7 +265,7 @@
         el.classList.toggle('ck-sec', !!ctx.config.clockSeconds); el.classList.toggle('ck-12', !!ctx.config.clock12h);
         const w = AY.weatherNow && AY.weatherNow(11);
         ctx.set(wx, w ? `${w.icon}<span class="num">${w.temp}°</span>` : '');
-        el.dataset.tip = fmt.cap(d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })) + ` · semaine ${fmt.week(d)}`;
+        el.dataset.tip = `${fmt.greet(d)} · ${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · semaine ${fmt.week(d)}`;
       };
       draw();
       // à la minute pile (ou chaque seconde si les secondes sont affichées)
@@ -282,7 +282,7 @@
     panel: calendarPanel,
   });
 
-  // ---------- Tuile Agenda : bloc date + prochain événement (comme lumabar) ----------
+  // ---------- Tuile Agenda : bloc date + prochain événement ----------
   AY.register({
     id: 'agenda', name: 'Agenda', category: 'Productivité', panelWidth: PANEL_W, tile: true,
     render(el, ctx) {
@@ -295,7 +295,7 @@
         if (!nx) {
           const tk = fmt.dayKey(Date.now());
           const todayCount = collect().filter((e) => e.key === tk && e.kind !== 'claude' && !e.done).length;
-          ctx.set(info, `<span class="ag-tt ellipsis">${todayCount ? `${todayCount} élément${todayCount > 1 ? 's' : ''}` : 'Rien de prévu'}</span><span class="t-sub">Agenda</span>`);
+          ctx.set(info, `<span class="ag-tt ellipsis">${todayCount ? `${todayCount} élément${todayCount > 1 ? 's' : ''}` : 'Journée libre'}</span><span class="t-sub">Agenda</span>`);
           el.classList.add('idle');
           el.dataset.tip = 'Calendrier';
           return;
@@ -337,7 +337,7 @@
     .w-agenda { width: calc(186 * var(--u)); padding-left: 4px !important; transition: width .3s var(--ease), background .15s; }
     /* sans événement, l'Agenda collé à l'Horloge se cache (sauf en personnalisation) */
     body:not(.ay-edit) .w-agenda.idle:has(+ .w-clock) { display: none !important; }
-    /* Agenda + Horloge = un seul bloc (comme lumabar : prochain événement collé à la date) */
+    /* Agenda + Horloge = un seul bloc (prochain événement collé à la date) */
     .w-agenda:not(.idle):has(+ .w-clock) { border-top-right-radius: 3px; border-bottom-right-radius: 3px; margin-right: -2px; }
     .w-agenda:not(.idle) + .w-clock { border-top-left-radius: 3px; border-bottom-left-radius: 3px; }
     .ag-date { width: calc(var(--item-h) - 8px); height: calc(var(--item-h) - 8px); border-radius: calc(var(--tile-r) - 2px); background: var(--hover); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; flex: none; }
@@ -356,7 +356,7 @@
 
     .k-tile { display: grid; place-items: center; flex: none; border-radius: 28%; color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.22); }
 
-    /* panneau calendrier façon lumabar */
+    /* panneau calendrier */
     .panel[data-panel="clock"], .panel[data-panel="agenda"] { overflow: hidden; }
     .cal-top { display: flex; align-items: center; gap: 8px; padding: 18px 16px 4px 20px; }
     .cal-month { font-family: var(--font-num); font-size: 24px; font-weight: 750; letter-spacing: -.6px; }
@@ -400,7 +400,7 @@
     .ag-sub { font-size: 11px; color: var(--fg2); }
     .ag-ev.done .ag-name { text-decoration: line-through; color: var(--fg2); }
     .ag-ev .del { opacity: 0; width: 24px; height: 24px; } .ag-ev:hover .del, .ag-ev:focus-within .del { opacity: 1; }
-    .ag-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--fg3); padding: 30px 0; }
+    .ag-empty { animation: ay-fade-up .35s var(--ease); flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--fg3); padding: 30px 0; }
     .ag-add { display: flex; align-items: center; gap: 4px; margin-top: 8px; padding: 4px; border-radius: 99px; background: var(--hover); }
     .ag-add input { background: none; border: 0; outline: none; font-size: 12px; min-width: 0; }
     .ag-add input[name=title] { flex: 1; padding: 6px 4px; }

@@ -1,5 +1,5 @@
 // Widget Apps : applications épinglées de la barre Windows + fenêtres ouvertes
-// Widget Épingles : apps et dossiers d'apps épinglés dans AyBar (comme lumabar)
+// Widget Épingles : apps et dossiers d'apps épinglés dans AyBar
 (() => {
   const norm = (p) => (p || '').toLowerCase();
   // lancement qui échoue (app désinstallée ou déplacée) : on le dit, au lieu d'un clic sans effet
@@ -640,7 +640,7 @@
     @keyframes ay-bounce { 0%, 100% { transform: none; } 30% { transform: translateY(-7px); } 55% { transform: translateY(0); } 70% { transform: translateY(-2.5px); } 82% { transform: none; } }
     body[data-position="top"] .app.attn.bounce .app-ic { animation-name: ay-bounce-down; }
     @keyframes ay-bounce-down { 0%, 100% { transform: none; } 30% { transform: translateY(7px); } 55% { transform: none; } 70% { transform: translateY(2.5px); } 82% { transform: none; } }
-    /* dossier d'apps : tuile teintée (couleur au choix) avec 4 mini-icônes, comme l'iPhone / lumabar */
+    /* dossier d'apps : tuile teintée (couleur au choix) avec 4 mini-icônes, comme l'iPhone */
     .app.folder { --fc: var(--fg3); }
     .fd-tile { width: calc(var(--item-h) * .78); height: calc(var(--item-h) * .78); border-radius: calc(var(--item-h) * .22); display: grid; place-items: center;
       background: color-mix(in srgb, var(--fc) 16%, var(--tile)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fc) 30%, var(--tile-line)), inset 0 1px 0 rgba(255,255,255,.08);

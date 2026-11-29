@@ -101,7 +101,7 @@
   setInterval(load, 60e3);
   AY.bus.on('config', (() => { let k = ''; return (c) => { const n = JSON.stringify([c.claudeDirs, c.claudeHidden]); if (k && n !== k) load(true); k = n; }; })());
 
-  // ---------- Tuile (façon lumabar) : logo + une ligne par limite (1 compte) ou par compte ----------
+  // ---------- Tuile : logo + une ligne par limite (1 compte) ou par compte ----------
   const row = (name, l) => `<div class="cl-row"><span class="cl-n ellipsis">${esc(name)}</span>
       <span class="t-bar"><i style="width:${Math.min(l.pct, 100)}%;background:${color(l.pct)}"></i></span>
       <span class="cl-r num">${live(l) ? fmt.reset(l.resetsAt).replace(/^(\w+)\.? \d\d:\d\d$/, '$1') : ''}</span><b class="num">${l.pct}%</b></div>`;

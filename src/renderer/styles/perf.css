@@ -15,3 +15,11 @@ body[data-eco="1"] *, body[data-eco="1"] *::before, body[data-eco="1"] *::after 
 body[data-eco="1"]:not([data-max="1"]) #dock { background: linear-gradient(var(--dock-bg), var(--dock-bg)), var(--eco-base); }
 body[data-eco="1"] #dock-bar { background: linear-gradient(var(--dock-bg), var(--dock-bg)), var(--eco-base); }
 body[data-eco="1"] #panel, body[data-eco="1"] #tooltip { background: linear-gradient(var(--panel), var(--panel)), var(--eco-base); }
+
+/* Système réglé sur « moins d'animations » : mêmes coupures que le mode économie, flou gardé */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0s !important; transition-delay: 0s !important;
+    animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+  }
+}

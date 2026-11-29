@@ -1,4 +1,5 @@
-/* Variables communes (tailles, couleurs d'état, polices). Les styles (themes/) redéfinissent les couleurs. */
+/* Variables communes (tailles, couleurs d'état, polices, rayons). Les styles (themes/) redéfinissent les couleurs.
+   Couleur signature AyBar : l'iris du logo (dégradé violet → bleu de l'icône), accent par défaut. */
 /* ================= Thèmes ================= */
 :root {
   --dock-h: 46px;          /* doit suivre DOCK_H de main.js */
@@ -7,7 +8,14 @@
   --gap: 6px;              /* doit suivre GAP de main.js */
   --radius: 15px;
   --tile-r: 10px;
-  --accent: #0a84ff;
+  --r-panel: 16px;         /* panneaux */
+  --r-ctl: 9px;            /* boutons, champs, segments */
+  --r-sm: 7px;             /* petits éléments (infobulle, pastilles) */
+  --brand-1: #cf75ff;      /* haut du logo */
+  --brand-2: #5976ff;      /* bas du logo */
+  --brand: #8470ff;        /* iris AyBar (sombre) */
+  --brand-light: #5e4cf0;  /* iris AyBar (clair, contraste sur fond blanc) */
+  --accent: var(--brand);
   --accent-fg: #fff;
   --good: #30d158;
   --warn: #ff9f0a;

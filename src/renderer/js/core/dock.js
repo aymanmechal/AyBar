@@ -57,7 +57,7 @@
 
   // Si le dock dépasse l'écran (petit écran, zoom Windows 125-150 %, beaucoup d'apps) :
   // 1) on resserre un peu les tuiles (--u), 2) on replie les widgets secondaires en simple icône
-  // (comme lumabar / la barre de menus du Mac), 3) en dernier recours on réduit l'ensemble. Jamais de widget coupé.
+  // (comme la barre de menus du Mac), 3) en dernier recours on réduit l'ensemble. Jamais de widget coupé.
   const FOLD_ORDER = ['media', 'storage', 'procs', 'worldclock', 'clipboard', 'timeline', 'screentime', 'cursor', 'gemini', 'chatgpt', 'brightness', 'timer', 'todos', 'weather', 'ram', 'cpu', 'notes', 'claude', 'network', 'audio', 'mic', 'agenda'];
   const foldDone = new Set();
   function foldIcon(id) {
