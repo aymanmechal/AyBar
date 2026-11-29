@@ -249,9 +249,18 @@ def scenarios():
         for h in dock_hwnds():
             r = ctypes.wintypes.RECT(); u.GetWindowRect(h, ctypes.byref(r)); ys.append(r.top)
         return ys
-    time.sleep(8)
+    bw = 0
+    for _ in range(30):
+        bw = u.FindWindowW('Chrome_WidgetWin_1', None)
+        t = ctypes.create_unicode_buffer(200)
+        if bw: u.GetWindowTextW(bw, t, 200)
+        if bw and 'aybar-fs' in t.value: break
+        time.sleep(1)
+    # Windows refuse parfois le premier plan à une fenêtre lancée en arrière-plan : Alt appuyé débloque SetForegroundWindow
+    u.keybd_event(0x12, 0, 0, 0); u.SetForegroundWindow(bw); u.keybd_event(0x12, 0, 2, 0); time.sleep(3)
     ys = dock_y()
-    expect('navigateur maximisé (pas plein écran) : dock gardé', ys and not any(y < -1000 for y in ys), f'y={ys} ; premier plan : {fg_info()}')
+    front = u.GetForegroundWindow() == bw
+    expect('navigateur maximisé (pas plein écran) : dock gardé', front and ys and not any(y < -1000 for y in ys), f'navigateur devant={front} y={ys} ; premier plan : {fg_info()}')
     sw, sh = u.GetSystemMetrics(0), screen_h()
     click(sw // 2, sh // 3); time.sleep(5)
     lines = [l for l in log_text().splitlines() if 'écran couvert' in l or 'plein écran' in l]

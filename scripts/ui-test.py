@@ -141,11 +141,11 @@ def with_key(vk, fn):
 
 
 def keyboard_scenario():
-    """Ctrl+Alt+Espace : le dock prend le clavier ; Fin (Réglages) + Entrée ouvre le panneau ; Échap ×2 ressort."""
+    """Ctrl+Alt+Espace : le dock prend le clavier ; Maj+Tab (Réglages) + Entrée ouvre le panneau ; Échap ×2 ressort."""
     mv(960, 500); time.sleep(0.4)
     with_key(0x11, lambda: with_key(0x12, lambda: key(0x20))); time.sleep(1.0)
     fg = exe_of(u.GetForegroundWindow())
-    key(0x23); time.sleep(0.3); key(0x0D); time.sleep(1.5)
+    with_key(0x10, lambda: key(0x09)); time.sleep(0.3); key(0x0D); time.sleep(1.5)   # Maj+Tab : du bouton Démarrer au dernier widget (Réglages)
     opened = ours(1700, 600)
     key(ESC); time.sleep(0.6)
     closed = not ours(1700, 600)
@@ -154,7 +154,7 @@ def keyboard_scenario():
         screenshot('clavier.png')
         t = [l for l in open(LOG, encoding='utf8', errors='replace').read().splitlines() if 'clavier' in l][-3:]
         fail(f'clavier Ctrl+Alt+Espace  premier plan={fg} panneau ouvert={opened} refermé={closed} journal={t}')
-    else: print('OK   clavier : Ctrl+Alt+Espace, Fin, Entree, Echap', flush=True)
+    else: print('OK   clavier : Ctrl+Alt+Espace, Maj+Tab, Entree, Echap', flush=True)
     check('apres le clavier')
 
 
