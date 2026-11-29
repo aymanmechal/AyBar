@@ -1,0 +1,36 @@
+# Vraie mise à jour d'une version publiée vers la dernière (après chaque publication, ou à la main).
+name: Mise à jour réelle
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: Version de départ (déjà publiée)
+        default: '1.0.4'
+  workflow_run:
+    workflows: [Publication]
+    types: [completed]
+
+jobs:
+  update:
+    name: Ancienne version → dernière version
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Versions de départ et d'arrivée
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $to = (gh release view --json tagName --jq .tagName).TrimStart('v')
+          $from = '${{ inputs.from }}'
+          if (-not $from) { $from = (gh release list --limit 2 --json tagName --jq '.[1].tagName').TrimStart('v') }
+          "AYBAR_FROM=$from" >> $env:GITHUB_ENV; "AYBAR_TO=$to" >> $env:GITHUB_ENV
+          gh release download "v$from" --pattern "AyBar-Setup-$from.exe"
+      - name: Mise à jour réelle
+        run: python scripts/update-test.py
