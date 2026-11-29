@@ -41,8 +41,10 @@
   // ---------- État partagé ----------
   const S = AY.sys = { status: null, hist: { rx: [], tx: [] }, tray: [], media: null };
   let users = 0, pollT = null;
+  let polling = false; // pas de relevé empilé si l'hôte natif est lent
   async function poll() {
-    if (document.body.dataset.away === '1') return;
+    if (document.body.dataset.away === '1' || polling) return;
+    polling = true;
     try {
       const st = await window.ay.sysStatus();
       S.status = st;
@@ -51,6 +53,7 @@
       if (S.hist.rx.length > 40) { S.hist.rx.shift(); S.hist.tx.shift(); }
       AY.bus.emit('sys', st);
     } catch (e) { /* helper en cours de démarrage */ }
+    polling = false;
   }
   // son, langue, réseau : chaque seconde (toutes les 2 s en mode économie, sauf panneau ouvert)
   let tick = 0;

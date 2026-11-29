@@ -31,7 +31,7 @@ function initUpdater() {
     try { new Notification({ title: `AyBar ${i.version} est prête`, body: 'Clique sur Réglages → Mettre à jour, ou elle s\'installera à la prochaine fermeture.', silent: true }).show(); } catch {}
   });
   updater.on('error', (e) => setUpdate({ status: 'error', error: /404|net::|ENOTFOUND|ETIMEDOUT|ECONN/i.test(String(e && e.message)) ? 'Hors ligne ou serveur injoignable' : 'Échec de la vérification' }));
-  const tick = () => { if (!S.sleeping && updateState.status !== 'ready' && updateState.status !== 'downloading') updater.checkForUpdates().catch(() => {}); };
+  const tick = () => { if (!S.fullscreen && updateState.status !== 'ready' && updateState.status !== 'downloading') updater.checkForUpdates().catch(() => {}); };
   setTimeout(tick, 30e3);
   timers.every(4 * 3600e3, tick);
 }

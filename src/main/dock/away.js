@@ -135,7 +135,13 @@ function onFullscreenSignal(on) {
 // Plein écran confirmé seulement si : la fenêtre au premier plan couvre l'écran principal (ni maximisée,
 // ni superposition comme l'outil Capture) ET Windows la considère plein écran (état de notification
 // « occupé / jeu / présentation » ou signal du shell). Il faut 2 vérifications positives d'affilée.
+let fsBusy = false;
 async function checkFullscreen() {
+  if (fsBusy) return;
+  fsBusy = true;
+  try { await checkFullscreenOnce(); } finally { fsBusy = false; }
+}
+async function checkFullscreenOnce() {
   checkSecondaryFullscreen();
   if (!S.win || !config.hideOnFullscreen) { if (fsAway) setAway(false); return; }
   try {

@@ -54,10 +54,12 @@ function newDockWindow(query) {
   w.webContents.on('did-finish-load', () => { maximize.maxState.delete(w); bus.emit('dock:loaded', w); });
   w.webContents.on('console-message', (e) => { if (e.level !== 'info' && e.level !== 'debug') log('renderer', e.level, e.message, e.sourceId + ':' + e.lineNumber); });
   // Rendu planté (mémoire, pilote graphique après la veille…) : on recharge, sinon le dock reste vide et invisible
-  let crashes = 0;
+  let crashes = 0, lastCrash = 0;
   w.webContents.on('render-process-gone', (_e, d) => {
     log('render-process-gone', d);
     if (d.reason === 'clean-exit' || w.isDestroyed()) return;
+    if (Date.now() - lastCrash > 10 * 60e3) crashes = 0; // seuls les plantages rapprochés comptent
+    lastCrash = Date.now();
     bus.emit('dock:gone', w);
     if (++crashes <= 3) setTimeout(() => { if (!w.isDestroyed()) w.reload(); }, 1000);
     else if (w === S.win) bus.emit('dock:dead');

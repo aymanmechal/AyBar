@@ -18,11 +18,15 @@ const iconCache = new Map();
 async function iconFor(p) {
   if (!p) return null;
   if (iconCache.has(p)) return iconCache.get(p);
-  let url = null;
-  try { url = (await native.call('icon', { path: p, size: 64 }, 4000)) || null; } catch {}
-  if (!url && !p.startsWith('shell:')) { try { url = (await app.getFileIcon(p, { size: 'large' })).toDataURL(); } catch {} }
-  iconCache.set(p, url);
-  return url;
+  const job = (async () => {
+    let url = null;
+    try { url = (await native.call('icon', { path: p, size: 64 }, 4000)) || null; } catch {}
+    if (!url && !p.startsWith('shell:')) { try { url = (await app.getFileIcon(p, { size: 'large' })).toDataURL(); } catch {} }
+    if (!url) setTimeout(() => iconCache.delete(p), 60e3); // échec (hôte occupé au démarrage…) : on réessaie plus tard
+    return url;
+  })();
+  iconCache.set(p, job); // une seule demande à la fois par icône
+  return job;
 }
 // Source d'icône d'une fenêtre : les apps du Store passent par leur AppUserModelID
 function iconSource(w) {

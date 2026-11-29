@@ -11,7 +11,16 @@ const pinStore = require('./pins');
 const bus = require('../../core/bus');
 
 let lastWindowsJson = '';
+// Un seul relevé à la fois : sinon les relevés s'empilent dans la file de l'hôte natif (clics en retard)
+// et un relevé ancien, ralenti par ses icônes, pourrait renvoyer une liste périmée.
+let polling = false, pollAgain = false;
 async function pollWindows() {
+  if (polling) { pollAgain = true; return; }
+  polling = true;
+  try { await pollOnce(); } finally { polling = false; }
+  if (pollAgain) { pollAgain = false; pollWindows(); }
+}
+async function pollOnce() {
   if (power.idle()) return;
   try {
     const list = await native.call('windows', { excludePid: process.pid });

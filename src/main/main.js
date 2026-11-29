@@ -24,7 +24,9 @@ if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 // « --quit » sans instance en cours (installeur, désinstalleur) : rien à fermer, on ne démarre pas AyBar
 if (process.argv.includes('--quit')) { app.exit(0); process.exit(0); }
 // « npm start -- --quit » ferme proprement l'instance en cours (barre Windows restaurée)
-app.on('second-instance', (_e, argv) => { if (argv.includes('--quit')) app.quit(); });
+// Fermeture par un installeur : il ne faut pas lancer en plus la mise à jour déjà téléchargée
+let quitByInstaller = false;
+app.on('second-instance', (_e, argv) => { if (argv.includes('--quit')) { quitByInstaller = true; app.quit(); } });
 
 const { log, resetLog } = require('./core/log');
 if (process.env.AYBAR_PROFILE) require('./core/profile').start();
@@ -88,12 +90,13 @@ app.whenReady().then(async () => {
   }
   theme.readSysTheme();
   nativeTheme.on('updated', theme.readSysTheme);
-  timers.every(20e3, theme.readSysTheme);
+  timers.every(20e3, () => { if (!S.sleeping) theme.readSysTheme(); }); // pas de reg.exe en jeu ou dock rangé
   dock.createWindow();
   // Arrêt, redémarrage ou déconnexion de Windows : « before-quit » n'arrive pas, on rend la barre tout de suite
   S.win.on('session-end', () => { log('fin de session Windows'); screentime.save(); taskbar.restoreSync(); });
-  // Le rendu du dock a planté trois fois : AyBar ne peut plus rien afficher, la barre Windows revient
-  bus.on('dock:dead', () => taskbar.restore());
+  // Le rendu du dock a planté trois fois de suite : AyBar ne peut plus rien afficher. On quitte proprement
+  // (barre Windows rendue, espace réservé libéré) plutôt que de laisser une bande vide.
+  bus.on('dock:dead', () => { log('dock perdu : AyBar se ferme'); app.quit(); });
   bus.on('explorer:restarted', () => taskbar.apply(config.taskbarMode).catch(console.error));
   trayIcon.createTray();
   for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, dock.syncDocks);
@@ -152,7 +155,7 @@ app.on('before-quit', async (e) => {
   native.stop();
   native.sys.stop();
   require('./core/proc').stop();
-  if (updates.installOnQuit()) return;
+  if (!quitByInstaller && updates.installOnQuit()) return;
   app.exit(0);
 });
 app.on('window-all-closed', () => app.quit());
