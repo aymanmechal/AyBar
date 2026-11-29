@@ -36,7 +36,9 @@ class Native {
         stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
       })
       : exe
-      ? spawn(exe, [mode], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
+      // detached : hors du « job » de Node, qui tue les enfants avec AyBar. Le helper survit à un AyBar tué,
+      // voit la fin de stdin et rend la barre Windows (HostEnd) avant de quitter.
+      ? spawn(exe, [mode], { windowsHide: true, detached: mode === 'helper', stdio: ['pipe', 'pipe', 'pipe'] })
       : spawn('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script], {
         windowsHide: true,
         stdio: ['pipe', 'pipe', 'pipe'],
