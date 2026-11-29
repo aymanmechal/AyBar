@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('ay', {
   installUpdate: () => invoke('update:install'),
   onUpdate: (cb) => on('update', cb),
   exportData: (local) => invoke('data:export', local),
+  loginState: () => invoke('login:state'),
   importData: () => invoke('data:import'),
 
   setInteractive: (v) => ipcRenderer.send('mouse:interactive', v),

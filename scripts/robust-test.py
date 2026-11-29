@@ -192,6 +192,17 @@ def scenarios():
     except OSError: val = ''
     expect('lancer avec Windows : entrée Run avec le dossier de l\'app', 'electron.exe' in val.lower() and ROOT.lower() in val.lower(), val)
     quit_app()
+    # « Désactivé » dans le Gestionnaire des tâches → Démarrage : Réglages doit le savoir
+    APPROVED = r'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, APPROVED) as k: winreg.SetValueEx(k, 'AyBar', 0, winreg.REG_BINARY, bytes([3] + [0] * 11))
+    start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-login.png'), 'AYBAR_SNAPSHOT_QUIT': '0',
+           'AYBAR_SNAPSHOT_JS': "window.ay.loginState().then((s) => console.warn('LOGIN', JSON.stringify(s))); 0"}, wait=10)
+    got = [l for l in log_text().splitlines() if 'LOGIN' in l]
+    expect('lancer avec Windows : « désactivé » par Windows vu dans Réglages', any('"blocked":true' in l for l in got), str(got[-1:]))
+    quit_app()
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, APPROVED, 0, winreg.KEY_SET_VALUE) as k: winreg.DeleteValue(k, 'AyBar')
+    except OSError: pass
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Run', 0, winreg.KEY_SET_VALUE) as k: winreg.DeleteValue(k, 'AyBar')
     except OSError: pass

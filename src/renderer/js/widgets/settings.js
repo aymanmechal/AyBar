@@ -5,6 +5,10 @@
   // État des mises à jour (processus principal)
   let upd = { status: 'idle', current: '' };
   // résultat du dernier export / import (affiché sous les boutons) ; après un import, la page se recharge
+  // « Démarrage avec Windows » coupé côté Windows (Gestionnaire des tâches) : l'interrupteur seul ne suffit plus
+  let loginBlocked = false;
+  const readLogin = () => window.ay.loginState().then((s) => { loginBlocked = s.blocked; }).catch(() => {});
+  readLogin();
   let dataMsg = sessionStorage.getItem('ay-imported') ? ['✓ Données importées', false] : null;
   sessionStorage.removeItem('ay-imported');
   window.ay.getUpdate().then((u) => { upd = u; AY.bus.emit('update', upd); }).catch(() => {});
@@ -64,6 +68,7 @@
     },
     panel(p, ctx) {
       const { ui, esc } = ctx;
+      readLogin().then(() => p.isConnected && draw()); // l'utilisateur a pu le changer dans Windows depuis la dernière fois
       const draw = () => {
         const c = ctx.config;
         const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button data-k="${key}" data-v="${v}" class="${String(c[key]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
@@ -98,7 +103,8 @@
           ui.sec('Windows',
             ui.row('Barre Windows', seg('taskbarMode', [['hide', 'Masquée'], ['autohide', 'Auto'], ['off', 'Visible']]),
               { hide: 'Cachée tant qu\'AyBar tourne, rendue en quittant', autohide: 'Masquage automatique de Windows : elle revient en touchant le bas', off: 'AyBar ne touche pas à la barre Windows' }[c.taskbarMode] || '') +
-            ui.row('Lancer au démarrage', sw('launchAtLogin'))) +
+            ui.row('Lancer au démarrage', sw('launchAtLogin'), c.launchAtLogin && loginBlocked
+              ? '<span style="color:var(--bad)">Désactivé dans Windows</span> · <a href="#" data-act="startup-apps">Paramètres → Applications de démarrage</a>' : '')) +
           ui.sec('Écrans',
             ui.row('Dock sur chaque écran', sw('multiDock'), 'Un dock compact sur les autres écrans') +
             ui.row('Apps de l\'écran seulement', sw('appsPerScreen'), 'Chaque dock montre les fenêtres de son écran')) +
@@ -173,6 +179,7 @@
         };
         p.querySelector('[data-act=edit]').onclick = () => AY.editDock(true);
         const wok = p.querySelector('[data-act=welcome-ok]'); if (wok) wok.onclick = () => { welcome = false; window.ay.setConfig({ welcomed: true }); draw(); };
+        const sa = p.querySelector('[data-act=startup-apps]'); if (sa) sa.onclick = (e) => { e.preventDefault(); window.ay.open('ms-settings:startupapps'); };
         const dataStatus = (text, bad) => { dataMsg = [text, bad]; const n = p.querySelector('.data-st'); if (n) { n.textContent = text; n.style.color = bad ? 'var(--bad)' : 'var(--good)'; } };
         p.querySelector('[data-act=export]').onclick = () => {
           const local = {};

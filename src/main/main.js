@@ -72,9 +72,7 @@ cfg.events.on('change', (p, prev) => {
   if ('launchAtLogin' in p) setLogin(!!config.launchAtLogin);
 });
 
-// Lancement avec Windows. Version de dev (npm start) : electron.exe a besoin du dossier de l'app en argument.
-const loginOpts = () => (app.isPackaged ? {} : { path: process.execPath, args: [app.getAppPath()] });
-function setLogin(on) { try { app.setLoginItemSettings({ openAtLogin: on, ...loginOpts() }); } catch (e) { log('démarrage avec Windows', e.message); } }
+const { setLogin, loginState } = require('./app/login');
 
 // ---------- Démarrage ----------
 app.whenReady().then(async () => {
@@ -149,7 +147,7 @@ app.whenReady().then(async () => {
   if (app.isPackaged) {
     if (!config.installedOnce) { config.installedOnce = true; config.launchAtLogin = true; cfg.save(); }
     // seulement si l'entrée a disparu : un « Désactivé » choisi dans le Gestionnaire des tâches est respecté
-    const cur = app.getLoginItemSettings(loginOpts());
+    const cur = loginState();
     if (config.launchAtLogin && !cur.openAtLogin) setLogin(true);
   }
   updates.initUpdater();
