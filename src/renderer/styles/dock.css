@@ -6,6 +6,7 @@
 body[data-position="bottom"] #dock-wrap { bottom: var(--gap); }
 body[data-position="top"] #dock-wrap { top: var(--gap); }
 body[data-layout="full"] #dock-wrap { left: var(--gap); right: var(--gap); }
+body[data-layout="left"] #dock-wrap { justify-content: flex-start; padding-left: var(--gap); } /* comme « Alignement : à gauche » de Windows 11 */
 /* plein écran : le dock glisse hors de l'écran (révélé en touchant le bord) */
 body[data-away="1"][data-position="bottom"] #dock-wrap { transform: translateY(calc(100% + var(--gap) * 2)); opacity: 0; }
 body[data-away="1"][data-position="top"] #dock-wrap { transform: translateY(calc(-100% - var(--gap) * 2)); opacity: 0; }

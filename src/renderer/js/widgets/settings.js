@@ -76,7 +76,7 @@
             ui.row('Accent', `<div class="accents">${ACCENTS.map((a) => `<button data-accent="${a}" class="${(c.accent || '') === a ? 'on' : ''}" style="--a:${a || 'conic-gradient(#0a84ff,#bf5af2,#ff453a,#ffd60a,#30d158,#0a84ff)'}" title="${a || 'Selon le style'}"></button>`).join('')}</div>`) +
             ui.row('Taille', seg('size', [['small', 'S'], ['medium', 'M'], ['large', 'L']])) +
             ui.row('Position', seg('position', [['bottom', 'Bas'], ['top', 'Haut']])) +
-            ui.row('Forme', seg('layout', [['pill', 'Pilule'], ['full', 'Pleine largeur']]))) +
+            ui.row('Forme', seg('layout', [['pill', 'Centrée'], ['left', 'À gauche'], ['full', 'Pleine largeur']]))) +
           ui.sec('Performances',
             ui.row('Mode économie', seg('eco', [['auto', 'Auto'], ['on', 'Oui'], ['off', 'Non']]), ecoHint()) +
             ui.row('Ce que fait l\'économie', '', 'Pas de flou ni d\'animations, mises à jour espacées. En Auto : PC de 8 Go ou moins, ou sur batterie') +

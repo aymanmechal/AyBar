@@ -11,7 +11,7 @@ const { writeJson, readJson } = require('./util');
 
 const DEFAULT_CONFIG = {
   position: 'bottom',          // 'bottom' | 'top'
-  layout: 'pill',              // 'pill' | 'full'
+  layout: 'pill',              // 'pill' (centrée) | 'left' (pilule à gauche) | 'full'
   style: 'glass',              // 'glass' | 'liquid' | 'solid' | 'midnight' | 'pop' | 'mocha' | 'terminal' | 'clay'
   mode: 'auto',                // 'auto' (suit Windows) | 'light' | 'dark'
   size: 'medium',              // 'small' | 'medium' | 'large'
@@ -78,6 +78,7 @@ function migrate(saved) {
   if (config.style === 'white' || config.style === 'black') { config.mode = config.style === 'white' ? 'light' : 'dark'; config.style = 'solid'; }
   if (!STYLES.includes(config.style)) config.style = 'glass';
   if (!['auto', 'light', 'dark'].includes(config.mode)) config.mode = 'auto';
+  if (!['pill', 'left', 'full'].includes(config.layout)) config.layout = 'pill';
   // Nouveaux widgets : ajoutés une seule fois aux configs existantes (l'utilisateur peut ensuite les retirer)
   const NEW = { claude: 'cpu', timer: 'todos', agenda: 'clock', status: 'agenda', media: 'todos', taskview: 'apps' }; // id -> inséré avant
   let changed = false;
