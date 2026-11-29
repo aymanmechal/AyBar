@@ -32,7 +32,7 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 |---|----------|------|
 | 2.1 | Démarrer, Recherche | ✅ |
 | 2.2 | Vue des tâches (bureaux virtuels) | ✅ |
-| 2.3 | Afficher le bureau | ✅ widget `desktop` (pas dans la barre par défaut) |
+| 2.3 | Afficher le bureau | ✅ widget `desktop` (pas dans la barre par défaut), ou coin droit du dock au choix (Réglages → Coin droit : Verrou / Bureau) |
 
 ## 3. Zone de notification (coin système)
 
@@ -104,6 +104,19 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 | 7.2 | `npm run check` : ESLint (0 avertissement), `check-arch` (IPC, exports, couches, lancements de processus), test de fumée avec captures | ✅ |
 | 7.3 | Rendu découpé : noyau `js/core/` (7 modules) et `styles/` (un fichier par style) | ✅ |
 | 7.4 | `npm run test:ui` : test d'interaction avec la vraie souris (panneaux, menu, glisser, verrou), la barre ne vole jamais les clics | ✅ |
+
+## 8. Ergonomie et données
+| # | Fonction | État |
+|---|---|---|
+| 8.1 | Premier lancement (version installée) : les Réglages s'ouvrent sur un mot d'accueil (barre Windows masquée avec bouton « La garder », démarrage avec Windows, gestes clés), une seule fois | ✅ vérifié en simulé (section affichée) ; pas montré en version de dev ni sur la CI |
+| 8.2 | Dock au clavier : Ctrl+Alt+Espace, ←/→ (ou Tab) pour choisir un widget, Entrée pour l'ouvrir (focus dans le panneau), Échap pour revenir puis sortir | ✅ vérifié en simulé ; test avec le vrai clavier ajouté à la CI Windows |
+| 8.3 | Supprimer une tâche, effacer les terminées, supprimer un événement : bandeau « Annuler » pendant 5 s | ✅ vérifié en simulé |
+| 8.4 | « Forcer l'arrêt » et « Quitter AyBar » demandent une confirmation | ✅ |
+| 8.5 | Réglages → Données : exporter / importer réglages, tâches, notes et événements dans un fichier JSON | ✅ test Windows avec les vraies boîtes de dialogue |
+| 8.6 | Horloge : secondes et format 12 h en option, numéro de semaine dans l'infobulle ; rappel des événements au choix (Off, 5 à 30 min) | ✅ vérifié en simulé |
+| 8.7 | Ville météo vérifiée à la saisie (« ✓ Paris · Île-de-France » ou « Ville introuvable ») ; ajout de calendrier avec message d'erreur clair, doublon refusé | ✅ vérifié en simulé |
+| 8.8 | Réglages et temps d'écran jamais perdus : écriture atomique, copie `.bak`, fichier abîmé mis de côté en `.corrupt` | ✅ testé (fichier tronqué → copie de secours) |
+| 8.9 | Galerie « Personnaliser le dock » : les 8 styles et le mode Clair / Sombre ; un style inconnu est refusé | ✅ |
 
 ## Priorités suivantes
 1. Tester sur un vrai 2ᵉ écran (4.8).
