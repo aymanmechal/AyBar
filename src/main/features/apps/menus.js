@@ -1,5 +1,5 @@
 'use strict';
-const { app, ipcMain, shell, Menu } = require('electron');
+const { app, ipcMain, shell, Menu, dialog } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -174,7 +174,11 @@ ipcMain.on('menu:app', async (_e, item) => {
     // Forcer l'arrêt : tue le processus (jamais l'explorateur, qui porte aussi le bureau et la barre)
     const isShell = /\\explorer\.exe$/i.test(item.path || '');
     if (pids.length && !isShell) {
-      tpl.push({ label: 'Forcer l\'arrêt', click: () => {
+      tpl.push({ label: 'Forcer l\'arrêt…', click: async () => {
+        const name = item.name || path.basename(item.path || '', '.exe');
+        const { response } = await dialog.showMessageBox({ type: 'warning', buttons: ['Forcer l\'arrêt', 'Annuler'], defaultId: 1, cancelId: 1, noLink: true,
+          title: 'AyBar', message: `Forcer l'arrêt de ${name} ?`, detail: 'Le travail non enregistré sera perdu.' });
+        if (response !== 0) return;
         proc.run('taskkill.exe', pids.flatMap((pid) => ['/PID', String(pid)]).concat('/T', '/F')).then(() => appsWin.pollWindows());
         setTimeout(appsWin.pollWindows, 1500);
       } });

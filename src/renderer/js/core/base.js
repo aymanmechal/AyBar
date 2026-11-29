@@ -132,7 +132,9 @@ window.AY = (() => {
     };
   }
   Object.assign(K, { registry, SECONDARY, FORCE_POS, widgetsOf, $, h, esc, set, store, bus, fmt, ring, updateRing, spark, levelColor, ui, notify, uid, register, ctxFor, pollStats });
-  const AY = { _: K, register, registry, store, bus, fmt, ring, updateRing, spark, h, esc, set, ui, notify, uid, levelColor, secondary: SECONDARY };
+  // styles du dock (même liste que STYLES dans core/config.js)
+  const STYLES = [['glass', 'Glass'], ['liquid', 'Liquid Glass'], ['solid', 'Solide'], ['midnight', 'Midnight'], ['pop', 'Pop'], ['mocha', 'Catppuccin'], ['terminal', 'Terminal'], ['clay', 'Clay']];
+  const AY = { _: K, STYLES, register, registry, store, bus, fmt, ring, updateRing, spark, h, esc, set, ui, notify, uid, levelColor, secondary: SECONDARY };
   Object.defineProperties(AY, {
     config: { get: () => K.config },
     stats: { get: () => K.stats },

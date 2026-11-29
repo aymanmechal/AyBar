@@ -5,7 +5,7 @@ body[data-style="glass"] {
   --dock-hl: inset 0 1px 0 rgba(255,255,255,.16), inset 0 -1px 0 rgba(255,255,255,.04);
   --tile: rgba(255,255,255,.07); --tile-hover: rgba(255,255,255,.12); --tile-line: rgba(255,255,255,.06);
   --panel: rgba(30, 30, 33, .9); --row: rgba(255,255,255,.045); --sep: rgba(255,255,255,.07);
-  --fg: #fff; --fg2: rgba(255,255,255,.58); --fg3: rgba(255,255,255,.34);
+  --fg: #fff; --fg2: rgba(255,255,255,.58); --fg3: rgba(255,255,255,.48);
   --hover: rgba(255,255,255,.1); --ring-bg: rgba(255,255,255,.13); --border: rgba(255,255,255,.1);
   --shadow: 0 10px 30px rgba(0,0,0,.35), 0 1px 3px rgba(0,0,0,.25);
 }
@@ -15,7 +15,7 @@ body[data-style="glass"][data-scheme="light"] {
   --dock-hl: inset 0 1px 0 rgba(255,255,255,.85);
   --tile: rgba(255,255,255,.5); --tile-hover: rgba(255,255,255,.78); --tile-line: rgba(0,0,0,.05);
   --panel: rgba(247, 247, 250, .88); --row: rgba(255,255,255,.72); --sep: rgba(0,0,0,.07);
-  --fg: #111114; --fg2: rgba(17,17,20,.56); --fg3: rgba(17,17,20,.34);
+  --fg: #111114; --fg2: rgba(17,17,20,.56); --fg3: rgba(17,17,20,.48);
   --hover: rgba(0,0,0,.06); --ring-bg: rgba(0,0,0,.09); --border: rgba(0,0,0,.1);
   --shadow: 0 10px 30px rgba(0,0,0,.14), 0 1px 3px rgba(0,0,0,.08);
   --accent: #007aff; --good: #28a745; --warn: #f08c00; --bad: #ff3b30;

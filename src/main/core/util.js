@@ -1,5 +1,6 @@
 'use strict';
 // Petits utilitaires sans état
+const fs = require('fs');
 const path = require('path');
 
 const norm = (p) => path.resolve(p).toLowerCase();          // chemin comparable
@@ -13,4 +14,22 @@ const splitArgs = (s) => (String(s || '').match(/(?:[^\s"]+|"[^"]*")+/g) || []).
 // Commande PowerShell ponctuelle : lancée hors du fil principal (voir proc.js)
 const { psOut } = require('./proc');
 
-module.exports = { norm, norm2, uid, expandEnv, timeout, splitArgs, psOut };
+// Fichiers JSON de données : jamais à moitié écrits (coupure de courant, plantage pendant l'écriture).
+// On écrit un .tmp puis on le renomme ; la version précédente reste en .bak.
+function writeJson(file, obj, pretty) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file + '.tmp', JSON.stringify(obj, null, pretty ? 2 : 0));
+  try { fs.copyFileSync(file, file + '.bak'); } catch {}
+  fs.renameSync(file + '.tmp', file);
+}
+// Lecture : fichier abîmé -> mis de côté en .corrupt (jamais écrasé), et la copie .bak est utilisée
+function readJson(file) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) {
+    if (e.code === 'ENOENT') return null;
+    try { fs.renameSync(file, file + '.corrupt'); } catch {}
+    console.warn('fichier abîmé, copie de secours utilisée :', file);
+  }
+  try { return JSON.parse(fs.readFileSync(file + '.bak', 'utf8')); } catch { return null; }
+}
+
+module.exports = { norm, norm2, uid, expandEnv, timeout, splitArgs, psOut, writeJson, readJson };

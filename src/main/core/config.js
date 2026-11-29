@@ -3,11 +3,11 @@
 // `config` est un objet STABLE (jamais réaffecté) : chaque module peut le garder en référence.
 // Modifier : `update(patch)` (enregistre + événement 'change'), ou muter puis `save()`.
 // Événements : 'change' (patch, avant) pour réagir à une option ; 'saved' (config) pour la renvoyer aux docks.
-const fs = require('fs');
 const path = require('path');
 const EventEmitter = require('events');
 const { app } = require('electron');
 const { DOCK_H } = require('./constants');
+const { writeJson, readJson } = require('./util');
 
 const DEFAULT_CONFIG = {
   position: 'bottom',          // 'bottom' | 'top'
@@ -48,15 +48,13 @@ const config = { ...DEFAULT_CONFIG };
 const events = new EventEmitter();
 events.setMaxListeners(50);
 
-function write() {
-  fs.mkdirSync(path.dirname(configPath()), { recursive: true });
-  fs.writeFileSync(configPath(), JSON.stringify(config, null, 2));
-}
+function write() { writeJson(configPath(), config, true); }
 function save() {
   try { write(); } catch (e) { console.error('config', e); }
   events.emit('saved', config);
 }
 function update(patch) {
+  if ('style' in patch && !STYLES.includes(patch.style)) { patch = { ...patch }; delete patch.style; } // style inconnu : ignoré (pas de dock sans thème)
   const prev = { ...config };
   Object.assign(config, patch);
   try { write(); } catch (e) { console.error('config', e); }
@@ -68,7 +66,7 @@ function update(patch) {
 // Lecture + migrations des anciennes configs
 function load() {
   let saved = {};
-  try { saved = JSON.parse(fs.readFileSync(configPath(), 'utf8')); } catch {}
+  saved = readJson(configPath()) || {};
   Object.assign(config, DEFAULT_CONFIG, saved);
   if (!DOCK_H[config.size]) config.size = 'medium';
   // White / Black sont devenus le style « Solide » en clair / sombre

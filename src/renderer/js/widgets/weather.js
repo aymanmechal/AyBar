@@ -24,7 +24,7 @@
       const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=fr&name=${encodeURIComponent(city)}`).then((r) => r.json());
       const g = r.results && r.results[0];
       if (!g) throw new Error('Ville introuvable');
-      return { lat: g.latitude, lon: g.longitude, name: g.name };
+      return { lat: g.latitude, lon: g.longitude, name: g.name, region: [g.admin1, g.country].filter(Boolean).join(', ') };
     }
     const cached = AY.store.get('weather.loc');
     if (cached && Date.now() - cached.t < 6 * 3600e3) return cached;
@@ -33,6 +33,8 @@
     AY.store.set('weather.loc', loc);
     return loc;
   }
+
+  AY.weatherLocate = locate; // Réglages : vérifie la ville saisie
 
   async function load() {
     if (loading) return loading;

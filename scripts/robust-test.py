@@ -35,6 +35,27 @@ def native(*reqs):
     return [res.get(i + 1) for i in range(len(reqs))]
 
 
+def screenshot(name):
+    """Capture d'écran (artefact de la CI) pour comprendre un échec."""
+    out = os.path.join(os.environ.get('RUNNER_TEMP', os.environ['TEMP']), 'aybar-smoke', name)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    ps = ("Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds;"
+          "$i=New-Object Drawing.Bitmap $b.Width,$b.Height; $g=[Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size);"
+          f"$i.Save('{out}')")
+    subprocess.run(['powershell', '-NoProfile', '-Command', ps], capture_output=True, timeout=30)
+    print('     capture : ' + out, flush=True)
+
+
+def fg_info():
+    """Ce que Windows dit de la fenêtre au premier plan (diagnostic du plein écran)."""
+    h = u.GetForegroundWindow()
+    r = ctypes.wintypes.RECT(); u.GetWindowRect(h, ctypes.byref(r))
+    c = ctypes.create_unicode_buffer(256); u.GetClassNameW(h, c, 256)
+    t = ctypes.create_unicode_buffer(256); u.GetWindowTextW(h, t, 256)
+    return (f'classe={c.value} titre={t.value[:40]!r} rect=({r.left},{r.top},{r.right},{r.bottom}) zoom={u.IsZoomed(h)} '
+            f'exstyle={u.GetWindowLongW(h, -20):#x} propriétaire={u.GetWindow(h, 4)}')
+
+
 def taskbar_state(): return int(native(('taskbar-get', {}))[0])
 def workarea_bottom(): return native(('workarea', {}))[0][3]
 def tray_visible(): return bool(u.IsWindowVisible(u.FindWindowW('Shell_TrayWnd', None)))
@@ -187,6 +208,8 @@ def scenarios():
         return ys
     lines = [l for l in log_text().splitlines() if 'écran couvert' in l or 'plein écran' in l]
     ys = dock_y()
+    print('  premier plan :', fg_info()); print('  hôte natif :', native(('fullscreen', {'excludePid': 0}), ('notifstate', {})))
+    screenshot('plein-ecran-navigateur.png')
     expect('plein écran navigateur : dock rangé', any(y < -1000 for y in ys) and any('dock masqué' in l for l in lines), f'fenêtres du dock y={ys} ; journal : {lines[-3:]}')
     key(0x1B); time.sleep(4)
     ys = dock_y()

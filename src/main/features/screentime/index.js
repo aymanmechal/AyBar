@@ -1,7 +1,7 @@
 'use strict';
 const { app, ipcMain, powerMonitor } = require('electron');
-const fs = require('fs');
 const path = require('path');
+const { writeJson, readJson } = require('../../core/util');
 const S = require('../../core/state');
 const timers = require('../../core/timers');
 const native = require('../../platform/native');
@@ -18,7 +18,7 @@ let data = null, dirty = false;
 
 function load() {
   if (data) return data;
-  try { data = JSON.parse(fs.readFileSync(file(), 'utf8')); } catch {}
+  data = readJson(file());
   if (!data || typeof data.days !== 'object') data = { days: {} };
   return data;
 }
@@ -44,7 +44,7 @@ function save() {
   dirty = false;
   const keys = Object.keys(data.days).sort();
   for (const k of keys.slice(0, Math.max(0, keys.length - KEEP_DAYS))) delete data.days[k];
-  try { fs.writeFileSync(file(), JSON.stringify(data)); } catch {}
+  try { writeJson(file(), data); } catch {}
 }
 
 function start() {

@@ -2,7 +2,7 @@
 (() => {
   const ACCENTS = ['', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff'];
   const CAL_COLORS = ['#bf5af2', '#64d2ff', '#ff9f0a', '#ff375f', '#30d158'];
-  const STYLES = [['glass', 'Glass'], ['liquid', 'Liquid Glass'], ['solid', 'Solide'], ['midnight', 'Midnight'], ['pop', 'Pop'], ['mocha', 'Catppuccin'], ['terminal', 'Terminal'], ['clay', 'Clay']];
+  const { STYLES } = AY;
   // État des mises à jour (processus principal)
   let upd = { status: 'idle', current: '' };
   window.ay.getUpdate().then((u) => { upd = u; AY.bus.emit('update', upd); }).catch(() => {});
@@ -43,7 +43,7 @@
       const draw = () => {
         const c = ctx.config;
         const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button data-k="${key}" data-v="${v}" class="${String(c[key]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-        const sw = (key) => `<button class="switch ${c[key] ? 'on' : ''}" data-sw="${key}"></button>`;
+        const sw = (key) => `<button class="switch ${c[key] ? 'on' : ''}" data-sw="${key}" role="switch" aria-checked="${!!c[key]}"></button>`;
         const active = c.widgets.filter((id) => AY.registry.has(id) && id !== 'settings');
         const accounts = (AY.claude && AY.claude.accounts) || [];
         const disks = (ctx.stats && ctx.stats.disks) || [];
@@ -67,17 +67,18 @@
             ui.row('S\'étendre avec une fenêtre maximisée', sw('expandOnMax'), 'Le dock devient une barre pleine largeur, sans espaces vides') +
             ui.row('Masquer automatiquement', sw('autoHide'), 'Cadenas en bas à droite ou Ctrl+Alt+B. Touche le bas de l\'écran pour le revoir') +
             ui.row('Masquer en plein écran', sw('hideOnFullscreen'), 'Touche le bord de l\'écran pour le faire revenir') +
-            ui.row('Barre Windows', seg('taskbarMode', [['hide', 'Masquée'], ['autohide', 'Auto'], ['off', 'Visible']])) +
+            ui.row('Barre Windows', seg('taskbarMode', [['hide', 'Masquée'], ['autohide', 'Auto'], ['off', 'Visible']]),
+              { hide: 'Cachée tant qu\'AyBar tourne, rendue en quittant', autohide: 'Masquage automatique de Windows : elle revient en touchant le bas', off: 'AyBar ne touche pas à la barre Windows' }[c.taskbarMode] || '') +
             ui.row('Lancer au démarrage', sw('launchAtLogin')) +
             ui.row('Dock sur chaque écran', sw('multiDock'), 'Un dock compact sur les autres écrans') +
             ui.row('Apps de l\'écran seulement', sw('appsPerScreen'), 'Chaque dock montre les fenêtres de son écran') +
-            ui.row('Ville météo', `<input class="input city" style="width:140px;padding:5px 9px" placeholder="Auto (IP)" value="${esc(c.city)}">`)) +
+            ui.row('Ville météo', `<input class="input city" style="width:140px;padding:5px 9px" placeholder="Auto (IP)" value="${esc(c.city)}">`, `<span class="city-st">${c.city ? '' : 'Vide : position approximative (IP)'}</span>`)) +
           ui.sec('Comptes Claude', (accounts.length ? accounts.map((a, i) => `<div class="li">
               ${Icons.claudeTile(26)}
               <span class="li-l" style="flex:1"><input class="acc-name" data-dir="${esc(a.dir)}" value="${esc(a.name || '')}" placeholder="${esc(AY.claudeLabel ? AY.claudeLabel({ ...a, name: '' }) : (a.email || '').split('@')[0] || 'Compte ' + (i + 1))}" maxlength="30">
               <small class="ellipsis">${esc(a.email || a.dir)}${a.plan ? ' · ' + esc(a.plan) : ''}${a.error ? ' · ' + (a.error === 'expired' ? 'connexion expirée' : a.error === 'nocreds' ? 'non connecté' : 'hors ligne') : ''}</small></span>
               ${a.error && a.error !== 'network' ? `<button class="btn small" data-login="${esc(a.dir)}">Connecter</button>` : ''}
-              <button class="icon-btn" data-rmacc="${esc(a.dir)}" title="Retirer">${Icons.get('trash', 13)}</button></div>`).join('') : ui.row('Aucun compte détecté', '', 'Connecte-toi dans Claude Code (/login)')) +
+              <button class="icon-btn" data-rmacc="${esc(a.dir)}" title="Retirer">${Icons.get('trash', 13)}</button></div>`).join('') : ui.row('Aucun compte détecté', '', 'Clique sur « Ajouter un compte » pour te connecter')) +
             ui.row('Alerte à', seg('claudeAlert', [[0, 'Off'], [70, '70 %'], [80, '80 %'], [90, '90 %']])) +
             `<div class="li click" data-act="addacc"><span class="li-l" style="color:var(--accent)">${Icons.get('userplus', 14, 'style="display:inline;vertical-align:-2px"')} Ajouter un compte</span>
               <small class="muted" style="font-size:11px">connexion dans le navigateur</small></div>`) +
@@ -93,7 +94,6 @@
             ui.row('Déplacer, ajouter, retirer', '', 'Glisse les widgets directement dans le dock · Alt + glisser à tout moment · clic droit sur le dock')) +
           (upd.status !== 'ready' ? updSection(ui) : '') +
           `<div class="pad row" style="gap:8px;padding-top:12px">
-            <button class="btn small" style="flex:1" data-act="reload">Recharger</button>
             <button class="btn small danger" style="flex:1" data-act="quit">Quitter AyBar</button>
           </div>`;
 
@@ -124,10 +124,26 @@
           set({ calendars: l });
         };
         const city = p.querySelector('.city');
-        city.onchange = () => set({ city: city.value.trim() });
+        const cst = p.querySelector('.city-st');
+        city.onchange = async () => {
+          const v = city.value.trim();
+          if (!v) return set({ city: '' });
+          cst.textContent = 'Recherche…';
+          try {
+            const g = await AY.weatherLocate(v);
+            await set({ city: v });
+            const st = p.querySelector('.city-st'); if (st) st.textContent = `✓ ${g.name}${g.region ? ' · ' + g.region : ''}`;
+          } catch (e) {
+            cst.textContent = /introuvable/.test(e.message) ? 'Ville introuvable : vérifie l\'orthographe' : 'Hors ligne : ville non vérifiée';
+            cst.style.color = 'var(--bad)';
+          }
+        };
         p.querySelector('[data-act=edit]').onclick = () => AY.editDock(true);
-        p.querySelector('[data-act=reload]').onclick = () => location.reload();
-        p.querySelector('[data-act=quit]').onclick = () => window.ay.quit();
+        const q = p.querySelector('[data-act=quit]');
+        q.onclick = () => {
+          if (q.dataset.sure === '1') return window.ay.quit();
+          q.dataset.sure = '1'; q.textContent = c.taskbarMode === 'off' ? 'Confirmer ?' : 'Confirmer ? La barre Windows revient';
+        };
         const ui1 = p.querySelector('[data-act=upd-install]'); if (ui1) ui1.onclick = () => { ui1.disabled = true; ui1.textContent = 'Installation…'; window.ay.installUpdate(); };
         const uc = p.querySelector('[data-act=upd-check]'); if (uc) uc.onclick = () => window.ay.checkUpdate();
       };
