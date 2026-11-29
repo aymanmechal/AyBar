@@ -38,9 +38,18 @@ function readCred(dir) {
   try { return JSON.parse(fs.readFileSync(credFile(dir), 'utf8')).claudeAiOauth || null; } catch { return null; }
 }
 
+// Le fichier appartient à Claude Code : on relit juste avant d'écrire, on ne remplace que claudeAiOauth
+// (ses autres clés restent), et l'écriture est atomique (.tmp puis renommage).
+function readCredFile(dir) { try { return JSON.parse(fs.readFileSync(credFile(dir), 'utf8')); } catch { return {}; } }
+function writeCredFile(dir, obj) {
+  const tmp = credFile(dir) + '.aybar-tmp';
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(tmp, JSON.stringify(obj));
+  fs.renameSync(tmp, credFile(dir));
+}
+
 async function refreshToken(dir) {
-  const raw = JSON.parse(fs.readFileSync(credFile(dir), 'utf8'));
-  const cred = raw.claudeAiOauth;
+  const cred = readCredFile(dir).claudeAiOauth;
   if (!cred || !cred.refreshToken) throw new Error('pas de refresh token');
   let lastErr;
   for (const url of TOKEN_URLS) {
@@ -52,13 +61,13 @@ async function refreshToken(dir) {
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok || !j.access_token) throw new Error(`HTTP ${res.status} ${j.error || ''}`);
-      // Écriture atomique : Claude Code relit ce fichier et profite du nouveau jeton
-      raw.claudeAiOauth = { ...cred, accessToken: j.access_token, refreshToken: j.refresh_token || cred.refreshToken, expiresAt: Date.now() + (j.expires_in || 3600) * 1000 };
-      const tmp = credFile(dir) + '.aybar-tmp';
-      fs.writeFileSync(tmp, JSON.stringify(raw));
-      fs.renameSync(tmp, credFile(dir));
+      // Claude Code a pu rafraîchir le jeton pendant la requête : on garde le sien (le nôtre serait refusé ensuite)
+      const now = readCredFile(dir);
+      if (now.claudeAiOauth && now.claudeAiOauth.refreshToken !== cred.refreshToken) { log('claude : jeton déjà rafraîchi par Claude Code', dir); return now.claudeAiOauth; }
+      now.claudeAiOauth = { ...cred, accessToken: j.access_token, refreshToken: j.refresh_token || cred.refreshToken, expiresAt: Date.now() + (j.expires_in || 3600) * 1000 };
+      writeCredFile(dir, now); // Claude Code relit ce fichier et profite du nouveau jeton
       log('claude : jeton rafraîchi pour', dir);
-      return raw.claudeAiOauth;
+      return now.claudeAiOauth;
     } catch (e) { lastErr = e; }
   }
   throw lastErr;
@@ -193,9 +202,9 @@ function openClaudeLogin(dir) {
           } catch (e) { lastErr = e; }
         }
         if (!j) throw lastErr;
-        const cred = { claudeAiOauth: { accessToken: j.access_token, refreshToken: j.refresh_token, expiresAt: Date.now() + (j.expires_in || 3600) * 1000,
+        const cred = { ...readCredFile(dir), claudeAiOauth: { accessToken: j.access_token, refreshToken: j.refresh_token, expiresAt: Date.now() + (j.expires_in || 3600) * 1000,
           scopes: (j.scope || SCOPES).split(' '), subscriptionType: null } };
-        fs.writeFileSync(credFile(dir), JSON.stringify(cred));
+        writeCredFile(dir, cred);
         log('claude : compte connecté dans', dir);
         res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(page(true, 'Compte Claude connecté à AyBar'));
         finish(true);
