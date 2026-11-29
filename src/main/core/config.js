@@ -24,6 +24,7 @@ const DEFAULT_CONFIG = {
   launchAtLogin: false,
   eco: 'auto',                 // mode économie : 'auto' (PC ≤ 8 Go ou sur batterie) | 'on' | 'off'
   city: '',                    // vide = localisation automatique (IP)
+  eventReminder: 10,           // rappel des événements : minutes avant (0 = pas de rappel)
   welcomed: false,             // écran d'accueil déjà montré (version installée)
   clockSeconds: false,         // horloge du dock avec les secondes
   clock12h: false,             // format 12 h (3:05 PM)

@@ -55,14 +55,15 @@
   }
   AY.calendarItems = collect;
 
-  // Rappel 10 min avant les événements avec heure (continue pendant la veille)
+  // Rappel avant les événements avec heure (délai choisi dans les Réglages, 10 min par défaut ; continue pendant la veille)
   const notified = new Set();
   AY.alarm(() => {
-    const now = Date.now();
+    const now = Date.now(), before = AY.config ? AY.config.eventReminder : 10;
+    if (!before) return;
     for (const e of collect()) {
       if (e.allDay || (e.kind !== 'event' && e.kind !== 'ical')) continue;
       const id = e.title + e.start;
-      if (e.start - now <= 10 * 60e3 && e.start > now - 60e3 && !notified.has(id)) {
+      if (e.start - now <= before * 60e3 && e.start > now - 60e3 && !notified.has(id)) {
         notified.add(id);
         AY.notify(`Dans ${fmt.until(e.start)} · ${fmt.time(e.start)}`, e.title);
       }
