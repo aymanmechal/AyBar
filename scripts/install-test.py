@@ -70,8 +70,11 @@ json.dump(cfg, open(CFG, 'w', encoding='utf8'), indent=2, ensure_ascii=False)
 if os.path.exists(SHOT): os.remove(SHOT)
 os.makedirs(os.path.dirname(SHOT), exist_ok=True)
 mark = 0   # le journal repart de zéro au lancement
+# Mises à jour : la version installée interroge les Releases GitHub (même version publiée → « À jour »)
+js_maj = ("window.ay.checkUpdate(); let n = 0; const t = setInterval(async () => { const s = await window.ay.getUpdate();"
+          " if (['latest', 'downloading', 'ready', 'error'].includes(s.status) || ++n > 40) { clearInterval(t); console.warn('MAJ', JSON.stringify(s)); } }, 1000); 0")
 env = {**os.environ, 'AYBAR_SNAPSHOT': SHOT, 'AYBAR_SNAPSHOT_QUIT': '0',
-       'AYBAR_SNAPSHOT_JS': "window.ay.getUpdate().then((s) => console.warn('INSTALLEE', JSON.stringify({ packaged: s.packaged, version: s.current, status: s.status, items: document.querySelectorAll('#dock > *').length }))); 0"}
+       'AYBAR_SNAPSHOT_JS': "window.ay.getUpdate().then((s) => console.warn('INSTALLEE', JSON.stringify({ packaged: s.packaged, version: s.current, status: s.status, items: document.querySelectorAll('#dock > *').length }))); " + js_maj}
 subprocess.Popen([EXE], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 ok = wait(lambda: os.path.exists(SHOT) and 'INSTALLEE' in log_new(mark), 60)
 text = log_new(mark)
@@ -81,6 +84,9 @@ expect('version installée : démarre et affiche le dock', ok and '"packaged":tr
 native_up = wait(lambda: 'aybar-native' in subprocess.run('tasklist /nh', shell=True, capture_output=True, text=True).stdout.lower(), 30)
 expect('version installée : hôte natif compilé (pas le repli PowerShell)', native_up, [l for l in log_new(mark).splitlines() if 'hôte natif' in l][-2:])
 expect('version installée : barre Windows cachée', wait(lambda: not u.IsWindowVisible(real_tray()), 15), f'barre {real_tray()}')
+wait(lambda: 'MAJ' in log_new(mark), 60)
+maj = next((l for l in log_new(mark).splitlines() if 'MAJ' in l), '')
+expect('mises à jour : la version publiée est trouvée sur GitHub', '"status":"latest"' in maj or '"status":"downloading"' in maj or '"status":"ready"' in maj, maj[-300:])
 errs = [l for l in log_new(mark).splitlines() if ' ERR ' in l or 'erreur' in l.lower()]
 expect('version installée : pas d\'erreur dans le journal', not errs, str(errs[:4]))
 
