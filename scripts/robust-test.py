@@ -169,6 +169,9 @@ def scenarios():
     print(f'     rendu relancé après {time.time() - t0:.0f} s', flush=True)
     expect('rendu tué : détecté', 'render-process-gone' in t, f'{len(pids)} rendu(s) tué(s) ; restants {renderer_pids()} ; fin du journal : {t.splitlines()[-4:]}')
     expect('rendu tué : dock rechargé', len(renderer_pids()) >= 1 and t.count('render-process-gone') >= 1)
+    if 'render-process-gone' not in t:   # diagnostic : en retard (processus principal occupé) ou jamais ?
+        time.sleep(30); t2 = log_text().splitlines()
+        print(f'     30 s plus tard : rendus {renderer_pids()} ; journal : {t2[len(t.splitlines()):][-8:]}', flush=True)
 
     # 4. Fin de session : la barre Windows revient sans attendre la fermeture
     for h in dock_hwnds(): u.SendMessageTimeoutW(h, 0x0011, 0, 0x80000000, 2, 3000, None); u.SendMessageTimeoutW(h, 0x0016, 1, 0x80000000, 2, 3000, None)
