@@ -214,13 +214,15 @@
         const uc = p.querySelector('[data-act=upd-check]'); if (uc) uc.onclick = () => window.ay.checkUpdate();
       };
       draw();
+      // redessiné seulement si on n'est pas en train d'écrire (un bouton cliqué, lui, ne bloque rien : « Vérifier » doit montrer la suite)
+      const free = () => !p.contains(document.activeElement) || !document.activeElement.closest('input, textarea, select');
       // la liste des comptes se met à jour après connexion d'un nouveau compte
-      const off = ctx.bus.on('claude', () => { if (!p.contains(document.activeElement) || document.activeElement === document.body) draw(); });
-      const off2 = ctx.bus.on('scheme', () => { if (!p.contains(document.activeElement) || document.activeElement === document.body) draw(); });
-      const off3 = ctx.bus.on('eco', () => { if (!p.contains(document.activeElement) || document.activeElement === document.body) draw(); });
-      const off4 = ctx.bus.on('update', () => { if (!p.contains(document.activeElement) || document.activeElement === document.body) draw(); });
+      const off = ctx.bus.on('claude', () => { if (free()) draw(); });
+      const off2 = ctx.bus.on('scheme', () => { if (free()) draw(); });
+      const off3 = ctx.bus.on('eco', () => { if (free()) draw(); });
+      const off4 = ctx.bus.on('update', () => { if (free()) draw(); });
       // réglage changé ailleurs (Ctrl+Alt+B, mode choisi depuis l'icône AyBar…) : le panneau suit
-      const off5 = ctx.bus.on('config', () => { if (!p.contains(document.activeElement) || document.activeElement === document.body) draw(); });
+      const off5 = ctx.bus.on('config', () => { if (free()) draw(); });
       return () => { off(); off2(); off3(); off4(); off5(); };
     },
   });
