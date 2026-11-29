@@ -145,6 +145,7 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 | 8.44 | Réglages ouverts : « Vérifier » montre la recherche, le téléchargement puis « Mettre à jour » sans fermer/rouvrir (le panneau ne se fige plus quand un bouton a le focus, seulement pendant la saisie) | ✅ local (Xvfb) |
 | 8.45 | Boost (Réglages → Performances, automatique en mode Jeu) : plan « Performances élevées », mode Jeu de Windows, apps de fond choisies fermées ; tout revient en l'arrêtant, en quittant AyBar ou au lancement suivant après un plantage ; sans droits administrateur | ✅ CI Windows à vérifier (robust-test, scénario 12) |
 | 8.46 | v1.0.8 : chat Claude (sc11), Boost (sc12) verts en CI Windows (run 46318433011) ; mise à jour réelle 1.0.7 → 1.0.8 (run 46319660846) | ✅ CI Windows |
+| 8.47 | Boost : choix dans les Réglages (plan, mode Jeu Windows, apps de fond) ; plan déjà orienté performances (Élevées, Optimales, constructeur) laissé tel quel ; seul ce qui a été changé est remis | ✅ local · plan déjà perf : non testé en CI |
 | 8.13 | Alignement du dock : centrée, à gauche (comme Windows 11 « Alignement : à gauche ») ou pleine largeur | ✅ vérifié en simulé (position mesurée) |
 | 8.12 | Plusieurs écrans : rappels, minuteur et Pomodoro sonnent et notifient une seule fois (dock principal) | ✅ |
 | 8.3 | Supprimer une tâche, effacer les terminées, supprimer un événement : bandeau « Annuler » pendant 5 s (remet seulement ce qui a été supprimé, sans défaire le reste) | ✅ vérifié en simulé |

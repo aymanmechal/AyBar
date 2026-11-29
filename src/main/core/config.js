@@ -26,6 +26,9 @@ const DEFAULT_CONFIG = {
   launchAtLogin: false,
   eco: 'auto',                 // mode économie : 'auto' (PC ≤ 8 Go ou sur batterie) | 'on' | 'off'
   boost: false,                // Boost : plan Performances élevées, mode Jeu Windows, apps de fond fermées (features/system/boost.js)
+  boostPower: true,            // Boost : plan Performances élevées (sauf si un plan performances est déjà actif)
+  boostGameMode: true,         // Boost : mode Jeu Windows activé s'il était coupé (remis comme avant à l'arrêt)
+  boostApps: true,             // Boost : ferme les apps de boostKill
   boostKill: [],               // apps de fond fermées par le Boost (noms d'exécutables, ex. 'OneDrive.exe')
   city: '',                    // vide = localisation automatique (IP)
   cornerAction: 'lock',        // coin droit du dock : 'lock' (verrou) | 'desktop' (afficher le bureau)

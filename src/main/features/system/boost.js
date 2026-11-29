@@ -16,6 +16,7 @@ const native = require('../../platform/native');
 const dock = require('../../dock/windows');
 
 const HIGH = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c';   // plan « Performances élevées » de Windows
+const ULTIMATE = 'e9a42b02-d5df-448d-aa00-03f14749eb61'; // « Performances optimales » : déjà au maximum, on n'y touche pas
 const GAMEBAR = 'HKCU\\Software\\Microsoft\\GameBar';
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const stateFile = () => path.join(app.getPath('userData'), 'boost-state.json');
@@ -34,8 +35,11 @@ async function apply() {
   const st = {};
   writeState(st);
   // 1. Plan d'alimentation (masqué sur certains PC : on en crée une copie, supprimée à l'arrêt)
-  const prev = (GUID.exec((await run('powercfg', ['/getactivescheme'])).out) || [])[0];
-  if (prev && prev.toLowerCase() !== HIGH) {
+  const act = (await run('powercfg', ['/getactivescheme'])).out || '';
+  const prev = (GUID.exec(act) || [])[0];
+  // plan déjà orienté performances (Windows ou constructeur) : laissé tel quel
+  const perfAlready = !prev || [HIGH, ULTIMATE].includes(prev.toLowerCase()) || /perf|élevées|optimal|ultimate|turbo|gaming|jeu/i.test(act.replace(GUID, ''));
+  if (config.boostPower !== false && !perfAlready) {
     st.scheme = prev; writeState(st);
     if (!(await run('powercfg', ['/setactive', HIGH])).ok) {
       const dup = (GUID.exec((await run('powercfg', ['-duplicatescheme', HIGH])).out) || [])[0];
@@ -44,12 +48,12 @@ async function apply() {
     }
   }
   // 2. Mode Jeu de Windows (valeur absente = activé)
-  if (/0x0\b/.test((await run('reg', ['query', GAMEBAR, '/v', 'AutoGameModeEnabled'])).out)) {
+  if (config.boostGameMode !== false && /0x0\b/.test((await run('reg', ['query', GAMEBAR, '/v', 'AutoGameModeEnabled'])).out)) {
     st.gameMode = 0; writeState(st);
     await run('reg', ['add', GAMEBAR, '/v', 'AutoGameModeEnabled', '/t', 'REG_DWORD', '/d', '1', '/f']);
   }
   // 3. Apps de fond : on retient chemin et arguments du processus de départ de chaque app, puis on les ferme
-  const names = (config.boostKill || []).filter((n) => /^[\w .()-]+\.exe$/i.test(n));
+  const names = (config.boostApps === false ? [] : config.boostKill || []).filter((n) => /^[\w .()-]+\.exe$/i.test(n));
   if (names.length) {
     const j = asList(await psOut(`$n=@(${names.map(psq).join(',')})
 $p=@(Get-CimInstance Win32_Process | ?{ $n -contains $_.Name })

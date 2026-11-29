@@ -121,8 +121,11 @@
             ui.row('Mode économie', seg('eco', [['auto', 'Auto'], ['on', 'Oui'], ['off', 'Non']]), ecoHint()) +
             ui.row('Ce que fait l\'économie', '', 'Pas de flou ni d\'animations, mises à jour espacées. En Auto : PC de 8 Go ou moins, ou sur batterie') +
             ui.row('En jeu ou en plein écran', '', 'AyBar se met en veille tout seul : presque 0\u202f% de processeur, priorité basse') +
-            ui.row('Boost', sw('boost'), 'Plan Performances élevées, mode Jeu Windows, apps de fond fermées (tout revient en l\'arrêtant) · automatique en mode Jeu') +
-            boostSection(ui, esc, c)) +
+            ui.row('Boost', sw('boost'), 'Rien n\'est changé pour de bon : tout revient comme avant à l\'arrêt · automatique en mode Jeu') +
+            ui.row('Plan Performances élevées', sw('boostPower'), 'Seulement si ton PC n\'est pas déjà sur un plan performances') +
+            ui.row('Mode Jeu de Windows', sw('boostGameMode'), 'Seulement s\'il était coupé') +
+            ui.row('Fermer des apps de fond', sw('boostApps'), 'Les apps choisies sont relancées à l\'arrêt du Boost') +
+            (c.boostApps === false ? '' : boostSection(ui, esc, c))) +
           ui.sec('Dock',
             ui.row('Réserver l\'espace du dock', sw('reserveSpace'), 'Les fenêtres maximisées s\'arrêtent au-dessus') +
             (c.reserveSpace === false || c.layout === 'full' ? ''
