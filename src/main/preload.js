@@ -51,7 +51,7 @@ contextBridge.exposeInMainWorld('ay', {
   notify: (title, body) => invoke('notify', { title, body }),
 
   pinnedApps: () => invoke('apps:pinned'),
-  launch: (p) => invoke('apps:launch', p),
+  launch: (p, admin) => invoke('apps:launch', p, admin),
   onWindows: (cb) => on('windows', cb),
   focusWindow: (h) => invoke('win:focus', h),
   raiseWindow: (h) => invoke('win:raise', h),

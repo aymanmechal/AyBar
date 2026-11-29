@@ -178,6 +178,7 @@
               pvHide();
               const cur = b._it;
               if (cur.folder) return openFolderPanel(b);
+              if (e.ctrlKey && e.shiftKey) return window.ay.launch(pinPathOf(cur), true); // en administrateur
               if (!cur.wins.length || e.shiftKey) return window.ay.launch(pinPathOf(cur));
               // Ctrl+clic : passe d'une fenêtre à l'autre (comme Windows), dans l'ordre d'ouverture
               if (e.ctrlKey && cur.wins.length > 1) {

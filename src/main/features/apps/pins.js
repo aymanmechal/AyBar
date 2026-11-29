@@ -149,7 +149,7 @@ async function seedPins(list) {
   log('épinglées d\'office', add.map((a) => a.name).join(', '));
 }
 ipcMain.handle('apps:pinned', () => pinnedApps());
-ipcMain.handle('apps:launch', (_e, p) => launchPath(p));
+ipcMain.handle('apps:launch', (_e, p, admin) => (admin ? launchAdmin(p) : launchPath(p)));
 ipcMain.handle('apps:icon', (_e, p) => iconFor(p));
 ipcMain.handle('pins:pick', async () => {
   const r = await dialog.showOpenDialog({
@@ -316,7 +316,14 @@ function launchPath(p) {
   return shell.openPath(p);
 }
 
+// Exécuter en tant qu'administrateur (Ctrl+Maj+clic, comme Windows) : Windows affiche sa demande de confirmation (UAC)
+function launchAdmin(p) {
+  if (!p || /^shell:/i.test(p) || !/\.(exe|lnk|bat|cmd)$/i.test(p)) return launchPath(p); // app du Store : pas d'élévation possible
+  log('lancer en administrateur', p);
+  return psOut(`Start-Process -FilePath '${expandEnv(p).replace(/'/g, "''")}' -Verb RunAs`, 60000).catch((e) => log('administrateur refusé ou annulé', e.message));
+}
+
 // dock d'où vient le dernier menu clic droit (le dossier s'ouvre dans ce dock)
 function setMenuSender(w) { menuSender = w; }
 
-Object.assign(module.exports, { APP_EXT, pinsAdd, iconFor, iconSource, targetOf, matchKey, pinKey, pinnedApps, seedPins, setPins, pinOf, pinMenuItems, FOLDER_COLORS, dotIcon, folderAdd, folderRemoveApp, folderDelete, openFolderIn, setMenuSender, unpinApp, launchPath, pinnedDir, storePins, aumidName });
+Object.assign(module.exports, { launchAdmin, APP_EXT, pinsAdd, iconFor, iconSource, targetOf, matchKey, pinKey, pinnedApps, seedPins, setPins, pinOf, pinMenuItems, FOLDER_COLORS, dotIcon, folderAdd, folderRemoveApp, folderDelete, openFolderIn, setMenuSender, unpinApp, launchPath, pinnedDir, storePins, aumidName });

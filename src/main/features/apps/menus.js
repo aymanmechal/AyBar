@@ -94,8 +94,12 @@ async function jumpList(item) {
     rec.forEach((o, i) => out.push({ label: o.name.length > 48 ? o.name.slice(0, 46) + '…' : o.name, toolTip: o.file, icon: icons[i], click: () => shell.openPath(o.file) }));
   }
   const exePath = /\.exe$/i.test(item.target || '') ? item.target : /\.exe$/i.test(item.path || '') ? item.path : '';
-  if (BROWSERS[exe] && exePath) {
+  const adminPath = item.lnk || exePath;
+  if (adminPath && !/\\WindowsApps\\/i.test(adminPath)) {
     if (out.length) out.push({ type: 'separator' });
+    out.push({ label: 'Exécuter en tant qu\'administrateur', click: () => pinStore.launchAdmin(adminPath) });
+  }
+  if (BROWSERS[exe] && exePath) {
     out.push({ label: 'Nouvelle fenêtre de navigation privée', click: () => spawn(exePath, [BROWSERS[exe]], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref() });
   }
   return out;

@@ -7,6 +7,7 @@ Chaque scénario lance AyBar, provoque un incident réel et vérifie l'état de 
   4. fin de session Windows (WM_ENDSESSION) : la barre Windows est rendue tout de suite ;
   5. « Lancer avec Windows » en version de dev : l'entrée Run lance bien AyBar (dossier de l'app en argument) ;
   6. bascule de thème : le registre de Windows change, la tuile et le dock (mode Auto) suivent ;
+  9. exécuter une app en administrateur ;
   8. export puis import des données par les vraies boîtes de dialogue ;
   7. vidéo plein écran dans un navigateur (requestFullscreen, comme YouTube) : le dock se range puis revient.
 La config est sauvegardée puis restaurée. Code de sortie 1 en cas d'échec.
@@ -232,6 +233,22 @@ def scenarios():
     t = log_text()
     expect('import : réglages et tâches relus', filled and json.load(open(CFG, encoding='utf8')).get('city') == 'Lyon' and 'Sauvegarde' in t,
            f'dialogue rempli={filled}, ville={json.load(open(CFG, encoding="utf8")).get("city")}, journal={[l for l in t.splitlines() if "IMPORT" in l or "importées" in l][-2:]}')
+    quit_app()
+
+    # 9. Exécuter en tant qu'administrateur (Ctrl+Maj+clic) : processus lancé avec un jeton élevé (UAC désactivé sur la CI)
+    subprocess.run('taskkill /f /im notepad.exe', shell=True, capture_output=True)
+    np_ = r'C:\Windows\System32\notepad.exe'
+    start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-adm.png'), 'AYBAR_SNAPSHOT_QUIT': '0',
+           'AYBAR_SNAPSHOT_JS': f"window.ay.launch({json.dumps(np_)}, true); 0"}, wait=10)
+    pids = [int(l.split(',')[1].strip('"')) for l in subprocess.run('tasklist /fi "imagename eq notepad.exe" /fo csv /nh', shell=True, capture_output=True, text=True).stdout.splitlines() if 'notepad' in l.lower()]
+    def elevated(pid):
+        k32, adv = ctypes.windll.kernel32, ctypes.windll.advapi32
+        h = k32.OpenProcess(0x1000, False, pid); tok = ctypes.wintypes.HANDLE(); v = ctypes.c_ulong(0); n = ctypes.c_ulong(0)
+        ok = h and adv.OpenProcessToken(h, 0x0008, ctypes.byref(tok)) and adv.GetTokenInformation(tok, 20, ctypes.byref(v), 4, ctypes.byref(n))
+        return bool(ok and v.value)
+    el = [elevated(p) for p in pids]
+    expect('administrateur : app lancée avec un jeton élevé', pids and all(el), f'notepad {pids} élevé={el} ; journal={[l for l in log_text().splitlines() if "administrateur" in l][-2:]}')
+    subprocess.run('taskkill /f /im notepad.exe', shell=True, capture_output=True)
     quit_app()
 
     # 7. Vidéo plein écran dans un navigateur (comme YouTube) : le dock se range, puis revient après Échap
