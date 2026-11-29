@@ -83,7 +83,15 @@ def fill_dialog(title, file):
 
 def taskbar_state(): return int(native(('taskbar-get', {}))[0])
 def workarea_bottom(): return native(('workarea', {}))[0][3]
-def tray_visible(): return bool(u.IsWindowVisible(u.FindWindowW('Shell_TrayWnd', None)))
+def real_tray():
+    # la barre d'Explorer, pas la fenêtre invisible du même nom créée par system.ps1 (icônes cachées)
+    h = 0
+    while True:
+        h = u.FindWindowExW(0, h, 'Shell_TrayWnd', None)
+        if not h: return 0
+        pid = ctypes.c_ulong(); u.GetWindowThreadProcessId(h, ctypes.byref(pid))
+        if 'explorer.exe' in subprocess.run(f'tasklist /fi "pid eq {pid.value}" /nh', shell=True, capture_output=True, text=True).stdout.lower(): return h
+def tray_visible(): return bool(u.IsWindowVisible(real_tray()))
 def screen_h(): return u.GetSystemMetrics(1)
 def click(x, y):
     u.SetCursorPos(x, y); time.sleep(0.3); u.mouse_event(2, 0, 0, 0, 0); time.sleep(0.05); u.mouse_event(4, 0, 0, 0, 0)
@@ -286,8 +294,9 @@ def scenarios():
         seen.append((tray_visible(), taskbar_state()))
         if tray_visible() and not taskbar_state() & 1: break
         time.sleep(0.5)
+    natives = [l.split()[0] + ' ' + l.split()[1] for l in subprocess.run('tasklist /nh', shell=True, capture_output=True, text=True).stdout.splitlines() if 'aybar-native' in l.lower()]
     expect('AyBar tué : barre Windows rendue par le helper', hidden and tray_visible() and not taskbar_state() & 1,
-           f'cachée avant={bool(hidden)}, visible après={tray_visible()}, état={taskbar_state()}, suivi={sorted(set(seen))}')
+           f'cachée avant={bool(hidden)}, visible après={tray_visible()}, état={taskbar_state()}, suivi={sorted(set(seen))}, hôtes restants={natives}')
     subprocess.run('taskkill /f /im aybar-native-*', shell=True, capture_output=True)
     if os.path.exists(ORIG): os.remove(ORIG)
     # 7. Vidéo plein écran dans un navigateur (comme YouTube) : le dock se range, puis revient après Échap
