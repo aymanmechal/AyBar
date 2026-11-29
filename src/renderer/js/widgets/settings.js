@@ -113,6 +113,8 @@
           ui.sec('Dock', `<div class="li click" data-act="edit"><span class="li-l" style="color:var(--accent)">${Icons.get('grid', 14, 'style="display:inline;vertical-align:-2px"')} Personnaliser le dock…</span>
               <small class="muted" style="font-size:11px">${active.length} widgets</small></div>` +
             ui.row('Déplacer, ajouter, retirer', '', 'Glisse les widgets directement dans le dock · Alt + glisser à tout moment · clic droit sur le dock')) +
+          ui.sec('Données', `<div class="pad row" style="gap:8px"><button class="btn small" style="flex:1" data-act="export">Exporter…</button>
+              <button class="btn small" style="flex:1" data-act="import">Importer…</button></div>`, 'réglages, tâches, notes, événements') +
           (upd.status !== 'ready' ? updSection(ui) : '') +
           `<div class="pad row" style="gap:8px;padding-top:12px">
             <button class="btn small danger" style="flex:1" data-act="quit">Quitter AyBar</button>
@@ -161,6 +163,18 @@
         };
         p.querySelector('[data-act=edit]').onclick = () => AY.editDock(true);
         const wok = p.querySelector('[data-act=welcome-ok]'); if (wok) wok.onclick = () => { welcome = false; draw(); };
+        p.querySelector('[data-act=export]').onclick = () => {
+          const local = {};
+          for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('ay.') && k !== 'ay.weather.loc') local[k] = localStorage.getItem(k); }
+          window.ay.exportData(local).then((ok) => ok && AY.notify('AyBar', 'Données exportées.'));
+        };
+        p.querySelector('[data-act=import]').onclick = async () => {
+          const r = await window.ay.importData();
+          if (!r) return;
+          if (r.error) return AY.notify('AyBar', r.error);
+          for (const [k, v] of Object.entries(r.local)) if (k.startsWith('ay.') && typeof v === 'string') localStorage.setItem(k, v);
+          location.reload();
+        };
         const q = p.querySelector('[data-act=quit]');
         q.onclick = () => {
           if (q.dataset.sure === '1') return window.ay.quit();

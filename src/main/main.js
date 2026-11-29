@@ -61,6 +61,7 @@ require('./features/system/extras');
 require('./features/system/shell');
 require('./features/system/brightness');
 require('./features/ai');
+require('./app/backup');
 
 // ---------- Réglages (IPC) ----------
 // Chaque module réagit lui-même aux options qui le concernent (cfg.events 'change') : rien à ajouter ici.

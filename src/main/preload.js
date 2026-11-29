@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld('ay', {
   checkUpdate: () => invoke('update:check'),
   installUpdate: () => invoke('update:install'),
   onUpdate: (cb) => on('update', cb),
+  exportData: (local) => invoke('data:export', local),
+  importData: () => invoke('data:import'),
 
   setInteractive: (v) => ipcRenderer.send('mouse:interactive', v),
   dockRect: (r) => ipcRenderer.send('dock:rect', r),

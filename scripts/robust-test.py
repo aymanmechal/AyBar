@@ -7,6 +7,7 @@ Chaque scénario lance AyBar, provoque un incident réel et vérifie l'état de 
   4. fin de session Windows (WM_ENDSESSION) : la barre Windows est rendue tout de suite ;
   5. « Lancer avec Windows » en version de dev : l'entrée Run lance bien AyBar (dossier de l'app en argument) ;
   6. bascule de thème : le registre de Windows change, la tuile et le dock (mode Auto) suivent ;
+  8. export puis import des données par les vraies boîtes de dialogue ;
   7. vidéo plein écran dans un navigateur (requestFullscreen, comme YouTube) : le dock se range puis revient.
 La config est sauvegardée puis restaurée. Code de sortie 1 en cas d'échec.
 """
@@ -54,6 +55,25 @@ def fg_info():
     t = ctypes.create_unicode_buffer(256); u.GetWindowTextW(h, t, 256)
     return (f'classe={c.value} titre={t.value[:40]!r} rect=({r.left},{r.top},{r.right},{r.bottom}) zoom={u.IsZoomed(h)} '
             f'exstyle={u.GetWindowLongW(h, -20):#x} propriétaire={u.GetWindow(h, 4)}')
+
+
+def fill_dialog(title, file):
+    """Boîte « Enregistrer / Ouvrir » de Windows : écrit le chemin dans le champ Nom du fichier, puis OK."""
+    for _ in range(40):
+        h = u.FindWindowW('#32770', title)
+        if h: break
+        time.sleep(0.5)
+    else: return False
+    edits = []
+    def cb(c, _):
+        cls = ctypes.create_unicode_buffer(64); u.GetClassNameW(c, cls, 64)
+        if cls.value == 'Edit' and u.IsWindowVisible(c): edits.append(c)
+        return True
+    u.EnumChildWindows(h, ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.wintypes.HWND, ctypes.wintypes.LPARAM)(cb), 0)
+    if not edits: return False
+    u.SendMessageW(edits[0], 0x000C, 0, ctypes.c_wchar_p(file)); time.sleep(0.3)  # WM_SETTEXT
+    u.SendMessageW(h, 0x0111, 1, 0)                                                 # WM_COMMAND IDOK
+    return True
 
 
 def taskbar_state(): return int(native(('taskbar-get', {}))[0])
@@ -187,6 +207,26 @@ def scenarios():
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, PERS, 0, winreg.KEY_SET_VALUE) as k:
         winreg.SetValueEx(k, 'AppsUseLightTheme', 0, winreg.REG_DWORD, before[0]); winreg.SetValueEx(k, 'SystemUsesLightTheme', 0, winreg.REG_DWORD, before[1])
 
+
+    # 8. Exporter puis importer les données (vraies boîtes de dialogue Windows, remplies comme un utilisateur)
+    bk = os.path.join(os.environ['TEMP'], 'aybar-sauvegarde.json')
+    if os.path.exists(bk): os.remove(bk)
+    set_cfg(city='Lyon', taskbarMode='off')
+    shot = os.path.join(os.environ['TEMP'], 'aybar-bk.png')
+    js = ("localStorage.setItem('ay.todos', JSON.stringify([{id:'x',text:'Sauvegarde'}]));"
+          "window.ay.exportData({'ay.todos': localStorage.getItem('ay.todos')}).then((ok) => console.warn('EXPORT', ok)); 0")
+    start({'AYBAR_SNAPSHOT': shot, 'AYBAR_SNAPSHOT_JS': js, 'AYBAR_SNAPSHOT_QUIT': '0'}, wait=3)
+    filled = fill_dialog('Exporter les données AyBar', bk); time.sleep(2)
+    saved = open(bk, encoding='utf8').read() if os.path.exists(bk) else ''
+    expect('export : fichier écrit avec réglages et tâches', filled and '"Lyon"' in saved and 'Sauvegarde' in saved, f'dialogue rempli={filled}, {len(saved)} octets')
+    quit_app()
+    set_cfg(city='Paris')
+    start({'AYBAR_SNAPSHOT': shot, 'AYBAR_SNAPSHOT_JS': "window.ay.importData().then((r) => console.warn('IMPORT', JSON.stringify(r))); 0", 'AYBAR_SNAPSHOT_QUIT': '0'}, wait=3)
+    filled = fill_dialog('Importer des données AyBar', bk); time.sleep(2)
+    t = log_text()
+    expect('import : réglages et tâches relus', filled and json.load(open(CFG, encoding='utf8')).get('city') == 'Lyon' and 'Sauvegarde' in t,
+           f'dialogue rempli={filled}, ville={json.load(open(CFG, encoding="utf8")).get("city")}, journal={[l for l in t.splitlines() if "IMPORT" in l or "importées" in l][-2:]}')
+    quit_app()
 
     # 7. Vidéo plein écran dans un navigateur (comme YouTube) : le dock se range, puis revient après Échap
     browser = next((b for b in (r'C:\Program Files\Google\Chrome\Application\chrome.exe', r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe') if os.path.exists(b)), None)
