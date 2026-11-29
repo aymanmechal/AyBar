@@ -7,6 +7,24 @@
   let upd = { status: 'idle', current: '' };
   window.ay.getUpdate().then((u) => { upd = u; AY.bus.emit('update', upd); }).catch(() => {});
   window.ay.onUpdate((u) => { upd = u; AY.bus.emit('update', upd); });
+  // Premier lancement de la version installée : les Réglages s'ouvrent sur un mot d'accueil (une seule fois)
+  let welcome = false;
+  AY.welcome = () => {
+    const m = document.querySelector('.w-settings');
+    if (!m) return;
+    welcome = true;
+    window.ay.setConfig({ welcomed: true });
+    AY.togglePanel('settings', m, true);
+  };
+  window.ay.getUpdate().then((u) => setTimeout(() => { if (u.packaged && AY.config && !AY.config.welcomed) AY.welcome(); }, 2500)).catch(() => {});
+  const welcomeSection = (ui, c) => ui.sec('Bienvenue dans AyBar',
+    (c.taskbarMode === 'off' ? ui.row('La barre Windows reste visible', '<button class="btn small" data-k="taskbarMode" data-v="hide">La masquer</button>')
+      : ui.row('La barre Windows est masquée', '<button class="btn small" data-k="taskbarMode" data-v="off">La garder</button>', 'Elle revient dès que tu quittes AyBar')) +
+    ui.row('AyBar démarre avec Windows', `<button class="switch ${c.launchAtLogin ? 'on' : ''}" data-sw="launchAtLogin" role="switch" aria-checked="${!!c.launchAtLogin}"></button>`) +
+    ui.row('Clic droit sur le dock', '', 'Personnaliser : ajouter, déplacer ou retirer des widgets') +
+    ui.row('Alt + glisser', '', 'Déplacer un widget à tout moment') +
+    ui.row('Ctrl+Alt+B', '', 'Masquage automatique du dock (comme le cadenas en bas à droite)') +
+    `<div class="pad"><button class="btn small" style="width:100%" data-act="welcome-ok">C'est compris</button></div>`);
   const updSection = (ui) => {
     if (!upd.packaged) return ui.sec('Mises à jour', ui.row(`Version ${esc0(upd.current)}`, '', 'Version de développement (npm start) : pas de mises à jour automatiques'));
     if (upd.status === 'off') return ui.sec('À propos', ui.row(`AyBar ${esc0(upd.current)}`, '', 'Nouvelle version : lance le nouvel installeur, réglages et données sont gardés'));
@@ -50,6 +68,7 @@
         const pickDisks = c.disks || [];
 
         p.innerHTML = ui.head(Icons.get('settings', 17), 'Réglages', 'AyBar ' + esc(upd.current || '')) +
+          (welcome ? welcomeSection(ui, c) : '') +
           (upd.status === 'ready' ? updSection(ui) : '') +
           ui.sec('Apparence',
             `<div class="li"><div class="styles">${STYLES.map(([v, l]) => `<button class="style-pick ${c.style === v ? 'on' : ''}" data-k="style" data-v="${v}"><i class="sw-${v}"></i>${l}</button>`).join('')}</div></div>` +
@@ -141,6 +160,7 @@
           }
         };
         p.querySelector('[data-act=edit]').onclick = () => AY.editDock(true);
+        const wok = p.querySelector('[data-act=welcome-ok]'); if (wok) wok.onclick = () => { welcome = false; draw(); };
         const q = p.querySelector('[data-act=quit]');
         q.onclick = () => {
           if (q.dataset.sure === '1') return window.ay.quit();

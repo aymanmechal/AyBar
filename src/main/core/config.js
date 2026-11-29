@@ -24,6 +24,7 @@ const DEFAULT_CONFIG = {
   launchAtLogin: false,
   eco: 'auto',                 // mode économie : 'auto' (PC ≤ 8 Go ou sur batterie) | 'on' | 'off'
   city: '',                    // vide = localisation automatique (IP)
+  welcomed: false,             // écran d'accueil déjà montré (version installée)
   clockSeconds: false,         // horloge du dock avec les secondes
   clock12h: false,             // format 12 h (3:05 PM)
   calendars: [],               // [{ name, url, color }] liens iCal secrets (Google, Outlook, iCloud)
@@ -93,6 +94,7 @@ function load() {
     changed = true;
   }
   if (!Array.isArray(config.pins)) config.pins = [];
+  if (saved.installedOnce && saved.welcomed === undefined) { config.welcomed = true; changed = true; } // déjà installé avant l'accueil
   // La batterie se place juste après le groupe son / Wi-Fi (comme Windows 11 et macOS), une seule fois
   if (!config.seenWidgets.includes('battery@tray')) {
     config.seenWidgets.push('battery@tray', 'battery@right'); changed = true;
