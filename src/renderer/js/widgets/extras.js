@@ -1,8 +1,7 @@
 // Petits widgets : corbeille, thème clair/sombre, horloges du monde,
 // capture d'écran, presse-papiers, processus actifs.
 (() => {
-  const { fmt } = AY;
-  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const { esc, fmt } = AY;
 
   Icons.add({
     scissors: '<circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/>',
@@ -149,38 +148,13 @@
       p.innerHTML = ctx.ui.head(Icons.get('activity', 16), 'Processus actifs', '', `<button class="icon-btn" data-tm data-win title="Gestionnaire des tâches">${Icons.get('external', 15)}</button>`)
         + '<div class="x-pl"><div class="muted small" style="padding:12px">Mesure en cours…</div></div>';
       p.querySelector('[data-tm]').onclick = () => { window.ay.open('ms-taskmanager:'); ctx.closePanel(); };
-      const list = p.querySelector('.x-pl');
-      let alive = true, timer = null;
-      const icons = new Map();
-      // sous la souris, la liste ne bouge pas (sinon la confirmation de fin de tâche saute)
-      const load = async (force) => {
-        clearTimeout(timer);
-        if (!force && list.matches(':hover')) { timer = setTimeout(load, 2500); return; }
-        let l, failed = false;
-        try { l = await window.ay.topProcs(); } catch (e) { console.error('procs', e); l = []; failed = true; }
-        if (!alive) return;
-        const max = Math.max(1, ...l.map((x) => x.cpu));
-        list.innerHTML = l.map((x, i) => `<div class="x-pr" data-i="${i}"><span class="x-pi">${icons.get(x.path) ? `<img src="${icons.get(x.path)}">` : Icons.get('activity', 14)}</span>
-            <span class="x-pn"><b class="ellipsis" title="${esc(x.name)}">${esc(x.title || x.name)}</b><span class="x-pb"><i style="width:${Math.min(100, x.cpu / max * 100)}%"></i></span></span>
-            <span class="x-pv num"><b>${x.cpu.toFixed(x.cpu < 10 ? 1 : 0).replace('.', ',')}\u202f%</b><small>${fmt.bytes(x.mem, 0)}</small></span>
-            <button class="icon-btn x-pk" title="Fin de tâche">${Icons.get('x', 14)}</button></div>`).join('') || `<div class="muted small" style="padding:12px">${failed ? 'Impossible de lire les processus pour l’instant · nouvel essai dans un instant' : 'Rien à afficher'}</div>`;
-        list.querySelectorAll('.x-pr').forEach((r) => {
-          const x = l[+r.dataset.i];
-          r.querySelector('.x-pk').onclick = async (e) => {
-            const b = e.currentTarget;
-            if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.classList.add('sure'); b.title = 'Cliquer encore pour forcer l\'arrêt'; return; }
-            r.style.opacity = '.4'; await window.ay.killProcs(x.ids); load(true);
-          };
-        });
-        for (const x of l) if (x.path && !icons.has(x.path)) {
-          icons.set(x.path, '');
-          window.ay.appIcon(x.path).then((u) => { if (u) { icons.set(x.path, u); const r = list.querySelector(`.x-pr[data-i="${l.indexOf(x)}"] .x-pi`); if (r) r.innerHTML = `<img src="${u}">`; } }).catch(() => {});
-        }
-        clearTimeout(timer);
-        timer = setTimeout(load, 2500);
-      };
-      load();
-      return () => { alive = false; clearTimeout(timer); };
+      return AY.procList(p.querySelector('.x-pl'), {
+        every: 2500,
+        empty: (err) => {
+          if (err) console.error('procs', err);
+          return `<div class="muted small" style="padding:12px">${err ? 'Impossible de lire les processus pour l’instant · nouvel essai dans un instant' : 'Rien à afficher'}</div>`;
+        },
+      });
     },
   });
 
@@ -203,14 +177,6 @@
     .x-wcn { flex: 1; display: flex; flex-direction: column; line-height: 1.2; } .x-wcn small { color: var(--fg2); font-size: 11px; }
     .x-wct { font-size: 18px; font-weight: 700; }
     .x-wcr .icon-btn { opacity: 0; transition: opacity .15s; } .x-wcr:hover .icon-btn, .x-wcr:focus-within .icon-btn { opacity: 1; }
-    .x-pl { display: flex; flex-direction: column; gap: 2px; margin: 0 6px 8px; }
-    .x-pr { display: flex; align-items: center; gap: 10px; padding: 7px 6px 7px 8px; border-radius: 11px; transition: background .15s, opacity .2s; }
-    .x-pr:hover { background: var(--hover); }
-    .x-pi { width: 24px; height: 24px; display: grid; place-items: center; flex: none; color: var(--fg2); } .x-pi img { width: 22px; height: 22px; }
-    .x-pn { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; } .x-pn b { font-size: 12.5px; font-weight: 600; }
-    .x-pb { height: 3px; border-radius: 3px; background: var(--hover); overflow: hidden; } .x-pb i { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width .4s var(--ease); }
-    .x-pv { display: flex; flex-direction: column; align-items: flex-end; min-width: 54px; line-height: 1.2; } .x-pv b { font-size: 12px; } .x-pv small { font-size: 10.5px; color: var(--fg2); }
-    .x-pk { opacity: 0; } .x-pr:hover .x-pk, .x-pr:focus-within .x-pk { opacity: 1; } .x-pk.sure { opacity: 1; color: #fff; background: var(--bad); }
   `;
   document.head.appendChild(css);
 })();
