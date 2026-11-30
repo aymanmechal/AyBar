@@ -345,7 +345,12 @@ def scenarios():
     open(page, 'w', encoding='utf8').write('<body style="margin:0;background:#123"><button style="width:100vw;height:100vh;font-size:40px" '
         'onclick="document.documentElement.requestFullscreen()">plein écran</button></body>')
     set_cfg(taskbarMode='hide', autoHide=False, hideOnFullscreen=True)
-    start()
+    # veille du rendu journalisée (ASLEEP true/false) : un dock affiché ne doit jamais dormir
+    sleep_js = "console.warn('ASLEEP ' + AY.asleep); AY.bus.on('asleep', (v) => console.warn('ASLEEP ' + v)); 1"
+    start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-fs.png'), 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_DELAY': '2000', 'AYBAR_SNAPSHOT_JS': sleep_js})
+    def asleep():
+        l = [x for x in log_text().splitlines() if 'ASLEEP ' in x]
+        return l[-1].split('ASLEEP ', 1)[1].split()[0] if l else '?'
     prof = os.path.join(os.environ['TEMP'], 'aybar-fs-prof')
     br = subprocess.Popen([browser, '--no-first-run', '--no-default-browser-check', '--disable-features=Translate', f'--user-data-dir={prof}', '--start-maximized', '--new-window', page])
     def dock_y():
@@ -370,6 +375,7 @@ def scenarios():
     ys = dock_y()
     front = u.GetForegroundWindow() == bw
     expect('navigateur maximisé (pas plein écran) : dock gardé', front and ys and not any(y < -1000 for y in ys), f'navigateur devant={front} y={ys} ; premier plan : {fg_info()}')
+    expect('navigateur maximisé : dock affiché pas en veille', asleep() == 'false', f'ASLEEP {asleep()}')
     sw, sh = u.GetSystemMetrics(0), screen_h()
     click(sw // 2, sh // 3); time.sleep(5)
     lines = [l for l in log_text().splitlines() if 'écran couvert' in l or 'plein écran' in l]
@@ -377,9 +383,11 @@ def scenarios():
     print('  premier plan :', fg_info()); print('  hôte natif :', native(('fullscreen', {'excludePid': 0}), ('notifstate', {})))
     screenshot('plein-ecran-navigateur.png')
     expect('plein écran navigateur : dock rangé', any(y < -1000 for y in ys) and any('dock masqué' in l for l in lines), f'fenêtres du dock y={ys} ; journal : {lines[-3:]}')
+    expect('plein écran navigateur : dock rangé en veille', asleep() == 'true', f'ASLEEP {asleep()}')
     key(0x1B); time.sleep(4)
     ys = dock_y()
     expect('plein écran navigateur : dock revenu après Échap', ys and not any(y < -1000 for y in ys), f'y={ys}')
+    expect('plein écran navigateur : dock revenu réveillé', asleep() == 'false', f'ASLEEP {asleep()}')
     br.kill(); subprocess.run(f'taskkill /f /im {os.path.basename(browser)}', shell=True, capture_output=True)
     quit_app()
 

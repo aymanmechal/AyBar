@@ -35,12 +35,19 @@ const PRIO = os.constants.priority;
 function setPrio(pids, p) { for (const pid of pids) { try { if (pid) os.setPriority(pid, p); } catch {} } }
 const helperPids = () => [native.proc && native.proc.pid, native.sys.proc && native.sys.proc.pid].filter(Boolean);
 const electronPids = () => { try { return app.getAppMetrics().map((m) => m.pid); } catch { return []; } };
+// Chaque dock dort seul : un dock rangé hors de l'écran (principal en plein écran, secondaire masqué) se met en pause,
+// les docks encore visibles sur les autres écrans continuent de se mettre à jour (minuteur, horloge…).
+function sendSleep() {
+  const off = locked || suspended;
+  if (S.win && !S.win.isDestroyed()) S.win.webContents.send('power', !!S.parked || off);
+  for (const d of S.secondary.values()) if (!d.win.isDestroyed()) d.win.webContents.send('power', !!d.away || off);
+}
 function updateSleep() {
+  sendSleep();
   const v = S.parked || locked || suspended;
   if (v === S.sleeping) return;
   S.sleeping = v;
   log(v ? 'veille : pause du rendu et des sondages' : 'réveil');
-  dock.send('power', v);
   setPrio(electronPids(), v ? PRIO.PRIORITY_BELOW_NORMAL : PRIO.PRIORITY_NORMAL);
   // mémoire rendue au système, mais pas à chaque petit rangement (dock sorti puis rerangé en jeu)
   if (v) setTimeout(() => { if (S.sleeping && Date.now() - trimAt > 5 * 60e3) { trimAt = Date.now(); trimMemory(); } }, 1500);

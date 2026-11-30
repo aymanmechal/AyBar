@@ -231,7 +231,7 @@
   // Le Pomodoro s'affiche dans la tuile Minuteur (timer.js) : Focus / Minuteur / Chrono au même endroit
   AY.Pomo = {
     state: pomo, POMO, LABEL, remaining, setMode, toggle: togglePomo, color: pomoColor,
-    skip() { pomo.endAt = Date.now(); pomo.running = true; },
+    skip() { pomo.endAt = Date.now(); pomo.running = true; savePomo(); }, // enregistré : le dock principal (alarmes) voit la fin même si l'on passe depuis un autre écran
     reset() { setMode(pomo.mode); },
   };
 

@@ -144,6 +144,54 @@ for (const panel of panels) {
   if (bad.length) console.log('    résultats ' + JSON.stringify(res).slice(0, 600));
   for (const l of log.split('\n').filter((x) => BAD.test(x)).slice(0, 8)) console.log('    ' + l.slice(0, 300));
 }
+// Plein écran sur l'écran principal (simulé, hors Windows) : son dock est rangé et dort, mais le minuteur lancé depuis
+// l'écran 2 avance sur les docks des écrans 2 et 3 ; la fin du minuteur est notifiée une seule fois et s'affiche partout.
+if (!WIN) {
+  const dir = path.join(OUT, 'plein-ecran');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ widgetsSecondary: ['start', 'apps', 'timer', 'clock'], welcomed: true }));
+  const NOTIF = `const n0 = AY.notify; AY.notify = (t, b) => { console.warn('NOTIF-TEST ' + t); return n0(t, b); };`;
+  const SEC_JS = `(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const me = (await window.ay.screens()).find((s) => s.mine), tile = document.querySelector('.w-timer'), val = () => tile.querySelector('.tm-v').textContent;
+    ${NOTIF}
+    if (me.name === 'Écran 2') { tile.querySelector('.tm-p').click(); await wait(300); }
+    const a = val(); await wait(2200);
+    const res = { name: me.name, a, b: val(), asleep: AY.asleep, running: tile.classList.contains('running') };
+    if (me.name === 'Écran 3') {
+      const st = JSON.parse(localStorage.getItem('ay.timer'));
+      st.timer = { total: 2, left: 2, running: true, endAt: Date.now() + 1500 };
+      localStorage.setItem('ay.timer', JSON.stringify(st)); // vu par les autres docks : le principal sonne la fin
+      await wait(3500);
+      res.end = val();
+    }
+    return res;
+  })()`;
+  const t = Date.now();
+  spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+    cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+    env: { ...process.env, AYBAR_FAKE: '1', AYBAR_FAKE_FULLSCREEN: '1', AYBAR_FAKE_SECONDARY: '2', AYBAR_SNAPSHOT: path.join(OUT, 'plein-ecran.png'),
+      AYBAR_SNAPSHOT_JS: `${NOTIF} console.warn('PRINCIPAL-ASLEEP ' + AY.asleep)`, AYBAR_SNAPSHOT_SEC_JS: SEC_JS, AYBAR_SNAPSHOT_DELAY: '6000' },
+  });
+  const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+  const res = Object.fromEntries([...log.matchAll(/snapshot écran \S+ (\{.*\})$/gm)].map((m) => JSON.parse(m[1])).map((r) => [r.name, r]));
+  const e2 = res['Écran 2'] || {}, e3 = res['Écran 3'] || {};
+  const moves = (e) => /^\d+:\d\d$/.test(e.a) && /^\d+:\d\d$/.test(e.b) && e.a !== e.b && e.running && e.asleep === false;
+  const checks = [
+    ['dock principal rangé et en veille', /plein écran : dock masqué/.test(log) && /PRINCIPAL-ASLEEP true/.test(log)],
+    ['écran 2 : minuteur lancé, la tuile avance', moves(e2)],
+    ['écran 3 : même minuteur, la tuile avance', moves(e3)],
+    ['fin affichée sur l\'écran 3, notifiée une seule fois', e3.end === 'Terminé' && (log.match(/NOTIF-TEST AyBar · Minuteur/g) || []).length === 1],
+    ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} plein écran : docks des autres écrans à jour (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    résultats ' + JSON.stringify(res).slice(0, 600));
+  for (const l of log.split('\n').filter((x) => BAD.test(x)).slice(0, 8)) console.log('    ' + l.slice(0, 300));
+}
 // Notes (hors Windows ; sous Windows : robust-test.py) : la note survit à AyBar tué 1 s après la frappe, la copie
 // notes.md existe ; « Mettre au clair » avec un faux Claude Code (dans le PATH) propose, remplace, puis Annuler la remet.
 async function notesTest() {
