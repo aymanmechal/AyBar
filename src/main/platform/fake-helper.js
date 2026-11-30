@@ -24,6 +24,8 @@ const audio = { out: { id: 'out1', name: 'Haut-parleurs (simulés)', form: 1, vo
 const apps = [
   { key: 'sys', name: 'Sons système', path: '', sys: true, vol: 1, mute: false, active: false },
   { key: 'c:\\users\\demo\\appdata\\roaming\\spotify\\spotify.exe', name: 'Spotify', path: wins[3].path, sys: false, vol: 0.7, mute: false, active: true },
+  { key: wins[2].path.toLowerCase(), name: 'Google Chrome', path: wins[2].path, sys: false, vol: 0.4, mute: false, active: true },
+  { key: wins[5].path.toLowerCase(), name: 'Microsoft Edge', path: wins[5].path, sys: false, vol: 1, mute: true, active: false },
 ];
 const layouts = [{ hkl: '67896332', code: 'FRA', name: 'Français (France)' }, { hkl: '67699721', code: 'ENU', name: 'English (United States)' }];
 let curKbd = 0;
@@ -33,9 +35,9 @@ const screens = [{ id: 'wmi', kind: 'internal', name: '', value: 70 }, { id: 'dd
 // Sessions de lecture : une musique (pochette carrée), une vidéo YouTube et un live Twitch (miniatures 16:9)
 const svgArt = (w, h, a, b) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#g)"/></svg>`);
 const sessions = [
-  { id: 'Spotify.exe', app: 'Spotify.exe', exe: wins[3].path, title: 'Morceau simulé', artist: 'Artiste démo', album: 'Album démo', playing: false, canNext: true, canPrev: true, pos: 42, dur: 215, art: svgArt(300, 300, '#1db954', '#123') },
-  { id: 'Chrome', app: 'Chrome', exe: wins[2].path, title: 'Lofi Girl - radio en direct', artist: 'Lofi Girl', album: '', playing: true, canNext: false, canPrev: false, pos: 0, dur: 0, art: svgArt(320, 180, '#f5a3c7', '#3a2a6b') },
-  { id: 'MSEdge', app: 'MSEdge', exe: wins[5].path, title: 'Speedrun en direct', artist: 'Twitch', album: '', playing: false, canNext: false, canPrev: false, pos: 0, dur: 0, art: svgArt(320, 180, '#9146ff', '#1f1033') },
+  { id: 'Spotify.exe', app: 'Spotify.exe', exe: wins[3].path, title: 'Morceau simulé', artist: 'Artiste démo', album: 'Album démo', playing: false, canNext: true, canPrev: true, canSeek: true, pos: 42, dur: 215, art: svgArt(300, 300, '#1db954', '#123') },
+  { id: 'Chrome', app: 'Chrome', exe: wins[2].path, title: 'Lofi Girl - radio en direct', artist: 'Lofi Girl', album: '', playing: true, canNext: false, canPrev: false, canSeek: false, pos: 0, dur: 0, art: svgArt(320, 180, '#f5a3c7', '#3a2a6b') },
+  { id: 'MSEdge', app: 'MSEdge', exe: wins[5].path, title: 'Speedrun en direct', artist: 'Twitch', album: '', playing: false, canNext: false, canPrev: false, canSeek: false, pos: 0, dur: 0, art: svgArt(320, 180, '#9146ff', '#1f1033') },
 ].map((s) => ({ ...s, at: Date.now() }));
 const media = (id) => sessions.find((s) => s.id === id) || sessions[1];
 const mediaNow = (s) => ({ ...s, pos: s.playing ? s.pos + (Date.now() - s.at) / 1000 : s.pos, at: Date.now() });
@@ -126,6 +128,7 @@ const system = {
   'media-cmd': (a) => {
     const s = media(a.id);
     if (a.cmd === 'toggle') { s.pos += s.playing ? (Date.now() - s.at) / 1000 : 0; s.at = Date.now(); s.playing = !s.playing; }
+    if (a.cmd === 'seek' && s.canSeek) { s.pos = Math.max(0, Math.min(s.dur, Number(a.pos) || 0)); s.at = Date.now(); }
     return null;
   },
   'media-preview': (a) => (Number(a.hwnd) ? { ok: true } : null),

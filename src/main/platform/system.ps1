@@ -842,7 +842,7 @@ function MediaGet {
       if ($cur -and -not $curId -and $app -eq [string]$cur.SourceAppUserModelId -and [object]::ReferenceEquals($s, $cur)) { $curId = $x.id }
       $null = $list.Add([ordered]@{
         id = $x.id; app = $app; exe = [AySys]::AppExe($app); title = [string]$p.Title; artist = [string]$p.Artist; album = [string]$p.AlbumTitle
-        playing = ([string]$info.PlaybackStatus -eq 'Playing'); canNext = [bool]$info.Controls.IsNextEnabled; canPrev = [bool]$info.Controls.IsPreviousEnabled
+        playing = ([string]$info.PlaybackStatus -eq 'Playing'); canNext = [bool]$info.Controls.IsNextEnabled; canPrev = [bool]$info.Controls.IsPreviousEnabled; canSeek = [bool]$info.Controls.IsPlaybackPositionEnabled
         pos = [math]::Round($tl.Position.TotalSeconds, 1); dur = [math]::Round($tl.EndTime.TotalSeconds, 1); at = [math]::Round(($tl.LastUpdatedTime.ToUnixTimeMilliseconds()), 0)
         art = MediaArt $x.id "$($p.Title)|$($p.Artist)" $p
       })
@@ -853,7 +853,8 @@ function MediaGet {
   foreach ($k in @($script:arts.Keys)) { if (-not ($list | Where-Object { $_.id -eq $k })) { $script:arts.Remove($k) } }
   return (ConvertTo-Json -InputObject ([ordered]@{ current = $curId; sessions = @($list) }) -Compress -Depth 4)
 }
-function MediaCmd($c, $id) {
+# seek : position voulue en secondes (pas de 100 ns pour Windows)
+function MediaCmd($c, $id, [double]$pos) {
   $s = $null
   if ($id) { foreach ($x in @(MediaSessions)) { if ($x.id -eq $id) { $s = $x.s; break } } }
   else { $m = MediaMgr; if ($m) { $s = $m.GetCurrentSession() } }
@@ -862,6 +863,7 @@ function MediaCmd($c, $id) {
     'toggle' { $null = Await ($s.TryTogglePlayPauseAsync()) ([bool]) }
     'next'   { $null = Await ($s.TrySkipNextAsync()) ([bool]) }
     'prev'   { $null = Await ($s.TrySkipPreviousAsync()) ([bool]) }
+    'seek'   { $null = Await ($s.TryChangePlaybackPositionAsync([long]([math]::Max(0, $pos) * 1e7))) ([bool]) }
   }
 }
 
@@ -904,7 +906,7 @@ while ($true) {
       'tray'         { $res = [AySys]::TrayList() }
       'tray-click'   { $res = [AySys]::TrayClick([string]$a.key, [string]$a.button, [int]$a.x, [int]$a.y) }
       'media'        { $res = MediaGet }
-      'media-cmd'    { MediaCmd ([string]$a.cmd) ([string]$a.id) }
+      'media-cmd'    { MediaCmd ([string]$a.cmd) ([string]$a.id) ([double]$a.pos) }
       'media-preview' { $res = [AySys]::MediaPreview([long]$a.hwnd, [int]$a.x, [int]$a.y, [int]$a.w, [int]$a.h, [int]$a.r) }
       'gc'           { [GC]::Collect(); [GC]::WaitForPendingFinalizers() }
       'ping'         { $res = '"pong"' }

@@ -115,7 +115,7 @@ public static class AyHost {
       case "tray": return AySys.TrayList();
       case "tray-click": return AySys.TrayClick(S(a, "key"), S(a, "button"), I(a, "x"), I(a, "y"));
       case "media": return MediaGet();
-      case "media-cmd": MediaCmd(S(a, "cmd"), S(a, "id")); return null;
+      case "media-cmd": MediaCmd(S(a, "cmd"), S(a, "id"), D(a, "pos")); return null;
       case "media-preview": return AySys.MediaPreview(L(a, "hwnd"), I(a, "x"), I(a, "y"), I(a, "w"), I(a, "h"), I(a, "r"));
       case "gc": Collect(); return null;
       case "ping": return "\"pong\"";
@@ -140,7 +140,7 @@ public static class AyHost {
   // ---------- Média en cours (contrôles de lecture de Windows) ----------
 #if NOMEDIA
   static string MediaGet() { return "null"; }
-  static void MediaCmd(string c, string id) { }
+  static void MediaCmd(string c, string id, double pos) { }
 #else
   static GlobalSystemMediaTransportControlsSessionManager mgr;
   static Dictionary<string, string[]> arts = new Dictionary<string, string[]>(); // session -> { titre|artiste, image }
@@ -204,7 +204,7 @@ public static class AyHost {
         var c = info.Controls;
         parts.Add("{\"id\":" + J(e.Key) + ",\"app\":" + J(app) + ",\"exe\":" + J(AySys.AppExe(app)) + ",\"title\":" + J(p.Title) + ",\"artist\":" + J(p.Artist) + ",\"album\":" + J(p.AlbumTitle) +
           ",\"playing\":" + (info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing ? "true" : "false") +
-          ",\"canNext\":" + (c != null && c.IsNextEnabled ? "true" : "false") + ",\"canPrev\":" + (c != null && c.IsPreviousEnabled ? "true" : "false") +
+          ",\"canNext\":" + (c != null && c.IsNextEnabled ? "true" : "false") + ",\"canPrev\":" + (c != null && c.IsPreviousEnabled ? "true" : "false") + ",\"canSeek\":" + (c != null && c.IsPlaybackPositionEnabled ? "true" : "false") +
           ",\"pos\":" + Math.Round(tl.Position.TotalSeconds, 1).ToString(Inv) + ",\"dur\":" + Math.Round(tl.EndTime.TotalSeconds, 1).ToString(Inv) +
           ",\"at\":" + tl.LastUpdatedTime.ToUnixTimeMilliseconds().ToString(Inv) + ",\"art\":" + J(art) + "}");
       } catch { }
@@ -214,7 +214,8 @@ public static class AyHost {
     if (cur != null && curId == "") foreach (var e in all) if (e.Value.SourceAppUserModelId == cur.SourceAppUserModelId) { curId = e.Key; break; }
     return "{\"current\":" + J(curId) + ",\"sessions\":[" + string.Join(",", parts) + "]}";
   }
-  static void MediaCmd(string c, string id) {
+  // seek : position voulue en secondes (pas de 100 ns pour Windows)
+  static void MediaCmd(string c, string id, double pos) {
     GlobalSystemMediaTransportControlsSession s = null;
     if (id == "") { if (mgr == null) mgr = Await(GlobalSystemMediaTransportControlsSessionManager.RequestAsync()); s = mgr.GetCurrentSession(); }
     else foreach (var e in Sessions()) if (e.Key == id) { s = e.Value; break; }
@@ -222,6 +223,7 @@ public static class AyHost {
     if (c == "toggle") Await(s.TryTogglePlayPauseAsync());
     else if (c == "next") Await(s.TrySkipNextAsync());
     else if (c == "prev") Await(s.TrySkipPreviousAsync());
+    else if (c == "seek") Await(s.TryChangePlaybackPositionAsync((long)(Math.Max(0, pos) * 1e7)));
   }
 #endif
 

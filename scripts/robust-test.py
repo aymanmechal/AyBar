@@ -499,6 +499,8 @@ def scenarios():
             before = px(*mid)
             media = call('media', {})
             expect(f'media ({label}) : liste des sessions', media is None or (isinstance(media, dict) and isinstance(media.get('sessions'), list)), str(media)[:200])
+            sk = call('media-cmd', {'cmd': 'seek', 'id': 'source-inconnue', 'pos': 5})
+            expect(f'media ({label}) : deplacement dans une source inconnue sans erreur', sk is None, str(sk)[:200])
             r = call('media-preview', {'hwnd': src, 'x': zone[0], 'y': zone[1], 'w': zone[2], 'h': zone[3], 'r': 12})
             time.sleep(0.8)
             after = px(*mid)

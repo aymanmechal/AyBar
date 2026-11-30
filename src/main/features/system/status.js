@@ -1,5 +1,5 @@
 'use strict';
-const { ipcMain, screen } = require('electron');
+const { ipcMain, screen, desktopCapturer } = require('electron');
 const proc = require('../../core/proc');
 const { log } = require('../../core/log');
 const native = require('../../platform/native');
@@ -100,6 +100,7 @@ ipcMain.handle('media:get', async () => {
   for (const s of r.sessions) {
     const w = mediaWindow(s);
     const exe = s.exe || (w && w.path) || '';
+    s.exe = exe; // aussi pour retrouver la session audio de l'app (volume, muet)
     s.hwnd = w ? w.hwnd : 0;
     s.winTitle = w ? w.title : '';
     s.browser = BROWSERS.test(exe.split(/[\\/]/).pop().replace(/\.exe$/i, '').toLowerCase() || s.app.toLowerCase());
@@ -107,7 +108,19 @@ ipcMain.handle('media:get', async () => {
   }
   return r;
 });
-ipcMain.handle('media:cmd', (_e, { cmd, id }) => sys.call('media-cmd', { cmd, id: id || '' }, 6000).catch(() => null));
+ipcMain.handle('media:cmd', (_e, { cmd, id, pos }) => sys.call('media-cmd', { cmd, id: id || '', pos: Number(pos) || 0 }, 6000).catch(() => null));
+// Image fixe de la fenêtre qui joue (pas de pochette, ou aperçu en direct impossible) : capture d'Electron en JPEG.
+// Fenêtre réduite : rien (Windows ne la dessine plus), le rendu garde la dernière image.
+ipcMain.handle('media:shot', async (_e, { hwnd, w }) => {
+  const win = S.windows.find((x) => x.hwnd === hwnd);
+  if (!hwnd || (win && win.minimized)) return null;
+  const width = Math.max(160, Math.min(960, Math.round(w) || 480));
+  try {
+    const l = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width, height: Math.round(width * 9 / 16) }, fetchWindowIcons: false });
+    const s = l.find((x) => x.id.split(':')[1] === String(hwnd));
+    return s && !s.thumbnail.isEmpty() ? 'data:image/jpeg;base64,' + s.thumbnail.toJPEG(82).toString('base64') : null;
+  } catch (e) { log('media-shot', e.message); return null; }
+});
 // Aperçu en direct (miniature DWM) posé sur la zone vidéo du panneau : rectangle en px CSS de la fenêtre du dock
 let previewOn = false;
 ipcMain.handle('media:preview', (e, a) => {
