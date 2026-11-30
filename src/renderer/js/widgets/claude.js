@@ -212,7 +212,7 @@
 
   const msgHTML = (m, i) => m.role === 'note'
     ? `<div class="cc-note">${esc(m.text)}</div>`
-    : `<div class="cc-msg ${m.role}${m.err ? ' err' : ''}" data-i="${i}">${m.role === 'assistant' ? `<span class="cc-av">${Icons.claude(12, '#fff')}</span>` : ''}
+    : `<div class="cc-msg ${m.role}${m.err ? ' err' : ''}${m.missing ? ' missing' : ''}" data-i="${i}">${m.role === 'assistant' ? `<span class="cc-av">${Icons.claude(12, '#fff')}</span>` : ''}
         <div class="cc-txt">${m.text ? md(m.text) : '<span class="cc-dots"><i></i><i></i><i></i></span>'}${m.missing ? '<button class="btn small primary cc-install" data-install>Installer Claude Code</button>' : ''}</div>
         ${m.role === 'assistant' && m.text && !m.err ? `<button class="cc-copy" data-copy="${i}" title="Copier">${Icons.get('copy', 12)}</button>` : ''}</div>`;
 
@@ -313,7 +313,7 @@
              <span class="cl-fb"><button class="icon-btn" data-act="alert" title="${alert ? `Alerte à ${alert}\u202f%` : 'Alerte désactivée'} (Réglages)">${Icons.get('bell', 14)}</button>
              <button class="icon-btn" data-act="open" title="Utilisation sur claude.ai">${Icons.get('external', 14)}</button>
              <button class="btn small" data-act="add">${Icons.get('userplus', 12)} Ajouter un compte</button></span>`
-          : `<span class="muted">Via Claude Code · sans outils · ${Object.fromEntries(MODELS)[chat.model] || chat.model}</span>`;
+          : `<span class="muted">Via Claude Code · texte seulement · ${Object.fromEntries(MODELS)[chat.model] || chat.model}</span>`;
         foot.querySelector('[data-act=add]') && (foot.querySelector('[data-act=add]').onclick = (e) => { e.currentTarget.textContent = 'Connexion dans le navigateur…'; window.ay.claudeAdd(); });
         foot.querySelector('[data-act=open]') && (foot.querySelector('[data-act=open]').onclick = () => window.ay.open('https://claude.ai/settings/usage'));
         foot.querySelector('[data-act=alert]') && (foot.querySelector('[data-act=alert]').onclick = () => AY.togglePanel('settings', document.querySelector('.w-settings') || p, true));
@@ -396,7 +396,7 @@
         log.innerHTML = chatLogHTML(); scrollLog();
         if (btn) { btn.classList.toggle('stop', !!chat.busy); btn.innerHTML = Icons.get(chat.busy ? 'stop' : 'send', 15); btn.title = chat.busy ? 'Arrêter' : 'Envoyer (Entrée)'; }
         if (top) { top.innerHTML = chatTopHTML(); wireTop(top); }
-        log.querySelectorAll('[data-sugg]').forEach((b) => (b.onclick = () => { const ta = body.querySelector('.cc-in'); ta.value = b.dataset.sugg; ta.focus(); }));
+        log.querySelectorAll('[data-sugg]').forEach((b) => (b.onclick = () => { const ta = body.querySelector('.cc-in'); ta.value = chat.draft = b.dataset.sugg; ta.focus(); }));
       });
       const tick = setInterval(() => { if (view() === 'limits' && !body.querySelector('.cl-ren')) { body.innerHTML = limitsHTML(); wireLimits(); } }, 30e3);
       return () => { offData(); offUi(); clearInterval(tick); panelEl = null; };
@@ -442,6 +442,7 @@
     .cl-chip.bad { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
     .cl-acts { display: none; gap: 0; flex: none; }
     .cl-card:hover .cl-acts { display: flex; } .cl-card:hover .cl-chip { display: none; }
+    body.kbd .cl-acts { display: flex; }
     .cl-acts .icon-btn { width: 26px; height: 26px; }
     .cl-acts .icon-btn.sure { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
     .cl-ren { padding: 3px 7px; font-size: 13px; font-weight: 650; }
@@ -478,6 +479,7 @@
     .cc-msg.user .cc-txt { background: var(--accent); color: var(--accent-fg, #fff); border-radius: 14px 14px 4px 14px; padding: 7px 11px; max-width: 82%; }
     .cc-msg.assistant .cc-txt { max-width: calc(100% - 30px); padding-top: 2px; }
     .cc-msg.err .cc-txt { color: var(--bad); }
+    .cc-msg.missing .cc-txt { color: var(--fg); }
     .cc-install { display: block; margin-top: 8px; }
     .cc-av { width: 22px; height: 22px; border-radius: 7px; background: var(--claude); display: grid; place-items: center; flex: none; }
     .cc-txt { font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; min-width: 0; }
@@ -486,7 +488,7 @@
     .cc-txt pre code { background: none; padding: 0; white-space: pre; }
     .cc-li { display: block; padding-left: 14px; position: relative; } .cc-li::before { content: '•'; position: absolute; left: 3px; color: var(--fg3); }
     .cc-copy { position: absolute; right: 6px; bottom: -6px; width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; color: var(--fg2); background: var(--panel); opacity: 0; transition: opacity .15s; }
-    .cc-msg:hover .cc-copy { opacity: 1; } .cc-copy:hover { color: var(--fg); }
+    .cc-msg:hover .cc-copy, .cc-copy:focus-visible { opacity: 1; } .cc-copy:hover { color: var(--fg); }
     .cc-note { align-self: center; font-size: 10.5px; color: var(--fg3); padding: 2px 8px; border-radius: 99px; background: var(--hover); }
     .cc-dots { display: inline-flex; gap: 3px; padding: 6px 0; }
     .cc-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--fg3); animation: cc-dot 1s infinite ease-in-out; }

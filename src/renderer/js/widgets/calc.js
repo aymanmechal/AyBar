@@ -24,7 +24,8 @@
         res = window.AyCalc.evaluate(inp.value);
         out.textContent = res && !res.error ? '= ' + res.text : '';
         hint.textContent = !res ? 'Exemples : ' + EXAMPLES.join(' · ') : res.error ? res.error : 'Entrée pour copier';
-        p.querySelector('.ca-box').classList.toggle('err', !!(res && res.error));
+        // calcul en cours de saisie (« 12 + », parenthèse ouverte) : pas de rouge
+        p.querySelector('.ca-box').classList.toggle('err', !!(res && res.error) && !/incomplète|non fermée/.test(res.error));
       };
       const drawHist = () => {
         const l = ctx.store.get('calc.history', []);

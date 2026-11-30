@@ -127,7 +127,9 @@ window.AY = (() => {
         <span class="ph-act">${actions}<button class="icon-btn" data-close title="Fermer">${Icons.get('x', 16)}</button></span></div>`;
     },
     sec: (title, body, extra = '') => `<div class="sec">${title ? `<div class="sec-h">${title}${extra ? `<span>${extra}</span>` : ''}</div>` : ''}<div class="sec-b">${body}</div></div>`,
-    row: (label, value = '', sub = '') => `<div class="li"><span class="li-l">${label}${sub ? `<small>${sub}</small>` : ''}</span><span class="li-r">${value}</span></div>`,
+    // interrupteur nommé par le libellé de sa ligne (lecteur d'écran)
+    row: (label, value = '', sub = '') => `<div class="li"><span class="li-l">${label}${sub ? `<small>${sub}</small>` : ''}</span><span class="li-r">${
+      String(value).includes('aria-label') ? value : String(value).replace('role="switch"', `role="switch" aria-label="${String(label).replace(/<[^>]*>/g, '').replace(/"/g, '&quot;')}"`)}</span></div>`,
     // Ligne avec jauge : libellé, info, pourcentage, barre
     meter(label, info, pct, color) {
       return `<div class="li meter"><div class="li-top"><span class="li-l">${label}</span><span class="muted small">${info}</span><b class="pct" style="color:${color || 'var(--fg)'}">${pct}\u202f%</b></div>

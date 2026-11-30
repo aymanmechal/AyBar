@@ -18,6 +18,7 @@ const CHAT_SYS = 'Tu es Claude, dans le mini chat de la barre des taches AyBar s
 // AyBar tourne en continu : son PATH date de son lancement. Claude Code installé après (ou par l'installeur
 // officiel dans ~\.local\bin) serait « introuvable ». On relit le PATH à jour dans le registre, plus les dossiers connus.
 let claudeExe = null;
+const NOT_INSTALLED = 'Claude Code n\'est pas installé sur ce PC. Le chat rapide passe par lui (ton abonnement Claude, rien à payer en plus).';
 async function findClaude() {
   if (process.platform !== 'win32') return { file: 'claude', PATH: process.env.PATH };
   if (claudeExe && fs.existsSync(claudeExe.file)) return claudeExe;
@@ -43,7 +44,7 @@ async function findClaude() {
 async function claudeChat(id, { dir, text, session, model }) {
   const found = await findClaude();
   if (!found) {
-    dock.send('claude:chat', { id, type: 'error', missing: true, text: 'Claude Code n\'est pas installé sur ce PC. Le chat rapide passe par lui (ton abonnement Claude, rien à payer en plus).' });
+    dock.send('claude:chat', { id, type: 'error', missing: true, text: NOT_INSTALLED });
     dock.send('claude:chat', { id, type: 'end' });
     return;
   }
@@ -76,7 +77,8 @@ async function claudeChat(id, { dir, text, session, model }) {
   proc.stderr.on('data', (d) => { err += d; });
   proc.on('close', (code) => {
     chats.delete(id);
-    if (code && !got) { log('claude chat', code, err.slice(0, 300)); dock.send('claude:chat', { id, type: 'error', text: /not found|n.est pas reconnu|introuvable/i.test(err) ? 'Claude Code introuvable (npm i -g @anthropic-ai/claude-code)' : /login|auth|401/i.test(err) ? 'Compte déconnecté : reconnecte-le' : 'Réponse impossible' }); }
+    if (code && !got) { log('claude chat', code, err.slice(0, 300)); const missing = /not found|n.est pas reconnu|introuvable/i.test(err);
+      dock.send('claude:chat', { id, type: 'error', missing: missing && process.platform === 'win32', text: missing ? NOT_INSTALLED : /login|auth|401/i.test(err) ? 'Compte déconnecté : reconnecte-le dans les Réglages' : 'Réponse impossible, réessaie dans un instant' }); }
     dock.send('claude:chat', { id, type: 'end' });
   });
   proc.stdin.end(String(text || ''), 'utf8');
@@ -94,7 +96,7 @@ ipcMain.handle('claude:chat', (_e, id, o) => claudeChat(String(id), o || {}));
 // installeur officiel de Claude Code, dans une fenêtre PowerShell visible (l'utilisateur suit et se connecte ensuite)
 ipcMain.handle('claude:install', () => {
   claudeExe = null;
-  const ps = "Write-Host 'Installation de Claude Code...'; irm https://claude.ai/install.ps1 | iex; Write-Host ''; Write-Host 'Fini. Tape claude puis Entree pour te connecter, puis reviens dans AyBar.'";
+  const ps = "Write-Host 'Installation de Claude Code...'; irm https://claude.ai/install.ps1 | iex; Write-Host ''; Write-Host 'Fini. Tu peux fermer cette fenetre et reposer ta question dans AyBar.'";
   spawn('cmd.exe', ['/c', 'start', '', 'powershell.exe', '-NoExit', '-EncodedCommand', Buffer.from(ps, 'utf16le').toString('base64')], { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref();
 });
 ipcMain.handle('claude:chatStop', (_e, id) => { const p = chats.get(String(id)); if (p) proc.run('taskkill', ['/pid', String(p.pid), '/t', '/f']); });

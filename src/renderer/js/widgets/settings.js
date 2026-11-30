@@ -25,7 +25,7 @@
     if (!m) return;
     welcome = true;
     AY.togglePanel('settings', m, true);
-    // vu = resté ouvert 6 s (ou « C'est compris ») ; fermé tout de suite par un clic ailleurs : il revient au prochain lancement
+    // vu = resté ouvert 6 s (ou « C'est parti ») ; fermé tout de suite par un clic ailleurs : il revient au prochain lancement
     setTimeout(() => { if (AY._.openPanel && AY._.openPanel.id === 'settings') window.ay.setConfig({ welcomed: true }); }, 6000);
   };
   window.ay.getUpdate().then((u) => setTimeout(() => { if (u.packaged && !AY.secondary && AY.config && !AY.config.welcomed) AY.welcome(); }, 2500)).catch(() => {}); // un seul accueil, sur l'écran principal
@@ -42,7 +42,7 @@
         ? step(1, 'La barre Windows reste visible', 'AyBar s\'installe à côté', '<button class="btn small" data-k="taskbarMode" data-v="hide">La masquer</button>')
         : step(1, 'La barre Windows est masquée', 'Elle revient dès que tu quittes AyBar', '<button class="btn small" data-k="taskbarMode" data-v="off">La garder</button>')) +
         step(2, 'À ton goût', 'Clic droit sur le dock : widgets et modes Global, Dev, Jeu · Alt + glisser pour déplacer') +
-        step(3, 'Démarrer avec Windows', 'Ton dock est là dès l\'ouverture de session', `<button class="switch ${c.launchAtLogin ? 'on' : ''}" data-sw="launchAtLogin" role="switch" aria-checked="${!!c.launchAtLogin}"></button>`)) +
+        step(3, 'Démarrer avec Windows', 'Ton dock est là dès l\'ouverture de session', `<button class="switch ${c.launchAtLogin ? 'on' : ''}" data-sw="launchAtLogin" role="switch" aria-checked="${!!c.launchAtLogin}" aria-label="Démarrer avec Windows"></button>`)) +
       `<div class="pad ay-hello-f"><small class="muted">${keys} : le dock au clavier · Ctrl+Alt+B : le masquer${c.taskbarMode === 'hide' ? ' · Win+B : icônes cachées' : ''}</small>
         <button class="btn small primary" style="width:100%" data-act="welcome-ok">C'est parti</button></div>`;
   };
@@ -130,12 +130,14 @@
           ui.sec('Performances',
             ui.row('Mode économie', seg('eco', [['auto', 'Auto'], ['on', 'Oui'], ['off', 'Non']]), ecoHint()) +
             ui.row('Ce que fait l\'économie', '', 'Pas de flou ni d\'animations, mises à jour espacées. En Auto : PC de 8 Go ou moins, ou sur batterie') +
-            ui.row('En jeu ou en plein écran', '', 'AyBar se met en veille tout seul : presque 0\u202f% de processeur, priorité basse') +
-            ui.row('Boost', sw('boost'), 'Rien n\'est changé pour de bon : tout revient comme avant à l\'arrêt · automatique en mode Jeu') +
-            ui.row('Plan Performances élevées', sw('boostPower'), 'Seulement si ton PC n\'est pas déjà sur un plan performances') +
-            ui.row('Mode Jeu de Windows', sw('boostGameMode'), 'Seulement s\'il était coupé') +
+            ui.row('En jeu ou en plein écran', '', 'AyBar se met en veille tout seul : presque 0\u202f% de processeur, priorité basse')) +
+          ui.sec('Boost',
+            ui.row('Boost', sw('boost'), boost ? 'Actif · un changement ci-dessous compte au prochain Boost'
+              : 'Plus de puissance pour les jeux et les apps lourdes · tout revient comme avant à l\'arrêt') +
+            ui.row('Plan Performances élevées', sw('boostPower'), 'Sauf si ton PC est déjà sur un plan performances') +
+            ui.row('Mode Jeu de Windows', sw('boostGameMode'), 'Activé s\'il était coupé, recoupé à l\'arrêt') +
             ui.row('Fermer des apps de fond', sw('boostApps'), 'Les apps choisies sont relancées à l\'arrêt du Boost') +
-            (c.boostApps === false ? '' : boostSection(ui, esc, c))) +
+            (c.boostApps === false ? '' : boostSection(ui, esc, c)), 'automatique en mode Jeu') +
           ui.sec('Dock',
             ui.row('Réserver l\'espace du dock', sw('reserveSpace'), 'Les fenêtres maximisées s\'arrêtent au-dessus') +
             (c.reserveSpace === false || c.layout === 'full' ? ''
@@ -148,7 +150,7 @@
           ui.sec('Windows',
             ui.row('Barre Windows', seg('taskbarMode', [['hide', 'Masquée'], ['autohide', 'Auto'], ['off', 'Visible']]),
               { hide: 'Cachée tant qu\'AyBar tourne, rendue en quittant', autohide: 'Masquage automatique de Windows : elle revient en touchant le bas', off: 'AyBar ne touche pas à la barre Windows' }[c.taskbarMode] || '') +
-            ui.row('Lancer au démarrage', sw('launchAtLogin'), c.launchAtLogin && loginBlocked
+            ui.row('Démarrer avec Windows', sw('launchAtLogin'), c.launchAtLogin && loginBlocked
               ? '<span style="color:var(--bad)">Désactivé dans Windows</span> · <a href="#" data-act="startup-apps">Paramètres → Applications de démarrage</a>' : '')) +
           ui.sec('Écrans',
             ui.row('Dock sur chaque écran', sw('multiDock'), 'Un dock compact sur les autres écrans') +
@@ -186,7 +188,7 @@
           </div>`;
 
         const set = async (patch) => { await window.ay.setConfig(patch); draw(); };
-        p.querySelectorAll('.li.click').forEach((b) => (b.onkeydown = (e) => { if (e.key === 'Enter') b.click(); }));
+        p.querySelectorAll('.li.click').forEach((b) => (b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(); } }));
         p.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => set({ [b.dataset.k]: /^\d+$/.test(b.dataset.v) ? +b.dataset.v : b.dataset.v })));
         p.querySelectorAll('[data-accent]').forEach((b) => (b.onclick = () => set({ accent: b.dataset.accent })));
         p.querySelectorAll('[data-sw]').forEach((b) => (b.onclick = () => set({ [b.dataset.sw]: !c[b.dataset.sw] })));
@@ -273,7 +275,8 @@
       const off4 = ctx.bus.on('update', () => { if (free()) draw(); });
       // réglage changé ailleurs (Ctrl+Alt+B, mode choisi depuis l'icône AyBar…) : le panneau suit
       const off5 = ctx.bus.on('config', () => { if (free()) draw(); });
-      return () => { off(); off2(); off3(); off4(); off5(); };
+      const off6 = ctx.bus.on('boost', () => { if (free()) draw(); });
+      return () => { off(); off2(); off3(); off4(); off5(); off6(); };
     },
   });
 
