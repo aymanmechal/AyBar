@@ -46,5 +46,3 @@ ipcMain.handle('stats', async () => ({
   uptime: os.uptime(),
   disks: await diskInfo(),
 }));
-
-Object.assign(module.exports, { cpuUsage, diskInfo });

@@ -1,13 +1,13 @@
 'use strict';
-// AyBar : point d'entrée du processus principal. Démarrage et arrêt UNIQUEMENT.
+// AyBar : point d'entrée du processus principal. Démarrage, arrêt, et branchements entre couches UNIQUEMENT.
 // Architecture (voir docs/ARCHITECTURE.md) :
-//   core/      socle : log, config, état partagé, constantes, utilitaires, minuteries
+//   core/      socle : log, config, état partagé, constantes, utilitaires, minuteries, bus, lancements
 //   platform/  pont Windows : hôte natif / PowerShell, barre des tâches Windows
 //   dock/      la fenêtre du dock : écrans, AppBar, plein écran, souris, maximisé, thème, veille
-//   features/  une fonctionnalité = un dossier qui déclare ses propres canaux IPC
-//   app/       icône de notification, mises à jour
+//   features/  une fonctionnalité = un dossier (ou un fichier de features/system) qui déclare ses propres canaux IPC
+//   app/       réglages, démarrage avec la session, sauvegarde, icône de notification, mises à jour
 const path = require('path');
-const { app, ipcMain, screen, globalShortcut, nativeTheme, powerMonitor, session, Notification } = require('electron');
+const { app, screen, globalShortcut, nativeTheme, powerMonitor, session, Notification } = require('electron');
 const { LOW_RAM } = require('./core/constants');
 
 // ---------- Avant le démarrage d'Electron ----------
@@ -52,7 +52,8 @@ const maximize = require('./dock/maximize');
 const mouse = require('./dock/mouse');
 const appsWin = require('./features/apps/windows');
 const menus = require('./features/apps/menus');
-const status = require('./features/system/status');
+const tray = require('./features/system/tray');
+const media = require('./features/media');
 const claude = require('./features/claude');
 const screentime = require('./features/screentime');
 const boost = require('./features/system/boost');
@@ -61,6 +62,9 @@ const updates = require('./app/updates');
 // Fonctionnalités qui n'exposent que des canaux IPC : les charger suffit
 require('./features/apps/pins');
 require('./features/calendar');
+require('./features/system/status');
+require('./features/system/bluetooth');
+require('./features/system/radios');
 require('./features/system/stats');
 require('./features/system/extras');
 require('./features/system/shell');
@@ -71,17 +75,19 @@ require('./features/ai');
 require('./features/discord');
 require('./features/notes');
 require('./app/backup');
+require('./app/settings');
+const { setLogin, loginState } = require('./app/login');
 
-// ---------- Réglages (IPC) ----------
-// Chaque module réagit lui-même aux options qui le concernent (cfg.events 'change') : rien à ajouter ici.
-ipcMain.handle('config:get', () => config);
-ipcMain.handle('config:set', (_e, patch) => cfg.update(patch || {}));
+// Événements spontanés du helper du coin système
+native.sys.onEvent = (m) => {
+  if (m.event === 'tray') tray.refreshTray();
+  if (m.event === 'media-preview') media.focusPreview(m.hwnd); // clic sur l'aperçu en direct
+};
+
+// Barre Windows : main.js l'applique au démarrage, quand l'option change et quand Explorer redémarre, la rend à l'arrêt
 cfg.events.on('change', (p, prev) => {
   if (p.taskbarMode && p.taskbarMode !== prev.taskbarMode) taskbar.apply(config.taskbarMode).catch(console.error);
-  if ('launchAtLogin' in p) setLogin(!!config.launchAtLogin);
 });
-
-const { setLogin, loginState } = require('./app/login');
 
 // ---------- Démarrage ----------
 app.whenReady().then(async () => {
@@ -157,7 +163,7 @@ app.whenReady().then(async () => {
     try { log('raccourci', keys, globalShortcut.register(keys, () => away.keyboardFocus(target)) ? 'pris' : 'refusé par le système'); } catch (e) { log('raccourci', keys, e.message); }
   }
   setTimeout(() => menus.recentFiles().catch(() => {}), 4000);
-  setTimeout(() => status.refreshTray(), 1500);
+  setTimeout(() => tray.refreshTray(), 1500);
   // Session verrouillée / mise en veille : rien à afficher
   powerMonitor.on('lock-screen', () => power.setLocked(true));
   powerMonitor.on('unlock-screen', () => power.setLocked(false));

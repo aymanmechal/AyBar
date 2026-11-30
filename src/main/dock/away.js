@@ -248,4 +248,4 @@ cfg.events.on('change', (p) => {
   if ('autoHide' in p) syncAway();
 });
 
-Object.assign(module.exports, { setAway, setSecAway, syncAway, parkDock, onFullscreenSignal, checkFullscreen, checkSecondaryFullscreen, toggleAutoHide, keyboardFocus, stop });
+Object.assign(module.exports, { syncAway, onFullscreenSignal, checkFullscreen, toggleAutoHide, keyboardFocus, stop });

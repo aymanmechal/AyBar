@@ -133,7 +133,7 @@
   }
 
   AY.register({
-    id: 'discord', name: 'Discord', category: 'Apps', panelWidth: 320, panelManual: true,
+    id: 'discord', icon: 'discord', name: 'Discord', category: 'Apps', panelWidth: 320, panelManual: true,
     actions: (el) => [
       ...(call() ? [
         { label: voice.mute ? 'Rétablir le micro' : 'Couper le micro', run: () => voiceCmd('mute') },

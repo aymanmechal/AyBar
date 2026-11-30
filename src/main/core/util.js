@@ -11,9 +11,6 @@ const timeout = (ms) => new Promise((r) => setTimeout(r, ms));
 // Arguments d'une ligne de commande : un argument peut contenir un morceau entre guillemets (--profile-directory="Profile 1")
 const splitArgs = (s) => (String(s || '').match(/(?:[^\s"]+|"[^"]*")+/g) || []).map((a) => a.replace(/"/g, ''));
 
-// Commande PowerShell ponctuelle : lancée hors du fil principal (voir proc.js)
-const { psOut } = require('./proc');
-
 // Renommage qui réessaie : sous Windows, l'antivirus ou l'indexeur tient parfois le fichier une fraction de seconde (EPERM, EBUSY)
 function renameRetry(from, to) {
   for (let i = 0; ; i++) {
@@ -42,4 +39,4 @@ function readJson(file) {
   try { return JSON.parse(fs.readFileSync(file + '.bak', 'utf8')); } catch { return null; }
 }
 
-module.exports = { norm, norm2, uid, expandEnv, timeout, splitArgs, psOut, writeJson, readJson, renameRetry };
+module.exports = { norm, norm2, uid, expandEnv, timeout, splitArgs, writeJson, readJson, renameRetry };

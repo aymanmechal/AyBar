@@ -52,7 +52,6 @@
     e.preventDefault();
     return true;
   }
-  Object.assign(K, { kbdOn, kbdOff });
 
   function initEvents() {
     window.ay.onKeyboard(kbdOn);
@@ -93,7 +92,6 @@
     });
     // Coin droit : verrou du dock (fermé = toujours affiché, ouvert = masquage automatique)
     Icons.add({
-      lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
       unlock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
     });
     $('#dock-hide').addEventListener('click', () => {
@@ -183,5 +181,6 @@
     closePanel: () => K.closePanel(),
     togglePanel: (id, anchor, force) => K.togglePanel(id, anchor, force),
     refreshPanel: () => K.openPanel && K.renderPanel(),
+    showTip: (el) => K.showTip(el),
   });
 })();

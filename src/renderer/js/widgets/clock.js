@@ -253,7 +253,7 @@
 
   // ---------- Tuile Horloge : « SAMEDI / 21 nov. » + « 11:09 / ☀ 12° » ----------
   AY.register({
-    id: 'clock', name: 'Horloge', category: 'Météo & heure', panelWidth: PANEL_W, tile: true,
+    id: 'clock', icon: 'clock', name: 'Horloge', category: 'Météo & heure', panelWidth: PANEL_W, tile: true,
     render(el, ctx) {
       el.innerHTML = `<div class="ck-l"><span class="ck-dow"></span><span class="ck-date"></span></div><div class="ck-r"><span class="ck-time num"></span><span class="ck-wx"></span></div>`;
       const dow = el.querySelector('.ck-dow'), date = el.querySelector('.ck-date'), time = el.querySelector('.ck-time'), wx = el.querySelector('.ck-wx');
@@ -284,7 +284,7 @@
 
   // ---------- Tuile Agenda : bloc date + prochain événement ----------
   AY.register({
-    id: 'agenda', name: 'Agenda', category: 'Productivité', panelWidth: PANEL_W, tile: true,
+    id: 'agenda', icon: 'calendar', name: 'Agenda', category: 'Productivité', panelWidth: PANEL_W, tile: true,
     render(el, ctx) {
       el.innerHTML = `<div class="ag-date"><span class="ag-dow"></span><span class="ag-day num"></span></div><span class="ag-lead"></span><div class="t-col ag-info"></div>`;
       const dow = el.querySelector('.ag-dow'), day = el.querySelector('.ag-day'), info = el.querySelector('.ag-info'), lead = el.querySelector('.ag-lead');

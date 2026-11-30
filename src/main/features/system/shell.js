@@ -21,6 +21,8 @@ const LINUX = native.Native.linux;
 ipcMain.handle('sys:search', once('search', () => (LINUX ? native.call('key', { vk: 0x5b }) : native.call('combo', { a: 0x5b, b: 0x53 }))));    // Win+S
 ipcMain.handle('sys:taskview', once('taskview', () => (LINUX ? native.call('key', { vk: 0x5b }) : native.call('combo', { a: 0x5b, b: 0x09 })))); // Win+Tab
 ipcMain.handle('sys:desktop', once('desktop', () => native.call('combo', { a: 0x5b, b: 0x44 })));  // Win+D
+ipcMain.handle('sys:notifications', () => native.call('combo', { a: 0x5b, b: 0x4e }));   // Win+N
+ipcMain.handle('sys:quicksettings', () => native.call('combo', { a: 0x5b, b: 0x41 }));   // Win+A
 ipcMain.handle('sys:open', (_e, target) => {
   if (/^(https?|ms-settings|mailto|ms-screenclip|ms-clock|ms-taskmanager):/i.test(target)) return shell.openExternal(target);
   if (/^shell:/i.test(target)) {

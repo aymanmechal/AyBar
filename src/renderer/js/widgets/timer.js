@@ -1,5 +1,56 @@
-// Widget Minuteur & chronomètre
+// Focus (Pomodoro), minuteur et chronomètre : une tuile, trois modes.
 (() => {
+  // =============== Pomodoro : le mode Focus de la tuile ===============
+  const Pomo = (() => {
+    const POMO = { work: 25 * 60, short: 5 * 60, long: 15 * 60 };
+    const LABEL = { work: 'Focus', short: 'Pause', long: 'Longue pause' };
+    const pomo = AY.store.get('pomo', { mode: 'work', left: POMO.work, running: false, endAt: 0, done: 0 });
+    const remaining = () => (pomo.running ? Math.max(0, (pomo.endAt - Date.now()) / 1000) : pomo.left);
+    const savePomo = () => AY.store.set('pomo', pomo);
+    const pomoColor = () => (pomo.mode === 'work' ? 'var(--bad)' : 'var(--good)');
+
+    function beep() {
+      try {
+        const ac = new AudioContext();
+        [0, 0.22, 0.44].forEach((t) => {
+          const o = ac.createOscillator(), g = ac.createGain();
+          o.type = 'sine'; o.frequency.value = 880; o.connect(g); g.connect(ac.destination);
+          g.gain.setValueAtTime(0.0001, ac.currentTime + t);
+          g.gain.exponentialRampToValueAtTime(0.22, ac.currentTime + t + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + t + 0.18);
+          o.start(ac.currentTime + t); o.stop(ac.currentTime + t + 0.2);
+        });
+      } catch {}
+    }
+    function setMode(m) { pomo.mode = m; pomo.left = POMO[m]; pomo.running = false; savePomo(); }
+    function togglePomo() {
+      if (pomo.running) { pomo.left = remaining(); pomo.running = false; }
+      else { pomo.endAt = Date.now() + pomo.left * 1000; pomo.running = true; }
+      savePomo();
+    }
+    AY.alarm(() => {
+      // le compteur de sessions repart à zéro chaque jour
+      const today = AY.fmt.dayKey(Date.now());
+      if (pomo.day !== today && !AY.secondary) { pomo.day = today; pomo.done = 0; savePomo(); }
+      if (pomo.running && remaining() <= 0 && !AY.secondary) {
+        beep();
+        AY.notify('AyBar · Pomodoro', pomo.mode === 'work' ? 'Bravo ! Place à une pause.' : 'Pause terminée, on reprend.');
+        if (pomo.mode === 'work') { pomo.done++; setMode(pomo.done % 4 === 0 ? 'long' : 'short'); }
+        else setMode('work');
+      }
+      if (!AY.asleep) AY.bus.emit('pomo');
+    }, 1000);
+
+    // un autre dock (autre écran) a changé le Pomodoro : on reprend son état
+    window.addEventListener('storage', (e) => { if (e.key === 'ay.pomo' && e.newValue) { try { Object.assign(pomo, JSON.parse(e.newValue)); AY.bus.emit('pomo'); } catch {} } });
+
+    return {
+      state: pomo, POMO, LABEL, remaining, setMode, toggle: togglePomo, color: pomoColor,
+      skip() { pomo.endAt = Date.now(); pomo.running = true; savePomo(); }, // enregistré : le dock principal (alarmes) voit la fin même si l'on passe depuis un autre écran
+      reset() { setMode(pomo.mode); },
+    };
+  })();
+
   const PRESETS = [1, 3, 5, 10, 15, 30, 45, 60];
   const st = AY.store.get('timer', {
     mode: 'timer',
@@ -68,7 +119,7 @@
   // un autre dock (autre écran) a changé le minuteur : on reprend son état
   window.addEventListener('storage', (e) => { if (e.key === 'ay.timer' && e.newValue) { try { Object.assign(st, JSON.parse(e.newValue)); AY.bus.emit('timer'); } catch {} } });
 
-  const P = () => AY.Pomo;
+  const P = () => Pomo;
   const MODES = [['focus', 'Focus'], ['timer', 'Minuteur'], ['sw', 'Chrono']];
   if (!MODES.some(([m]) => m === st.mode)) st.mode = 'timer';
   // Mode affiché dans la tuile : celui qui tourne, sinon le dernier choisi
@@ -76,7 +127,7 @@
   const setMode = (m) => { st.mode = m; save(); AY.bus.emit('timer'); };
 
   AY.register({
-    id: 'timer', name: 'Focus, minuteur & chrono', category: 'Productivité', panelWidth: 320, tile: true,
+    id: 'timer', icon: 'timer', name: 'Focus, minuteur & chrono', category: 'Productivité', panelWidth: 320, tile: true,
     render(el, ctx) {
       // Tuile : libellé coloré + temps + boutons ronds (passer, lecture)
       el.innerHTML = `<div class="t-col"><span class="tm-l"><b></b><span class="tm-k num"></span></span><span class="t-val num tm-v"></span></div>
@@ -211,6 +262,9 @@
 
   const css = document.createElement('style');
   css.textContent = `
+    /* cadran pomodoro / minuteur */
+    .dial { display: grid; place-items: center; margin: 16px 0; position: relative; }
+    .dial-in { position: absolute; text-align: center; }
     .w-timer { width: calc(138 * var(--u)); gap: 5px; padding-right: 4px !important; }
     .tm-l { display: flex; align-items: baseline; gap: 5px; font-size: 11px; line-height: 1.15; }
     .tm-l b { color: var(--tm-c); font-weight: 700; }

@@ -1,0 +1,9 @@
+/* Liste des apps les plus gourmandes (js/core/proclist.js) ; aussi pour la liste du temps d'écran */
+.x-pl { display: flex; flex-direction: column; gap: 2px; margin: 0 6px 8px; }
+.x-pr { display: flex; align-items: center; gap: 10px; padding: 7px 6px 7px 8px; border-radius: 11px; transition: background .15s, opacity .2s; }
+.x-pr:hover { background: var(--hover); }
+.x-pi { width: 24px; height: 24px; display: grid; place-items: center; flex: none; color: var(--fg2); } .x-pi img { width: 22px; height: 22px; }
+.x-pn { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; } .x-pn b { font-size: 12.5px; font-weight: 600; }
+.x-pb { height: 3px; border-radius: 3px; background: var(--hover); overflow: hidden; } .x-pb i { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width .4s var(--ease); }
+.x-pv { display: flex; flex-direction: column; align-items: flex-end; min-width: 54px; line-height: 1.2; } .x-pv b { font-size: 12px; } .x-pv small { font-size: 10.5px; color: var(--fg2); }
+.x-pk { opacity: 0; } .x-pr:hover .x-pk, .x-pr:focus-within .x-pk { opacity: 1; } .x-pk.sure { opacity: 1; color: #fff; background: var(--bad); }

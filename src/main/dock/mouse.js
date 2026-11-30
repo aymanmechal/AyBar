@@ -92,4 +92,4 @@ ipcMain.on('panel:state', (e, open) => {
   for (const d of S.secondary.values()) if (d.win === w) d.panelOpen = !!open; // dock secondaire déverrouillé : reste affiché panneau ouvert
 });
 
-Object.assign(module.exports, { applyMouse, release, watchDockHover, mst });
+Object.assign(module.exports, { applyMouse, release, watchDockHover });

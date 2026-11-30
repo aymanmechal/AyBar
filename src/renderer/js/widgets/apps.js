@@ -26,7 +26,7 @@
   let lastPinned = []; // dernière rangée épinglée (le panneau d'un dossier y lit les clés de ses apps)
 
   const appIcon = (ctx, icon, name) => (icon ? `<img src="${icon}" draggable="false">` : `<span class="app-fallback">${ctx.esc((name || '?')[0].toUpperCase())}</span>`);
-  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const { esc } = AY;
 
   // ---------- Aperçu des fenêtres au survol (comme la barre Windows, en plus propre) ----------
   const pv = document.createElement('div');
@@ -115,7 +115,7 @@
   const HOLD_MS = 420;        // maintien d'une icône sur une autre avant de créer un dossier
 
   AY.register({
-    id: 'apps', name: 'Apps', category: 'Système', panelWidth: 352, panelManual: true,
+    id: 'apps', icon: 'grid', name: 'Apps', category: 'Système', panelWidth: 352, panelManual: true,
     render(el, ctx) {
       el.classList.add('apps');
       el.classList.remove('btn-w');

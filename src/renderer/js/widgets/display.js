@@ -9,7 +9,7 @@
   const setValue = (s, v) => { s.value = clamp(v); window.ay.setBrightness(s.id, s.value); AY.bus.emit('brightness', screens); };
 
   AY.register({
-    id: 'brightness', name: 'Luminosité', category: 'Système', tile: true, panelWidth: 320,
+    id: 'brightness', icon: 'sun', name: 'Luminosité', category: 'Système', tile: true, panelWidth: 320,
     render(el, ctx) {
       const draw = () => {
         const s = screens && screens[0];

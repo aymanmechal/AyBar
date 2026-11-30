@@ -76,4 +76,4 @@ function setSuspended(v) {
 }
 cfg.events.on('change', (p) => { if ('eco' in p) applyEco(); });
 
-Object.assign(module.exports, { ecoInfo, applyEco, updateSleep, trimMemory, idle, setPrio, helperPids, setLocked, setSuspended, PRIO });
+Object.assign(module.exports, { applyEco, updateSleep, trimMemory, idle, setPrio, helperPids, setLocked, setSuspended, PRIO });

@@ -68,7 +68,7 @@
   AY.weatherNow = (size = 11) => (data && data.w ? { icon: wxIcon(data.w.current.weather_code, data.w.current.is_day, size), temp: Math.round(data.w.current.temperature_2m) } : null);
 
   AY.register({
-    id: 'weather', name: 'Météo', category: 'Météo & heure', panelWidth: 340, tile: true,
+    id: 'weather', icon: 'cloudsun', name: 'Météo', category: 'Météo & heure', panelWidth: 340, tile: true,
     render(el, ctx) {
       const draw = (d) => {
         if (!d || d.error || !d.w) { ctx.set(el, `${Icons.get('cloud', 20, 'style="color:var(--fg2)"')}<div class="t-col"><span class="t-val">--°</span></div>`); el.dataset.tip = d?.error || 'Météo'; return; }

@@ -97,4 +97,4 @@ cfg.events.on('change', (p) => { if ('appsPerScreen' in p || 'multiDock' in p) {
 bus.on('dock:loaded', () => { resetWindows(); setTimeout(pollWindows, 300); });
 bus.on('wake', () => pollWindows());
 
-Object.assign(module.exports, { pollWindows, shellHookInit, sendWindows, resetWindows });
+Object.assign(module.exports, { pollWindows, shellHookInit });

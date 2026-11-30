@@ -1,8 +1,16 @@
 // Vérifications rapides de l'architecture, sans lancer l'interface :
 //  1. chaque canal IPC utilisé par le rendu (preload.js) a un récepteur dans le processus principal, et inversement ;
 //  2. chaque appel `module.fonction` entre modules du processus principal vise une fonction réellement exportée ;
-//  3. les couches sont respectées (core n'importe rien de métier, platform n'importe ni dock ni features) ;
-//  4. aucune commande lancée en direct dans le fil principal (voir core/proc.js).
+//  3. les couches sont respectées (core n'importe rien de métier, platform n'importe ni dock ni features, features pas app) ;
+//  4. aucune commande lancée en direct dans le fil principal (voir core/proc.js) ;
+//  5. rendu : chaque K.x du noyau est fourni, chaque script de js/core/ et js/widgets/ est chargé par index.html ;
+//  6. platform/ journalise avec console.error (pas de core/log) ;
+//  7. canaux IPC déclarés seulement dans dock/, features/ et app/ ;
+//  8. pas de fichier source de plus de 600 lignes (exceptions justifiées) ;
+//  9. le rendu passe toujours par window.ay (preload.js), et chaque window.ay.x existe ;
+// 10. un widget n'utilise ni AY._ ni ce qu'un autre widget publie (sauf les services listés) ;
+// 11. une icône ajoutée par un fichier n'est utilisée que par lui (sinon : js/icons.js) ;
+// 12. chaque feuille de styles/ est chargée par index.html.
 // Usage : node scripts/check-arch.js   (code de sortie 1 en cas de problème)
 'use strict';
 const fs = require('fs');
@@ -93,6 +101,97 @@ for (const [f, t] of Object.entries(coreSrc)) {
 const html = fs.readFileSync(path.join(RENDER, 'index.html'), 'utf8');
 for (const f of Object.keys(coreSrc)) if (!html.includes(`js/core/${f}`)) problems.push(`Rendu : js/core/${f} n'est pas chargé dans index.html`);
 for (const f of fs.readdirSync(path.join(RENDER, 'js', 'widgets'))) if (!html.includes(`js/widgets/${f}`)) problems.push(`Rendu : js/widgets/${f} n'est pas chargé dans index.html`);
+
+// 6. Journal : platform/ écrit ses erreurs avec console.error (relu par le journal), sans dépendre de core/log
+for (const [f, t] of Object.entries(src)) {
+  if (rel(f).startsWith('platform/') && /require\('\.\.\/core\/log'\)/.test(t)) problems.push(`Journal : ${rel(f)} importe core/log (platform/ utilise console.error)`);
+}
+
+// 7. IPC : déclaré par le module qui possède le canal (dock/, features/, app/), jamais dans core/, platform/ ou main.js
+for (const [f, t] of Object.entries(src)) {
+  const r = rel(f);
+  if (/ipcMain\.(?:handle|on)\(/.test(t) && !/^(dock|features|app)\//.test(r)) problems.push(`IPC : ${r} déclare un canal (le mettre dans le module dock/, features/ ou app/ concerné)`);
+}
+
+// 8. Taille : un fichier source dépasse rarement 600 lignes ; au-delà, le découper par responsabilité.
+//    Exception : widgets/apps.js (apps épinglées, fenêtres ouvertes, dossiers et aperçus partagent l'état du glisser-déposer).
+const MAX_LINES = 600;
+const BIG_OK = new Set(['src/renderer/js/widgets/apps.js']);
+const ROOT = path.join(MAIN, '..', '..');
+const allJs = [];
+(function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (f.endsWith('.js')) allJs.push(p); } })(path.join(ROOT, 'src'));
+for (const f of allJs) {
+  const r = path.relative(ROOT, f).replace(/\\/g, '/');
+  const n = fs.readFileSync(f, 'utf8').split('\n').length;
+  if (n > MAX_LINES && !BIG_OK.has(r)) problems.push(`Taille : ${r} fait ${n} lignes (maximum ${MAX_LINES})`);
+}
+
+// 9. Rendu : il ne parle au système que par window.ay (preload.js), et chaque window.ay.x existe
+const exposed = new Set([...preload.matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]));
+const rjs = allJs.filter((f) => f.startsWith(RENDER));
+const rsrc = Object.fromEntries(rjs.map((f) => [f, fs.readFileSync(f, 'utf8')]));
+const rrel = (f) => path.relative(path.join(RENDER, 'js'), f).replace(/\\/g, '/');
+for (const [f, t] of Object.entries(rsrc)) {
+  if (/\brequire\(|\bipcRenderer\b|\bprocess\./.test(t)) problems.push(`Rendu : js/${rrel(f)} contourne preload.js (require, ipcRenderer ou process)`);
+  for (const m of new Set([...t.matchAll(/window\.ay\.(\w+)/g)].map((x) => x[1]))) if (!exposed.has(m)) problems.push(`Rendu : js/${rrel(f)} appelle window.ay.${m}, absent de preload.js`);
+}
+
+// 10. Widgets : ils n'utilisent que l'API publique AY (jamais AY._, le noyau interne) et ne dépendent pas d'un autre widget.
+//     Seuls les services ci-dessous sont publiés par un widget pour d'autres widgets.
+const SERVICES = {
+  Todos: 'todos.js',                                         // tâches (agenda)
+  claude: 'claude.js', claudeLabel: 'claude.js',              // limites Claude (horloge, réglages)
+  calendarItems: 'clock.js', newCalendar: 'clock.js',         // agenda (timeline, réglages)
+  weatherNow: 'weather.js', weatherLocate: 'weather.js',      // météo (horloge, réglages)
+};
+const widgets = rjs.filter((f) => rrel(f).startsWith('widgets/'));
+const coreFiles = rjs.filter((f) => !rrel(f).startsWith('widgets/'));
+const fromCore = new Set();
+for (const f of coreFiles) {
+  const t = rsrc[f];
+  for (const m of t.matchAll(/\bAY\.(\w+)\s*=[^=]/g)) fromCore.add(m[1]);
+  for (const m of t.matchAll(/Object\.defineProperty\(AY, '(\w+)'/g)) fromCore.add(m[1]);
+  for (const m of t.matchAll(/Object\.assign\(AY, \{([^}]*)\}\)/g)) m[1].replace(/\([^()]*\)/g, '()').split(',').map((s) => s.trim().split(':')[0].trim()).filter(Boolean).forEach((n) => fromCore.add(n));
+  for (const m of t.matchAll(/Object\.defineProperties\(AY, \{([\s\S]*?)\n {2}\}\);/g)) for (const x of m[1].matchAll(/^\s+(\w+): \{/gm)) fromCore.add(x[1]);
+  const init = /const AY = \{([^}]*)\};/.exec(t);
+  if (init) init[1].split(',').map((s) => s.trim().split(':')[0].trim()).filter(Boolean).forEach((n) => fromCore.add(n));
+}
+const publishedBy = {};
+for (const f of widgets) for (const m of rsrc[f].matchAll(/\bAY\.(\w+)\s*=[^=]/g)) publishedBy[m[1]] = rrel(f).slice(8);
+for (const f of widgets) {
+  const t = rsrc[f], me = rrel(f).slice(8);
+  if (/\bAY\._(?!\w)/.test(t)) problems.push(`Widget : widgets/${me} utilise AY._ (noyau interne)`);
+  for (const n of new Set([...t.matchAll(/\bAY\.(\w+)/g)].map((m) => m[1]))) {
+    if (n === '_' || fromCore.has(n)) continue;
+    const owner = publishedBy[n];
+    if (!owner) problems.push(`Widget : widgets/${me} lit AY.${n}, publié par personne`);
+    else if (owner !== me && SERVICES[n] !== owner) problems.push(`Widget : widgets/${me} dépend de AY.${n} publié par widgets/${owner} (déplacer dans js/core/ ou l'ajouter à SERVICES)`);
+  }
+}
+
+// 11. Icônes : une icône ajoutée par un fichier (Icons.add) n'est nommée nulle part ailleurs ; une icône partagée va dans js/icons.js
+const iconOwner = {};
+for (const f of rjs) {
+  if (rrel(f) === 'icons.js') continue;
+  for (const b of rsrc[f].matchAll(/Icons\.add\(\{([\s\S]*?)\n\s*\}\);/g)) {
+    for (const [, n] of b[1].matchAll(/(?:^|[\s,{])(\w+):\s*(?:SPK|'|"|`)/g)) {
+      if (iconOwner[n]) problems.push(`Icônes : « ${n} » ajoutée deux fois (js/${iconOwner[n]}, js/${rrel(f)})`);
+      iconOwner[n] = rrel(f);
+    }
+  }
+}
+for (const [n, owner] of Object.entries(iconOwner)) {
+  for (const f of rjs) if (rrel(f) !== owner && new RegExp(`['"\`]${n}['"\`]`).test(rsrc[f])) problems.push(`Icônes : js/${rrel(f)} utilise « ${n} », ajoutée par js/${owner} (la mettre dans js/icons.js)`);
+}
+
+// 12. Styles : chaque feuille de styles/ est chargée par index.html (les widgets injectent leur CSS eux-mêmes)
+(function walk(d) {
+  for (const f of fs.readdirSync(d)) {
+    const p = path.join(d, f);
+    if (fs.statSync(p).isDirectory()) walk(p);
+    else if (f.endsWith('.css') && !html.includes(path.relative(RENDER, p).replace(/\\/g, '/'))) problems.push(`Styles : ${path.relative(RENDER, p)} n'est pas chargé dans index.html`);
+  }
+})(path.join(RENDER, 'styles'));
 
 if (problems.length) { console.log(problems.map((p) => '✗ ' + p).join('\n')); process.exit(1); }
 console.log(`✓ architecture OK : ${files.length} fichiers, ${handled.size} canaux IPC, ${Object.keys(exportsOf).length} modules vérifiés`);

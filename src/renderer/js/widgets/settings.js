@@ -26,7 +26,7 @@
     welcome = true;
     AY.togglePanel('settings', m, true);
     // vu = resté ouvert 6 s (ou « C'est parti ») ; fermé tout de suite par un clic ailleurs : il revient au prochain lancement
-    setTimeout(() => { if (AY._.openPanel && AY._.openPanel.id === 'settings') window.ay.setConfig({ welcomed: true }); }, 6000);
+    setTimeout(() => { if (AY.openPanelId === 'settings') window.ay.setConfig({ welcomed: true }); }, 6000);
   };
   window.ay.getUpdate().then((u) => setTimeout(() => { if (u.packaged && !AY.secondary && AY.config && !AY.config.welcomed) AY.welcome(); }, 2500)).catch(() => {}); // un seul accueil, sur l'écran principal
   // Accueil : salutation, trois étapes, raccourcis en une ligne. Animé pendant la première seconde seulement
@@ -94,7 +94,7 @@
   };
 
   AY.register({
-    id: 'settings', name: 'Réglages', category: 'Système', panelWidth: 380, tip: 'Réglages AyBar',
+    id: 'settings', icon: 'settings', name: 'Réglages', category: 'Système', panelWidth: 380, tip: 'Réglages AyBar',
     render(el) {
       el.innerHTML = Icons.get('settings', 17) + '<i class="upd-dot"></i><i class="boost-mark">' + Icons.get('bolt', 9) + '</i>';
       const draw = () => {
@@ -337,7 +337,6 @@
     .acc-name::placeholder { color: var(--fg); }
     .li a { color: var(--accent); text-decoration: none; }
     .li a:hover { text-decoration: underline; }
-    .li.wd { min-height: 36px; padding-top: 4px; padding-bottom: 4px; }
   `;
   document.head.appendChild(css);
 })();
