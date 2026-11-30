@@ -183,5 +183,6 @@
     closePanel: () => K.closePanel(),
     togglePanel: (id, anchor, force) => K.togglePanel(id, anchor, force),
     refreshPanel: () => K.openPanel && K.renderPanel(),
+    showTip: (el) => K.showTip(el),
   });
 })();

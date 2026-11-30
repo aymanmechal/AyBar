@@ -206,6 +206,7 @@ window.AY = (() => {
     openPanelOpen: { get: () => !!K.openPanel },
     openPanelId: { get: () => K.openPanel && K.openPanel.id },
     scheme: { get: () => document.body.dataset.scheme },
+    kbd: { get: () => !!K.kbd },   // dock piloté au clavier (Ctrl+Alt+Espace)
   });
   return AY;
 })();
