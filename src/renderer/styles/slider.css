@@ -1,0 +1,15 @@
+/* Curseur de volume ou de luminosité (js/core/slider.js) */
+.sl { position: relative; height: 34px; border-radius: 12px; background: var(--row); overflow: hidden; cursor: ew-resize; outline: none; touch-action: none; user-select: none; box-shadow: inset 0 0 0 1px var(--tile-line); }
+.sl:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.sl-fill { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 12px 0 0 12px; transition: width .08s linear; }
+.sl.drag .sl-fill { transition: none; }
+.sl.muted .sl-fill { background: var(--fg3); }
+.sl-peak { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: rgba(255,255,255,.85); border-radius: 3px; transition: width .07s linear; mix-blend-mode: screen; }
+.sl.muted .sl-peak { opacity: 0; }
+.sl-ico { position: absolute; left: 4px; top: 4px; width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center; color: #fff; z-index: 1; cursor: pointer; }
+.sl-ico:hover { background: rgba(0,0,0,.18); }
+.sl-ico img { width: 18px; height: 18px; object-fit: contain; pointer-events: none; }
+.sl-name { position: absolute; left: 36px; right: 52px; top: 0; bottom: 0; display: flex; align-items: center; font-size: 12px; font-weight: 650; color: #fff; z-index: 1; pointer-events: none; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+.sl-pct { position: absolute; right: 10px; top: 0; bottom: 0; display: flex; align-items: center; font-size: 12px; font-weight: 700; z-index: 1; pointer-events: none; }
+.sl.idle .sl-name { opacity: .75; }
+body[data-scheme="light"] .sl-ico, body[data-scheme="light"] .sl-name { color: var(--fg); text-shadow: none; }

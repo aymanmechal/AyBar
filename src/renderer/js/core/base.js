@@ -77,6 +77,7 @@ window.AY = (() => {
     fromKey: (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); },
     cap: (s) => s.charAt(0).toUpperCase() + s.slice(1),
   };
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
   const notify = (title, body) => { try { window.ay.notify(title, body); } catch {} };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
@@ -196,7 +197,7 @@ window.AY = (() => {
   // styles du dock (même liste que STYLES dans core/config.js)
   const STYLES = [['glass', 'Glass'], ['liquid', 'Liquid Glass'], ['solid', 'Solide'], ['midnight', 'Midnight'], ['pop', 'Pop'], ['mocha', 'Catppuccin'], ['terminal', 'Terminal'], ['clay', 'Clay']];
   const LAYOUTS = [['pill', 'Centrée'], ['left', 'À gauche'], ['full', 'Pleine largeur']]; // même liste que core/config.js
-  const AY = { _: K, STYLES, LAYOUTS, undo, md, register, registry, store, bus, fmt, ring, updateRing, mini, spark, h, esc, set, ui, notify, uid, levelColor, secondary: SECONDARY, win: WIN };
+  const AY = { _: K, STYLES, LAYOUTS, undo, md, register, registry, store, bus, fmt, ring, updateRing, mini, spark, h, esc, set, ui, notify, uid, clamp, levelColor, secondary: SECONDARY, win: WIN };
   Object.defineProperties(AY, {
     config: { get: () => K.config },
     stats: { get: () => K.stats },
