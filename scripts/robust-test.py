@@ -76,6 +76,20 @@ def fill_dialog(title, file):
         if h: break
         time.sleep(0.5)
     else: return False
+    # d'abord sans clavier : texte posé dans le champ « Nom du fichier » puis IDOK (insensible au focus)
+    w = ctypes.WinDLL('user32')
+    w.FindWindowExW.restype = ctypes.c_void_p
+    w.FindWindowExW.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_wchar_p]
+    w.SendMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_void_p]
+    ed = w.FindWindowExW(h, 0, 'DUIViewWndClassName', None)
+    ed = w.FindWindowExW(ed, 0, 'DirectUIHWND', None) if ed else 0
+    ed = w.FindWindowExW(ed, 0, 'FloatNotifySink', None) if ed else 0
+    ed = w.FindWindowExW(ed, 0, 'ComboBox', None) if ed else 0
+    ed = w.FindWindowExW(ed, 0, 'Edit', None) if ed else 0
+    if ed:
+        w.SendMessageW(ed, 0x000C, 0, ctypes.cast(ctypes.c_wchar_p(file), ctypes.c_void_p))   # WM_SETTEXT
+        w.SendMessageW(h, 0x0111, 1, None); time.sleep(1.5)          # WM_COMMAND IDOK
+        if not u.FindWindowW('#32770', title): return True
     u.SetForegroundWindow(h); time.sleep(0.8)
     def press(vk, up=False): u.keybd_event(vk, 0, 2 if up else 0, 0); time.sleep(0.02)
     press(0x12); press(0x4E); press(0x4E, True); press(0x12, True); time.sleep(0.3)   # Alt+N : champ Nom du fichier
