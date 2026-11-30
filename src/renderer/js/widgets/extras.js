@@ -67,7 +67,7 @@
 
   // ---------- Thème clair / sombre de Windows ----------
   AY.register({
-    id: 'theme', name: 'Thème clair/sombre', category: 'Système',
+    id: 'theme', name: 'Thème clair/sombre', category: 'Système', win: true,
     render(el) {
       el.classList.add('clickable');
       let light = false;
@@ -86,11 +86,11 @@
 
   // ---------- Capture d'écran & presse-papiers ----------
   AY.register({
-    id: 'screenshot', name: "Capture d'écran", category: 'Système', tip: "Capture d'écran (Win+Maj+S)",
+    id: 'screenshot', name: "Capture d'écran", category: 'Système', win: true, tip: "Capture d'écran (Win+Maj+S)",
     render(el) { el.classList.add('clickable'); el.innerHTML = Icons.get('scissors', 17); el.addEventListener('click', () => window.ay.open('ms-screenclip:')); },
   });
   AY.register({
-    id: 'clipboard', name: 'Presse-papiers', category: 'Système', tip: 'Historique du presse-papiers (Win+V)',
+    id: 'clipboard', name: 'Presse-papiers', category: 'Système', win: true, tip: 'Historique du presse-papiers (Win+V)',
     render(el) { el.classList.add('clickable'); el.innerHTML = Icons.get('clipboard', 17); el.addEventListener('click', () => window.ay.clipboard()); },
   });
 
@@ -143,7 +143,7 @@
 
   // ---------- Processus actifs (les plus gourmands) ----------
   AY.register({
-    id: 'procs', name: 'Processus actifs', category: 'Système', tip: 'Processus les plus gourmands', panelWidth: 340,
+    id: 'procs', name: 'Processus actifs', category: 'Système', win: true, tip: 'Processus les plus gourmands', panelWidth: 340,
     render(el, ctx) { el.classList.add('clickable'); el.innerHTML = Icons.get('activity', 17); el.addEventListener('click', () => ctx.openPanel(el)); },
     panel(p, ctx) {
       p.innerHTML = ctx.ui.head(Icons.get('activity', 16), 'Processus actifs', '', `<button class="icon-btn" data-tm title="Gestionnaire des tâches">${Icons.get('external', 15)}</button>`)

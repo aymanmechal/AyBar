@@ -44,16 +44,17 @@ const ids = (v) => (String(v || '').split('#').pop().match(/0x[0-9a-f]+|\d+/gi) 
 const strs = (v) => [...String(v || '').matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1].replace(/\\(["\\])/g, '$1'));
 const nums = (v) => String(v || '').split(',').map((x) => Number(x.trim())).filter((n) => Number.isFinite(n));
 
-// Écrans (pixels X) ; relus toutes les 5 s
+// Écrans (pixels X) ; relus toutes les 5 s. « * » dans `xrandr --listmonitors` : écran principal (sinon le premier)
 let monCache = { at: 0, list: [] };
 async function monitors() {
   if (Date.now() - monCache.at < 5000) return monCache.list;
   const s = await run('xrandr', ['--listmonitors'], 2000);
-  const list = [...(s || '').matchAll(/(\d+)\/\d+x(\d+)\/\d+\+(-?\d+)\+(-?\d+)/g)].map((m) => ({ w: +m[1], h: +m[2], x: +m[3], y: +m[4] }));
+  const list = [...(s || '').matchAll(/\+(\*?)\S+ (\d+)\/\d+x(\d+)\/\d+\+(-?\d+)\+(-?\d+)/g)].map((m) => ({ primary: !!m[1], w: +m[2], h: +m[3], x: +m[4], y: +m[5] }));
   monCache = { at: Date.now(), list };
   return list;
 }
 const monKey = (m) => (m ? m.x + ',' + m.y : '0,0');
+const primaryKey = async () => { const l = await monitors(); return monKey(l.find((m) => m.primary) || l[0]); };
 async function monOf(id, mons) {
   if (mons.length <= 1) return monKey(mons[0]);
   const s = (await run('xwininfo', ['-id', hex(id)], 2000)) || '';
@@ -193,8 +194,13 @@ const helper = {
     hwnd: w.hwnd, pid: w.pid, mon: w.mon, title: w.title, cls: w.cls, path: w.path, aumid: '', active: w.isActive && !w.minimized, minimized: w.minimized,
   })),
   foreground: async (a) => { const w = (await visible(a)).find((x) => x.isActive); return w ? { path: w.path, aumid: '', title: w.title } : null; },
-  // « * » : plein écran signalé par la fenêtre elle-même (_NET_WM_STATE_FULLSCREEN), sûr
-  fullscreen: async (a) => { const w = (await visible(a)).find((x) => x.isActive && x.full); return w ? '* ' + w.title : ''; },
+  // « * » : plein écran signalé par la fenêtre elle-même (_NET_WM_STATE_FULLSCREEN), sûr. Comme sous Windows :
+  // écran principal seulement (celui du dock), et une fenêtre plein écran sans le focus le couvre encore
+  fullscreen: async (a) => {
+    const prim = await primaryKey(), list = (await visible(a)).filter((x) => x.full && x.mon === prim);
+    const w = list.find((x) => x.isActive);
+    return w ? '* ' + w.title : list.length ? '* (sans le focus) ' + list[0].title : '';
+  },
   'fullscreen-mon': async (a) => { const w = (await visible(a)).find((x) => x.isActive && x.full); return w ? '* ' + w.mon : ''; },
   'covered-mons': async (a) => [...new Set((await visible(a)).filter((w) => w.full).map((w) => w.mon))],
   zoomed: async (a) => [...new Set((await visible(a)).filter((w) => w.maximized).map((w) => w.mon))],

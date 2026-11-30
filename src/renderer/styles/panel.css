@@ -115,3 +115,6 @@ body[data-layout="full"] .w.space { flex: 1 1 0; }
 @keyframes undo-in { from { opacity: 0; transform: translateY(6px); } }
 .cal-err { display: block; padding: 0 14px; color: var(--bad); font-size: 11px; }
 .cal-err:empty { display: none; }
+
+/* Hors Windows : boutons et liens qui n'ouvrent que des outils de Windows (voir base.js) */
+html.nowin [data-win], html.nowin [data-open^="ms-"] { display: none !important; }

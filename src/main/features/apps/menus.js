@@ -17,11 +17,12 @@ const mouse = require('../../dock/mouse');
 const pinStore = require('./pins');
 const { splitArgs } = require('../../core/util');
 const appsWin = require('./windows');
+const WIN = process.platform === 'win32';
 // « Ouvrir » au clic droit : même retour qu'un clic sur l'icône si l'app a disparu (sinon rien ne se passe)
 async function open(p, name) {
   const r = await pinStore.launchPath(p);
   if (!r) return;
-  try { new Notification({ title: 'AyBar', body: r === 'introuvable' ? `${name || 'Cette app'} est introuvable (désinstallée ou déplacée).` : `Windows n'a pas pu ouvrir ${name || 'cette app'}.` }).show(); } catch {}
+  try { new Notification({ title: 'AyBar', body: r === 'introuvable' ? `${name || 'Cette app'} est introuvable (désinstallée ou déplacée).` : `${WIN ? 'Windows' : 'Le système'} n'a pas pu ouvrir ${name || 'cette app'}.` }).show(); } catch {}
 }
 
 // Clic droit sur le dock (fond ou widget) : personnalisation, comme la barre Windows / la barre de menus du Mac
@@ -42,8 +43,10 @@ ipcMain.on('menu:dock', (e, { id, index, name, removable, tile }) => {
     tpl.push({ label: 'Barre pleine largeur avec une fenêtre maximisée', type: 'checkbox', checked: config.expandOnMax !== false, click: () => cfg.update({ expandOnMax: config.expandOnMax === false }) });
   tpl.push({ type: 'separator' });
   tpl.push({ label: 'Réglages AyBar', click: () => cmd({ cmd: 'settings' }) });
-  tpl.push({ label: 'Gestionnaire des tâches', click: () => spawn('cmd.exe', ['/c', 'start', '', 'taskmgr.exe'], { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref() });
-  tpl.push({ label: 'Paramètres de la barre des tâches', click: () => shell.openExternal('ms-settings:taskbar') });
+  if (WIN) {
+    tpl.push({ label: 'Gestionnaire des tâches', click: () => spawn('cmd.exe', ['/c', 'start', '', 'taskmgr.exe'], { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref() });
+    tpl.push({ label: 'Paramètres de la barre des tâches', click: () => shell.openExternal('ms-settings:taskbar') });
+  }
   popupMenu(Menu.buildFromTemplate(tpl), w);
 });
 // Menu contextuel natif : Windows ne le ferme (Échap, clic ailleurs) que si sa fenêtre est au premier plan.
@@ -197,7 +200,8 @@ ipcMain.on('menu:app', async (_e, item) => {
         const { response } = await dialog.showMessageBox({ type: 'warning', buttons: ['Forcer l\'arrêt', 'Annuler'], defaultId: 1, cancelId: 1, noLink: true,
           title: 'AyBar', message: `Forcer l'arrêt de ${name} ?`, detail: 'Le travail non enregistré sera perdu.' });
         if (response !== 0) return;
-        proc.run('taskkill.exe', pids.flatMap((pid) => ['/PID', String(pid)]).concat('/T', '/F')).then(() => appsWin.pollWindows());
+        if (WIN) proc.run('taskkill.exe', pids.flatMap((pid) => ['/PID', String(pid)]).concat('/T', '/F')).then(() => appsWin.pollWindows());
+        else for (const pid of pids) { try { process.kill(pid, 'SIGKILL'); } catch (e) { log('forcer l\'arrêt', pid, e.message); } }
         setTimeout(appsWin.pollWindows, 1500);
       } });
     }

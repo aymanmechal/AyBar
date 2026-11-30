@@ -14,7 +14,7 @@
 
   const wIcon = (id, size) => {
     if (id === 'claude') return Icons.claudeTile(size + 4);
-    if (id === 'start') return Icons.start(size);
+    if (id === 'start' && window.ay.platform === 'win32') return Icons.start(size);
     const n = (WICON[id] || []).find((x) => Icons.has(x)) || 'grid';
     return Icons.get(n, size);
   };

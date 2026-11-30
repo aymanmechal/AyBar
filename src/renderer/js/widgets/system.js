@@ -8,6 +8,9 @@
   });
   const ramPct = (s) => Math.round((1 - s.memFree / s.memTotal) * 100);
   const diskPct = (d) => Math.round((1 - d.free / d.total) * 100);
+  // Disque : lettre « C » sous Windows ; ailleurs, point de montage (« / », « /home ») et une initiale pour la pastille
+  const diskName = (d) => (AY.win ? d.letter + ':' : d.letter);
+  const diskMark = (d) => (AY.win || d.letter === '/' ? d.letter : (d.label || d.letter).slice(0, 1).toUpperCase());
 
   // Anneau compact : icône + valeur au centre ; mis à jour sans recréer le SVG
   function ringTile(el, ctx, icon, getPct, getTip) {
@@ -82,7 +85,7 @@
   // Panneau « moniteur » : en-tête + graphique + chiffres + apps ; mis à jour en place toutes les 2 s
   function monitorPanel(p, ctx, o) {
     const { ui } = ctx;
-    p.innerHTML = ui.head(Icons.get(o.icon, 18), o.title, '', `<button class="icon-btn" data-act="tm" title="Gestionnaire des tâches">${Icons.get('external', 15)}</button>`) +
+    p.innerHTML = ui.head(Icons.get(o.icon, 18), o.title, '', `<button class="icon-btn" data-act="tm" data-win title="Gestionnaire des tâches">${Icons.get('external', 15)}</button>`) +
       `<div class="sy-hero"><b class="num sy-big"></b><span class="sy-sub"></span></div>
        <div class="sy-cw"></div><div class="sy-stats"></div>
        <div class="sec-h" style="padding-top:12px">${o.listTitle}</div><div class="x-pl sy-pl"></div>
@@ -140,11 +143,11 @@
         el.classList.toggle('multi', disks.length > 1);
         ctx.set(el, disks.length ? `<div class="t-col st-col">${disks.map((d) => {
           const pct = diskPct(d);
-          return `<div class="st-line"><span class="st-letter">${d.letter}</span>
+          return `<div class="st-line"><span class="st-letter">${diskMark(d)}</span>
             <div class="t-col"><span class="t-row"><span class="t-val st-free">${ctx.fmt.bytes(d.free)}</span>${disks.length === 1 ? '<span class="t-sub">libres</span>' : ''}</span>
             <span class="t-bar"><i style="width:${pct}%;background:${ctx.levelColor(pct)}"></i></span></div></div>`;
         }).join('')}</div>` : `${Icons.get('disk', 16)}`);
-        el.dataset.tip = s.disks.map((d) => `${d.letter}: ${ctx.fmt.bytes(d.free)} libres sur ${ctx.fmt.bytes(d.total)}`).join(' · ');
+        el.dataset.tip = s.disks.map((d) => `${diskName(d)} ${ctx.fmt.bytes(d.free)} libres sur ${ctx.fmt.bytes(d.total)}`).join(' · ');
         // replié : anneau du disque principal + Go libres au centre
         const d0 = disks[0], gb = d0 && d0.free / 1024 ** 3;
         ctx.mini(el, d0 && { pct: diskPct(d0), color: ctx.levelColor(diskPct(d0)), text: gb >= 1000 ? (gb / 1024).toFixed(1).replace('.', ',') + 'T' : Math.round(gb) + 'G' });
@@ -161,7 +164,7 @@
           <div class="sy-disks">${s.disks.map((d) => {
             const pct = diskPct(d), c = ctx.levelColor(pct);
             return `<button class="sy-disk" data-drive="${d.letter}">
-              <span class="sy-dring">${ctx.ring(pct, 46, 5, c)}<b class="num">${d.letter}:</b></span>
+              <span class="sy-dring">${ctx.ring(pct, 46, 5, c)}<b class="num">${diskMark(d)}</b></span>
               <span class="sy-dinfo"><b class="ellipsis">${d.label ? esc(d.label) : d.removable ? 'Disque amovible' : 'Disque local'}</b>
                 <small>${fmt.bytes(d.free)} libres sur ${fmt.bytes(d.total)}</small>
                 <span class="sy-dbar"><i style="width:${pct}%;background:${c}"></i></span></span>
@@ -169,10 +172,10 @@
           }).join('')}</div>`;
       };
       p.innerHTML = ui.head(Icons.get('disk', 18), 'Stockage') + '<div class="sy-sbody"></div>' +
-        `<div class="sy-actions"><button class="btn small" data-act="clean">${Icons.get('trash', 12)} Assistant de stockage</button><button class="btn small" data-act="pc">${Icons.get('folder', 12)} Ce PC</button></div>`;
+        `<div class="sy-actions"><button class="btn small" data-act="clean" data-win>${Icons.get('trash', 12)} Assistant de stockage</button><button class="btn small" data-act="pc" data-win>${Icons.get('folder', 12)} Ce PC</button></div>`;
       const b = p.querySelector('.sy-sbody');
       let last = '';
-      const draw = () => { const h = body(); if (h === last) return; last = h; b.innerHTML = h; b.querySelectorAll('[data-drive]').forEach((n) => (n.onclick = () => window.ay.open(n.dataset.drive + ':\\'))); };
+      const draw = () => { const h = body(); if (h === last) return; last = h; b.innerHTML = h; b.querySelectorAll('[data-drive]').forEach((n) => (n.onclick = () => window.ay.open(AY.win ? n.dataset.drive + ':\\' : n.dataset.drive))); };
       draw();
       p.querySelector('[data-act=clean]').onclick = () => window.ay.open('ms-settings:storagesense');
       p.querySelector('[data-act=pc]').onclick = () => window.ay.open('shell:MyComputerFolder');
@@ -210,7 +213,7 @@
     },
     panel(p, ctx) {
       p.innerHTML = ctx.ui.head(Icons.get('battery', 18), 'Batterie') + '<div class="sy-bbody"><p class="empty">Chargement…</p></div>' +
-        `<div class="sy-actions"><button class="btn small" data-act="saver">${Icons.get('bolt', 12)} Économiseur</button><button class="btn small" data-act="power">${Icons.get('settings', 12)} Alimentation</button></div>`;
+        `<div class="sy-actions"><button class="btn small" data-act="saver" data-win>${Icons.get('bolt', 12)} Économiseur</button><button class="btn small" data-act="power" data-win>${Icons.get('settings', 12)} Alimentation</button></div>`;
       p.querySelector('[data-act=saver]').onclick = () => window.ay.open('ms-settings:batterysaver');
       p.querySelector('[data-act=power]').onclick = () => window.ay.open('ms-settings:powersleep');
       const draw = () => {

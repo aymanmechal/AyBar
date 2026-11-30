@@ -12,13 +12,18 @@ const dock = require('../dock/windows');
 // Publiées sur GitHub Releases : téléchargées en arrière-plan (jamais pendant un jeu), installées en un clic
 // depuis la barre, ou toutes seules à la fermeture d'AyBar. Les réglages et données restent dans %APPDATA%\aybar.
 let updater = null;
-const UPDATES_ON = (() => { try { return !!require(paths.PKG).aybarUpdates; } catch { return false; } })();
+const PKG = (() => { try { return require(paths.PKG); } catch { return {}; } })();
+const UPDATES_ON = !!PKG.aybarUpdates;
+// Linux : seule l'AppImage se remplace toute seule (APPIMAGE posé par son lanceur) ; le .deb se met à jour à la main
+const DEB = process.platform === 'linux' && !process.env.APPIMAGE;
+const RELEASES = PKG.homepage + '/releases/latest';
 let updateState = { status: 'idle', version: null, progress: 0, error: '', current: app.getVersion(), packaged: app.isPackaged };
 function setUpdate(patch) { updateState = { ...updateState, ...patch }; dock.send('update', updateState); }
 function initUpdater() {
   if (!app.isPackaged) return;
   // mises à jour coupées tant qu'aucun dépôt de publication n'existe ("aybarUpdates": true dans package.json pour les activer)
   if (!UPDATES_ON) return setUpdate({ status: 'off' });
+  if (DEB) return setUpdate({ status: 'off', deb: true, page: RELEASES });
   try { ({ autoUpdater: updater } = require('electron-updater')); } catch (e) { return log('mises à jour indisponibles', e.message); }
   updater.autoDownload = true;
   updater.autoInstallOnAppQuit = false; // fait à la main dans before-quit (AyBar quitte avec app.exit)
@@ -89,4 +94,4 @@ function installOnQuit() {
   }
 }
 
-Object.assign(module.exports, { initUpdater, installOnQuit, checkUpdates, UPDATES_ON });
+Object.assign(module.exports, { initUpdater, installOnQuit, checkUpdates, UPDATES_ON, DEB });

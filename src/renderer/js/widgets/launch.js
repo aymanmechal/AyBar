@@ -1,16 +1,16 @@
 // Widgets de lancement : Démarrer, Recherche, Vue des tâches, Bureau, Séparateur, Espace
 (() => {
   AY.register({
-    id: 'start', name: 'Démarrer', category: 'Système', tip: 'Démarrer',
+    id: 'start', name: AY.win ? 'Démarrer' : 'Applications', category: 'Système', tip: AY.win ? 'Démarrer' : 'Applications (Super)',
     render(el) {
       el.classList.add('clickable');
-      el.innerHTML = Icons.start(19);
+      el.innerHTML = AY.win ? Icons.start(19) : Icons.get('grid', 18);
       el.addEventListener('click', () => window.ay.start());
     },
   });
 
   AY.register({
-    id: 'search', name: 'Recherche', category: 'Système', tip: 'Rechercher (Win+S)',
+    id: 'search', name: 'Recherche', category: 'Système', tip: AY.win ? 'Rechercher (Win+S)' : 'Rechercher (Super)',
     render(el) {
       el.classList.add('clickable');
       el.innerHTML = Icons.get('search', 17);
@@ -19,7 +19,7 @@
   });
 
   AY.register({
-    id: 'taskview', name: 'Vue des tâches', category: 'Système', tip: 'Vue des tâches et bureaux virtuels',
+    id: 'taskview', name: AY.win ? 'Vue des tâches' : 'Vue d\'ensemble', category: 'Système', tip: AY.win ? 'Vue des tâches et bureaux virtuels' : 'Vue d\'ensemble des fenêtres (Super)',
     render(el) {
       el.classList.add('clickable');
       el.innerHTML = Icons.get('taskview', 17);

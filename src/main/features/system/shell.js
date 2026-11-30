@@ -16,12 +16,18 @@ const once = (name, fn) => () => {
   return fn().finally(() => waiting.delete(name));
 };
 ipcMain.handle('sys:start', once('start', () => native.call('key', { vk: 0x5b })));                 // touche Windows
-ipcMain.handle('sys:search', once('search', () => native.call('combo', { a: 0x5b, b: 0x53 })));    // Win+S
-ipcMain.handle('sys:taskview', once('taskview', () => native.call('combo', { a: 0x5b, b: 0x09 }))); // Win+Tab
+// Linux : Super seul ouvre la vue d'ensemble ou le lanceur (GNOME, KDE…), avec la recherche
+const LINUX = native.Native.linux;
+ipcMain.handle('sys:search', once('search', () => (LINUX ? native.call('key', { vk: 0x5b }) : native.call('combo', { a: 0x5b, b: 0x53 }))));    // Win+S
+ipcMain.handle('sys:taskview', once('taskview', () => (LINUX ? native.call('key', { vk: 0x5b }) : native.call('combo', { a: 0x5b, b: 0x09 })))); // Win+Tab
 ipcMain.handle('sys:desktop', once('desktop', () => native.call('combo', { a: 0x5b, b: 0x44 })));  // Win+D
 ipcMain.handle('sys:open', (_e, target) => {
   if (/^(https?|ms-settings|mailto|ms-screenclip|ms-clock|ms-taskmanager):/i.test(target)) return shell.openExternal(target);
-  if (/^shell:/i.test(target)) return spawn('explorer.exe', [target], { detached: true, stdio: 'ignore' }).unref();
+  if (/^shell:/i.test(target)) {
+    // dossiers spéciaux de l'Explorateur ; ailleurs seule la corbeille a un équivalent (trash:/// du gestionnaire de fichiers)
+    if (process.platform !== 'win32') return /^shell:RecycleBinFolder$/i.test(target) ? shell.openExternal('trash:///') : null;
+    return spawn('explorer.exe', [target], { detached: true, stdio: 'ignore' }).unref();
+  }
   return shell.openPath(target);
 });
 ipcMain.handle('sys:quit', () => app.quit());

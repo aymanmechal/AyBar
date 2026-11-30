@@ -169,7 +169,7 @@ app.whenReady().then(async () => {
   const lowPrio = () => power.setPrio(power.helperPids(), power.PRIO.PRIORITY_BELOW_NORMAL);
   setTimeout(() => { lowPrio(); power.trimMemory(); }, 20e3);
   timers.every(10 * 60e3, () => { lowPrio(); if (!S.panelOpen) power.trimMemory(); });
-  // Version installée : lancée avec Windows dès la 1re fois (désactivable dans les réglages), puis réaffirmé à chaque
+  // Version installée : lancée avec la session dès la 1re fois (désactivable dans les réglages), puis réaffirmé à chaque
   // démarrage (une réinstallation ou un déplacement de l'app ne doit pas le perdre)
   if (app.isPackaged) {
     if (!config.installedOnce) { config.installedOnce = true; config.launchAtLogin = true; cfg.save(); }
