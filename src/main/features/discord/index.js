@@ -1,12 +1,13 @@
 'use strict';
-// Discord : savoir s'il est installé et le lancer. Rien n'est lu dans le compte (ni jeton, ni identifiants) :
-// la pastille et le son viennent de la fenêtre et du mélangeur (widgets/discord.js).
+// Discord : savoir s'il est installé et le lancer. La pastille et le son viennent de la fenêtre et du mélangeur
+// (widgets/discord.js) ; le vocal, de la connexion officielle choisie par l'utilisateur (voice.js).
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const { ipcMain } = require('electron');
 const { log } = require('../../core/log');
+require('./voice');
 
 const VARIANTS = [['stable', 'Discord', 'Discord'], ['ptb', 'Discord PTB', 'DiscordPTB'], ['canary', 'Discord Canary', 'DiscordCanary']];
 
