@@ -111,4 +111,4 @@ ipcMain.handle('boost:set', (_e, v) => { cfg.update({ boost: !!v }); return queu
 ipcMain.handle('boost:suggest', () => suggestions());
 cfg.events.on('change', (p, prev) => { if ('boost' in p && !!p.boost !== !!prev.boost) (p.boost ? on : off)(); });
 
-Object.assign(module.exports, { on, off, init, suggestions });
+Object.assign(module.exports, { on, off, init });

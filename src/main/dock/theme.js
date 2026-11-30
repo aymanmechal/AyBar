@@ -27,4 +27,4 @@ ipcMain.handle('scheme:get', () => ({ system: sysDark ? 'dark' : 'light', scheme
 
 cfg.events.on('change', (p) => { if ('mode' in p) applyScheme(); });
 
-Object.assign(module.exports, { readSysTheme, applyScheme, scheme });
+Object.assign(module.exports, { readSysTheme, scheme });

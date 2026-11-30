@@ -191,4 +191,4 @@ cfg.events.on('change', (p, prev) => {
   if ((p.position && p.position !== prev.position) || (p.size && p.size !== prev.size) || 'reserveSpace' in p || 'multiDock' in p) syncDocks();
 });
 
-Object.assign(module.exports, { placeWindow, winH, newDockWindow, createWindow, send, sendPrimary, senderWin, secondaryDisplays, syncDocks, monKey });
+Object.assign(module.exports, { placeWindow, createWindow, send, sendPrimary, senderWin, syncDocks, monKey });

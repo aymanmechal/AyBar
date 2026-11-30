@@ -7,7 +7,7 @@ const { log } = require('../../core/log');
 const cfg = require('../../core/config');
 const { config } = cfg;
 const S = require('../../core/state');
-const { norm2, uid, psOut, expandEnv } = require('../../core/util');
+const { norm2, uid, expandEnv } = require('../../core/util');
 const proc = require('../../core/proc');
 const native = require('../../platform/native');
 const { readLink } = require('../../platform/shortcut');
@@ -56,7 +56,7 @@ let storePinCache = { at: 0, list: [] };
 const startAppNames = new Map();
 let startAppsLoading = null;
 function loadStartApps() {
-  if (!startAppsLoading) startAppsLoading = psOut('[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-StartApps | ConvertTo-Json -Compress', 20000).then((s) => {
+  if (!startAppsLoading) startAppsLoading = proc.psOut('[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-StartApps | ConvertTo-Json -Compress', 20000).then((s) => {
     try { for (const a of [].concat(JSON.parse(s) || [])) if (a && a.AppID) startAppNames.set(String(a.AppID).toLowerCase(), a.Name); } catch {}
   });
   return startAppsLoading;
@@ -126,7 +126,7 @@ function windowsUnpin(lnk) {
     ? `$f=(New-Object -ComObject Shell.Application).Namespace('shell:AppsFolder').Items()|?{$_.Path -eq '${q(lnk.slice(17))}'}|select -First 1;`
     : `$f=(New-Object -ComObject Shell.Application).Namespace('${q(path.dirname(lnk))}').ParseName('${q(path.basename(lnk))}');`;
   const ps = item + "if($f){$v=$f.Verbs()|?{($_.Name -replace '&','') -match 'pingler de la barre des t|Unpin from taskbar'};if($v){$v.DoIt()}}";
-  psOut(ps, 20000).catch(() => {});
+  proc.psOut(ps, 20000).catch(() => {});
 }
 
 // Première fois : toutes les apps présentes dans la barre sont épinglées d'office (on désépingle ensuite ce qu'on veut)
@@ -324,10 +324,10 @@ function launchPath(p) {
 function launchAdmin(p) {
   if (!p || /^shell:/i.test(p) || !/\.(exe|lnk|bat|cmd)$/i.test(p)) return launchPath(p); // app du Store : pas d'élévation possible
   log('lancer en administrateur', p);
-  return psOut(`Start-Process -FilePath '${expandEnv(p).replace(/'/g, "''")}' -Verb RunAs`, 60000).catch((e) => log('administrateur refusé ou annulé', e.message));
+  return proc.psOut(`Start-Process -FilePath '${expandEnv(p).replace(/'/g, "''")}' -Verb RunAs`, 60000).catch((e) => log('administrateur refusé ou annulé', e.message));
 }
 
 // dock d'où vient le dernier menu clic droit (le dossier s'ouvre dans ce dock)
 function setMenuSender(w) { menuSender = w; }
 
-Object.assign(module.exports, { launchAdmin, APP_EXT, pinsAdd, iconFor, iconSource, targetOf, matchKey, pinKey, pinnedApps, seedPins, setPins, pinOf, pinMenuItems, FOLDER_COLORS, dotIcon, folderAdd, folderRemoveApp, folderDelete, openFolderIn, setMenuSender, unpinApp, launchPath, pinnedDir, storePins, aumidName });
+Object.assign(module.exports, { launchAdmin, APP_EXT, pinsAdd, iconFor, iconSource, targetOf, pinnedApps, seedPins, setPins, pinMenuItems, FOLDER_COLORS, dotIcon, folderAdd, folderRemoveApp, folderDelete, openFolderIn, setMenuSender, unpinApp, launchPath });

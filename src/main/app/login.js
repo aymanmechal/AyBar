@@ -6,6 +6,7 @@ const os = require('os');
 const path = require('path');
 const { app, ipcMain } = require('electron');
 const { log } = require('../core/log');
+const cfg = require('../core/config');
 
 const loginOpts = () => (app.isPackaged ? {} : { path: process.execPath, args: [app.getAppPath()] });
 
@@ -37,5 +38,7 @@ ipcMain.handle('login:state', () => {
   const s = loginState();
   return { blocked: !!s.openAtLogin && s.executableWillLaunchAtLogin === false };
 });
+
+cfg.events.on('change', (p) => { if ('launchAtLogin' in p) setLogin(!!cfg.config.launchAtLogin); });
 
 module.exports = { setLogin, loginState };

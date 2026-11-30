@@ -222,4 +222,4 @@ ipcMain.on('menu:app', async (_e, item) => {
   if (tpl.length) popupMenu(Menu.buildFromTemplate(tpl), dock.senderWin(_e));
 });
 
-Object.assign(module.exports, { popupMenu, recentFiles, jumpList });
+Object.assign(module.exports, { recentFiles });

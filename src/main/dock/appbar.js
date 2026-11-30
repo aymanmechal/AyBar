@@ -57,4 +57,4 @@ async function appbarRemove() {
   if (appbarOn && S.hwnd) { appbarOn = false; try { await native.call('appbar-remove', { hwnd: S.hwnd }); } catch {} }
 }
 
-Object.assign(module.exports, { appbarApply, appbarDo, appbarRemove, secAppbarApply, secAppbar });
+Object.assign(module.exports, { appbarApply, appbarRemove, secAppbarApply });
