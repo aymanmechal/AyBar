@@ -16,7 +16,7 @@ const wins = [
   { hwnd: 1003, pid: 4003, title: 'GitHub — Google Chrome', cls: 'Chrome_WidgetWin_1', path: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', aumid: '' },
   { hwnd: 1004, pid: 4004, title: 'Spotify', cls: 'Chrome_WidgetWin_0', path: 'C:\\Users\\demo\\AppData\\Roaming\\Spotify\\Spotify.exe', aumid: '' },
   { hwnd: 1005, pid: 4003, title: 'Lofi Girl - radio en direct - YouTube — Google Chrome', cls: 'Chrome_WidgetWin_1', path: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', aumid: '' },
-  { hwnd: 1006, pid: 4006, title: 'Speedrun en direct - Twitch — Microsoft Edge', cls: 'Chrome_WidgetWin_1', path: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', aumid: '' },
+  { hwnd: 1006, pid: 4006, title: 'Lofi Girl - Twitch — Microsoft Edge', cls: 'Chrome_WidgetWin_1', path: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', aumid: '' },
 ].map((w) => ({ ...w, mon: MON, minimized: false, maximized: false }));
 let fg = 1002;
 let taskbarState = 2;

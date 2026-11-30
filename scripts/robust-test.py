@@ -15,7 +15,8 @@ Chaque scénario lance AyBar, provoque un incident réel et vérifie l'état de 
  20. Garder éveillé : demande « écran allumé » vue par powercfg, retirée à l'arrêt ;
  21. Extraits : presse-papiers de Windows lu puis écrit.
  22. Processus actifs : programme gourmand en tête, puis arrêté par « Fin de tâche ».
- 23. Média : aperçu en direct d'une fenêtre (miniature DWM) dans une zone de l'écran, retiré si la source est réduite.
+ 23. Média : aperçu en direct d'une fenêtre (miniature DWM) dans une zone de l'écran, retiré si la source est réduite ;
+     image fixe, puis dernière image connue une fois la fenêtre réduite.
  13. coût de la barre Windows cachée : processeur d'Explorer et d'AyBar sur 30 s, barre affichée (relevé, jamais en échec).
 La config est sauvegardée puis restaurée. Code de sortie 1 en cas d'échec.
 """
@@ -514,22 +515,35 @@ def scenarios():
             call('media-preview', {'hwnd': src, 'x': zone[0], 'y': zone[1], 'w': zone[2], 'h': zone[3], 'r': 12}); time.sleep(0.5)
             call('media-preview', {'hwnd': 0}); time.sleep(0.6)
             expect(f'media ({label}) : apercu retire a la fermeture du panneau', not green(px(*mid)), str(px(*mid)))
+            # piste seulement (jamais en echec) : une fenetre deplacee hors ecran, et non reduite, reste-t-elle dessinee ?
+            u.SetWindowPos(src, 0, -6000, 300, 0, 0, 0x0001 | 0x0004 | 0x0010); time.sleep(0.6)
+            r3 = call('media-preview', {'hwnd': src, 'x': zone[0], 'y': zone[1], 'w': zone[2], 'h': zone[3], 'r': 12}); time.sleep(0.8)
+            print(f'RELEVE media ({label}) : apercu d\'une fenetre hors ecran (non reduite) : reponse {r3}, pixel {px(*mid)}, vert = {green(px(*mid))}', flush=True)
+            call('media-preview', {'hwnd': 0}); time.sleep(0.3)
+            u.SetWindowPos(src, 0, 900, 300, 0, 0, 0x0001 | 0x0004 | 0x0010); time.sleep(0.3)
         finally:
             try: hp.stdin.close(); hp.wait(10)
             except Exception: hp.kill()
     if src:
         # image fixe de la fenêtre (mode Image sans pochette) : capture Electron, couleur lue au centre de l'image
         u.ShowWindow(src, 9); time.sleep(0.5)
-        shot_js = ("(async () => { const d = await window.ay.mediaShot(%d, 480); let c = null;"
-                   " if (d) { const i = new Image(); i.src = d; await i.decode(); const k = document.createElement('canvas'); k.width = i.width; k.height = i.height;"
-                   " const g = k.getContext('2d'); g.drawImage(i, 0, 0); c = [...g.getImageData(i.width >> 1, i.height >> 1, 1, 1).data].slice(0, 3); }"
-                   " console.warn('SHOT', JSON.stringify(c)); })(); 0") % src
-        start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-shot.png'), 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_JS': shot_js}, wait=12)
-        shots = [l for l in log_text().splitlines() if 'SHOT' in l]
-        c = None
-        try: c = json.loads(shots[-1].split('SHOT', 1)[1].rsplit(':', 1)[0].strip())
-        except Exception: pass
-        expect('media : image fixe de la fenetre (mode Image)', bool(c) and green(tuple(c)), str(shots[-1:])[:300])
+        # puis fenêtre réduite : la dernière image connue (Windows ne la dessine plus) ; durée de la capture relevée
+        shot_js = ("(async () => { const px = async (d) => { if (!d) return null; const i = new Image(); i.src = d; await i.decode();"
+                   " const k = document.createElement('canvas'); k.width = i.width; k.height = i.height;"
+                   " const g = k.getContext('2d'); g.drawImage(i, 0, 0); return [...g.getImageData(i.width >> 1, i.height >> 1, 1, 1).data].slice(0, 3); };"
+                   " let t = Date.now(); const d = await window.ay.mediaShot(%d, 480); console.warn('SHOTMS', Date.now() - t); console.warn('SHOT', JSON.stringify(await px(d)));"
+                   " await window.ay.minimizeWindow(%d); await new Promise((r) => setTimeout(r, 2000));"
+                   " console.warn('SHOTMIN', JSON.stringify(await px(await window.ay.mediaShot(%d, 480)))); })(); 0") % (src, src, src)
+        start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-shot.png'), 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_JS': shot_js}, wait=15)
+        def logged(tag):
+            l = [x for x in log_text().splitlines() if tag + ' ' in x]
+            try: return json.loads(l[-1].split(tag + ' ', 1)[1].rsplit(':', 1)[0].strip()), l[-1]
+            except Exception: return None, str(l[-1:])
+        c, line = logged('SHOT')
+        expect('media : image fixe de la fenetre (mode Image)', bool(c) and green(tuple(c)), line[:300])
+        c, line = logged('SHOTMIN')
+        expect('media : derniere image connue quand la fenetre est reduite', bool(c) and green(tuple(c)), line[:300])
+        print('RELEVE media : capture des fenetres (desktopCapturer) en ms :', logged('SHOTMS')[0], flush=True)
         quit_app()
     u.ReleaseDC(0, sdc)
     tk.kill()

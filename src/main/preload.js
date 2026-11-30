@@ -101,6 +101,7 @@ contextBridge.exposeInMainWorld('ay', {
   mediaCmd: (cmd, id, pos) => invoke('media:cmd', { cmd, id, pos }),
   mediaPreview: (a) => invoke('media:preview', a),
   mediaShot: (hwnd, w) => invoke('media:shot', { hwnd, w }),
+  mediaTwitch: (login) => invoke('media:twitch', login),
   notifications: () => invoke('sys:notifications'),
   quickSettings: () => invoke('sys:quicksettings'),
   radios: () => invoke('radio:get'),

@@ -465,19 +465,21 @@
     return acts;
   };
 
-  // Image fixe des fenêtres (pas de pochette) : hwnd -> image, gardée tant que la fenêtre joue (fenêtre réduite : la dernière)
+  // Image fixe des fenêtres : hwnd -> image, gardée tant que la fenêtre joue (fenêtre réduite : la dernière connue)
   const shots = new Map();
+  const twitchShots = new Map(); // chaîne Twitch -> aperçu officiel du live
 
   // ================= Panneau Média =================
   // Zone d'image : en mode « vidéo », aperçu en direct de la fenêtre qui joue (Windows) ; dessous, et en mode « image » :
-  // la pochette, sinon une image fixe de la fenêtre, sinon la grande icône de l'app sur un fond flou. La note seulement à défaut de tout.
+  // l'aperçu du live Twitch, la pochette ou une image fixe de la fenêtre, sinon la grande icône de l'app sur un fond flou.
+  // Fenêtre réduite (plus d'aperçu en direct possible) : la dernière image de la fenêtre, avec un badge pour la ramener.
   function mediaPanel(p, ctx) {
     if (!S.media) { ctx.closePanel(); return null; }
     const viewSeg = `<span class="md-view" role="group" aria-label="Affichage de la zone d'image">
       <button data-view="image" title="Image : pochette ou image fixe" aria-label="Image">${Icons.get('image', 14)}</button>
       <button data-view="video" title="Vidéo : aperçu en direct de la fenêtre" aria-label="Vidéo">${Icons.get('monitorPlay', 14)}</button></span>`;
     p.innerHTML = `${ctx.ui.head(Icons.get('music', 16), 'Lecture en cours', '', viewSeg)}<div class="md-p">
-      <div class="md-stage"><div class="md-art"></div><span class="md-app"></span></div>
+      <div class="md-stage"><div class="md-art"></div><span class="md-app"></span><span class="md-min">Réduite · clic pour l'afficher</span></div>
       <div class="md-info"><b class="ellipsis"></b><span class="ellipsis"></span></div>
       <div class="md-seek" aria-label="Position dans la piste" aria-keyshortcuts="ArrowLeft ArrowRight"><div class="md-prog"><i></i></div><span class="md-at num" hidden></span></div>
       <div class="md-times num"><span></span><span></span></div>
@@ -531,6 +533,33 @@
       if (!at.hidden) { at.textContent = clock(t); at.style.left = `${clamp(t / m.dur) * 100}%`; }
     };
 
+    // image sous l'aperçu : vidéo réduite ou en mode Vidéo = dernière image de la fenêtre, sinon la pochette d'abord
+    const useFrame = (m) => !!m.hwnd && (isVideo(m) || !m.art) && (mediaView() === 'video' || m.minimized);
+    // nouvelle image en fondu par-dessus l'ancienne, une fois décodée (jamais de passage par le noir)
+    let artKey = '';
+    const paintArt = (m, wide) => {
+      const src = twitchShots.get(m.twitch) || (useFrame(m) && shots.get(m.hwnd)) || m.art || '';
+      // miniature 4:3 à bandes noires (YouTube) : remplit la zone 16:9 au lieu d'y être réduite
+      const fill = wide && !!src && src === m.art && ratioOf(src) > 1.25 && ratioOf(src) < 1.45;
+      const key = [wide, fill, src || m.icon || ''].join('|');
+      if (key === artKey) return;
+      const first = !artKey;
+      artKey = key;
+      art.classList.toggle('tint', !src && !!m.icon);
+      const lay = document.createElement('div');
+      lay.className = `md-lay${first ? '' : ' x'}${fill ? ' fill' : ''}`;
+      lay.innerHTML = src ? (wide ? `<img class="md-blur" src="${src}" alt="">` : '') + `<img src="${src}" draggable="false" alt="">`
+        : m.icon ? `<img class="md-blur" src="${m.icon}" alt=""><img class="md-ico" src="${m.icon}" draggable="false" alt="">`
+          : Icons.get('music', 40);
+      if (first) { art.replaceChildren(lay); return; }
+      const im = lay.querySelector('img:not(.md-blur)');
+      (im ? im.decode().catch(() => {}) : Promise.resolve()).then(() => {
+        if (artKey !== key) return;
+        art.append(lay);
+        setTimeout(() => { while (lay.previousSibling) lay.previousSibling.remove(); }, 500);
+      });
+    };
+
     const draw = () => {
       const m = S.media;
       $('.md-none').hidden = !!m;
@@ -539,25 +568,17 @@
       if (!m) { $('.md-srcs').hidden = true; rowsKey = ''; shown = ''; return; }
       const view = mediaView();
       p.querySelectorAll('[data-view]').forEach((b) => { const on = b.dataset.view === view; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-      live = view === 'video' && !!m.hwnd;
-      const shot = !m.art && m.hwnd ? shots.get(m.hwnd) : '';
+      live = view === 'video' && !!m.hwnd && !m.minimized;
       // 16:9 pour l'aperçu en direct, une vidéo, une image fixe ou une icône ; carré pour une pochette de musique
-      const wide = live || isVideo(m) || !m.art;
+      const wide = (view === 'video' && !!m.hwnd) || isVideo(m) || !m.art;
       stage.classList.toggle('video', wide);
       stage.classList.toggle('open', !!m.hwnd);
+      stage.classList.toggle('min', !!(m.hwnd && m.minimized && wide));
       p.querySelector('.md-p').classList.toggle('paused', !m.playing);
-      // l'image n'est reconstruite que si elle change (pas de clignotement toutes les 2,5 s)
-      const look = [m.id, m.title, wide, (m.art || '').length, (m.icon || '').length, (shot || '').length].join('|');
-      if (look !== shown) {
-        shown = look;
-        const src = m.art || shot;
-        art.classList.toggle('tint', !src && !!m.icon);
-        art.innerHTML = src ? (wide ? `<img class="md-blur" src="${src}" alt="">` : '') + `<img src="${src}" draggable="false" alt="">`
-          : m.icon ? `<img class="md-blur" src="${m.icon}" alt=""><img class="md-ico" src="${m.icon}" draggable="false" alt="">`
-            : Icons.get('music', 40);
-        ctx.set(p.querySelector('.md-stage .md-app'), appImg(m, 13));
-      }
-      stage.title = m.hwnd ? `Ouvrir ${appLabel(m.app)}` : '';
+      paintArt(m, wide);
+      const look = m.id + (m.icon || '').length;
+      if (look !== shown) { shown = look; ctx.set(p.querySelector('.md-stage .md-app'), appImg(m, 13)); }
+      stage.title = m.hwnd ? `${m.minimized ? 'Afficher' : 'Ouvrir'} ${appLabel(m.app)}` : '';
       p.querySelector('.md-stage .md-app').title = appLabel(m.app);
       if (m.title !== title) {
         // changement de morceau : le texte arrive en fondu
@@ -650,11 +671,11 @@
     const raise = () => { pvAt = 0; };
     p.addEventListener('pointerdown', raise);
 
-    // image fixe de la fenêtre quand il n'y a pas de pochette : tout de suite, puis toutes les 10 s (panneau ouvert seulement)
+    // image fixe de la fenêtre (pas de pochette, ou vidéo) : tout de suite, puis toutes les 10 s (panneau ouvert seulement)
     let alive = true, shotBusy = false;
     const takeShot = async () => {
       const m = S.media;
-      if (!m || m.art || !m.hwnd || shotBusy || document.hidden) return;
+      if (!m || !m.hwnd || (m.art && !useFrame(m)) || twitchShots.has(m.twitch) || shotBusy || document.hidden) return;
       shotBusy = true;
       try {
         const url = await window.ay.mediaShot(m.hwnd, Math.round(stage.clientWidth * devicePixelRatio));
@@ -663,6 +684,15 @@
           shots.set(m.hwnd, url); draw();
         }
       } catch {} finally { shotBusy = false; }
+    };
+    // live Twitch : aperçu officiel relu toutes les 60 s (chaîne hors ligne : rien)
+    const takeTwitch = async () => {
+      const m = S.media;
+      if (!m || !m.twitch || document.hidden) return;
+      const url = await window.ay.mediaTwitch(m.twitch).catch(() => null);
+      if (!alive) return;
+      if (url) twitchShots.set(m.twitch, url); else twitchShots.delete(m.twitch);
+      draw();
     };
     // son de l'app : relu toutes les 1,5 s, vu-mètre en direct dans la réglette
     const audio = async () => { await readMixer(1400); if (alive) drawVol(); };
@@ -673,20 +703,29 @@
       } else vol.querySelector('.sl-peak').style.width = '0';
       if (alive) setTimeout(peaks, 100);
     };
-    draw(); audio(); takeShot(); peaks();
-    let lastId = S.media && S.media.id;
+    draw(); audio(); takeTwitch(); takeShot(); peaks();
+    // source, fenêtre réduite / restaurée ou mode changés : image fixe tout de suite
+    const stateOf = () => { const m = S.media; return m ? [m.id, m.minimized, mediaView()].join('|') : ''; };
+    let lastState = stateOf(), lastTw = S.media && S.media.twitch;
+    const onMedia = () => {
+      draw();
+      const st = stateOf(), tw = S.media && S.media.twitch;
+      if (tw !== lastTw) { lastTw = tw; takeTwitch(); }
+      if (st !== lastState) { lastState = st; takeShot(); }
+    };
     const t = setInterval(() => { if (drag == null) drawProg(); }, 1000);
     const pv = setInterval(preview, 300);
     const ta = setInterval(audio, 1500);
     const ts = setInterval(takeShot, 10e3);
+    const tt = setInterval(takeTwitch, 60e3);
     const offs = [
-      ctx.bus.on('media', () => { draw(); const id = S.media && S.media.id; if (id !== lastId) { lastId = id; takeShot(); } }),
+      ctx.bus.on('media', onMedia),
       ctx.bus.on('media-audio', drawVol),
-      ctx.bus.on('config', draw),
+      ctx.bus.on('config', onMedia),
     ];
     return () => {
       alive = false;
-      [t, pv, ta, ts].forEach(clearInterval); offs.forEach((f) => f());
+      [t, pv, ta, ts, tt].forEach(clearInterval); offs.forEach((f) => f());
       document.removeEventListener('keydown', onKey);
       p.removeEventListener('pointerdown', raise);
       if (pvKey) { pvKey = ''; window.ay.mediaPreview(null); }
@@ -1040,12 +1079,21 @@
       box-shadow: 0 10px 28px rgba(0,0,0,.28), inset 0 0 0 1px var(--tile-line); transition: box-shadow .45s var(--ease); }
     body[data-scheme="light"] .md-art { box-shadow: 0 10px 26px rgba(0,0,0,.14), inset 0 0 0 1px var(--tile-line); }
     .md-p.paused .md-art { box-shadow: 0 4px 12px rgba(0,0,0,.18); }
-    .md-art img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: cover; animation: md-in .45s var(--ease) both; }
+    .md-lay { grid-area: 1 / 1; width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden; }
+    .md-lay > * { grid-area: 1 / 1; }
+    .md-lay.x { animation: md-fade .4s var(--ease) both; }
+    .md-art img { width: 100%; height: 100%; object-fit: cover; animation: md-in .45s var(--ease) both; }
+    .md-art .md-lay.x img { animation: none; }
     .md-stage .md-app { right: 8px; bottom: 8px; width: 26px; height: 26px; border-radius: 8px; padding: 3px; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
     /* 16:9 : aperçu en direct par-dessus (Windows), image entière sur fond flou */
     .md-stage.video { aspect-ratio: 16 / 9; }
     .md-stage.video .md-art { border-radius: 12px; background: #000; }
     .md-stage.video .md-art img:not(.md-blur) { object-fit: contain; }
+    .md-stage.video .md-lay.fill img:not(.md-blur) { object-fit: cover; }
+    /* fenêtre réduite : badge discret sur la dernière image */
+    .md-min { position: absolute; left: 8px; top: 8px; padding: 3px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 600; color: #fff;
+      background: rgba(0,0,0,.55); backdrop-filter: blur(8px); opacity: 0; transition: opacity .3s var(--ease); pointer-events: none; }
+    .md-stage.min .md-min { opacity: 1; }
     .md-art .md-blur { object-fit: cover; filter: blur(18px) brightness(.55); transform: scale(1.2); }
     /* pas d'image : grande icône de l'app sur un fond flou teinté de ses couleurs */
     .md-art.tint .md-blur { filter: blur(26px) saturate(1.6) brightness(.7); transform: scale(2.4); }
@@ -1110,7 +1158,7 @@
     .md-eq i { width: 2px; height: 100%; border-radius: 1px; background: var(--good); animation: md-eq 1s ease-in-out infinite; transform-origin: bottom; }
     .md-eq i:nth-child(2) { animation-delay: -.4s; } .md-eq i:nth-child(3) { animation-delay: -.7s; }
     @keyframes md-eq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
-    @media (prefers-reduced-motion: reduce) { .md-eq i { animation: none; } .md-stage, .me-img, .md-prog, .md-prog i, .me-bar i { transition: none; } .md-art img, .md-info.in { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .md-eq i { animation: none; } .md-stage, .me-img, .md-prog, .md-prog i, .me-bar i { transition: none; } .md-art img, .md-lay.x, .md-info.in { animation: none; } .md-min { transition: none; } }
   `;
   document.head.appendChild(css);
 })();
