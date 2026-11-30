@@ -171,11 +171,19 @@
       const w = e.target.closest('#dock > .w');
       const id = w && w.dataset.id;
       const index = w ? [...dock.children].filter((n) => n.dataset.id).indexOf(w) : -1;
-      window.ay.dockMenu({ id, index, name: id ? (K.registry.get(id) || {}).name || id : '', removable: !!id && !LOCKED.has(id),
-        tile: !!w && w.classList.contains('tile') && id !== 'clock' });
+      // actions propres au widget, en haut du menu : « Ouvrir » (panneau) puis celles du widget (ex. Média : suivant, source)
+      const def = id && K.registry.get(id);
+      K.menuActs = [];
+      if (def && def.panel && !def.panelManual && !w.classList.contains('none')) K.menuActs.push({ label: `Ouvrir « ${def.name || id} »`, run: () => K.togglePanel(id, w, true) });
+      if (def && def.actions) try { K.menuActs.push(...def.actions(w)); } catch (err) { console.error('actions', id, err); }
+      window.ay.dockMenu({ id, index, name: id ? (def || {}).name || id : '', removable: !!id && !LOCKED.has(id),
+        tile: !!w && w.classList.contains('tile') && id !== 'clock',
+        acts: K.menuActs.map((a) => ({ label: a.label, checked: a.checked, enabled: a.enabled, sep: a.sep, group: a.group })) });
     });
     window.ay.onDockCmd((c) => {
-      if (c.cmd === 'edit') setEdit(true);
+      // après la fermeture du menu (qui rend le focus et ferme les panneaux) : sinon le panneau ouvert se refermerait aussitôt
+      if (c.cmd === 'act') { const a = (K.menuActs || [])[c.i]; if (a && a.run) setTimeout(a.run, 160); }
+      else if (c.cmd === 'edit') setEdit(true);
       else if (c.cmd === 'remove') removeWidget(c.index);
       else if (c.cmd === 'settings') { const m = [...K.mounted.values()].find((x) => x.id === 'settings'); if (m) K.togglePanel('settings', m.el, true); }
     });

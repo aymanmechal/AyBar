@@ -26,10 +26,23 @@ async function open(p, name) {
 }
 
 // Clic droit sur le dock (fond ou widget) : personnalisation, comme la barre Windows / la barre de menus du Mac
-ipcMain.on('menu:dock', (e, { id, index, name, removable, tile }) => {
+ipcMain.on('menu:dock', (e, { id, index, name, removable, tile, acts = [] }) => {
   const w = dock.senderWin(e);
   const cmd = (o) => w && !w.isDestroyed() && w.webContents.send('dock:cmd', o);
-  const tpl = [{ label: 'Personnaliser le dock…', click: () => cmd({ cmd: 'edit' }) }];
+  // actions du widget (envoyées par le dock) : « group » = sous-menu, « checked » = coche
+  const tpl = [];
+  for (const [i, a] of acts.entries()) {
+    if (a.sep) { tpl.push({ type: 'separator' }); continue; }
+    const item = { label: String(a.label), enabled: a.enabled !== false, click: () => cmd({ cmd: 'act', i }) };
+    if (typeof a.checked === 'boolean') Object.assign(item, { type: 'checkbox', checked: a.checked });
+    const last = tpl[tpl.length - 1];
+    if (a.group) {
+      if (last && last.label === a.group && last.submenu) last.submenu.push(item);
+      else tpl.push({ label: String(a.group), submenu: [item] });
+    } else tpl.push(item);
+  }
+  if (tpl.length) tpl.push({ type: 'separator' });
+  tpl.push({ label: 'Personnaliser le dock…', click: () => cmd({ cmd: 'edit' }) });
   if (id && removable) tpl.push({ label: `Retirer « ${name} » du dock`, click: () => cmd({ cmd: 'remove', id, index }) });
   if (tile) {
     const icons = config.iconWidgets || [];
