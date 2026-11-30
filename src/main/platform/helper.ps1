@@ -125,7 +125,10 @@ public static class AyNative {
   // « masquage automatique » (un message envoyé à Explorer) n'est relu qu'à un changement de barre ou toutes les 10 s
   static IntPtr guardTray = IntPtr.Zero;
   static int guardTick = 0;
-  static void GuardCheck() {
+  // gardien coupé (guardOn = false sous ce verrou) : plus aucun contrôle en cours ne peut recacher la barre ou remettre le masquage auto
+  static readonly object guardLock = new object();
+  static void GuardCheck() { lock (guardLock) GuardCheckLocked(); }
+  static void GuardCheckLocked() {
     if (!guardOn) return;
     bool fresh = guardTray == IntPtr.Zero || !IsWindow(guardTray) || !IsExplorerBar(guardTray);
     if (fresh) { guardTray = RealTray(); if (guardTray != IntPtr.Zero && !IsExplorerBar(guardTray)) guardTray = IntPtr.Zero; }
@@ -240,12 +243,12 @@ public static class AyNative {
     }
   }
   public static void Guard(bool on) {
-    guardOn = on;
+    lock (guardLock) guardOn = on;
     WinKeys(on);
     if (!on) return;
     if (guardThread == null) {
       guardProc = (hook, ev, h, idObj, idChild, thread, time) => {
-        if (guardOn && idObj == 0 && h != IntPtr.Zero && IsExplorerBar(h)) ShowWindowAsync(h, 0);
+        lock (guardLock) if (guardOn && idObj == 0 && h != IntPtr.Zero && IsExplorerBar(h)) ShowWindowAsync(h, 0);
       };
       guardThread = new Thread(() => {
         SetWinEventHook(0x8002, 0x8002, IntPtr.Zero, guardProc, 0, 0, 0); // EVENT_OBJECT_SHOW, hors contexte
