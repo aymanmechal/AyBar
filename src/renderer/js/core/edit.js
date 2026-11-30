@@ -276,5 +276,5 @@
   }
   // réglages rapides de la galerie (taille, position...) : bouton actif selon la config
   function syncTrayOpts(c) { if (K.editing && tray) tray.querySelectorAll('[data-k]').forEach((b) => b.classList.toggle('on', String(c[b.dataset.k]) === b.dataset.v)); }
-  Object.assign(K, { setEdit, renderTray, initEdit, removeWidget, syncTrayOpts, LOCKED, MULTI });
+  Object.assign(K, { setEdit, renderTray, initEdit, syncTrayOpts });
 })();

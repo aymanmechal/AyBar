@@ -52,7 +52,6 @@
     e.preventDefault();
     return true;
   }
-  Object.assign(K, { kbdOn, kbdOff });
 
   function initEvents() {
     window.ay.onKeyboard(kbdOn);

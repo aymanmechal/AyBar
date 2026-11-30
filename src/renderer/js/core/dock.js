@@ -176,5 +176,5 @@
   }
   window.addEventListener('resize', () => fitDock());
   setInterval(() => { if (!document.hidden && needsFit()) fitDock(); else reportDockRect(); }, 2000);
-  Object.assign(K, { mountDock, fitDock, layoutMax, clearMaxLayout, reportDockRect, wIcon });
+  Object.assign(K, { mountDock, fitDock, layoutMax, reportDockRect, wIcon });
 })();

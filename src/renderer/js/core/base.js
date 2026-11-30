@@ -116,17 +116,6 @@ window.AY = (() => {
   }
   const levelColor = (p) => (p >= 90 ? 'var(--bad)' : p >= 70 ? 'var(--warn)' : 'var(--good)');
 
-  // Mini graphique (sparkline)
-  function spark(values, w = 260, hgt = 60, color = 'var(--accent)') {
-    if (!values.length) return '';
-    const step = w / Math.max(values.length - 1, 1);
-    const pts = values.map((v, i) => `${(i * step).toFixed(1)},${(hgt - (v / 100) * (hgt - 4) - 2).toFixed(1)}`).join(' ');
-    return `<svg class="spark" width="100%" height="${hgt}" viewBox="0 0 ${w} ${hgt}" preserveAspectRatio="none">
-      <polyline points="0,${hgt} ${pts} ${w},${hgt}" fill="${color}" fill-opacity=".16" stroke="none"/>
-      <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-    </svg>`;
-  }
-
   // ---------- Briques d'interface des panneaux (style « réglages iOS ») ----------
   const ui = {
     // En-tête : icône, titre, badge, boutons à droite (+ fermer)
@@ -166,7 +155,7 @@ window.AY = (() => {
 
   function ctxFor(id) {
     return {
-      id, store, bus, fmt, ring, updateRing, mini, spark, levelColor, h, esc, set, ui, Icons, notify, uid,
+      id, store, bus, fmt, ring, updateRing, mini, levelColor, h, esc, set, ui, Icons, notify, uid,
       get config() { return K.config; },
       get stats() { return K.stats; },
       openPanel: (anchor) => K.togglePanel(id, anchor, true),
@@ -176,7 +165,7 @@ window.AY = (() => {
       get panelAnchor() { return K.openPanel && K.openPanel.id === id ? K.openPanel.anchor : null; },
     };
   }
-  Object.assign(K, { registry, SECONDARY, SCREEN_KEY, FORCE_POS, listOf, widgetsOf, $, h, esc, set, store, bus, fmt, ring, updateRing, spark, levelColor, ui, notify, uid, register, ctxFor, pollStats });
+  Object.assign(K, { registry, SECONDARY, SCREEN_KEY, FORCE_POS, listOf, widgetsOf, $, h, esc, bus, ctxFor, pollStats });
   // Bandeau « Supprimé · Annuler » (5 s) en bas d'un panneau, après une suppression
   function undo(panel, text, restore) {
     panel.querySelectorAll('.undo-bar').forEach((n) => n.remove());
@@ -197,7 +186,7 @@ window.AY = (() => {
   // styles du dock (même liste que STYLES dans core/config.js)
   const STYLES = [['glass', 'Glass'], ['liquid', 'Liquid Glass'], ['solid', 'Solide'], ['midnight', 'Midnight'], ['pop', 'Pop'], ['mocha', 'Catppuccin'], ['terminal', 'Terminal'], ['clay', 'Clay']];
   const LAYOUTS = [['pill', 'Centrée'], ['left', 'À gauche'], ['full', 'Pleine largeur']]; // même liste que core/config.js
-  const AY = { _: K, STYLES, LAYOUTS, undo, md, register, registry, store, bus, fmt, ring, updateRing, mini, spark, h, esc, set, ui, notify, uid, clamp, levelColor, secondary: SECONDARY, win: WIN };
+  const AY = { _: K, STYLES, LAYOUTS, undo, md, register, registry, store, bus, fmt, ring, updateRing, mini, h, esc, set, ui, notify, uid, clamp, levelColor, secondary: SECONDARY, win: WIN };
   Object.defineProperties(AY, {
     config: { get: () => K.config },
     stats: { get: () => K.stats },

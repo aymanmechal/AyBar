@@ -52,5 +52,5 @@
   }
   document.addEventListener('mousemove', (e) => { lastX = e.clientX; lastY = e.clientY; updatePointer(e.clientX, e.clientY); });
   document.addEventListener('mouseleave', () => { lastX = lastY = -1; updatePointer(); });
-  Object.assign(K, { updatePointer, scheduleHits, abortDrags });
+  Object.assign(K, { updatePointer });
 })();

@@ -337,7 +337,6 @@
     .acc-name::placeholder { color: var(--fg); }
     .li a { color: var(--accent); text-decoration: none; }
     .li a:hover { text-decoration: underline; }
-    .li.wd { min-height: 36px; padding-top: 4px; padding-bottom: 4px; }
   `;
   document.head.appendChild(css);
 })();
