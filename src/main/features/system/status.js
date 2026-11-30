@@ -176,8 +176,21 @@ ipcMain.handle('media:preview', (e, a) => {
   const k = r.width / Math.max(1, a.w);
   return sys.call('media-preview', { hwnd: a.hwnd, x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), r: Math.round((a.r || 0) * k) }).catch(() => null);
 });
-// dock rechargé sans avoir fermé son panneau : l'aperçu ne doit pas rester à l'écran
-bus.on('dock:loaded', () => { if (previewOn) { previewOn = false; sys.call('media-preview', { hwnd: 0 }).catch(() => {}); } });
+let btScanning = false;
+// dock rechargé sans avoir fermé son panneau : l'aperçu ne doit pas rester à l'écran, la recherche Bluetooth s'arrête
+bus.on('dock:loaded', () => {
+  if (previewOn) { previewOn = false; sys.call('media-preview', { hwnd: 0 }).catch(() => {}); }
+  if (btScanning) { btScanning = false; sys.call('bt-scan', { on: false }).catch(() => {}); }
+});
+
+// ---------------- Bluetooth : appareils appairés, recherche, appairage (appelé seulement panneau Réseau ouvert) ----------------
+// bt : { radio: 'On' | 'Off' | 'Disabled' | 'absent', devices: [...] } ; null si le helper n'a pas le Bluetooth
+ipcMain.handle('bt:get', () => sys.call('bt', {}, 15000));
+ipcMain.handle('bt:radio', (_e, on) => sys.call('bt-radio', { on: !!on }, 15000));
+ipcMain.handle('bt:scan', (_e, on) => { btScanning = !!on; return sys.call('bt-scan', { on: !!on }, 10000); });
+ipcMain.handle('bt:pair', (_e, id) => sys.call('bt-pair', { id: String(id) }, 10000));
+ipcMain.handle('bt:connect', (_e, { id, on }) => sys.call('bt-connect', { id: String(id), on: !!on }, 25000));
+ipcMain.handle('bt:forget', (_e, id) => sys.call('bt-forget', { id: String(id) }, 20000));
 ipcMain.handle('sys:notifications', () => native.call('combo', { a: 0x5b, b: 0x4e }));   // Win+N
 ipcMain.handle('sys:quicksettings', () => native.call('combo', { a: 0x5b, b: 0x41 }));   // Win+A
 

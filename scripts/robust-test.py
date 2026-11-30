@@ -18,6 +18,8 @@ Chaque scénario lance AyBar, provoque un incident réel et vérifie l'état de 
  23. Média : aperçu en direct d'une fenêtre (miniature DWM) dans une zone de l'écran, retiré si la source est réduite ;
      image fixe, puis dernière image connue une fois la fenêtre réduite ;
  24. Notes : note gardée après AyBar tué (taskkill /F) 1 s après la frappe, copie notes.md, Enregistrer sous.
+ 25. Bluetooth : forme des réponses des commandes bt* (hôte natif et PowerShell), sans blocage ; la CI n'a pas
+     d'adaptateur : « absent » attendu, et une erreur claire pour connecter / oublier un appareil inconnu.
  13. coût de la barre Windows cachée : processeur d'Explorer et d'AyBar sur 30 s, barre affichée (relevé, jamais en échec).
 La config est sauvegardée puis restaurée. Code de sortie 1 en cas d'échec.
 """
@@ -586,6 +588,44 @@ def scenarios():
            f'dialogue rempli={filled}, fichier={out!r} ; journal={[l for l in log_text().splitlines() if "note" in l.lower()][-3:]}')
     quit_app()
 
+    # 25. Bluetooth : mêmes commandes avec l'hôte natif et avec system.ps1 ; chaque réponse arrive vite et a la bonne forme
+    BOGUS = 'Bluetooth#Bluetooth00:00:00:00:00:00-00:11:22:33:44:55'
+    for label, cmd in (('hote natif', [EXE, 'system']),
+                       ('PowerShell', ['powershell', '-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', os.path.join(ROOT, 'src', 'main', 'platform', 'system.ps1')])):
+        hp = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding='utf8')
+        n = [0]
+        def call(c, a):
+            n[0] += 1
+            t = time.time()
+            hp.stdin.write(json.dumps({'id': n[0], 'cmd': c, 'args': a}) + '\n'); hp.stdin.flush()
+            while True:
+                line = hp.stdout.readline()
+                if not line: return 'fin', time.time() - t
+                try: j = json.loads(line)
+                except ValueError: continue
+                if j.get('id') == n[0]: return (j.get('result') if j.get('ok') else 'erreur : ' + str(j.get('error'))), time.time() - t
+        try:
+            call('ping', {})   # démarrage (compilation de system.ps1) hors des mesures
+            r, dt = call('bt', {})
+            print(f'RELEVE bluetooth ({label}) : bt -> {str(r)[:300]} en {dt:.1f} s', flush=True)
+            expect(f'bluetooth ({label}) : etat lu (radio et liste des appareils)', isinstance(r, dict) and r.get('radio') in ('absent', 'On', 'Off', 'Disabled', 'Unknown')
+                   and isinstance(r.get('devices'), list) and dt < 10, f'{str(r)[:200]} en {dt:.1f} s')
+            expect(f'bluetooth ({label}) : pas d\'adaptateur sur la CI, donc absent', isinstance(r, dict) and r.get('radio') == 'absent', str(r)[:200])
+            r, dt = call('bt-scan', {'on': True})
+            expect(f'bluetooth ({label}) : recherche lancee (liste des appareils a proximite)', isinstance(r, dict) and isinstance(r.get('devices'), list) and 'pair' in r and dt < 10, f'{str(r)[:200]} en {dt:.1f} s')
+            time.sleep(2)
+            r, dt = call('bt-scan', {'on': True})
+            expect(f'bluetooth ({label}) : recherche suivie', isinstance(r, dict) and isinstance(r.get('devices'), list) and dt < 10, f'{str(r)[:200]} en {dt:.1f} s')
+            r, dt = call('bt-scan', {'on': False})
+            expect(f'bluetooth ({label}) : recherche arretee', r is None and dt < 10, f'{r} en {dt:.1f} s')
+            for c, a in (('bt-connect', {'id': BOGUS, 'on': True}), ('bt-forget', {'id': BOGUS}), ('bt-radio', {'on': True})):
+                r, dt = call(c, a)
+                expect(f'bluetooth ({label}) : {c} sans appareil, erreur claire et rapide', isinstance(r, str) and r.startswith('erreur') and dt < 20, f'{str(r)[:200]} en {dt:.1f} s')
+            r, dt = call('audio', {})
+            expect(f'bluetooth ({label}) : helper toujours disponible ensuite', isinstance(r, dict) or r is None, f'{str(r)[:120]} en {dt:.1f} s')
+        finally:
+            try: hp.stdin.close(); hp.wait(10)
+            except Exception: hp.kill()
     # 13. Barre Windows cachée, AyBar affiché, sans rien toucher : processeur consommé sur 30 s (relevé seulement)
     def cpu_s(names):
         ps = f"Get-Process {','.join(names)} -ErrorAction SilentlyContinue | Group-Object Name | % {{ $_.Name + '=' + ($_.Group | Measure-Object -Sum CPU).Sum }}"
