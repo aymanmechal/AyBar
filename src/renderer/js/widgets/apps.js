@@ -6,7 +6,7 @@
   const launchApp = (p, it, admin) => window.ay.launch(p, admin).then((r) => {
     const name = (it && (it.appName || it.name)) || 'cette app';
     if (r === 'introuvable') AY.notify('AyBar', `${name} est introuvable (désinstallée ou déplacée). Clic droit pour la désépingler.`);
-    else if (r) AY.notify('AyBar', `Windows n'a pas pu ouvrir ${name}.`);
+    else if (r) AY.notify('AyBar', `${AY.win ? 'Windows n\'a' : 'Le système n\'a'} pas pu ouvrir ${name}.`);
   }).catch(() => {});
   // Clé de regroupement d'une fenêtre : les apps du Store (hébergées) par AppUserModelID, les autres par exécutable
   const winKey = (w) => (w.aumid && /ApplicationFrameHost|\\WindowsApps\\/i.test(w.path || '') ? 'aumid:' + norm(w.aumid) : norm(w.path) || 'hwnd:' + w.hwnd);

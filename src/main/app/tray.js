@@ -20,10 +20,10 @@ function createTray() {
     { label: 'Mode', submenu: modes.menuItems() },
     { type: 'separator' },
     { label: 'Recharger le dock', visible: !app.isPackaged, click: () => { if (S.win) S.win.reload(); for (const d of S.secondary.values()) if (!d.win.isDestroyed()) d.win.reload(); } },
-    { label: 'Rechercher des mises à jour', visible: app.isPackaged && updates.UPDATES_ON, click: updates.checkUpdates },
+    { label: 'Rechercher des mises à jour', visible: app.isPackaged && updates.UPDATES_ON && !updates.DEB, click: updates.checkUpdates },
     { label: 'Outils de développement', visible: !app.isPackaged, click: () => S.win && S.win.webContents.openDevTools({ mode: 'detach' }) },
     { type: 'separator' },
-    { label: 'Quitter AyBar (restaure la barre Windows)', click: () => app.quit() },
+    { label: process.platform === 'win32' ? 'Quitter AyBar (restaure la barre Windows)' : 'Quitter AyBar', click: () => app.quit() },
   ]);
   tray.setContextMenu(build());
   require('../core/config').events.on('change', (p) => { if ('profile' in p) tray.setContextMenu(build()); });

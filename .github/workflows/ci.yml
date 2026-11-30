@@ -1,5 +1,6 @@
 # Vérifications automatiques d'AyBar à chaque push / pull request (et à la demande).
-#  - linux   : lint + architecture + test de fumée en MODE SIMULÉ (faux helper, voir src/main/platform/fake-helper.js)
+#  - linux   : lint + architecture + test de fumée en MODE SIMULÉ (faux helper, voir src/main/platform/fake-helper.js),
+#              puis le paquet Linux avec le vrai helper (linux-test.py : fenêtre xmessage, plein écran)
 #  - windows : la même chose sur un VRAI Windows (hôte natif compilé, barre des tâches, AppBar...),
 #              puis le test souris (ui-test.py : clics, panneaux, glisser, verrou du coin)
 # Captures et journaux : onglet Actions -> le run -> Artifacts (ou `gh run download`).
@@ -44,6 +45,11 @@ jobs:
           test -s $RUNNER_TEMP/lx.png
           grep -q "helper du système" $XDG_CONFIG_HOME/AyBar/aybar.log
           ! grep -qE "Cannot find module|Uncaught|TypeError" $XDG_CONFIG_HOME/AyBar/aybar.log
+      - name: Paquet Linux face à une vraie fenêtre (liste du dock, plein écran, linux-test.py)
+        timeout-minutes: 4
+        run: |
+          sudo apt-get install -y --no-install-recommends x11-utils x11-xserver-utils
+          xvfb-run -a -s "-screen 0 1920x1080x24" python3 scripts/linux-test.py
       - uses: actions/upload-artifact@v7
         if: always()
         with:

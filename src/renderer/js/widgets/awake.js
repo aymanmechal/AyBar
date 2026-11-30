@@ -30,7 +30,7 @@
       return () => { off(); clearInterval(t); };
     },
     panel(p, ctx) {
-      p.innerHTML = ctx.ui.head(Icons.get('coffee', 16), 'Garder éveillé', '', `<button class="icon-btn" data-open title="Alimentation et mise en veille">${Icons.get('settings', 15)}</button>`)
+      p.innerHTML = ctx.ui.head(Icons.get('coffee', 16), 'Garder éveillé', '', `<button class="icon-btn" data-open data-win title="Alimentation et mise en veille">${Icons.get('settings', 15)}</button>`)
         + `<div class="aw-state"><span class="aw-ico">${Icons.get('coffee', 26)}</span><div><b></b><span class="muted small"></span></div></div>
           <div class="sec"><div class="sec-h">Écran allumé pendant</div><div class="chips aw-chips">${CHOICES.map(([m, l]) => `<button class="chip" data-m="${m}">${l}</button>`).join('')}</div></div>
           <div class="aw-actions"><button class="btn" data-stop>Revenir à la veille normale</button></div>`;
@@ -40,7 +40,7 @@
       const draw = () => {
         p.querySelector('.aw-state').classList.toggle('on', st.on);
         p.querySelector('.aw-state b').textContent = st.on ? "L'écran reste allumé" : 'Veille normale';
-        p.querySelector('.aw-state span.small').textContent = !st.on ? "L'écran s'éteint selon les réglages de Windows"
+        p.querySelector('.aw-state span.small').textContent = !st.on ? `L'écran s'éteint selon les réglages ${AY.win ? 'de Windows' : 'du système'}`
           : st.until ? `Jusqu'à ${fmt.time(st.until)} · encore ${remain()}` : "Jusqu'à l'arrêt, ou la fermeture d'AyBar";
         p.querySelectorAll('[data-m]').forEach((b) => { const on = st.on && +b.dataset.m === st.minutes; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
         p.querySelector('.aw-actions').hidden = !st.on;

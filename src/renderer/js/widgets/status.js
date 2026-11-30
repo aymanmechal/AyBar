@@ -247,7 +247,7 @@
         <div class="nt-toggles"><button class="qt" data-radio="wifi">${wifiIcon(3, 17)}<span>Wi-Fi</span></button><button class="qt" data-radio="bluetooth">${Icons.get('bluetooth', 17)}<span>Bluetooth</span></button><button class="qt" data-open="ms-settings:network-airplanemode">${Icons.get('plane', 17)}<span>Avion</span></button></div>
         <div class="nt-rows"></div>
       </div>
-      ${ctx.ui.foot('', `<button class="btn small" data-quick>Réglages rapides</button><button class="btn small" data-open="ms-settings:network">Paramètres réseau</button>`)}`;
+      ${ctx.ui.foot('', `<button class="btn small" data-quick data-win>Réglages rapides</button><button class="btn small" data-open="ms-settings:network">Paramètres réseau</button>`)}`;
     const draw = () => {
       const st = S.status; if (!st) return;
       const n = st.net, k = netKind(st), m = n.main;
@@ -581,7 +581,7 @@
   });
 
   AY.register({
-    id: 'notif', name: 'Notifications', category: 'Système', tip: 'Notifications (Win+N)',
+    id: 'notif', name: 'Notifications', category: 'Système', tip: AY.win ? 'Notifications (Win+N)' : 'Notifications',
     render(el) { el.innerHTML = Icons.get('bell', 17); el.classList.add('clickable'); el.addEventListener('click', () => window.ay.notifications()); },
   });
 

@@ -11,6 +11,9 @@ window.AY = (() => {
   const FORCE_POS = QS.get('pos');
   const widgetsOf = (c) => (SECONDARY ? c.widgetsSecondary || ['start', 'search', 'taskview', 'apps', 'clock', 'settings'] : c.widgets);
   if (SECONDARY) document.documentElement.classList.add('secondary');
+  // Hors Windows : widgets marqués `win` non proposés, éléments [data-win] et liens ms-settings: cachés (voir panel.css)
+  const WIN = window.ay.platform === 'win32';
+  if (!WIN) document.documentElement.classList.add('nowin');
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -138,7 +141,7 @@ window.AY = (() => {
     foot: (left, right = '') => `<div class="pf"><span>${left}</span>${right}</div>`,
   };
   // ---------- Registre ----------
-  function register(def) { registry.set(def.id, def); }
+  function register(def) { if (WIN || !def.win) registry.set(def.id, def); }
 
   function ctxFor(id) {
     return {
@@ -173,7 +176,7 @@ window.AY = (() => {
   // styles du dock (même liste que STYLES dans core/config.js)
   const STYLES = [['glass', 'Glass'], ['liquid', 'Liquid Glass'], ['solid', 'Solide'], ['midnight', 'Midnight'], ['pop', 'Pop'], ['mocha', 'Catppuccin'], ['terminal', 'Terminal'], ['clay', 'Clay']];
   const LAYOUTS = [['pill', 'Centrée'], ['left', 'À gauche'], ['full', 'Pleine largeur']]; // même liste que core/config.js
-  const AY = { _: K, STYLES, LAYOUTS, undo, register, registry, store, bus, fmt, ring, updateRing, mini, spark, h, esc, set, ui, notify, uid, levelColor, secondary: SECONDARY };
+  const AY = { _: K, STYLES, LAYOUTS, undo, register, registry, store, bus, fmt, ring, updateRing, mini, spark, h, esc, set, ui, notify, uid, levelColor, secondary: SECONDARY, win: WIN };
   Object.defineProperties(AY, {
     config: { get: () => K.config },
     stats: { get: () => K.stats },

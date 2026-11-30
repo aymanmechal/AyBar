@@ -8,6 +8,7 @@ const on = (ch, cb) => {
 };
 
 contextBridge.exposeInMainWorld('ay', {
+  platform: process.platform, // 'win32', 'linux'… : le rendu cache ce qui n'existe que sous Windows
   getConfig: () => invoke('config:get'),
   setConfig: (patch) => invoke('config:set', patch),
   onConfig: (cb) => on('config', cb),

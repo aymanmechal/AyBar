@@ -22,7 +22,7 @@
       return ctx.bus.on('store:snippets', draw);
     },
     panel(p, ctx) {
-      p.innerHTML = ctx.ui.head(Icons.get('clipList', 16), 'Extraits épinglés', '', `<button class="icon-btn" data-hist title="Historique du presse-papiers (Win+V)">${Icons.get('clipboard', 15)}</button>`)
+      p.innerHTML = ctx.ui.head(Icons.get('clipList', 16), 'Extraits épinglés', '', `<button class="icon-btn" data-hist data-win title="Historique du presse-papiers (Win+V)">${Icons.get('clipboard', 15)}</button>`)
         + `<form class="sn-add"><input class="input" name="text" maxlength="${MAX_LEN}" placeholder="Nouvel extrait…" autocomplete="off">
             <button class="btn primary" title="Ajouter">${Icons.get('plus', 14)}</button></form>
           <div class="sn-tools"><button class="btn small" data-paste>${Icons.get('clipPaste', 13)} Épingler le presse-papiers</button><span class="muted small sn-msg"></span></div>

@@ -36,14 +36,17 @@
   const welcomeSection = (ui, c) => {
     if (!helloUntil) helloUntil = Date.now() + 1000;
     const anim = Date.now() < helloUntil;
-    const keys = c.taskbarMode === 'hide' ? 'Win+T ou Ctrl+Alt+Espace' : 'Ctrl+Alt+Espace';
-    return `<div class="ay-hello ${anim ? 'anim' : ''}">${Icons.aybar(44)}<b>${AY.fmt.greet()}, bienvenue dans AyBar</b><span>Ta barre des tâches, en mieux. Trois choses à savoir :</span></div>` +
-      ui.sec('', (c.taskbarMode === 'off'
+    // hors Windows : pas de barre Windows à masquer, les raccourcis Win+… n'existent pas
+    const hide = AY.win && c.taskbarMode === 'hide';
+    const keys = hide ? 'Win+T ou Ctrl+Alt+Espace' : 'Ctrl+Alt+Espace';
+    const n0 = AY.win ? 1 : 0;
+    return `<div class="ay-hello ${anim ? 'anim' : ''}">${Icons.aybar(44)}<b>${AY.fmt.greet()}, bienvenue dans AyBar</b><span>Ta barre des tâches, en mieux. ${AY.win ? 'Trois' : 'Deux'} choses à savoir :</span></div>` +
+      ui.sec('', (!AY.win ? '' : c.taskbarMode === 'off'
         ? step(1, 'La barre Windows reste visible', 'AyBar s\'installe à côté', '<button class="btn small" data-k="taskbarMode" data-v="hide">La masquer</button>')
         : step(1, 'La barre Windows est masquée', 'Elle revient dès que tu quittes AyBar', '<button class="btn small" data-k="taskbarMode" data-v="off">La garder</button>')) +
-        step(2, 'À ton goût', 'Clic droit sur le dock : widgets et modes Global, Dev, Jeu · Alt + glisser pour déplacer') +
-        step(3, 'Démarrer avec Windows', 'Ton dock est là dès l\'ouverture de session', `<button class="switch ${c.launchAtLogin ? 'on' : ''}" data-sw="launchAtLogin" role="switch" aria-checked="${!!c.launchAtLogin}" aria-label="Démarrer avec Windows"></button>`)) +
-      `<div class="pad ay-hello-f"><small class="muted">${keys} : le dock au clavier · Ctrl+Alt+B : le masquer${c.taskbarMode === 'hide' ? ' · Win+B : icônes cachées' : ''}</small>
+        step(n0 + 1, 'À ton goût', 'Clic droit sur le dock : widgets et modes Global, Dev, Jeu · Alt + glisser pour déplacer') +
+        step(n0 + 2, AY.win ? 'Démarrer avec Windows' : 'Démarrer avec la session', 'Ton dock est là dès l\'ouverture de session', `<button class="switch ${c.launchAtLogin ? 'on' : ''}" data-sw="launchAtLogin" role="switch" aria-checked="${!!c.launchAtLogin}" aria-label="${AY.win ? 'Démarrer avec Windows' : 'Démarrer avec la session'}"></button>`)) +
+      `<div class="pad ay-hello-f"><small class="muted">${keys} : le dock au clavier · Ctrl+Alt+B : le masquer${hide ? ' · Win+B : icônes cachées' : ''}</small>
         <button class="btn small primary" style="width:100%" data-act="welcome-ok">C'est parti</button></div>`;
   };
   // Bloc d'identité de la section À propos
@@ -51,7 +54,11 @@
   const updSection = (ui) => {
     const ver = `Version ${esc0(upd.current)}`;
     if (!upd.packaged) return ui.sec('À propos', brand(`${ver} · ta barre des tâches, en mieux`) + ui.row('Version de développement', '', 'npm start : pas de mises à jour automatiques'));
-    if (upd.status === 'off') return ui.sec('À propos', brand(`${ver} · ta barre des tâches, en mieux`) + ui.row('Nouvelle version', '', 'Lance le nouvel installeur : réglages et données sont gardés'));
+    if (upd.status === 'off') {
+      return ui.sec('À propos', brand(`${ver} · ta barre des tâches, en mieux`) + (upd.deb
+        ? ui.row('Mise à jour', '<button class="btn small" data-act="upd-page">Télécharger</button>', 'Paquet .deb : télécharge le nouveau .deb et installe-le (réglages et données gardés)')
+        : ui.row('Nouvelle version', '', 'Lance le nouvel installeur : réglages et données sont gardés')));
+    }
     const s = upd.status;
     const line = s === 'ready' ? `AyBar ${esc0(upd.version)} est téléchargée`
       : s === 'downloading' ? `Téléchargement de la ${esc0(upd.version || '')}… ${upd.progress || 0}\u202f%`
@@ -120,7 +127,7 @@
             ui.row('Mode', seg('profile', [['global', 'Global'], ['dev', 'Dev'], ['jeu', 'Jeu']]), 'Chaque mode garde ses propres widgets et son économie d\'énergie (aussi au clic droit sur le dock)')) +
           ui.sec('Apparence',
             `<div class="li"><div class="styles">${STYLES.map(([v, l]) => `<button class="style-pick ${c.style === v ? 'on' : ''}" data-k="style" data-v="${v}"><i class="sw-${v}"></i>${l}</button>`).join('')}</div></div>` +
-            ui.row('Clair / sombre', seg('mode', [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']]), c.mode === 'auto' || !c.mode ? `Suit Windows · ${AY.scheme === 'light' ? 'clair' : 'sombre'} en ce moment` : '') +
+            ui.row('Clair / sombre', seg('mode', [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']]), c.mode === 'auto' || !c.mode ? `Suit ${AY.win ? 'Windows' : 'le système'} · ${AY.scheme === 'light' ? 'clair' : 'sombre'} en ce moment` : '') +
             ui.row('Accent', `<div class="accents">${ACCENTS.map((a) => `<button data-accent="${a}" class="${(c.accent || '') === a ? 'on' : ''}" style="--a:${a || 'conic-gradient(#0a84ff,#bf5af2,#ff453a,#ffd60a,#30d158,#0a84ff)'}" title="${a === '#8470ff' ? 'Iris AyBar' : a || 'Selon le style'}"></button>`).join('')}</div>`) +
             ui.row('Taille', seg('size', [['small', 'S'], ['medium', 'M'], ['large', 'L']])) +
             ui.row('Position', seg('position', [['bottom', 'Bas'], ['top', 'Haut']])) +
@@ -131,26 +138,26 @@
             ui.row('Mode économie', seg('eco', [['auto', 'Auto'], ['on', 'Oui'], ['off', 'Non']]), ecoHint()) +
             ui.row('Ce que fait l\'économie', '', 'Pas de flou ni d\'animations, mises à jour espacées. En Auto : PC de 8 Go ou moins, ou sur batterie') +
             ui.row('En jeu ou en plein écran', '', 'AyBar se met en veille tout seul : presque 0\u202f% de processeur, priorité basse')) +
-          ui.sec('Boost',
+          (!AY.win ? '' : ui.sec('Boost',
             ui.row('Boost', sw('boost'), boost ? 'Actif · un changement ci-dessous compte au prochain Boost'
               : 'Plus de puissance pour les jeux et les apps lourdes · tout revient comme avant à l\'arrêt') +
             ui.row('Plan Performances élevées', sw('boostPower'), 'Sauf si ton PC est déjà sur un plan performances') +
             ui.row('Mode Jeu de Windows', sw('boostGameMode'), 'Activé s\'il était coupé, recoupé à l\'arrêt') +
             ui.row('Fermer des apps de fond', sw('boostApps'), 'Les apps choisies sont relancées à l\'arrêt du Boost') +
-            (c.boostApps === false ? '' : boostSection(ui, esc, c)), 'automatique en mode Jeu') +
+            (c.boostApps === false ? '' : boostSection(ui, esc, c)), 'automatique en mode Jeu')) +
           ui.sec('Dock',
             ui.row('Réserver l\'espace du dock', sw('reserveSpace'), 'Les fenêtres maximisées s\'arrêtent au-dessus') +
             (c.reserveSpace === false || c.layout === 'full' ? ''
               : ui.row('Barre pleine largeur avec une fenêtre maximisée', sw('expandOnMax'), 'Le dock s\'étend sur toute la largeur, sans espaces vides')) +
             ui.row('Masquer automatiquement', sw('autoHide'), `${c.cornerAction === 'desktop' ? 'Ctrl+Alt+B' : `Cadenas ${c.position === 'top' ? 'en haut' : 'en bas'} à droite ou Ctrl+Alt+B`}. Touche ${c.position === 'top' ? 'le haut' : 'le bas'} de l'écran pour le revoir${c.multiDock ? ' (écran principal)' : ''}`) +
-            ui.row('Coin droit du dock', seg('cornerAction', [['lock', 'Verrou'], ['desktop', 'Bureau']]), c.cornerAction === 'desktop' ? 'Clic : affiche le bureau, comme Windows 11' : 'Clic : verrouille ou déverrouille le dock') +
+            ui.row('Coin droit du dock', seg('cornerAction', [['lock', 'Verrou'], ['desktop', 'Bureau']]), c.cornerAction === 'desktop' ? `Clic : affiche le bureau${AY.win ? ', comme Windows 11' : ''}` : 'Clic : verrouille ou déverrouille le dock') +
             ui.row('Masquer en plein écran', sw('hideOnFullscreen'), 'Vidéos et jeux en plein écran : le dock se range') +
             (c.hideOnFullscreen === false ? '' : ui.row('Le faire revenir au bord', sw('revealInFullscreen'),
               c.revealInFullscreen === false ? 'Non (jeux) : Ctrl+Alt+Espace pour le faire revenir' : 'Souris immobile au bord de l\'écran pendant 0,7 s'))) +
-          ui.sec('Windows',
-            ui.row('Barre Windows', seg('taskbarMode', [['hide', 'Masquée'], ['autohide', 'Auto'], ['off', 'Visible']]),
-              { hide: 'Cachée tant qu\'AyBar tourne, rendue en quittant', autohide: 'Masquage automatique de Windows : elle revient en touchant le bas', off: 'AyBar ne touche pas à la barre Windows' }[c.taskbarMode] || '') +
-            ui.row('Démarrer avec Windows', sw('launchAtLogin'), c.launchAtLogin && loginBlocked
+          ui.sec(AY.win ? 'Windows' : 'Session',
+            (!AY.win ? '' : ui.row('Barre Windows', seg('taskbarMode', [['hide', 'Masquée'], ['autohide', 'Auto'], ['off', 'Visible']]),
+              { hide: 'Cachée tant qu\'AyBar tourne, rendue en quittant', autohide: 'Masquage automatique de Windows : elle revient en touchant le bas', off: 'AyBar ne touche pas à la barre Windows' }[c.taskbarMode] || '')) +
+            ui.row(AY.win ? 'Démarrer avec Windows' : 'Démarrer avec la session', sw('launchAtLogin'), !AY.win ? (c.launchAtLogin && loginBlocked ? '<span style="color:var(--bad)">Désactivé dans les réglages de la session</span>' : 'À l\'ouverture de la session') : c.launchAtLogin && loginBlocked
               ? '<span style="color:var(--bad)">Désactivé dans Windows</span> · <a href="#" data-act="startup-apps">Paramètres → Applications de démarrage</a>' : '')) +
           ui.sec('Écrans',
             ui.row('Dock sur chaque écran', sw('multiDock'), 'Un dock compact sur les autres écrans') +
@@ -169,7 +176,7 @@
             ui.row('Alerte à', seg('claudeAlert', [[0, 'Non'], [70, '70\u202f%'], [80, '80\u202f%'], [90, '90\u202f%']])) +
             `<div class="li click" tabindex="0" role="button" data-act="addacc"><span class="li-l" style="color:var(--accent)">${Icons.get('userplus', 14, 'style="display:inline;vertical-align:-2px"')} Ajouter un compte</span>
               <small class="muted" style="font-size:11px">connexion dans le navigateur</small></div>`) +
-          ui.sec('Disques affichés', disks.map((d) => `<div class="li click" tabindex="0" role="button" data-disk="${d.letter}"><span class="li-l">${d.label ? esc(d.label) + ' ' : 'Disque '}(${d.letter}:)<small>${ctx.fmt.bytes(d.free)} libres sur ${ctx.fmt.bytes(d.total)}</small></span>
+          ui.sec('Disques affichés', disks.map((d) => `<div class="li click" tabindex="0" role="button" data-disk="${d.letter}"><span class="li-l">${d.label ? esc(d.label) + ' ' : 'Disque '}(${AY.win ? d.letter + ':' : d.letter})<small>${ctx.fmt.bytes(d.free)} libres sur ${ctx.fmt.bytes(d.total)}</small></span>
               <span class="check ${!pickDisks.length ? (!d.removable ? 'on' : '') : pickDisks.includes(d.letter) ? 'on' : ''}">${(!pickDisks.length ? !d.removable : pickDisks.includes(d.letter)) ? Icons.get('check', 11) : ''}</span></div>`).join('') || ui.row('Chargement…'), 'max. 2 dans la tuile') +
           ui.sec('Calendriers', (c.calendars || []).map((cal, i) => `<div class="li"><i class="cal-dot" style="background:${cal.color}"></i>
               <span class="li-l" style="flex:1"><span>${esc(cal.name)}</span><small class="ellipsis">${esc(cal.url.replace(/^(https?|webcal):\/\//, '').slice(0, 40))}</small></span>
@@ -198,7 +205,7 @@
           const next = cur.includes(l) ? cur.filter((x) => x !== l) : [...cur, l].sort();
           set({ disks: next });
         }));
-        p.querySelector('[data-act=boost-pick]').onclick = async () => {
+        const bp = p.querySelector('[data-act=boost-pick]'); if (bp) bp.onclick = async () => {
           if (boostApps) { boostApps = null; return draw(); }
           boostApps = 'loading'; draw();
           boostApps = await window.ay.boostSuggest().catch(() => []);
@@ -255,7 +262,7 @@
         const q = p.querySelector('[data-act=quit]');
         q.onclick = () => {
           if (q.dataset.sure === '1') return window.ay.quit();
-          q.dataset.sure = '1'; q.textContent = c.taskbarMode === 'off' ? 'Confirmer ?' : 'Confirmer ? La barre Windows revient';
+          q.dataset.sure = '1'; q.textContent = c.taskbarMode === 'off' || !AY.win ? 'Confirmer ?' : 'Confirmer ? La barre Windows revient';
           setTimeout(() => { if (q.isConnected) { delete q.dataset.sure; q.textContent = 'Quitter AyBar'; } }, 4000); // pas de confirmation qui traîne
         };
         const ui1 = p.querySelector('[data-act=upd-install]'); if (ui1) ui1.onclick = async () => {
@@ -264,6 +271,7 @@
           if (r && r.error) { upd = { ...upd, status: 'error', error: r.error }; draw(); } // le bouton revient avec la raison
         };
         const uc = p.querySelector('[data-act=upd-check]'); if (uc) uc.onclick = () => window.ay.checkUpdate();
+        const up = p.querySelector('[data-act=upd-page]'); if (up) up.onclick = () => window.ay.open(upd.page);
       };
       draw();
       // redessiné seulement si on n'est pas en train d'écrire (un bouton cliqué, lui, ne bloque rien : « Vérifier » doit montrer la suite)
