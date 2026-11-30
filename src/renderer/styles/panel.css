@@ -113,6 +113,11 @@ body[data-layout="full"] .w.space { flex: 1 1 0; }
   border-radius: 10px; background: rgba(28,28,30,.96); color: #fff; font-size: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.3); animation: undo-in .2s var(--ease); }
 .undo-bar .btn { background: transparent; color: #64d2ff; font-weight: 650; }
 @keyframes undo-in { from { opacity: 0; transform: translateY(6px); } }
+/* Markdown léger (AY.md) */
+.md code { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; background: var(--hover); padding: 1px 4px; border-radius: 4px; }
+.md pre { margin: 6px 0; padding: 8px 10px; border-radius: 8px; background: rgba(0,0,0,.28); overflow-x: auto; }
+.md pre code { background: none; padding: 0; white-space: pre; }
+.md-li { display: block; padding-left: 14px; position: relative; } .md-li::before { content: '•'; position: absolute; left: 3px; color: var(--fg3); }
 .cal-err { display: block; padding: 0 14px; color: var(--bad); font-size: 11px; }
 .cal-err:empty { display: none; }
 

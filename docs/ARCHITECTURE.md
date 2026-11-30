@@ -8,7 +8,7 @@ AyBar = un processus principal Electron (Node) + une fenêtre de rendu par écra
  ┌───────────────────────────────┐  IPC   ┌──────────────────────────────────────────────┐
  │ js/core/ : noyau (7 modules)  │◄──────►│ preload.js (window.ay)                        │
  │ widgets/*.js : 1 fichier/widget│       │ features/  apps · claude · calendar · system  │
- │                               │        │            screentime · ai                    │
+ │                               │        │            screentime · ai · notes            │
  └───────────────────────────────┘        │ dock/      fenêtre, AppBar, souris, plein écran│
                                           │ app/       tray, mises à jour                  │
                                           │ platform/  native.js ─► aybar-native.exe (JSON)│

@@ -69,6 +69,7 @@ require('./features/system/awake');
 require('./features/system/clip');
 require('./features/ai');
 require('./features/discord');
+require('./features/notes');
 require('./app/backup');
 
 // ---------- Réglages (IPC) ----------

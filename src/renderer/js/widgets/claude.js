@@ -201,26 +201,10 @@
     return a || null;
   };
 
-  // Markdown léger : blocs de code, `code`, **gras**, *italique*, listes, titres
-  function md(src) {
-    const parts = String(src).split(/```[\w-]*\n?/);
-    return parts.map((p, i) => {
-      if (i % 2) return `<pre><code>${esc(p.replace(/\n$/, ''))}</code></pre>`;
-      return esc(p)
-        .replace(/`([^`\n]+)`/g, '<code>$1</code>')
-        .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
-        .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>')
-        .replace(/^#{1,6} (.+)$/gm, '<b>$1</b>')
-        .replace(/^\s*[-*•] (.+)$/gm, '<span class="cc-li">$1</span>')
-        .replace(/\n/g, '<br>')
-        .replace(/(<\/span>)<br>/g, '$1');
-    }).join('');
-  }
-
   const msgHTML = (m, i) => m.role === 'note'
     ? `<div class="cc-note">${esc(m.text)}</div>`
     : `<div class="cc-msg ${m.role}${m.err ? ' err' : ''}${m.missing ? ' missing' : ''}" data-i="${i}">${m.role === 'assistant' ? `<span class="cc-av">${Icons.claude(12, '#fff')}</span>` : ''}
-        <div class="cc-txt">${m.text ? md(m.text) : '<span class="cc-dots"><i></i><i></i><i></i></span>'}${m.missing ? '<button class="btn small primary cc-install" data-install>Installer Claude Code</button>' : ''}</div>
+        <div class="cc-txt md">${m.text ? AY.md(m.text) : '<span class="cc-dots"><i></i><i></i><i></i></span>'}${m.missing ? '<button class="btn small primary cc-install" data-install>Installer Claude Code</button>' : ''}</div>
         ${m.role === 'assistant' && m.text && !m.err ? `<button class="cc-copy" data-copy="${i}" title="Copier">${Icons.get('copy', 12)}</button>` : ''}</div>`;
 
   const SUGG = ['Explique-moi simplement…', 'Corrige ce texte : ', 'Traduis en anglais : ', 'Donne-moi une idée de…'];
@@ -276,7 +260,7 @@
     else if (ev.type === 'delta' && last) {
       last.text += ev.text;
       const n = panelEl && panelEl.querySelector(`.cc-msg[data-i="${chat.messages.length - 1}"] .cc-txt`);
-      if (n) { const l = logEl(); const stick = l && l.scrollHeight - l.scrollTop - l.clientHeight < 40; n.innerHTML = md(last.text); if (stick) scrollLog(); }
+      if (n) { const l = logEl(); const stick = l && l.scrollHeight - l.scrollTop - l.clientHeight < 40; n.innerHTML = AY.md(last.text); if (stick) scrollLog(); }
     } else if (ev.type === 'done') { if (ev.session) chat.session = ev.session; }
     else if (ev.type === 'error' && last) { if (!last.text) { last.text = ev.text; last.err = true; last.missing = !!ev.missing; } }
     else if (ev.type === 'end') {
@@ -496,10 +480,6 @@
     .cc-install { display: block; margin-top: 8px; }
     .cc-av { width: 22px; height: 22px; border-radius: 7px; background: var(--claude); display: grid; place-items: center; flex: none; }
     .cc-txt { font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; min-width: 0; }
-    .cc-txt code { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; background: var(--hover); padding: 1px 4px; border-radius: 4px; }
-    .cc-txt pre { margin: 6px 0; padding: 8px 10px; border-radius: 8px; background: rgba(0,0,0,.28); overflow-x: auto; }
-    .cc-txt pre code { background: none; padding: 0; white-space: pre; }
-    .cc-li { display: block; padding-left: 14px; position: relative; } .cc-li::before { content: '•'; position: absolute; left: 3px; color: var(--fg3); }
     .cc-copy { position: absolute; right: 6px; bottom: -6px; width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; color: var(--fg2); background: var(--panel); opacity: 0; transition: opacity .15s; }
     .cc-msg:hover .cc-copy, .cc-copy:focus-visible { opacity: 1; } .cc-copy:hover { color: var(--fg); }
     .cc-note { align-self: center; font-size: 10.5px; color: var(--fg3); padding: 2px 8px; border-radius: 99px; background: var(--hover); }

@@ -128,4 +128,11 @@ contextBridge.exposeInMainWorld('ay', {
   onAwake: (cb) => on('awake', cb),
   clipRead: () => invoke('clip:read'),
   clipWrite: (text) => invoke('clip:write', text),
+  notesSave: (text) => invoke('notes:save', text),
+  notesLoad: () => invoke('notes:load'),
+  notesSaveAs: (text) => invoke('notes:saveAs', text),
+  notesReveal: (p) => invoke('notes:reveal', p),
+  notesAi: () => invoke('notes:ai'),
+  notesClarify: (text) => invoke('notes:clarify', text),
+  notesClarifyStop: () => invoke('notes:clarifyStop'),
 });
