@@ -9,7 +9,7 @@ const dock = require('../dock/windows');
 const { expandEnv } = require('../core/util');
 
 // propres à ce PC (chemins, disques, comptes Claude) : jamais exportés ni importés
-const LOCAL = ['installedOnce', 'welcomed', 'launchAtLogin', 'taskbarMode', 'claudeDirs', 'claudeHidden', 'claudeNames', 'disks'];
+const LOCAL = ['installedOnce', 'welcomed', 'launchAtLogin', 'taskbarMode', 'claudeDirs', 'claudeHidden', 'claudeNames', 'claudeMain', 'disks'];
 const strip = (c) => Object.fromEntries(Object.entries(c).filter(([k]) => !LOCAL.includes(k)));
 
 ipcMain.handle('data:export', async (e, local) => {

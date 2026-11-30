@@ -41,6 +41,7 @@ const DEFAULT_CONFIG = {
   claudeDirs: [],              // dossiers de config Claude Code ajoutés à la main
   claudeHidden: [],            // dossiers détectés mais masqués
   claudeNames: {},             // dossier -> nom affiché
+  claudeMain: '',              // dossier du compte montré dans la tuile ('' : les deux plus disponibles)
   disks: [],                   // lettres affichées ([] = toutes)
   pins: [],                    // apps épinglées dans AyBar : { id, type:'app', path, name } | { id, type:'folder', name, apps:[{ path, name }] }
   hiddenPins: [],              // épingles de la barre Windows retirées depuis AyBar (.lnk)

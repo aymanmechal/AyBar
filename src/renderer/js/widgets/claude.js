@@ -10,6 +10,7 @@
     copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
     stop: '<rect width="12" height="12" x="6" y="6" rx="2"/>',
     compose: '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a1 1 0 0 1 3 3l-9 9a2 2 0 0 1-.85.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.85z"/>',
+    star: '<path d="M11.5 2.3a.6.6 0 0 1 1 0l2.6 5.3 5.8.9a.6.6 0 0 1 .3 1l-4.2 4.1 1 5.8a.6.6 0 0 1-.8.6L12 17.3l-5.2 2.7a.6.6 0 0 1-.8-.6l1-5.8L2.8 9.5a.6.6 0 0 1 .3-1l5.8-.9z"/>',
     gauge2: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/>',
   });
 
@@ -18,6 +19,8 @@
   const color = (p) => (p >= 90 ? 'var(--bad)' : p >= 70 ? 'var(--warn)' : 'var(--good)');
   const all = () => (data && data.accounts) || [];
   const okAccounts = () => all().filter((a) => a.session);
+  // compte principal choisi dans le panneau : c'est lui que la tuile et l'anneau montrent
+  const mainAcc = () => okAccounts().find((a) => a.dir === (AY.config && AY.config.claudeMain));
   const label = (a, i = all().indexOf(a)) => {
     if (a.name) return a.name;
     const dn = a.displayName && fmt.cap(a.displayName.split(' ')[0]);
@@ -100,6 +103,7 @@
   window.ay.onClaudeLogin((r) => { if (!r.ok && !AY.secondary) AY.notify('AyBar', 'Connexion Claude annulée ou impossible.'); });
   setInterval(load, 60e3);
   AY.bus.on('config', (() => { let k = ''; return (c) => { const n = JSON.stringify([c.claudeDirs, c.claudeHidden]); if (k && n !== k) load(true); k = n; }; })());
+  AY.bus.on('config', (() => { let m; return (c) => { if (m !== undefined && c.claudeMain !== m && data) AY.bus.emit('claude', data); m = c.claudeMain; }; })());
 
   // ---------- Tuile : logo + une ligne par limite (1 compte) ou par compte ----------
   const row = (name, l) => `<div class="cl-row"><span class="cl-n ellipsis">${esc(name)}</span>
@@ -113,8 +117,9 @@
       const a = data.accounts[0];
       return `${logo}<div class="t-col"><span class="t-label">Claude</span><span class="t-sub">${a ? errText(a) : 'Aucun compte'}</span></div>`;
     }
-    if (acc.length === 1) {
-      const s = acc[0].session, w = acc[0].weekly;
+    const one = acc.length === 1 ? acc[0] : mainAcc();
+    if (one) {
+      const s = one.session, w = one.weekly;
       return `${logo}<div class="cl-rows">${row('Session', s)}${w ? row('Semaine', w) : ''}</div>`;
     }
     // plusieurs comptes : les deux plus utiles (le plus disponible d'abord)
@@ -140,7 +145,7 @@
 
   const hue = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
   function card(a, i, many) {
-    const name = label(a, i);
+    const name = label(a, i), main = many && mainAcc() === a;
     const av = `<span class="cl-av" style="--h:${hue(a.email || a.dir)}">${esc(name.charAt(0).toUpperCase())}</span>`;
     let chip = '';
     if (a.session) {
@@ -148,10 +153,11 @@
       chip = b ? `<span class="cl-chip bad">Bloqué · ${fmt.time(b)}</span>` : w >= 80 ? '<span class="cl-chip warn">Presque plein</span>' : '<span class="cl-chip good">Disponible</span>';
     } else chip = `<span class="cl-chip">${errText(a)}</span>`;
     const acts = `<span class="cl-acts">
+        ${many && a.session ? `<button class="icon-btn cl-star${main ? ' on' : ''}" data-main="${i}" aria-pressed="${main}" title="${main ? 'Compte principal (affiché dans le dock) · cliquer pour revenir à l’affichage de tous les comptes' : 'Afficher ce compte dans le dock'}">${Icons.get('star', 14)}</button>` : ''}
         ${a.session ? `<button class="icon-btn" data-chat="${i}" title="Discuter avec ce compte">${Icons.get('chat', 14)}</button>` : ''}
         <button class="icon-btn" data-ren="${i}" title="Renommer">${Icons.get('edit', 14)}</button>
         ${many ? `<button class="icon-btn" data-rm="${i}" title="Retirer d'AyBar">${Icons.get('trash', 14)}</button>` : ''}</span>`;
-    const head = `<div class="cl-ch">${av}<span class="cl-who"><span class="cl-nm"><b class="ellipsis" data-name="${i}">${esc(name)}</b>${a.plan ? `<span class="cl-plan">${esc(a.plan)}</span>` : ''}</span>
+    const head = `<div class="cl-ch">${av}<span class="cl-who"><span class="cl-nm"><b class="ellipsis" data-name="${i}">${esc(name)}</b>${a.plan ? `<span class="cl-plan">${esc(a.plan)}</span>` : ''}${main ? `<span class="cl-main" title="Compte principal : affiché dans le dock">${Icons.get('star', 11)}</span>` : ''}</span>
         <small class="ellipsis">${esc(a.email || a.dir)}</small></span>${chip}${acts}</div>`;
     if (!a.session) {
       const why = a.error === 'network' ? 'Impossible de joindre Anthropic.' : a.error === 'ratelimit' ? 'Anthropic limite les requêtes, nouvel essai automatique.' : 'Reconnecte ce compte pour voir ses limites.';
@@ -190,6 +196,7 @@
   const chatAccount = () => {
     const ok = okAccounts();
     let a = ok.find((x) => x.dir === chat.dir);
+    if (!a && mainAcc() && !backAt(mainAcc())) a = mainAcc();
     if (!a) a = [...ok].filter((x) => !backAt(x)).sort((x, y) => worst(x) - worst(y))[0] || ok[0];
     return a || null;
   };
@@ -283,11 +290,11 @@
     id: 'claude', name: 'Claude', category: 'IA', panelWidth: 380, tile: true,
     render(el, ctx) {
       const draw = () => {
-        el.classList.toggle('multi', okAccounts().length > 1);
+        el.classList.toggle('multi', okAccounts().length > 1 && !mainAcc());
         ctx.set(el, tileHTML());
-        el.dataset.tip = okAccounts().map((a) => `${label(a)} · session ${a.session.pct}\u202f%` + (a.weekly ? ` · semaine ${a.weekly.pct}\u202f%` : '')).join('  |  ') || 'Claude';
+        el.dataset.tip = [...okAccounts()].sort((a, b) => (b === mainAcc()) - (a === mainAcc())).map((a) => `${label(a)} · session ${a.session.pct}\u202f%` + (a.weekly ? ` · semaine ${a.weekly.pct}\u202f%` : '')).join('  |  ') || 'Claude';
         // replié : anneau de la session du premier compte
-        const a0 = okAccounts()[0];
+        const a0 = mainAcc() || okAccounts()[0];
         ctx.mini(el, a0 && { pct: a0.session.pct, color: ctx.levelColor(a0.session.pct), text: a0.session.pct + '%' });
       };
       draw();
@@ -323,6 +330,10 @@
         body.querySelectorAll('[data-login]').forEach((b) => (b.onclick = () => { b.textContent = 'Dans le navigateur…'; window.ay.claudeLogin(all()[+b.dataset.login].dir); }));
         body.querySelectorAll('[data-act=add]').forEach((b) => (b.onclick = () => { b.textContent = 'Dans le navigateur…'; window.ay.claudeAdd(); }));
         body.querySelectorAll('[data-chat]').forEach((b) => (b.onclick = () => { const a = all()[+b.dataset.chat]; if (chat.dir !== a.dir && chat.messages.length) { chat.session = null; chat.messages.push({ role: 'note', text: `Nouveau fil avec ${label(a)}` }); } chat.dir = a.dir; saveChat(); setView('chat'); }));
+        body.querySelectorAll('[data-main]').forEach((b) => (b.onclick = async () => {
+          const a = all()[+b.dataset.main];
+          await window.ay.setConfig({ claudeMain: mainAcc() === a ? '' : a.dir });
+        }));
         body.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => {
           if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.classList.add('sure'); b.title = 'Cliquer encore pour retirer'; return; }
           window.ay.claudeRemove(all()[+b.dataset.rm].dir);
@@ -444,6 +455,8 @@
     .cl-card:hover .cl-acts { display: flex; } .cl-card:hover .cl-chip { display: none; }
     body.kbd .cl-acts { display: flex; }
     .cl-acts .icon-btn { width: 26px; height: 26px; }
+    .cl-star.on { color: var(--accent); } .cl-star.on svg, .cl-main svg { fill: currentColor; }
+    .cl-main { display: inline-flex; color: var(--accent); flex: none; }
     .cl-acts .icon-btn.sure { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
     .cl-ren { padding: 3px 7px; font-size: 13px; font-weight: 650; }
 
