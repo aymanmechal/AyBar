@@ -2,7 +2,7 @@
 // pleine largeur (fenêtre maximisée), position envoyée au processus principal.
 (() => {
   const K = AY._;
-  const { $, h, SECONDARY, widgetsOf } = K;
+  const { $, h, widgetsOf } = K;
   const WICON = {
     start: ['grid'], search: ['search'], taskview: ['taskview'], desktop: ['desktop'], sep: ['minus'], space: ['maximize'], apps: ['grid'],
     weather: ['cloudsun'], cpu: ['cpu'], ram: ['ram'], storage: ['disk'], battery: ['battery'], timer: ['timer'], media: ['music'],
@@ -71,7 +71,7 @@
     if (!st) { st = document.createElement('style'); st.id = 'ay-fold-css'; document.head.appendChild(st); }
     st.textContent += `.w-${id} { --fold-ic: ${url};${color ? ` --fold-c: ${color};` : ''} }\n`;
   }
-  const availW = () => window.innerWidth - 2 * (parseFloat(getComputedStyle(document.body).getPropertyValue('--gap')) || 6) - (SECONDARY ? 2 : 14);
+  const availW = () => window.innerWidth - 2 * (parseFloat(getComputedStyle(document.body).getPropertyValue('--gap')) || 6) - 14;
   // Rien à refaire si le dock tient sans réduction (cas courant) : évite de défaire et refaire la mise en page toutes les 2 s
   function needsFit() {
     const dock = $('#dock');

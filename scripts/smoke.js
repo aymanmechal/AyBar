@@ -108,8 +108,11 @@ for (const panel of panels) {
     }
     await wait(900);
     const after = ids(), undo = !!document.querySelector('#edit-tray .undo-bar');
-    AY.editDock(false);
-    return { name: me.name, before, after, opened, undo, labels: screens.filter((s) => !s.mine).map((s) => [s.name, s.where, s.size].filter(Boolean).join(' · ')) };
+    AY.editDock(false); await wait(400);
+    // verrou du coin : présent sur chaque barre ; sur l'écran 3, un clic déverrouille cette barre seulement
+    const lock = !!document.querySelector('#dock-hide b');
+    if (me.name === 'Écran 3') { document.querySelector('#dock-hide').click(); await wait(800); }
+    return { name: me.name, before, after, opened, undo, lock, auto: document.body.dataset.autohide, labels: screens.filter((s) => !s.mine).map((s) => [s.name, s.where, s.size].filter(Boolean).join(' · ')) };
   })()`;
   const t = Date.now();
   spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
@@ -130,6 +133,8 @@ for (const panel of panels) {
     ['copie de l\'écran 2 vers l\'écran 3 (liste ouverte, Annuler proposé)', e3.opened === true && e3.after === copied && e3.undo === true],
     ['config : barre principale et barre par défaut intactes, 2 barres d\'écran', JSON.stringify(cfgAfter.widgets) === JSON.stringify(widgets)
       && JSON.stringify(cfgAfter.widgetsSecondary) === JSON.stringify(old) && Object.keys(cfgAfter.widgetsScreens || {}).length === 2],
+    ['verrou sur chaque barre, déverrouillage propre à l\'écran 3', e2.lock && e3.lock && e2.auto === '0' && e3.auto === '1'
+      && Object.values(cfgAfter.autoHideScreens || {}).filter(Boolean).length === 1 && !cfgAfter.autoHide],
     ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
   ];
   const bad = checks.filter(([, ok]) => !ok);
@@ -137,6 +142,7 @@ for (const panel of panels) {
   console.log(`${bad.length ? '✗' : '✓'} 3 écrans (${((Date.now() - t) / 1000).toFixed(1)} s)`);
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    résultats ' + JSON.stringify(res).slice(0, 600));
+  for (const l of log.split('\n').filter((x) => BAD.test(x)).slice(0, 8)) console.log('    ' + l.slice(0, 300));
 }
 console.log(failed ? `${failed} échec(s)` : `Tout est bon. Captures dans ${OUT}`);
 process.exit(failed ? 1 : 0);

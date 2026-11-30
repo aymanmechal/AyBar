@@ -1,7 +1,9 @@
 // Démarrage du rendu : événements globaux, configuration, thème clair / sombre, statistiques partagées.
 (() => {
   const K = AY._;
-  const { $, bus, FORCE_POS, SECONDARY, widgetsOf } = K;
+  const { $, bus, FORCE_POS, SECONDARY, SCREEN_KEY, widgetsOf } = K;
+  // verrou du coin : chaque barre secondaire a le sien (masquage automatique propre à son écran)
+  const autoHideOf = (c) => (SECONDARY ? !!(c.autoHideScreens || {})[SCREEN_KEY] : !!c.autoHide);
   // ---------- Dock au clavier (Ctrl+Alt+Espace) ----------
   // widgets visibles (repliés compris) ; la rangée d'apps compte une étape par app
   const tiles = () => [...$('#dock').querySelectorAll(':scope > [data-id]')].filter((n) => n.offsetParent && n.dataset.id !== 'sep')
@@ -94,12 +96,12 @@
       lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
       unlock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
     });
-    if (SECONDARY) $('#dock-hide').remove();
-    else $('#dock-hide').addEventListener('click', () => {
+    $('#dock-hide').addEventListener('click', () => {
       K.hideTip(); K.closePanel();
       const hide = $('#dock-hide');
       hide.classList.remove('flash'); void hide.offsetWidth; hide.classList.add('flash');
       if (K.config.cornerAction === 'desktop') window.ay.showDesktop(); // comme le coin de la barre Windows 11
+      else if (SECONDARY) window.ay.setConfig({ autoHideScreens: { ...K.config.autoHideScreens, [SCREEN_KEY]: !autoHideOf(K.config) } });
       else window.ay.setConfig({ autoHide: !K.config.autoHide });
     });
   }
@@ -115,16 +117,17 @@
     b.dataset.style = c.style;
     applyScheme();
     b.dataset.size = c.size || 'medium';
-    b.dataset.autohide = c.autoHide ? '1' : '0';
+    const auto = autoHideOf(c), keys = SECONDARY ? '' : ' (Ctrl+Alt+B)';
+    b.dataset.autohide = auto ? '1' : '0';
     const hide = $('#dock-hide');
     if (hide && c.cornerAction === 'desktop') {
-      hide.dataset.tip = 'Afficher le bureau (verrou du dock : Ctrl+Alt+B)';
+      hide.dataset.tip = SECONDARY ? 'Afficher le bureau' : 'Afficher le bureau (verrou du dock : Ctrl+Alt+B)';
       hide.innerHTML = `<i></i><b>${Icons.get('desktop', 13)}</b>`;
       hide.setAttribute('aria-label', 'Afficher le bureau');
     } else if (hide) {
-      hide.dataset.tip = c.autoHide ? 'Déverrouillé : se masque tout seul. Clic pour verrouiller (Ctrl+Alt+B)' : 'Verrouillé : toujours affiché. Clic pour déverrouiller (Ctrl+Alt+B)';
-      hide.innerHTML = `<i></i><b>${Icons.get(c.autoHide ? 'unlock' : 'lock', 13)}</b>`;
-      hide.setAttribute('aria-label', c.autoHide ? 'Verrouiller le dock' : 'Déverrouiller le dock');
+      hide.dataset.tip = auto ? `Déverrouillé : se masque tout seul. Clic pour verrouiller${keys}` : `Verrouillé : toujours affiché. Clic pour déverrouiller${keys}`;
+      hide.innerHTML = `<i></i><b>${Icons.get(auto ? 'unlock' : 'lock', 13)}</b>`;
+      hide.setAttribute('aria-label', auto ? 'Verrouiller le dock' : 'Déverrouiller le dock');
     }
     if (c.accent) {
       b.style.setProperty('--accent', c.accent);

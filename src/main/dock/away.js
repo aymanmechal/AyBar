@@ -15,7 +15,7 @@ const mouse = require('./mouse');
 function setSecAway(d, v) {
   if (d.away === v || d.win.isDestroyed()) return;
   d.away = v;
-  log(v ? 'plein écran : dock secondaire masqué' : 'plein écran terminé (écran secondaire)');
+  log(v ? (d.fsAway ? 'plein écran : dock secondaire masqué' : 'masquage automatique (écran secondaire)') : 'dock secondaire affiché');
   d.win.webContents.send('dock:away', v);
   // comme parkDock : déplacé hors de l'écran plutôt que hide()/show() (sinon la souris ne passe plus après)
   if (v) setTimeout(() => { if (d.away && !d.win.isDestroyed()) { d.home = d.win.getBounds(); d.win.setBounds({ ...d.home, y: -30000 }); mouse.release(d.win); } }, 320);
@@ -25,6 +25,7 @@ function setSecAway(d, v) {
 // Plein écran sur un écran secondaire : le dock de cet écran s'efface (pas de révélation au bord ici)
 async function checkSecondaryFullscreen() {
   if (!S.secondary.size) return;
+  syncSecAuto(); // docks secondaires recréés (écran branché, déplacé) : leur verrou est réappliqué
   let mon = '', state = 0, sure = false, covered = [];
   if (config.hideOnFullscreen) {
     try {
@@ -40,7 +41,49 @@ async function checkSecondaryFullscreen() {
     const key = dock.monKey(d.display);
     const hit = (!!mon && mon === key && (sure || d.fsSignal || state === 2 || state === 3 || state === 4)) || covered.includes(key);
     d.votes = hit ? Math.min(d.votes + 1, 2) : 0;
-    if (d.votes >= 2) setSecAway(d, true); else if (!hit) setSecAway(d, false);
+    if (d.votes >= 2) d.fsAway = true; else if (!hit) d.fsAway = false;
+    secSync(d);
+  }
+}
+
+// ---------------- Verrou de chaque barre secondaire : masquage automatique propre à son écran ----------------
+// Même comportement que la barre principale : rangée hors de l'écran, révélée en touchant le bord, rangée quand la souris part
+const secAuto = (d) => !d.display.fake && !!(config.autoHideScreens || {})[dock.monKey(d.display)];
+function secSync(d) { setSecAway(d, !!d.fsAway || (secAuto(d) && !d.peek)); }
+function secZone(d, p) {
+  const b = d.display.bounds, top = config.position === 'top';
+  return { inX: p.x >= b.x && p.x < b.x + b.width, dist: top ? p.y - b.y : b.y + b.height - 1 - p.y };
+}
+let secTimer = null;
+function syncSecAuto() {
+  const p = screen.getCursorScreenPoint(), zone = (DOCK_H[config.size] || 46) + GAP * 2 + 24;
+  for (const d of S.secondary.values()) {
+    const on = secAuto(d);
+    if (on && !d.auto) { const z = secZone(d, p); d.peek = z.inX && z.dist <= zone; d.armed = false; } // cliqué depuis le dock : il reste jusqu'au départ de la souris
+    if (!on) d.peek = false;
+    d.auto = on;
+    secSync(d);
+  }
+  const any = [...S.secondary.values()].some((d) => d.auto);
+  if (any && !secTimer) secTimer = setInterval(watchSecEdges, 90);
+  if (!any) { clearInterval(secTimer); secTimer = null; }
+}
+function watchSecEdges() {
+  const p = screen.getCursorScreenPoint(), now = Date.now(), zone = (DOCK_H[config.size] || 46) + GAP * 2 + 24;
+  for (const d of S.secondary.values()) {
+    if (!d.auto || d.fsAway || d.win.isDestroyed()) continue;
+    const { inX, dist } = secZone(d, p);
+    if (!d.peek) {
+      if (!inX || dist > zone - 16) { d.armed = true; d.edgeSince = 0; continue; }
+      if (d.armed && dist <= 1) {
+        if (!d.edgeSince) d.edgeSince = now;
+        if (now - d.edgeSince >= 90) { d.peek = true; d.leaveSince = 0; log('bord touché : dock secondaire révélé'); secSync(d); }
+      } else d.edgeSince = 0;
+    } else if ((inX && dist <= zone) || d.panelOpen) d.leaveSince = 0;
+    else {
+      if (!d.leaveSince) d.leaveSince = now;
+      if (now - d.leaveSince > 600) { d.peek = false; d.armed = false; d.edgeSince = 0; secSync(d); }
+    }
   }
 }
 
@@ -198,9 +241,10 @@ function toggleAutoHide() {
   syncAway();
 }
 
-function stop() { clearInterval(edgeTimer); edgeTimer = null; }
+function stop() { clearInterval(edgeTimer); edgeTimer = null; clearInterval(secTimer); secTimer = null; }
 cfg.events.on('change', (p) => {
-  if ('hideOnFullscreen' in p && !config.hideOnFullscreen) { setAway(false); for (const d of S.secondary.values()) setSecAway(d, false); }
+  if ('hideOnFullscreen' in p && !config.hideOnFullscreen) { setAway(false); for (const d of S.secondary.values()) { d.fsAway = false; secSync(d); } }
+  if ('autoHideScreens' in p) syncSecAuto();
   if ('autoHide' in p) syncAway();
 });
 

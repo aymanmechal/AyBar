@@ -23,6 +23,7 @@ const DEFAULT_CONFIG = {
   revealInFullscreen: true,    // plein écran : le dock sort en laissant la souris au bord (non en mode Jeu)
   expandOnMax: true,           // une fenêtre maximisée : le dock s'étend sur toute la largeur (plus d'espaces vides)
   autoHide: false,             // masquage automatique (coin droit du dock ou Ctrl+Alt+B), révélé en touchant le bord
+  autoHideScreens: {},         // clé d'écran secondaire -> masquage automatique (verrou du coin de cette barre)
   launchAtLogin: false,
   eco: 'auto',                 // mode économie : 'auto' (PC ≤ 8 Go ou sur batterie) | 'on' | 'off'
   boost: false,                // Boost : plan Performances élevées, mode Jeu Windows, apps de fond fermées (features/system/boost.js)

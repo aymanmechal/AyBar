@@ -86,6 +86,10 @@ ipcMain.on('window:focusable', (e, on) => {
   if (on) w.focus();
   applyMouse(w, true);
 });
-ipcMain.on('panel:state', (e, open) => { if (dock.senderWin(e) === S.win) S.panelOpen = !!open; });
+ipcMain.on('panel:state', (e, open) => {
+  const w = dock.senderWin(e);
+  if (w === S.win) S.panelOpen = !!open;
+  for (const d of S.secondary.values()) if (d.win === w) d.panelOpen = !!open; // dock secondaire déverrouillé : reste affiché panneau ouvert
+});
 
 Object.assign(module.exports, { applyMouse, release, watchDockHover, mst });
