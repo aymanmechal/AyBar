@@ -223,16 +223,21 @@ public static class AyNative {
   static int guardRestore = -1;
   public static void GuardRestoreTo(int state) { guardRestore = state; }
   // Fin de l'entrée standard : AyBar fermé. Gardien encore actif = AyBar tué ou planté (une fermeture normale le coupe avant)
+  // Rend la barre Windows (état d'origine si state >= 0, puis affichée). Explorer applique les changements de façon
+  // asynchrone et peut recacher la barre juste après : on insiste 1,5 s. Renvoie si la barre est visible à la fin.
+  public static bool RestoreTaskbar(int state) {
+    for (int i = 0; i < 6; i++) {
+      if (state >= 0 && GetTaskbarState() != state) SetTaskbarState(state);
+      ShowTaskbars(true);
+      Thread.Sleep(250);
+    }
+    return IsWindowVisible(RealTray());
+  }
   public static void HostEnd() {
     if (!guardOn) return;
     guardOn = false;
     int before = GetTaskbarState();
-    // Explorer applique les changements de façon asynchrone et peut recacher la barre juste après : on insiste 1,5 s
-    for (int i = 0; i < 6; i++) {
-      if (guardRestore >= 0 && GetTaskbarState() != guardRestore) SetTaskbarState(guardRestore);
-      ShowTaskbars(true);
-      Thread.Sleep(250);
-    }
+    RestoreTaskbar(guardRestore);
     // AyBar n'est plus là pour l'écrire : le helper note lui-même dans aybar.log ce qu'il a rendu
     string logf = Environment.GetEnvironmentVariable("AYBAR_LOG");
     if (!string.IsNullOrEmpty(logf)) {
@@ -661,6 +666,7 @@ while ($true) {
       'taskbar-get'  { $res = [string][AyNative]::GetTaskbarState() }
       'taskbar-set'  { [AyNative]::SetTaskbarState([int]$a.state) }
       'taskbar-show' { [AyNative]::ShowTaskbars([bool]$a.show) }
+      'taskbar-restore' { $res = if ([AyNative]::RestoreTaskbar([int]$a.state)) { 'true' } else { 'false' } }
       'game-pause'    { [AyNative]::GamePause([bool]$a.on) }
       'taskbar-guard' { if ($null -ne $a.restore) { [AyNative]::GuardRestoreTo([int]$a.restore) }; [AyNative]::Guard([bool]$a.on) }
       'windows'      { $res = [AyNative]::ListWindows([uint32]$a.excludePid) }

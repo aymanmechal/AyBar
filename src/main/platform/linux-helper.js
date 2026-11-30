@@ -190,6 +190,7 @@ const helper = {
   'taskbar-get': () => '0',
   'taskbar-set': () => null,
   'taskbar-show': () => null,
+  'taskbar-restore': () => true,
   'taskbar-guard': () => null,
   windows: async (a) => (await clients()).filter((w) => w.pid !== Number(a.excludePid || 0)).map((w) => ({
     hwnd: w.hwnd, pid: w.pid, mon: w.mon, title: w.title, cls: w.cls, path: w.path, aumid: '', active: w.isActive && !w.minimized, minimized: w.minimized,

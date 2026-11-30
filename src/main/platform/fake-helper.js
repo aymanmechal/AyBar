@@ -41,6 +41,7 @@ const helper = {
   'taskbar-get': () => String(taskbarState),
   'taskbar-set': (a) => { taskbarState = Number(a.state) || 0; },
   'taskbar-show': () => null,
+  'taskbar-restore': () => true,
   'taskbar-guard': () => null,
   windows: () => list(),
   foreground: () => { const w = win(fg); return w && !w.minimized ? { path: w.path, aumid: w.aumid, title: w.title } : null; },

@@ -61,6 +61,7 @@ public static class AyHost {
       case "taskbar-get": return AyNative.GetTaskbarState().ToString(Inv);
       case "taskbar-set": AyNative.SetTaskbarState(I(a, "state")); return null;
       case "taskbar-show": AyNative.ShowTaskbars(Bo(a, "show")); return null;
+      case "taskbar-restore": return AyNative.RestoreTaskbar(I(a, "state")) ? "true" : "false";
       case "game-pause": AyNative.GamePause(Bo(a, "on")); return null;
       case "taskbar-guard": if (a != null && a.ContainsKey("restore")) AyNative.GuardRestoreTo(I(a, "restore")); AyNative.Guard(Bo(a, "on")); return null;
       case "windows": return AyNative.ListWindows(U(a, "excludePid"));

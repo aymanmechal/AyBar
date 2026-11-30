@@ -49,8 +49,8 @@ async function doRestore() {
   const original = savedOriginal();
   if (original == null) return; // AyBar n'a jamais touché la barre : le réglage de l'utilisateur reste tel quel
   try {
-    await native.call('taskbar-set', { state: original });
-    await native.call('taskbar-show', { show: true });
+    const shown = await native.call('taskbar-restore', { state: original }, 5000);
+    if (!shown) console.error('barre Windows rendue mais pas encore visible');
     fs.unlinkSync(stateFile());
   } catch (e) { console.error('restore taskbar', e); } // fichier gardé : réessayé au prochain lancement
 }
@@ -62,8 +62,7 @@ function restoreSync() {
   if (original == null || !native.Native.windows) return;
   // le helper en cours coupe son gardien et rend la barre en voyant son entrée fermée (sinon il recacherait la barre)
   try { if (native.proc) native.proc.stdin.end(); } catch {}
-  const input = [{ id: 1, cmd: 'taskbar-guard', args: { on: false } }, { id: 2, cmd: 'taskbar-set', args: { state: original } },
-    { id: 3, cmd: 'taskbar-show', args: { show: true } }].map((l) => JSON.stringify(l)).join('\n') + '\n';
+  const input = [{ id: 1, cmd: 'taskbar-guard', args: { on: false } }, { id: 2, cmd: 'taskbar-restore', args: { state: original } }].map((l) => JSON.stringify(l)).join('\n') + '\n';
   const script = path.join(__dirname, 'helper.ps1').replace('app.asar', 'app.asar.unpacked');
   const [exe, args] = native.Native.exe && !native.Native.noExe ? [native.Native.exe, ['helper']]
     : ['powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script]];
