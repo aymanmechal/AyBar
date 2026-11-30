@@ -17,40 +17,68 @@ const chats = new Map(); // id -> processus
 const CHAT_SYS = 'Tu es Claude, dans le mini chat de la barre des taches AyBar sous Windows. Reponds de facon concise et directe, dans la langue de l utilisateur. Markdown leger autorise.';
 // AyBar tourne en continu : son PATH date de son lancement. Claude Code installé après (ou par l'installeur
 // officiel dans ~\.local\bin) serait « introuvable ». On relit le PATH à jour dans le registre, plus les dossiers connus.
-let claudeExe = null;
+// Sert aussi aux autres outils en ligne de commande (Codex pour « Mettre au clair » des notes).
+const found = new Map(); // nom -> { file, PATH }
 const NOT_INSTALLED = 'Claude Code n\'est pas installé sur ce PC. Le chat rapide passe par lui (ton abonnement Claude, rien à payer en plus).';
-async function findClaude() {
-  if (process.platform !== 'win32') return { file: 'claude', PATH: process.env.PATH };
-  if (claudeExe && fs.existsSync(claudeExe.file)) return claudeExe;
-  const reg = async (key) => {
-    const r = await proc.run('reg', ['query', key, '/v', 'Path']);
-    const m = /Path\s+REG_(?:EXPAND_)?SZ\s+(.*)/i.exec(r.out || '');
-    return m ? expandEnv(m[1].trim()) : '';
-  };
-  const fresh = [await reg('HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment'), await reg('HKCU\\Environment')].filter(Boolean).join(';');
+async function findCli(name) {
+  const hit = found.get(name);
+  if (hit && fs.existsSync(hit.file)) return hit;
   const home = os.homedir(), env = process.env;
-  const known = [path.join(home, '.local', 'bin'), env.APPDATA && path.join(env.APPDATA, 'npm'), path.join(home, 'scoop', 'shims'),
-    env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Microsoft', 'WinGet', 'Links'), env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Volta', 'bin'),
-    path.join(home, '.bun', 'bin'), env.NVM_SYMLINK];
-  const PATH = [...new Set([...fresh.split(';'), ...(env.PATH || '').split(';'), ...known].filter(Boolean))].join(';');
-  for (const d of PATH.split(';')) {
-    for (const n of ['claude.exe', 'claude.cmd']) {
-      const f = path.join(d, n);
-      if (fs.existsSync(f)) { claudeExe = { file: f, PATH }; log('claude chat : trouvé', f); return claudeExe; }
+  let dirs, exts;
+  if (process.platform === 'win32') {
+    const reg = async (key) => {
+      const r = await proc.run('reg', ['query', key, '/v', 'Path']);
+      const m = /Path\s+REG_(?:EXPAND_)?SZ\s+(.*)/i.exec(r.out || '');
+      return m ? expandEnv(m[1].trim()) : '';
+    };
+    const fresh = [await reg('HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment'), await reg('HKCU\\Environment')].filter(Boolean).join(';');
+    const known = [path.join(home, '.local', 'bin'), env.APPDATA && path.join(env.APPDATA, 'npm'), path.join(home, 'scoop', 'shims'),
+      env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Microsoft', 'WinGet', 'Links'), env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Volta', 'bin'),
+      path.join(home, '.bun', 'bin'), env.NVM_SYMLINK];
+    dirs = [...new Set([...fresh.split(';'), ...(env.PATH || '').split(';'), ...known].filter(Boolean))];
+    exts = ['.exe', '.cmd'];
+  } else {
+    dirs = [...new Set([...(env.PATH || '').split(':'), path.join(home, '.local', 'bin')].filter(Boolean))];
+    exts = [''];
+  }
+  const PATH = dirs.join(path.delimiter);
+  for (const d of dirs) {
+    for (const x of exts) {
+      const f = path.join(d, name + x);
+      if (fs.existsSync(f)) { found.set(name, { file: f, PATH }); log('outil trouvé', f); return found.get(name); }
     }
   }
   return null;
 }
+// Environnement d'un outil trouvé par findCli : PATH à jour (l'outil npm, ex. claude.cmd, a besoin de node)
+function cliEnv(cli) {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toUpperCase() !== 'PATH'));
+  env.PATH = cli.PATH;
+  return env;
+}
+// Compte Claude choisi : dossier de config Claude Code (celui par défaut, ~/.claude, n'a pas besoin de CLAUDE_CONFIG_DIR)
+function claudeEnv(cli, dir) {
+  const env = cliEnv(cli);
+  if (dir && norm(dir) !== norm(path.join(os.homedir(), '.claude'))) env.CLAUDE_CONFIG_DIR = dir; else delete env.CLAUDE_CONFIG_DIR;
+  return env;
+}
+// Lancement par le shell (claude.cmd, codex.cmd sont des scripts) : une seule ligne de commande, arguments déjà entre guillemets
+// Hors Windows : groupe de processus à part, pour pouvoir arrêter le shell et l'outil ensemble (killTree)
+const spawnCli = (cli, args, opts) => spawn([`"${cli.file}"`, ...args].join(' '), { shell: true, windowsHide: true, detached: process.platform !== 'win32', ...opts });
+// Arrêt d'un outil lancé par spawnCli : tout l'arbre (cmd.exe puis l'outil) sous Windows
+function killTree(p) {
+  if (process.platform === 'win32') proc.run('taskkill', ['/pid', String(p.pid), '/t', '/f']);
+  else try { process.kill(-p.pid); } catch {}
+}
+
 async function claudeChat(id, { dir, text, session, model }) {
-  const found = await findClaude();
-  if (!found) {
-    dock.send('claude:chat', { id, type: 'error', missing: true, text: NOT_INSTALLED });
+  const cli = await findCli('claude');
+  if (!cli) {
+    dock.send('claude:chat', { id, type: 'error', missing: process.platform === 'win32', text: NOT_INSTALLED });
     dock.send('claude:chat', { id, type: 'end' });
     return;
   }
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toUpperCase() !== 'PATH'));
-  env.PATH = found.PATH; // PATH à jour : l'outil npm (claude.cmd) a besoin de node
-  if (dir && norm(dir) !== norm(path.join(os.homedir(), '.claude'))) env.CLAUDE_CONFIG_DIR = dir; else delete env.CLAUDE_CONFIG_DIR;
+  const env = claudeEnv(cli, dir);
   const cwd = path.join(app.getPath('userData'), 'claude-chat');
   try { fs.mkdirSync(cwd, { recursive: true }); } catch {}
   const m = /^[a-z0-9.-]+$/i.test(model || '') ? model : 'sonnet';
@@ -58,7 +86,7 @@ async function claudeChat(id, { dir, text, session, model }) {
     '--strict-mcp-config', '--disable-slash-commands', '--model', m, '--system-prompt', `"${CHAT_SYS}"`];
   if (session && /^[0-9a-f-]{36}$/i.test(session)) args.push('--resume', session);
   let proc;
-  try { proc = spawn(found.file === 'claude' ? 'claude' : `"${found.file}"`, args, { cwd, env, shell: true, windowsHide: true }); } catch (e) { dock.send('claude:chat', { id, type: 'error', text: 'Claude Code introuvable' }); return; }
+  try { proc = spawnCli(cli, args, { cwd, env }); } catch (e) { dock.send('claude:chat', { id, type: 'error', text: 'Claude Code introuvable' }); return; }
   chats.set(id, proc);
   let buf = '', err = '', got = false;
   proc.stdout.setEncoding('utf8');
@@ -95,10 +123,10 @@ function chatLimits(dir, info) {
 ipcMain.handle('claude:chat', (_e, id, o) => claudeChat(String(id), o || {}));
 // installeur officiel de Claude Code, dans une fenêtre PowerShell visible (l'utilisateur suit et se connecte ensuite)
 ipcMain.handle('claude:install', () => {
-  claudeExe = null;
+  found.delete('claude');
   const ps = "Write-Host 'Installation de Claude Code...'; irm https://claude.ai/install.ps1 | iex; Write-Host ''; Write-Host 'Fini. Tu peux fermer cette fenetre et reposer ta question dans AyBar.'";
   spawn('cmd.exe', ['/c', 'start', '', 'powershell.exe', '-NoExit', '-EncodedCommand', Buffer.from(ps, 'utf16le').toString('base64')], { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref();
 });
-ipcMain.handle('claude:chatStop', (_e, id) => { const p = chats.get(String(id)); if (p) proc.run('taskkill', ['/pid', String(p.pid), '/t', '/f']); });
+ipcMain.handle('claude:chatStop', (_e, id) => { const p = chats.get(String(id)); if (p) killTree(p); });
 
-Object.assign(module.exports, { claudeChat });
+Object.assign(module.exports, { claudeChat, findCli, cliEnv, claudeEnv, spawnCli, killTree });

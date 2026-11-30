@@ -16,7 +16,8 @@ Chaque scénario lance AyBar, provoque un incident réel et vérifie l'état de 
  21. Extraits : presse-papiers de Windows lu puis écrit.
  22. Processus actifs : programme gourmand en tête, puis arrêté par « Fin de tâche ».
  23. Média : aperçu en direct d'une fenêtre (miniature DWM) dans une zone de l'écran, retiré si la source est réduite ;
-     image fixe, puis dernière image connue une fois la fenêtre réduite.
+     image fixe, puis dernière image connue une fois la fenêtre réduite ;
+ 24. Notes : note gardée après AyBar tué (taskkill /F) 1 s après la frappe, copie notes.md, Enregistrer sous.
  13. coût de la barre Windows cachée : processeur d'Explorer et d'AyBar sur 30 s, barre affichée (relevé, jamais en échec).
 La config est sauvegardée puis restaurée. Code de sortie 1 en cas d'échec.
 """
@@ -547,6 +548,44 @@ def scenarios():
         quit_app()
     u.ReleaseDC(0, sdc)
     tk.kill()
+    # 24. Notes : note tapée dans le panneau, AyBar tué (taskkill /F) 1 s après, relancé : la note est là, et sa copie
+    #     notes.md existe ; puis « Enregistrer sous » par la vraie boîte de dialogue
+    NOTES = os.path.join(APPDATA, 'aybar', 'notes.md')
+    if os.path.exists(NOTES): os.remove(NOTES)
+    set_cfg(taskbarMode='off')
+    text = 'Note robuste %d' % int(time.time())
+    def wait_log(tag, secs):
+        for _ in range(secs * 2):
+            l = [x for x in log_text().splitlines() if tag in x]
+            if l: return l[-1]
+            time.sleep(0.5)
+        return ''
+    type_js = ("(() => { const ta = document.querySelector('.nt textarea'); ta.value = %s; ta.dispatchEvent(new Event('input'));"
+               " console.warn('NOTE-TYPED'); return 1; })()") % json.dumps(text)
+    start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-notes.png'), 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_PANEL': 'notes',
+           'AYBAR_SNAPSHOT_DELAY': '3000', 'AYBAR_SNAPSHOT_JS2': type_js}, wait=0)
+    typed = wait_log('NOTE-TYPED', 40)
+    time.sleep(1)
+    subprocess.run('taskkill /f /im electron.exe', shell=True, capture_output=True)
+    time.sleep(2)
+    subprocess.run('taskkill /f /im aybar-native-*', shell=True, capture_output=True)
+    saved = open(NOTES, encoding='utf8').read() if os.path.exists(NOTES) else None
+    expect('notes : copie notes.md écrite avant AyBar tué', typed and saved == text, f'tapée={bool(typed)}, fichier={saved!r}')
+    bk = os.path.join(os.environ['TEMP'], 'aybar-note.md')
+    if os.path.exists(bk): os.remove(bk)
+    ensure_explorer()
+    read_js = ("(async () => { console.warn('NOTE-AFTER', JSON.stringify(document.querySelector('.nt textarea').value));"
+               " document.querySelector('[data-saveas]').click(); return 1; })()")
+    start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-notes2.png'), 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_PANEL': 'notes',
+           'AYBAR_SNAPSHOT_DELAY': '3000', 'AYBAR_SNAPSHOT_JS2': read_js}, wait=0)
+    after = wait_log('NOTE-AFTER', 40)
+    expect('notes : note retrouvée après AyBar tué', json.dumps(text, ensure_ascii=False) in after, after[-200:])
+    filled = fill_dialog('Enregistrer la note', bk); time.sleep(1.5)
+    out = open(bk, encoding='utf8').read() if os.path.exists(bk) else ''
+    expect('notes : Enregistrer sous (vraie boîte de dialogue)', filled and out == text,
+           f'dialogue rempli={filled}, fichier={out!r} ; journal={[l for l in log_text().splitlines() if "note" in l.lower()][-3:]}')
+    quit_app()
+
     # 13. Barre Windows cachée, AyBar affiché, sans rien toucher : processeur consommé sur 30 s (relevé seulement)
     def cpu_s(names):
         ps = f"Get-Process {','.join(names)} -ErrorAction SilentlyContinue | Group-Object Name | % {{ $_.Name + '=' + ($_.Group | Measure-Object -Sum CPU).Sum }}"

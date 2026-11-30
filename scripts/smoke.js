@@ -38,7 +38,7 @@ const ARGS = WIN ? ['.'] : ['.', '--no-sandbox'];
 const OUT = process.env.AYBAR_SMOKE_OUT || path.join(os.tmpdir(), 'aybar-smoke');
 fs.mkdirSync(OUT, { recursive: true });
 const panels = process.argv.slice(2).length ? process.argv.slice(2)
-  : ['', 'agenda', 'claude', 'status', 'settings', 'timer', 'todos', 'brightness', 'screentime', 'chatgpt', 'gemini', 'cursor', 'timeline', 'recycle', 'awake', 'snippets', 'calc', 'media'];
+  : ['', 'agenda', 'claude', 'status', 'settings', 'timer', 'todos', 'brightness', 'screentime', 'chatgpt', 'gemini', 'cursor', 'timeline', 'recycle', 'awake', 'snippets', 'calc', 'media', 'notes'];
 const BAD = /\bERR\b|uncaught|render-process-gone|renderer error|TypeError|ReferenceError|is not a function|is not defined|compilation impossible|illisible/i;
 
 // Faux dossier Codex (limites ChatGPT) : un journal de session avec un relevé récent
@@ -144,5 +144,61 @@ for (const panel of panels) {
   if (bad.length) console.log('    résultats ' + JSON.stringify(res).slice(0, 600));
   for (const l of log.split('\n').filter((x) => BAD.test(x)).slice(0, 8)) console.log('    ' + l.slice(0, 300));
 }
-console.log(failed ? `${failed} échec(s)` : `Tout est bon. Captures dans ${OUT}`);
-process.exit(failed ? 1 : 0);
+// Notes (hors Windows ; sous Windows : robust-test.py) : la note survit à AyBar tué 1 s après la frappe, la copie
+// notes.md existe ; « Mettre au clair » avec un faux Claude Code (dans le PATH) propose, remplace, puis Annuler la remet.
+async function notesTest() {
+  const dir = path.join(OUT, 'notes');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(path.join(dir, 'bin'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true }));
+  fs.writeFileSync(path.join(dir, 'fake-claude.js'), `let s = ''; process.stdin.on('data', (d) => { s += d; }); process.stdin.on('end', () => {
+    const note = (/<note>\\n([\\s\\S]*)\\n<\\/note>/.exec(s) || [, ''])[1];
+    process.stdout.write(JSON.stringify({ type: 'result', is_error: false, result: '## Note\\n\\n- ' + note.trim() }) + '\\n'); });`);
+  fs.writeFileSync(path.join(dir, 'bin', 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${path.join(dir, 'fake-claude.js')}"\n`, { mode: 0o755 });
+  const log = () => { try { return fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8'); } catch { return ''; } };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const launch = (js2) => require('child_process').spawn(electron, [...ARGS, '--user-data-dir=' + dir], {
+    cwd: ROOT, stdio: 'ignore', env: { ...process.env, AYBAR_FAKE: '1', PATH: path.join(dir, 'bin') + path.delimiter + process.env.PATH,
+      AYBAR_SNAPSHOT: path.join(OUT, 'notes-kill.png'), AYBAR_SNAPSHOT_PANEL: 'notes', AYBAR_SNAPSHOT_QUIT: '0', AYBAR_SNAPSHOT_DELAY: '3000', AYBAR_SNAPSHOT_JS2: js2 } });
+  const waitLog = async (re, s) => { for (let i = 0; i < s * 4; i++) { const m = re.exec(log()); if (m) return m; await sleep(250); } return null; };
+  const stop = async (p, sig) => { p.kill(sig); for (let i = 0; i < 40 && p.exitCode === null && p.signalCode === null; i++) await sleep(250); await sleep(500); };
+  const t = Date.now();
+  const text = 'Note écrite puis AyBar tué ' + Date.now();
+  let p = launch(`(() => { const ta = document.querySelector('.nt textarea'); ta.value = ${JSON.stringify(text)}; ta.dispatchEvent(new Event('input')); console.warn('NOTE-TYPED'); return 1; })()`);
+  const typed = await waitLog(/NOTE-TYPED/, 40);
+  await sleep(1000);
+  await stop(p, 'SIGKILL');
+  const file = fs.existsSync(path.join(dir, 'notes.md')) ? fs.readFileSync(path.join(dir, 'notes.md'), 'utf8') : '';
+  p = launch(`(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms)), ta = document.querySelector('.nt textarea'), after = ta.value;
+    document.querySelector('[data-ai]').click(); await w(2500);
+    const prop = !!document.querySelector('.nt-ai [data-replace]');
+    if (prop) document.querySelector('.nt-ai [data-replace]').click(); await w(300);
+    const replaced = ta.value;
+    const undo = document.querySelector('.undo-bar button'); if (undo) undo.click(); await w(300);
+    console.warn('NOTE-RESULT', JSON.stringify({ after, prop, replaced, back: ta.value }));
+    return 1; })()`);
+  const m = await waitLog(/NOTE-RESULT (\{.*\})/, 40);
+  await stop(p, 'SIGTERM');
+  let r = {};
+  try { r = JSON.parse(m[1].replace(/ \S+:\d+$/, '')); } catch {}
+  const checks = [
+    ['note tapée dans le panneau', !!typed],
+    ['copie notes.md écrite avant l\'arrêt brutal', file === text],
+    ['note retrouvée après AyBar tué (kill -9)', r.after === text],
+    ['« Mettre au clair » : proposition puis Remplacer', r.prop === true && r.replaced === '## Note\n\n- ' + text],
+    ['Annuler remet la note d\'avant', r.back === text],
+    ['journal sans erreur', !log().split('\n').some((l) => BAD.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  console.log(`${bad.length ? '✗' : '✓'} notes : arrêt brutal, copie sur le disque, mise au clair (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    ' + JSON.stringify({ file, r }).slice(0, 400));
+  return bad.length ? 1 : 0;
+}
+
+(async () => {
+  if (!WIN) failed += await notesTest();
+  console.log(failed ? `${failed} échec(s)` : `Tout est bon. Captures dans ${OUT}`);
+  process.exit(failed ? 1 : 0);
+})();

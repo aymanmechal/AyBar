@@ -144,6 +144,22 @@ window.AY = (() => {
     },
     foot: (left, right = '') => `<div class="pf"><span>${left}</span>${right}</div>`,
   };
+  // Markdown léger (chat Claude, aperçu des notes) : blocs de code, `code`, **gras**, *italique*, listes, titres
+  function md(src) {
+    const parts = String(src).split(/```[\w-]*\n?/);
+    return parts.map((p, i) => {
+      if (i % 2) return `<pre><code>${esc(p.replace(/\n$/, ''))}</code></pre>`;
+      return esc(p)
+        .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
+        .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>')
+        .replace(/^#{1,6} (.+)$/gm, '<b>$1</b>')
+        .replace(/^\s*[-*•] (.+)$/gm, '<span class="md-li">$1</span>')
+        .replace(/\n/g, '<br>')
+        .replace(/(<\/span>)<br>/g, '$1');
+    }).join('');
+  }
+
   // ---------- Registre ----------
   function register(def) { if (WIN || !def.win) registry.set(def.id, def); }
 
@@ -180,7 +196,7 @@ window.AY = (() => {
   // styles du dock (même liste que STYLES dans core/config.js)
   const STYLES = [['glass', 'Glass'], ['liquid', 'Liquid Glass'], ['solid', 'Solide'], ['midnight', 'Midnight'], ['pop', 'Pop'], ['mocha', 'Catppuccin'], ['terminal', 'Terminal'], ['clay', 'Clay']];
   const LAYOUTS = [['pill', 'Centrée'], ['left', 'À gauche'], ['full', 'Pleine largeur']]; // même liste que core/config.js
-  const AY = { _: K, STYLES, LAYOUTS, undo, register, registry, store, bus, fmt, ring, updateRing, mini, spark, h, esc, set, ui, notify, uid, levelColor, secondary: SECONDARY, win: WIN };
+  const AY = { _: K, STYLES, LAYOUTS, undo, md, register, registry, store, bus, fmt, ring, updateRing, mini, spark, h, esc, set, ui, notify, uid, levelColor, secondary: SECONDARY, win: WIN };
   Object.defineProperties(AY, {
     config: { get: () => K.config },
     stats: { get: () => K.stats },

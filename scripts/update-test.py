@@ -46,7 +46,8 @@ os.makedirs(DATA, exist_ok=True)
 json.dump({'taskbarMode': 'hide', 'welcomed': True}, open(CFG, 'w', encoding='utf8'))
 
 # 2. Lancement : vérifie, télécharge puis installe (comme le bouton « Mettre à jour »)
-js = ("window.ay.checkUpdate(); let n = 0; const t = setInterval(async () => { const s = await window.ay.getUpdate();"
+# une note écrite avant la mise à jour (stockage local de l'ancienne version) doit être là après
+js = ("localStorage.setItem('ay.notes', JSON.stringify('Note avant MAJ')); window.ay.checkUpdate(); let n = 0; const t = setInterval(async () => { const s = await window.ay.getUpdate();"
       " if (s.status === 'ready' || s.status === 'error' || ++n > 240) { clearInterval(t); console.warn('MAJ', JSON.stringify(s));"
       " if (s.status === 'ready') setTimeout(() => window.ay.installUpdate(), 2000); } }, 1000); 0")
 SHOT = os.path.join(os.environ.get('RUNNER_TEMP', os.environ['TEMP']), 'maj.png')   # AYBAR_SNAPSHOT : nécessaire pour lancer le JS de test
@@ -62,6 +63,18 @@ relaunched = wait(lambda: 'aybar.exe' in subprocess.run('tasklist /fi "imagename
 expect('AyBar relancé après la mise à jour', relaunched)
 time.sleep(10)
 print(log()[-2500:])
+
+# 4. La note d'avant la mise à jour est toujours là (nouvelle version relancée, stockage local relu)
+subprocess.run([EXE, '--quit'], timeout=60, capture_output=True)
+time.sleep(3)
+subprocess.run('taskkill /f /im AyBar.exe', shell=True, capture_output=True)
+subprocess.Popen([EXE], env={**os.environ, 'AYBAR_SNAPSHOT': SHOT, 'AYBAR_SNAPSHOT_QUIT': '0',
+                             'AYBAR_SNAPSHOT_JS': "console.warn('NOTE-MAJ', localStorage.getItem('ay.notes')); 0"}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+wait(lambda: 'NOTE-MAJ' in log(), 60)
+line = next((l for l in log().splitlines() if 'NOTE-MAJ' in l), '')
+expect('note écrite avant la mise à jour toujours là', 'Note avant MAJ' in line, line[-200:])
+notes_md = os.path.join(DATA, 'notes.md')
+print('RELEVE copie notes.md :', open(notes_md, encoding='utf8').read()[:80] if os.path.exists(notes_md) else 'absente (version sans copie sur le disque)', flush=True)
 
 subprocess.run([EXE, '--quit'], timeout=60, capture_output=True)
 time.sleep(3)
