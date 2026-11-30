@@ -25,6 +25,7 @@ async function pollOnce() {
   try {
     const list = await native.call('windows', { excludePid: process.pid });
     for (const w of list) w.icon = await pinStore.iconFor(pinStore.iconSource(w));
+    S.windows = list;
     if (!config.seededPins && list.length) pinStore.seedPins(list).catch(() => {});
     const json = JSON.stringify(list);
     for (const w of list) if (flashing.has(w.hwnd)) { if (w.active) flashing.delete(w.hwnd); else w.flash = true; }

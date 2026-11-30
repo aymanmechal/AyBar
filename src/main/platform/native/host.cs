@@ -115,7 +115,8 @@ public static class AyHost {
       case "tray": return AySys.TrayList();
       case "tray-click": return AySys.TrayClick(S(a, "key"), S(a, "button"), I(a, "x"), I(a, "y"));
       case "media": return MediaGet();
-      case "media-cmd": MediaCmd(S(a, "cmd")); return null;
+      case "media-cmd": MediaCmd(S(a, "cmd"), S(a, "id")); return null;
+      case "media-preview": return AySys.MediaPreview(L(a, "hwnd"), I(a, "x"), I(a, "y"), I(a, "w"), I(a, "h"), I(a, "r"));
       case "gc": Collect(); return null;
       case "ping": return "\"pong\"";
     }
@@ -139,10 +140,10 @@ public static class AyHost {
   // ---------- Média en cours (contrôles de lecture de Windows) ----------
 #if NOMEDIA
   static string MediaGet() { return "null"; }
-  static void MediaCmd(string c) { }
+  static void MediaCmd(string c, string id) { }
 #else
   static GlobalSystemMediaTransportControlsSessionManager mgr;
-  static string lastArtKey = "", lastArt = "";
+  static Dictionary<string, string[]> arts = new Dictionary<string, string[]>(); // session -> { titre|artiste, image }
   // Attente d'une opération Windows sans System.Runtime.WindowsRuntime (absent hors SDK) : simple sondage de l'état
   static void Wait(Windows.Foundation.IAsyncInfo op) {
     var until = DateTime.UtcNow.AddMilliseconds(2500);
@@ -153,41 +154,70 @@ public static class AyHost {
     if (op.Status == Windows.Foundation.AsyncStatus.Error) throw new Exception(op.ErrorCode != null ? op.ErrorCode.Message : "erreur");
   }
   static T Await<T>(Windows.Foundation.IAsyncOperation<T> op) { Wait(op); return op.GetResults(); }
-  static GlobalSystemMediaTransportControlsSession Session() {
+  // Sessions de lecture avec un identifiant stable : AUMID, suivi de « #2 », « #3 »… si l'app en a plusieurs (onglets)
+  static List<KeyValuePair<string, GlobalSystemMediaTransportControlsSession>> Sessions() {
     if (mgr == null) mgr = Await(GlobalSystemMediaTransportControlsSessionManager.RequestAsync());
-    return mgr.GetCurrentSession();
+    var seen = new Dictionary<string, int>();
+    var l = new List<KeyValuePair<string, GlobalSystemMediaTransportControlsSession>>();
+    foreach (var s in mgr.GetSessions()) {
+      string app = s.SourceAppUserModelId ?? "";
+      int n; seen.TryGetValue(app, out n); seen[app] = ++n;
+      l.Add(new KeyValuePair<string, GlobalSystemMediaTransportControlsSession>(n > 1 ? app + "#" + n : app, s));
+    }
+    return l;
+  }
+  static string Art(string id, string key, GlobalSystemMediaTransportControlsSessionMediaProperties p) {
+    string[] old;
+    if (arts.TryGetValue(id, out old) && old[0] == key) return old[1];
+    string art = "";
+    if (p.Thumbnail != null) {
+      try {
+        var st = Await(p.Thumbnail.OpenReadAsync());
+        var rd = new DataReader(st);
+        uint n = Await(rd.LoadAsync((uint)Math.Min(st.Size, 4u << 20)));
+        var buf = new byte[n];
+        rd.ReadBytes(buf);
+        string mime = string.IsNullOrEmpty(st.ContentType) ? "image/png" : st.ContentType;
+        art = "data:" + mime + ";base64," + Convert.ToBase64String(buf);
+        rd.Dispose(); st.Dispose();
+      } catch { }
+    }
+    arts[id] = new[] { key, art };
+    return art;
   }
   static string MediaGet() {
-    var s = Session();
-    if (s == null) return "null";
-    var p = Await(s.TryGetMediaPropertiesAsync());
-    var info = s.GetPlaybackInfo();
-    var tl = s.GetTimelineProperties();
-    string key = s.SourceAppUserModelId + "|" + p.Title + "|" + p.Artist;
-    if (key != lastArtKey) {
-      lastArtKey = key; lastArt = "";
-      if (p.Thumbnail != null) {
-        try {
-          var st = Await(p.Thumbnail.OpenReadAsync());
-          var rd = new DataReader(st);
-          uint n = Await(rd.LoadAsync((uint)Math.Min(st.Size, 4u << 20)));
-          var buf = new byte[n];
-          rd.ReadBytes(buf);
-          string mime = string.IsNullOrEmpty(st.ContentType) ? "image/png" : st.ContentType;
-          lastArt = "data:" + mime + ";base64," + Convert.ToBase64String(buf);
-          rd.Dispose(); st.Dispose();
-        } catch { }
-      }
+    var all = Sessions();
+    var cur = mgr.GetCurrentSession();
+    string curId = "";
+    var parts = new List<string>();
+    var keep = new Dictionary<string, string[]>();
+    foreach (var e in all) {
+      try {
+        var s = e.Value;
+        var p = Await(s.TryGetMediaPropertiesAsync());
+        var info = s.GetPlaybackInfo();
+        var tl = s.GetTimelineProperties();
+        string app = s.SourceAppUserModelId ?? "";
+        string art = Art(e.Key, p.Title + "|" + p.Artist, p);
+        keep[e.Key] = arts[e.Key];
+        if (cur != null && curId == "" && ReferenceEquals(s, cur)) curId = e.Key;
+        var c = info.Controls;
+        parts.Add("{\"id\":" + J(e.Key) + ",\"app\":" + J(app) + ",\"exe\":" + J(AySys.AppExe(app)) + ",\"title\":" + J(p.Title) + ",\"artist\":" + J(p.Artist) + ",\"album\":" + J(p.AlbumTitle) +
+          ",\"playing\":" + (info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing ? "true" : "false") +
+          ",\"canNext\":" + (c != null && c.IsNextEnabled ? "true" : "false") + ",\"canPrev\":" + (c != null && c.IsPreviousEnabled ? "true" : "false") +
+          ",\"pos\":" + Math.Round(tl.Position.TotalSeconds, 1).ToString(Inv) + ",\"dur\":" + Math.Round(tl.EndTime.TotalSeconds, 1).ToString(Inv) +
+          ",\"at\":" + tl.LastUpdatedTime.ToUnixTimeMilliseconds().ToString(Inv) + ",\"art\":" + J(art) + "}");
+      } catch { }
     }
-    var c = info.Controls;
-    return "{\"app\":" + J(s.SourceAppUserModelId) + ",\"title\":" + J(p.Title) + ",\"artist\":" + J(p.Artist) + ",\"album\":" + J(p.AlbumTitle) +
-      ",\"playing\":" + (info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing ? "true" : "false") +
-      ",\"canNext\":" + (c != null && c.IsNextEnabled ? "true" : "false") + ",\"canPrev\":" + (c != null && c.IsPreviousEnabled ? "true" : "false") +
-      ",\"pos\":" + Math.Round(tl.Position.TotalSeconds, 1).ToString(Inv) + ",\"dur\":" + Math.Round(tl.EndTime.TotalSeconds, 1).ToString(Inv) +
-      ",\"at\":" + tl.LastUpdatedTime.ToUnixTimeMilliseconds().ToString(Inv) + ",\"art\":" + J(lastArt) + "}";
+    arts = keep;
+    // même session vue par deux objets différents : on retombe sur la première de la même app
+    if (cur != null && curId == "") foreach (var e in all) if (e.Value.SourceAppUserModelId == cur.SourceAppUserModelId) { curId = e.Key; break; }
+    return "{\"current\":" + J(curId) + ",\"sessions\":[" + string.Join(",", parts) + "]}";
   }
-  static void MediaCmd(string c) {
-    var s = Session();
+  static void MediaCmd(string c, string id) {
+    GlobalSystemMediaTransportControlsSession s = null;
+    if (id == "") { if (mgr == null) mgr = Await(GlobalSystemMediaTransportControlsSessionManager.RequestAsync()); s = mgr.GetCurrentSession(); }
+    else foreach (var e in Sessions()) if (e.Key == id) { s = e.Value; break; }
     if (s == null) return;
     if (c == "toggle") Await(s.TryTogglePlayPauseAsync());
     else if (c == "next") Await(s.TrySkipNextAsync());

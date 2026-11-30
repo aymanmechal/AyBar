@@ -9,6 +9,7 @@ module.exports = {
   fullscreen: false,      // une app plein écran (film, jeu) occupe l'écran principal
   peek: false,            // dock rangé mais révélé temporairement par la souris
   parked: false,          // fenêtre déplacée hors écran
+  windows: [],            // dernière liste des fenêtres ouvertes (tous écrans)
   panelOpen: false,       // un panneau est ouvert dans le dock principal
   sleeping: false,        // veille (dock rangé ou session verrouillée) : sondages en pause
   ecoOn: false,           // mode économie actif

@@ -15,6 +15,7 @@ Chaque scénario lance AyBar, provoque un incident réel et vérifie l'état de 
  20. Garder éveillé : demande « écran allumé » vue par powercfg, retirée à l'arrêt ;
  21. Extraits : presse-papiers de Windows lu puis écrit.
  22. Processus actifs : programme gourmand en tête, puis arrêté par « Fin de tâche ».
+ 23. Média : aperçu en direct d'une fenêtre (miniature DWM) dans une zone de l'écran, retiré si la source est réduite.
  13. coût de la barre Windows cachée : processeur d'Explorer et d'AyBar sur 30 s, barre affichée (relevé, jamais en échec).
 La config est sauvegardée puis restaurée. Code de sortie 1 en cas d'échec.
 """
@@ -460,6 +461,62 @@ def scenarios():
     expect('processus actifs : fin de tache', bp.poll() is not None, 'aybusy tourne encore')
     if bp.poll() is None: bp.kill()
     quit_app()
+    # 23. Média : aperçu en direct (miniature DWM) d'une fenêtre de couleur unie, posé sur une zone de l'écran,
+    #     retiré quand la source est réduite ; mêmes commandes avec l'hôte natif et avec system.ps1 (PowerShell)
+    tk = subprocess.Popen([sys.executable, '-c', "import tkinter as t; w = t.Tk(); w.title('AyBar media test'); w.geometry('480x270+900+300'); "
+                           "w.configure(bg='#00c853'); w.attributes('-topmost', 0); w.mainloop()"])
+    src = 0
+    for _ in range(40):
+        src = u.FindWindowW(None, 'AyBar media test')
+        if src: break
+        time.sleep(0.25)
+    time.sleep(1)
+    try: ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+    except Exception: pass
+    sdc = u.GetDC(0)
+    def px(x, y):
+        c = ctypes.windll.gdi32.GetPixel(sdc, x, y)
+        return (c & 0xff, (c >> 8) & 0xff, (c >> 16) & 0xff)
+    green = lambda c: c[1] > 150 and c[0] < 90 and c[2] < 140
+    zone = (120, 140, 320, 180)
+    mid = (zone[0] + zone[2] // 2, zone[1] + zone[3] // 2)
+    for label, cmd in (('hote natif', [EXE, 'system']),
+                       ('PowerShell', ['powershell', '-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', os.path.join(ROOT, 'src', 'main', 'platform', 'system.ps1')])):
+        if not src: expect('media : fenetre de test creee', False); break
+        u.ShowWindow(src, 9); time.sleep(0.5)
+        hp = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding='utf8')
+        n = [0]
+        def call(c, a):
+            n[0] += 1
+            hp.stdin.write(json.dumps({'id': n[0], 'cmd': c, 'args': a}) + '\n'); hp.stdin.flush()
+            while True:
+                line = hp.stdout.readline()
+                if not line: return 'fin'
+                try: j = json.loads(line)
+                except ValueError: continue
+                if j.get('id') == n[0]: return j.get('result') if j.get('ok') else 'erreur : ' + str(j.get('error'))
+        try:
+            before = px(*mid)
+            media = call('media', {})
+            expect(f'media ({label}) : liste des sessions', media is None or (isinstance(media, dict) and isinstance(media.get('sessions'), list)), str(media)[:200])
+            r = call('media-preview', {'hwnd': src, 'x': zone[0], 'y': zone[1], 'w': zone[2], 'h': zone[3], 'r': 12})
+            time.sleep(0.8)
+            after = px(*mid)
+            expect(f'media ({label}) : apercu en direct affiche dans la zone', isinstance(r, dict) and r.get('ok') and green(after) and not green(before), f'reponse {r}, pixel avant {before} apres {after}')
+            if not (isinstance(r, dict) and r.get('ok') and green(after)): screenshot(f'media-apercu-{label[:6]}.png')
+            u.ShowWindow(src, 6); time.sleep(1)
+            gone = px(*mid)
+            r2 = call('media-preview', {'hwnd': src, 'x': zone[0], 'y': zone[1], 'w': zone[2], 'h': zone[3], 'r': 12})
+            expect(f'media ({label}) : apercu retire quand la source est reduite', not green(gone) and isinstance(r2, dict) and not r2.get('ok'), f'pixel {gone}, reponse {r2}')
+            u.ShowWindow(src, 9); time.sleep(0.5)
+            call('media-preview', {'hwnd': src, 'x': zone[0], 'y': zone[1], 'w': zone[2], 'h': zone[3], 'r': 12}); time.sleep(0.5)
+            call('media-preview', {'hwnd': 0}); time.sleep(0.6)
+            expect(f'media ({label}) : apercu retire a la fermeture du panneau', not green(px(*mid)), str(px(*mid)))
+        finally:
+            try: hp.stdin.close(); hp.wait(10)
+            except Exception: hp.kill()
+    u.ReleaseDC(0, sdc)
+    tk.kill()
     # 13. Barre Windows cachée, AyBar affiché, sans rien toucher : processeur consommé sur 30 s (relevé seulement)
     def cpu_s(names):
         ps = f"Get-Process {','.join(names)} -ErrorAction SilentlyContinue | Group-Object Name | % {{ $_.Name + '=' + ($_.Group | Measure-Object -Sum CPU).Sum }}"

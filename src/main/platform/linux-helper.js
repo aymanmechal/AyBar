@@ -331,9 +331,8 @@ async function playerProps(name) {
     return { name, st, meta: meta || {}, pos, next, prev };
   } catch { return null; }
 }
-async function player() {
-  const all = (await Promise.all((await players()).map(playerProps))).filter(Boolean);
-  return all.find((p) => p.st === 'Playing') || all[0] || null;
+async function allPlayers() {
+  return (await Promise.all((await players()).map(playerProps))).filter(Boolean);
 }
 function artOf(url) {
   if (/^https?:/.test(url)) return url;
@@ -445,22 +444,28 @@ const system = {
   tray: () => [],
   'tray-click': () => 'absent',
   media: async () => {
-    const p = await player();
-    if (!p) return null;
-    const m = (k) => (p.meta[k] || {}).data;
-    const artist = m('xesam:artist');
-    return {
-      app: p.name.replace('org.mpris.MediaPlayer2.', '').split('.')[0], title: m('xesam:title') || '', artist: Array.isArray(artist) ? artist.join(', ') : artist || '',
-      album: m('xesam:album') || '', playing: p.st === 'Playing', canNext: !!p.next, canPrev: !!p.prev,
-      pos: (Number(p.pos) || 0) / 1e6, dur: (Number(m('mpris:length')) || 0) / 1e6, at: Date.now(), art: artOf(m('mpris:artUrl') || ''),
-    };
+    const all = await allPlayers();
+    const sessions = all.map((p) => {
+      const m = (k) => (p.meta[k] || {}).data;
+      const artist = m('xesam:artist');
+      return {
+        id: p.name, app: p.name.replace('org.mpris.MediaPlayer2.', '').split('.')[0], exe: '', title: m('xesam:title') || '', artist: Array.isArray(artist) ? artist.join(', ') : artist || '',
+        album: m('xesam:album') || '', playing: p.st === 'Playing', canNext: !!p.next, canPrev: !!p.prev,
+        pos: (Number(p.pos) || 0) / 1e6, dur: (Number(m('mpris:length')) || 0) / 1e6, at: Date.now(), art: artOf(m('mpris:artUrl') || ''),
+      };
+    });
+    const cur = sessions.find((s) => s.playing) || sessions[0];
+    return { current: cur ? cur.id : '', sessions };
   },
   'media-cmd': async (a) => {
     const method = { toggle: 'PlayPause', next: 'Next', prev: 'Previous' }[a.cmd];
-    const p = method && await player();
+    if (!method) return null;
+    const all = await allPlayers();
+    const p = all.find((x) => x.name === a.id) || all.find((x) => x.st === 'Playing') || all[0];
     if (p) await run('busctl', ['--user', 'call', p.name, ...MPRIS, method], 3000);
     return null;
   },
+  'media-preview': () => null,
   'game-pause': () => null,
   gc: () => null,
   ping: () => 'pong',

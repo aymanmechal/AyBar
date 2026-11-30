@@ -38,7 +38,7 @@ const ARGS = WIN ? ['.'] : ['.', '--no-sandbox'];
 const OUT = process.env.AYBAR_SMOKE_OUT || path.join(os.tmpdir(), 'aybar-smoke');
 fs.mkdirSync(OUT, { recursive: true });
 const panels = process.argv.slice(2).length ? process.argv.slice(2)
-  : ['', 'agenda', 'claude', 'status', 'settings', 'timer', 'todos', 'brightness', 'screentime', 'chatgpt', 'gemini', 'cursor', 'timeline', 'recycle', 'awake', 'snippets', 'calc'];
+  : ['', 'agenda', 'claude', 'status', 'settings', 'timer', 'todos', 'brightness', 'screentime', 'chatgpt', 'gemini', 'cursor', 'timeline', 'recycle', 'awake', 'snippets', 'calc', 'media'];
 const BAD = /\bERR\b|uncaught|render-process-gone|renderer error|TypeError|ReferenceError|is not a function|is not defined|compilation impossible|illisible/i;
 
 // Faux dossier Codex (limites ChatGPT) : un journal de session avec un relevé récent

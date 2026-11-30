@@ -353,52 +353,163 @@
     return ctx.bus.on('tray', draw);
   }
 
-  // ================= Panneau Média =================
-  function mediaPanel(p, ctx) {
-    p.innerHTML = `${ctx.ui.head(Icons.get('music', 16), 'Lecture en cours')}<div class="md-p"><div class="md-art"></div><div class="md-info"><b class="ellipsis"></b><span class="ellipsis"></span></div>
-      <div class="md-prog"><i></i></div><div class="md-times num"><span></span><span></span></div>
-      <div class="md-ctl"><button data-c="prev">${Icons.get('skipBack', 20)}</button><button data-c="toggle" class="md-play"></button><button data-c="next">${Icons.get('skip', 20)}</button></div></div>`;
-    const clock = (s) => (s > 0 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '');
-    const draw = () => {
-      const m = S.media; if (!m) { ctx.closePanel(); return; }
-      p.querySelector('.md-art').innerHTML = m.art ? `<img src="${m.art}" draggable="false">` : Icons.get('music', 40);
-      p.querySelector('.md-info b').textContent = m.title || 'Lecture en cours';
-      p.querySelector('.md-info span').textContent = m.artist || appLabel(m.app);
-      p.querySelector('.md-play').innerHTML = Icons.get(m.playing ? 'pauseFill' : 'playFill', 24);
-      const pos = m.playing && m.at ? m.pos + (Date.now() - m.at) / 1000 : m.pos;
-      const show = m.dur > 1;
-      p.querySelector('.md-prog').style.visibility = p.querySelector('.md-times').style.visibility = show ? '' : 'hidden';
-      p.querySelector('.md-prog i').style.width = `${show ? clamp(pos / m.dur) * 100 : 0}%`;
-      const [a, b] = p.querySelectorAll('.md-times span'); a.textContent = clock(Math.min(pos, m.dur)); b.textContent = clock(m.dur);
-    };
-    p.querySelectorAll('[data-c]').forEach((b) => (b.onclick = async () => {
-      if (b.dataset.c === 'toggle' && S.media) { S.media.playing = !S.media.playing; draw(); }
-      await window.ay.mediaCmd(b.dataset.c); setTimeout(pollMedia, 300);
-    }));
-    draw();
-    const t = setInterval(draw, 1000);
-    const off = ctx.bus.on('media', draw);
-    return () => { clearInterval(t); off(); };
-  }
+  // ================= Média : plusieurs sources (une par app / onglet qui joue) =================
+  // S.media = la source suivie : celle choisie par l'utilisateur tant qu'elle existe, sinon celle qui joue
+  // (de préférence celle déjà affichée), sinon la source courante de Windows. S.mediaList = toutes les sources.
+  let mediaPick = '';
+  // source qu'on vient de mettre en pause depuis AyBar : le widget la garde un moment (un second clic la relance)
+  let mediaHold = { id: '', until: 0 };
+  const artRatio = new Map(); // image -> largeur / hauteur (chargée une fois)
+  const ratioOf = (url) => {
+    if (!url) return 1;
+    if (!artRatio.has(url)) {
+      artRatio.set(url, 1);
+      const im = new Image();
+      im.onload = () => { artRatio.set(url, im.naturalWidth / Math.max(1, im.naturalHeight)); AY.bus.emit('media', S.media); };
+      im.src = url;
+    }
+    return artRatio.get(url);
+  };
+  // vidéo (YouTube, Twitch…) : miniature large, ou onglet de navigateur d'un site vidéo
+  const isVideo = (m) => !!m && (ratioOf(m.art) > 1.25 || (m.browser && /youtube|twitch|vimeo|dailymotion/i.test(m.winTitle || '')));
   const appLabel = (id) => {
     const s = String(id || '').toLowerCase();
     if (s.includes('spotify')) return 'Spotify';
     if (s.includes('chrome')) return 'Google Chrome';
     if (s.includes('msedge')) return 'Microsoft Edge';
-    if (s.includes('firefox')) return 'Firefox';
+    if (s.includes('firefox') || s === '308046b0af4a39cb') return 'Firefox';
     if (s.includes('zunemusic') || s.includes('media')) return 'Lecteur multimédia';
+    if (s.includes('zunevideo')) return 'Films et TV';
     return String(id || '').replace(/\.exe$/i, '').split(/[!\\]/).pop();
   };
+  const appImg = (m, size) => (m.icon ? `<img src="${m.icon}" draggable="false" alt="">` : Icons.get('music', size));
+  const artHtml = (m, size) => (m.art ? `<img src="${m.art}" draggable="false" alt="">` : Icons.get('music', size));
+
   let mediaUsers = 0, mediaT = null;
   async function pollMedia() {
     try {
-      const m = await window.ay.media();
-      const prev = JSON.stringify(S.media && { ...S.media, pos: 0, at: 0 });
-      S.media = m && (m.title || m.artist) ? m : null;
-      if (JSON.stringify(S.media && { ...S.media, pos: 0, at: 0 }) !== prev || S.media) AY.bus.emit('media', S.media);
+      const r = await window.ay.media();
+      const list = ((r && r.sessions) || []).filter((m) => m.title || m.artist);
+      if (mediaPick && !list.some((m) => m.id === mediaPick)) mediaPick = '';
+      const cur = r && r.current;
+      const shown = S.media && S.media.id, held = Date.now() < mediaHold.until && mediaHold.id;
+      const m = list.find((x) => x.id === mediaPick) || list.find((x) => x.id === held) || list.find((x) => x.playing && x.id === shown)
+        || list.find((x) => x.playing && x.id === cur) || list.find((x) => x.playing) || list.find((x) => x.id === cur) || list[0] || null;
+      const key = (x) => JSON.stringify(x && { ...x, pos: 0, at: 0 });
+      const prev = key(S.mediaList) + (S.media && S.media.id);
+      S.mediaList = list;
+      S.media = m;
+      if (key(list) + (m && m.id) !== prev || m) AY.bus.emit('media', S.media);
     } catch {}
   }
   const useMedia = () => { if (!mediaUsers++) { pollMedia(); mediaT = setInterval(pollMedia, 2500); } return () => { if (!--mediaUsers) clearInterval(mediaT); }; };
+  // commande sur une source (la suivie par défaut) ; lecture/pause appliquée tout de suite à l'écran
+  async function mediaDo(cmd, m = S.media) {
+    if (!m) return;
+    if (cmd === 'toggle') { m.playing = !m.playing; if (m === S.media) mediaHold = { id: m.id, until: Date.now() + 60e3 }; AY.bus.emit('media', S.media); }
+    await window.ay.mediaCmd(cmd, m.id);
+    setTimeout(pollMedia, 300);
+  }
+  function mediaFollow(id) { mediaPick = id; S.media = (S.mediaList || []).find((x) => x.id === id) || S.media; AY.bus.emit('media', S.media); }
+  // clic droit sur la tuile : lecture, piste, choix de la source
+  const mediaActions = () => {
+    const m = S.media; if (!m) return [];
+    const acts = [
+      { label: m.playing ? 'Pause' : 'Lecture', run: () => mediaDo('toggle') },
+      { label: 'Suivant', enabled: !!m.canNext, run: () => mediaDo('next') },
+      { label: 'Précédent', enabled: !!m.canPrev, run: () => mediaDo('prev') },
+    ];
+    const list = S.mediaList || [];
+    if (list.length > 1) for (const x of list) acts.push({ group: 'Source', label: `${x.title || appLabel(x.app)} · ${appLabel(x.app)}`, checked: x.id === m.id, run: () => mediaFollow(x.id) });
+    return acts;
+  };
+
+  // ================= Panneau Média =================
+  function mediaPanel(p, ctx) {
+    if (!S.media) { ctx.closePanel(); return null; }
+    p.innerHTML = `${ctx.ui.head(Icons.get('music', 16), 'Lecture en cours')}<div class="md-p">
+      <div class="md-stage"><div class="md-art"></div><span class="md-app"></span></div>
+      <div class="md-info"><b class="ellipsis"></b><span class="ellipsis"></span></div>
+      <div class="md-prog"><i></i></div><div class="md-times num"><span></span><span></span></div>
+      <div class="md-ctl"><button data-c="prev" aria-label="Précédent">${Icons.get('skipBack', 20)}</button><button data-c="toggle" class="md-play"></button><button data-c="next" aria-label="Suivant">${Icons.get('skip', 20)}</button></div></div>
+      <div class="md-srcs" hidden><div class="sec-h">Sources</div><div class="md-list"></div></div>`;
+    const clock = (s) => (s > 0 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '');
+    const stage = p.querySelector('.md-stage'), list = p.querySelector('.md-list');
+    let shown = '', rowsKey = '';
+    const draw = () => {
+      const m = S.media; if (!m) { ctx.closePanel(); return; }
+      const video = isVideo(m);
+      stage.classList.toggle('video', video);
+      p.querySelector('.md-p').classList.toggle('paused', !m.playing);
+      // l'image n'est reconstruite que si elle change (pas de clignotement toutes les 2,5 s)
+      const look = [m.id, m.title, (m.art || '').length, (m.icon || '').length].join('|');
+      if (look !== shown) {
+        shown = look;
+        p.querySelector('.md-art').innerHTML = (video && m.art ? `<img class="md-blur" src="${m.art}" alt="">` : '') + artHtml(m, 40);
+        ctx.set(p.querySelector('.md-app'), appImg(m, 13));
+      }
+      stage.title = video && m.hwnd ? `Ouvrir ${appLabel(m.app)}` : '';
+      p.querySelector('.md-app').title = appLabel(m.app);
+      p.querySelector('.md-info b').textContent = m.title || 'Lecture en cours';
+      p.querySelector('.md-info span').textContent = [m.artist, appLabel(m.app)].filter(Boolean).join(' · ');
+      p.querySelector('.md-play').innerHTML = Icons.get(m.playing ? 'pauseFill' : 'playFill', 24);
+      p.querySelector('.md-play').setAttribute('aria-label', m.playing ? 'Pause' : 'Lecture');
+      p.querySelector('[data-c=next]').disabled = !m.canNext;
+      p.querySelector('[data-c=prev]').disabled = !m.canPrev;
+      const pos = m.playing && m.at ? m.pos + (Date.now() - m.at) / 1000 : m.pos;
+      const show = m.dur > 1;
+      p.querySelector('.md-prog').style.visibility = p.querySelector('.md-times').style.visibility = show ? '' : 'hidden';
+      p.querySelector('.md-prog i').style.width = `${show ? clamp(pos / m.dur) * 100 : 0}%`;
+      const [a, b] = p.querySelectorAll('.md-times span'); a.textContent = clock(Math.min(pos, m.dur)); b.textContent = clock(m.dur);
+      // sources (dès qu'il y en a plusieurs) : choisir celle que suit le widget, lecture / pause de chacune
+      const all = S.mediaList || [];
+      p.querySelector('.md-srcs').hidden = all.length < 2;
+      const rk = all.map((x) => [x.id, x.title, x.playing, (x.art || '').length, (x.icon || '').length].join('|')).join('/') + m.id;
+      if (rk === rowsKey) return;
+      rowsKey = rk;
+      list.innerHTML = all.map((x) => `<div class="md-src${x.id === m.id ? ' cur' : ''}${x.playing ? ' on' : ''}" data-id="${AY.esc(x.id)}" role="button" tabindex="0">
+          <span class="md-sart">${artHtml(x, 16)}<span class="md-app">${appImg(x, 10)}</span></span>
+          <span class="md-st"><b class="ellipsis">${AY.esc(x.title || appLabel(x.app))}</b><small class="ellipsis">${x.playing ? '<i class="md-eq"><i></i><i></i><i></i></i>' : ''}${AY.esc(appLabel(x.app))}${x.playing ? '' : ' · en pause'}</small></span>
+          <button class="md-spp" aria-label="${x.playing ? 'Pause' : 'Lecture'}">${Icons.get(x.playing ? 'pauseFill' : 'playFill', 14)}</button></div>`).join('');
+    };
+    p.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => mediaDo(b.dataset.c)));
+    list.addEventListener('click', (e) => {
+      const row = e.target.closest('.md-src'); if (!row) return;
+      const x = (S.mediaList || []).find((s) => s.id === row.dataset.id); if (!x) return;
+      if (e.target.closest('.md-spp')) mediaDo('toggle', x); else mediaFollow(x.id);
+    });
+    list.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('md-src')) { e.preventDefault(); mediaFollow(e.target.dataset.id); } });
+    // vidéo : un clic sur l'image ramène la fenêtre qui joue
+    stage.addEventListener('click', () => { const m = S.media; if (m && m.hwnd && stage.classList.contains('video')) window.ay.raiseWindow(m.hwnd); });
+
+    // Aperçu en direct de la fenêtre qui joue (Windows : miniature DWM posée sur la zone 16:9, qui suit le panneau).
+    // La miniature fixe reste dessous : elle reprend la place si la fenêtre est réduite, fermée ou l'aperçu refusé.
+    let pvKey = '', pvAt = 0, pvBusy = false;
+    const preview = async () => {
+      const m = S.media;
+      const on = !!(m && m.hwnd && stage.classList.contains('video') && p.classList.contains('show') && !document.hidden);
+      if (!on) {
+        if (pvKey) { pvKey = ''; stage.classList.remove('live'); window.ay.mediaPreview(null); }
+        return;
+      }
+      const r = stage.getBoundingClientRect();
+      const key = [m.hwnd, r.left, r.top, r.width, r.height, window.screenX, window.screenY].map(Math.round).join(',');
+      if (pvBusy || (key === pvKey && Date.now() - pvAt < 1200)) return;
+      pvBusy = true; pvKey = key; pvAt = Date.now();
+      try {
+        const res = await window.ay.mediaPreview({ hwnd: m.hwnd, x: r.left, y: r.top, w: r.width, h: r.height, r: parseFloat(getComputedStyle(stage).borderTopLeftRadius) || 0 });
+        if (pvKey) stage.classList.toggle('live', !!(res && res.ok));
+      } catch {} finally { pvBusy = false; }
+    };
+    // un clic dans le panneau active le dock, qui repasse devant l'aperçu : on le reposera au prochain tour
+    const raise = () => { pvAt = 0; };
+    p.addEventListener('pointerdown', raise);
+    draw();
+    const t = setInterval(draw, 1000);
+    const pv = setInterval(preview, 300);
+    const off = ctx.bus.on('media', draw);
+    return () => { clearInterval(t); clearInterval(pv); off(); p.removeEventListener('pointerdown', raise); if (pvKey) { pvKey = ''; window.ay.mediaPreview(null); } };
+  }
 
   // ---------- Langue : clic = disposition suivante ----------
   async function nextLayout() {
@@ -549,17 +660,14 @@
 
   AY.register({
     id: 'media', name: 'Lecture en cours', category: 'Système', tile: true, panelWidth: 300,
+    actions: mediaActions,
     render(el, ctx) {
-      el.innerHTML = `<span class="me-art"></span><div class="me-t"><b class="ellipsis"></b><span class="ellipsis"></span></div><button class="me-pp"></button>`;
-      el.querySelector('.me-pp').addEventListener('click', async (e) => {
-        e.preventDefault(); e.stopPropagation();
-        if (S.media) { S.media.playing = !S.media.playing; draw(); }
-        await window.ay.mediaCmd('toggle'); setTimeout(pollMedia, 300);
-      });
+      el.innerHTML = `<span class="me-art"><span class="me-img"></span><span class="me-app"></span></span><div class="me-t"><b class="ellipsis"></b><span class="ellipsis"></span></div><button class="me-pp"></button>`;
+      el.querySelector('.me-pp').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); mediaDo('toggle'); });
       // replié en icône : l'icône est lecture/pause et un clic met en pause ou relance (le panneau reste au clic sur la tuile entière)
       el.addEventListener('click', (e) => {
         if (!el.classList.contains('fold') || !S.media) return;
-        e.preventDefault(); el.querySelector('.me-pp').click();
+        e.preventDefault(); mediaDo('toggle');
       });
       el.addEventListener('wheel', (e) => { e.preventDefault(); volStep(e.deltaY < 0 ? 0.02 : -0.02); }, { passive: false });
       const draw = () => {
@@ -567,11 +675,14 @@
         el.classList.toggle('none', !m);
         ctx.mini(el, m && { icon: m.playing ? 'pauseFill' : 'playFill' });
         if (!m) return;
-        ctx.set(el.querySelector('.me-art'), m.art ? `<img src="${m.art}" draggable="false">` : Icons.get('music', 15));
+        el.classList.toggle('playing', !!m.playing);
+        ctx.set(el.querySelector('.me-img'), artHtml(m, 15));
+        ctx.set(el.querySelector('.me-app'), m.icon ? appImg(m, 9) : '');
         el.querySelector('.me-t b').textContent = m.title || 'Lecture';
         el.querySelector('.me-t span').textContent = m.artist || appLabel(m.app);
         ctx.set(el.querySelector('.me-pp'), Icons.get(m.playing ? 'pauseFill' : 'playFill', 13));
-        el.dataset.tip = [m.title, m.artist].filter(Boolean).join(' · ');
+        const n = (S.mediaList || []).length;
+        el.dataset.tip = [m.title, m.artist, appLabel(m.app)].filter(Boolean).join(' · ') + (n > 1 ? ` · ${n} sources` : '');
       };
       draw();
       const stop = useMedia(); const off = ctx.bus.on('media', draw);
@@ -624,13 +735,18 @@
     /* média */
     .w-media { width: calc(176 * var(--u)); padding-left: 4px !important; gap: 7px !important; }
     .w-media.none { display: none !important; }
-    .me-art { width: calc(var(--item-h) - 8px); height: calc(var(--item-h) - 8px); border-radius: calc(var(--tile-r) - 3px); overflow: hidden; flex: none; display: grid; place-items: center; background: var(--hover); color: var(--fg2); }
-    .me-art img { width: 100%; height: 100%; object-fit: cover; }
+    .me-art { position: relative; width: calc(var(--item-h) - 8px); height: calc(var(--item-h) - 8px); flex: none; }
+    .me-img { width: 100%; height: 100%; border-radius: calc(var(--tile-r) - 3px); overflow: hidden; display: grid; place-items: center; background: var(--hover); color: var(--fg2); transition: transform .35s var(--spring), filter .3s; }
+    .me-img img { width: 100%; height: 100%; object-fit: cover; }
+    .w-media:not(.playing) .me-img { transform: scale(.88); filter: saturate(.6); }
+    .me-app:empty { display: none; }
+    .me-app, .md-app { position: absolute; right: -3px; bottom: -3px; width: 14px; height: 14px; border-radius: 5px; display: grid; place-items: center; overflow: hidden;
+      background: var(--panel); color: var(--fg2); box-shadow: 0 0 0 1.5px var(--tile, var(--panel)), 0 1px 3px rgba(0,0,0,.3); }
+    .me-app img, .md-app img { width: 100%; height: 100%; object-fit: contain; }
     .me-t { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
     .me-t b { font-size: 11.5px; } .me-t span { font-size: 10.5px; color: var(--fg2); }
     .me-pp { width: 24px; height: 24px; border-radius: 50%; background: var(--hover); display: grid; place-items: center; flex: none; }
     .me-pp:hover { background: var(--tile-hover); }
-
     /* curseurs (son) */
     .sl { position: relative; height: 34px; border-radius: 12px; background: var(--row); overflow: hidden; cursor: ew-resize; outline: none; touch-action: none; user-select: none; box-shadow: inset 0 0 0 1px var(--tile-line); }
     .sl:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
@@ -690,18 +806,53 @@
     .tr-grid.on-dark .tr-ic.ic-dark img { filter: brightness(0) invert(1) opacity(.9); }
     .tr-empty { grid-column: 1 / -1; color: var(--fg3); font-size: 12px; padding: 10px 4px; }
     /* média (panneau) */
-    .md-p { padding: 2px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
-    .md-art { width: 100%; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--row); display: grid; place-items: center; color: var(--fg3); }
-    .md-art img { width: 100%; height: 100%; object-fit: cover; }
+    .md-p { padding: 2px 16px 14px; display: flex; flex-direction: column; gap: 10px; }
+    .md-stage { position: relative; width: 100%; aspect-ratio: 1; transition: transform .45s var(--spring); }
+    .md-p.paused .md-stage:not(.video) { transform: scale(.9); }
+    .md-art { position: absolute; inset: 0; border-radius: 14px; overflow: hidden; background: var(--row); display: grid; place-items: center; color: var(--fg3);
+      box-shadow: 0 10px 28px rgba(0,0,0,.28), inset 0 0 0 1px var(--tile-line); transition: box-shadow .45s var(--ease); }
+    body[data-scheme="light"] .md-art { box-shadow: 0 10px 26px rgba(0,0,0,.14), inset 0 0 0 1px var(--tile-line); }
+    .md-p.paused .md-art { box-shadow: 0 4px 12px rgba(0,0,0,.18); }
+    .md-art img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: cover; }
+    .md-stage .md-app { right: 8px; bottom: 8px; width: 26px; height: 26px; border-radius: 8px; padding: 3px; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+    /* vidéo : zone 16:9 (aperçu en direct par-dessus sous Windows), miniature entière sur fond flou */
+    .md-stage.video { aspect-ratio: 16 / 9; cursor: pointer; }
+    .md-stage.video .md-art { border-radius: 12px; background: #000; }
+    .md-stage.video .md-art img:not(.md-blur) { object-fit: contain; }
+    .md-art .md-blur { object-fit: cover; filter: blur(18px) brightness(.55); transform: scale(1.2); }
     .md-info { display: flex; flex-direction: column; min-width: 0; } .md-info b { font-size: 15px; } .md-info span { font-size: 12.5px; color: var(--fg2); }
     .md-prog { height: 4px; border-radius: 4px; background: var(--hover); overflow: hidden; } .md-prog i { display: block; height: 100%; background: var(--fg); transition: width 1s linear; }
     .md-times { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--fg2); margin-top: -6px; }
     .md-ctl { display: flex; justify-content: center; align-items: center; gap: 18px; }
-    .md-ctl button { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; transition: background .12s; }
+    .md-ctl button { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; transition: background .12s, opacity .12s; }
     .md-ctl button:hover { background: var(--hover); }
+    .md-ctl button:disabled { opacity: .35; pointer-events: none; }
     .md-ctl .md-play { width: 50px; height: 50px; background: var(--fg); color: #fff; }
     body[data-scheme="dark"] .md-ctl .md-play { color: #111; }
     .md-ctl .md-play:hover { background: var(--fg); transform: scale(1.04); }
+    /* sources */
+    .md-srcs { padding: 0 8px 10px; }
+    .md-srcs .sec-h { padding: 4px 8px 6px; }
+    .md-list { display: flex; flex-direction: column; gap: 2px; }
+    .md-src { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 12px; cursor: pointer; transition: background .12s; min-width: 0; }
+    .md-src:hover { background: var(--hover); }
+    .md-src.cur { background: var(--row); box-shadow: inset 0 0 0 1px var(--tile-line); }
+    .md-src:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .md-sart { position: relative; width: 34px; height: 34px; flex: none; border-radius: 8px; background: var(--hover); color: var(--fg3); display: grid; place-items: center; }
+    .md-sart > img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
+    .md-sart .md-app { width: 15px; height: 15px; border-radius: 5px; right: -4px; bottom: -4px; box-shadow: 0 0 0 1.5px var(--panel), 0 1px 3px rgba(0,0,0,.3); }
+    .md-st { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+    .md-st b { font-size: 12.5px; font-weight: 650; } .md-st small { font-size: 11px; color: var(--fg2); display: flex; align-items: center; gap: 5px; }
+    .md-src.cur .md-st b { color: var(--accent); }
+    body[data-scheme="light"] .md-src.cur .md-st b { color: var(--brand-light); }
+    .md-spp { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--hover); color: var(--fg); transition: background .12s, transform .2s var(--spring); }
+    .md-spp:hover { background: var(--tile-hover); } .md-spp:active { transform: scale(.9); }
+    /* petit égaliseur : la source joue */
+    .md-eq { display: inline-flex; align-items: flex-end; gap: 1.5px; height: 9px; flex: none; }
+    .md-eq i { width: 2px; height: 100%; border-radius: 1px; background: var(--good); animation: md-eq 1s ease-in-out infinite; transform-origin: bottom; }
+    .md-eq i:nth-child(2) { animation-delay: -.4s; } .md-eq i:nth-child(3) { animation-delay: -.7s; }
+    @keyframes md-eq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+    @media (prefers-reduced-motion: reduce) { .md-eq i { animation: none; } .md-stage, .me-img { transition: none; } }
   `;
   document.head.appendChild(css);
 })();

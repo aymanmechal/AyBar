@@ -659,6 +659,119 @@ public static class AySys {
       SetMonitorBrightness(pm.h, (uint)Math.Round(r[0] + (r[1] - r[0]) * value / 100.0));
     });
   }
+
+  // ---------- Média : exe de l'app source (AUMID « Spotify.exe », « Chrome », « MSEdge »…), pour son icône ----------
+  // AUMID d'app du Store (« …!App ») ou sans processus du même nom (Firefox : empreinte) : rien, l'icône vient d'ailleurs.
+  static Dictionary<string, string> exeCache = new Dictionary<string, string>();
+  public static string AppExe(string app) {
+    if (string.IsNullOrEmpty(app) || app.IndexOf('!') >= 0) return "";
+    string path;
+    if (exeCache.TryGetValue(app, out path)) return path;
+    string name = app.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? app.Substring(0, app.Length - 4) : app;
+    path = "";
+    try { foreach (var p in Process.GetProcessesByName(name)) { if (path == "") path = ProcPath((uint)p.Id); p.Dispose(); } } catch { }
+    exeCache[app] = path;
+    return path;
+  }
+
+  // ---------- Média : aperçu en direct de la fenêtre qui joue (miniature DWM) ----------
+  // DWM n'affiche une miniature que dans une fenêtre du processus qui l'enregistre : petite fenêtre à nous, posée
+  // au-dessus de la zone vidéo du panneau du dock (coordonnées écran en pixels physiques). Son fil est « DPI par
+  // écran » pour que Windows ne remette pas ces coordonnées à l'échelle. Clic dessus : événement, AyBar ouvre la source.
+  [StructLayout(LayoutKind.Sequential)] struct ThumbProps { public uint flags; public RECT dest, src; public byte opacity; public int visible, clientOnly; }
+  [StructLayout(LayoutKind.Sequential)] struct TSIZE { public int cx, cy; }
+  [DllImport("dwmapi.dll")] static extern int DwmRegisterThumbnail(IntPtr dest, IntPtr src, out IntPtr thumb);
+  [DllImport("dwmapi.dll")] static extern int DwmUnregisterThumbnail(IntPtr thumb);
+  [DllImport("dwmapi.dll")] static extern int DwmUpdateThumbnailProperties(IntPtr thumb, ref ThumbProps p);
+  [DllImport("dwmapi.dll")] static extern int DwmQueryThumbnailSourceSize(IntPtr thumb, out TSIZE s);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h, IntPtr rgn, bool redraw);
+  [DllImport("user32.dll")] static extern IntPtr LoadCursor(IntPtr inst, IntPtr id);
+  [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr ctx);
+  [DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int l, int t, int r, int b, int w, int h);
+  [DllImport("gdi32.dll")] static extern IntPtr GetStockObject(int i);
+  static IntPtr pvWin = IntPtr.Zero, pvThumb = IntPtr.Zero, pvSrc = IntPtr.Zero, pvWant = IntPtr.Zero;
+  static int pvX, pvY, pvW, pvH, pvR, pvShapeW, pvShapeH, pvShapeR;
+  static WndProcD pvProc;
+  static Thread pvThread;
+
+  // hwnd = 0 : aperçu retiré. Réponse : {"ok":false} si la source est réduite, fermée ou refusée par DWM.
+  public static string MediaPreview(long hwnd, int x, int y, int w, int h, int radius) {
+    IntPtr res;
+    if (hwnd == 0 || w <= 0 || h <= 0) {
+      pvWant = IntPtr.Zero;
+      if (pvWin != IntPtr.Zero) SendMessageTimeout(pvWin, 0x8001, IntPtr.Zero, IntPtr.Zero, 0x0002, 1500, out res);
+      return "null";
+    }
+    if (pvThread == null) {
+      var ready = new ManualResetEvent(false);
+      pvThread = new Thread(() => {
+        try { SetThreadDpiAwarenessContext(new IntPtr(-4)); } catch { } // avant Windows 10 1607 : coordonnées approchées
+        pvProc = PreviewProc;
+        var wc = new WNDCLASSEX(); wc.cbSize = (uint)Marshal.SizeOf(typeof(WNDCLASSEX)); wc.proc = pvProc; wc.cls = "AyMediaPreview"; wc.hInst = GetModuleHandle(null);
+        wc.hCursor = LoadCursor(IntPtr.Zero, new IntPtr(32649)); wc.hbr = GetStockObject(4); // main, fond noir
+        RegisterClassEx(ref wc);
+        pvWin = CreateWindowEx(0x08000088, "AyMediaPreview", "", 0x80000000, 0, 0, 0, 0, IntPtr.Zero, IntPtr.Zero, wc.hInst, IntPtr.Zero); // NOACTIVATE|TOOLWINDOW|TOPMOST, POPUP
+        SetTimer(pvWin, new IntPtr(1), 250, IntPtr.Zero);
+        ready.Set();
+        MSG msg;
+        while (GetMessage(out msg, IntPtr.Zero, 0, 0) > 0) { TranslateMessage(ref msg); DispatchMessage(ref msg); }
+      });
+      pvThread.IsBackground = true;
+      pvThread.SetApartmentState(ApartmentState.STA);
+      pvThread.Start();
+      ready.WaitOne(3000);
+    }
+    if (pvWin == IntPtr.Zero) return "{\"ok\":false}";
+    pvX = x; pvY = y; pvW = w; pvH = h; pvR = radius; pvWant = new IntPtr(hwnd);
+    res = IntPtr.Zero;
+    SendMessageTimeout(pvWin, 0x8001, IntPtr.Zero, IntPtr.Zero, 0x0002, 1500, out res);
+    return res.ToInt64() == 1 ? "{\"ok\":true}" : "{\"ok\":false}";
+  }
+
+  static IntPtr PreviewProc(IntPtr h, uint m, IntPtr w, IntPtr l) {
+    if (m == 0x8001) return new IntPtr(PreviewApply() ? 1 : 0); // demande du fil principal
+    if (m == 0x0113) { if (pvSrc != IntPtr.Zero && (!IsWindow(pvSrc) || IsIconic(pvSrc))) PreviewOff(); return IntPtr.Zero; } // source réduite ou fermée
+    if (m == 0x0021) return new IntPtr(3); // WM_MOUSEACTIVATE : MA_NOACTIVATE
+    if (m == 0x0202 && pvSrc != IntPtr.Zero) {
+      try { Console.Out.WriteLine("{\"event\":\"media-preview\",\"hwnd\":" + pvSrc.ToInt64() + "}"); Console.Out.Flush(); } catch { }
+      return IntPtr.Zero;
+    }
+    return DefWindowProc(h, m, w, l);
+  }
+
+  static void PreviewOff() {
+    if (pvThumb != IntPtr.Zero) { DwmUnregisterThumbnail(pvThumb); pvThumb = IntPtr.Zero; }
+    pvSrc = IntPtr.Zero;
+    ShowWindow(pvWin, 0);
+  }
+
+  static bool PreviewApply() {
+    IntPtr src = pvWant;
+    if (src == IntPtr.Zero || !IsWindow(src) || IsIconic(src)) { PreviewOff(); return false; }
+    if (src != pvSrc) {
+      PreviewOff();
+      if (DwmRegisterThumbnail(pvWin, src, out pvThumb) != 0) { pvThumb = IntPtr.Zero; return false; }
+      pvSrc = src;
+    }
+    TSIZE s;
+    if (DwmQueryThumbnailSourceSize(pvThumb, out s) != 0 || s.cx <= 0 || s.cy <= 0) { PreviewOff(); return false; }
+    // fenêtre source entière, centrée sans déformation (bandes noires autour)
+    double k = Math.Min((double)pvW / s.cx, (double)pvH / s.cy);
+    int dw = (int)Math.Round(s.cx * k), dh = (int)Math.Round(s.cy * k);
+    var p = new ThumbProps();
+    p.flags = 0x1 | 0x4 | 0x8 | 0x10; // RECTDESTINATION | OPACITY | VISIBLE | SOURCECLIENTAREAONLY
+    p.opacity = 255; p.visible = 1; p.clientOnly = 1;
+    p.dest.L = (pvW - dw) / 2; p.dest.T = (pvH - dh) / 2; p.dest.R = p.dest.L + dw; p.dest.B = p.dest.T + dh;
+    if (DwmUpdateThumbnailProperties(pvThumb, ref p) != 0) { PreviewOff(); return false; }
+    if (pvW != pvShapeW || pvH != pvShapeH || pvR != pvShapeR) {
+      pvShapeW = pvW; pvShapeH = pvH; pvShapeR = pvR;
+      SetWindowRgn(pvWin, pvR > 0 ? CreateRoundRectRgn(0, 0, pvW + 1, pvH + 1, pvR * 2, pvR * 2) : IntPtr.Zero, true);
+    }
+    SetWindowPos(pvWin, new IntPtr(-1), pvX, pvY, pvW, pvH, 0x0010 | 0x0040); // TOPMOST, NOACTIVATE | SHOWWINDOW
+    return true;
+  }
 }
 "@
 
@@ -679,43 +792,71 @@ function Await($op, [Type]$t) {
   $task.Result
 }
 $script:mgr = $null
-$script:lastArtKey = ''
-$script:lastArt = ''
-function MediaSession {
+$script:arts = @{}
+function MediaMgr {
   if (-not $script:mediaOk) { return $null }
   if ($null -eq $script:mgr) { $script:mgr = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]) }
-  return $script:mgr.GetCurrentSession()
+  return $script:mgr
+}
+# Sessions de lecture avec un identifiant stable : AUMID, suivi de « #2 », « #3 »… si l'app en a plusieurs (onglets)
+function MediaSessions {
+  $m = MediaMgr
+  if ($null -eq $m) { return @() }
+  $seen = @{}
+  foreach ($s in $m.GetSessions()) {
+    $app = [string]$s.SourceAppUserModelId
+    $seen[$app] = 1 + [int]$seen[$app]
+    [pscustomobject]@{ id = $(if ($seen[$app] -gt 1) { "$app#$($seen[$app])" } else { $app }); s = $s }
+  }
+}
+function MediaArt($id, $key, $p) {
+  $old = $script:arts[$id]
+  if ($old -and $old[0] -eq $key) { return $old[1] }
+  $art = ''
+  if ($p.Thumbnail) {
+    try {
+      $st = Await ($p.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
+      $net = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($st)
+      $ms = New-Object System.IO.MemoryStream; $net.CopyTo($ms)
+      $mime = if ($st.ContentType) { $st.ContentType } else { 'image/png' }
+      $art = "data:$mime;base64," + [Convert]::ToBase64String($ms.ToArray())
+      $net.Dispose()
+    } catch { }
+  }
+  $script:arts[$id] = @($key, $art)
+  return $art
 }
 function MediaGet {
-  $s = MediaSession
-  if ($null -eq $s) { return 'null' }
-  $p = Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
-  $info = $s.GetPlaybackInfo()
-  $tl = $s.GetTimelineProperties()
-  $key = "$($s.SourceAppUserModelId)|$($p.Title)|$($p.Artist)"
-  if ($key -ne $script:lastArtKey) {
-    $script:lastArtKey = $key; $script:lastArt = ''
-    if ($p.Thumbnail) {
-      try {
-        $st = Await ($p.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
-        $net = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($st)
-        $ms = New-Object System.IO.MemoryStream; $net.CopyTo($ms)
-        $mime = if ($st.ContentType) { $st.ContentType } else { 'image/png' }
-        $script:lastArt = "data:$mime;base64," + [Convert]::ToBase64String($ms.ToArray())
-        $net.Dispose()
-      } catch { }
-    }
+  $m = MediaMgr
+  if ($null -eq $m) { return 'null' }
+  $cur = $m.GetCurrentSession()
+  $curId = ''
+  $list = New-Object System.Collections.ArrayList
+  foreach ($x in @(MediaSessions)) {
+    try {
+      $s = $x.s
+      $p = Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+      $info = $s.GetPlaybackInfo()
+      $tl = $s.GetTimelineProperties()
+      $app = [string]$s.SourceAppUserModelId
+      if ($cur -and -not $curId -and $app -eq [string]$cur.SourceAppUserModelId -and [object]::ReferenceEquals($s, $cur)) { $curId = $x.id }
+      $null = $list.Add([ordered]@{
+        id = $x.id; app = $app; exe = [AySys]::AppExe($app); title = [string]$p.Title; artist = [string]$p.Artist; album = [string]$p.AlbumTitle
+        playing = ([string]$info.PlaybackStatus -eq 'Playing'); canNext = [bool]$info.Controls.IsNextEnabled; canPrev = [bool]$info.Controls.IsPreviousEnabled
+        pos = [math]::Round($tl.Position.TotalSeconds, 1); dur = [math]::Round($tl.EndTime.TotalSeconds, 1); at = [math]::Round(($tl.LastUpdatedTime.ToUnixTimeMilliseconds()), 0)
+        art = MediaArt $x.id "$($p.Title)|$($p.Artist)" $p
+      })
+    } catch { }
   }
-  $o = [ordered]@{
-    app = [string]$s.SourceAppUserModelId; title = [string]$p.Title; artist = [string]$p.Artist; album = [string]$p.AlbumTitle
-    playing = ([string]$info.PlaybackStatus -eq 'Playing'); canNext = [bool]$info.Controls.IsNextEnabled; canPrev = [bool]$info.Controls.IsPreviousEnabled
-    pos = [math]::Round($tl.Position.TotalSeconds, 1); dur = [math]::Round($tl.EndTime.TotalSeconds, 1); at = [math]::Round(($tl.LastUpdatedTime.ToUnixTimeMilliseconds()), 0)
-    art = $script:lastArt
-  }
-  return (ConvertTo-Json -InputObject $o -Compress)
+  # même session vue par deux objets différents : on retombe sur la première de la même app
+  if ($cur -and -not $curId) { foreach ($o in $list) { if ($o.app -eq [string]$cur.SourceAppUserModelId) { $curId = $o.id; break } } }
+  foreach ($k in @($script:arts.Keys)) { if (-not ($list | Where-Object { $_.id -eq $k })) { $script:arts.Remove($k) } }
+  return (ConvertTo-Json -InputObject ([ordered]@{ current = $curId; sessions = @($list) }) -Compress -Depth 4)
 }
-function MediaCmd($c) {
-  $s = MediaSession
+function MediaCmd($c, $id) {
+  $s = $null
+  if ($id) { foreach ($x in @(MediaSessions)) { if ($x.id -eq $id) { $s = $x.s; break } } }
+  else { $m = MediaMgr; if ($m) { $s = $m.GetCurrentSession() } }
   if ($null -eq $s) { return }
   switch ($c) {
     'toggle' { $null = Await ($s.TryTogglePlayPauseAsync()) ([bool]) }
@@ -763,7 +904,8 @@ while ($true) {
       'tray'         { $res = [AySys]::TrayList() }
       'tray-click'   { $res = [AySys]::TrayClick([string]$a.key, [string]$a.button, [int]$a.x, [int]$a.y) }
       'media'        { $res = MediaGet }
-      'media-cmd'    { MediaCmd ([string]$a.cmd) }
+      'media-cmd'    { MediaCmd ([string]$a.cmd) ([string]$a.id) }
+      'media-preview' { $res = [AySys]::MediaPreview([long]$a.hwnd, [int]$a.x, [int]$a.y, [int]$a.w, [int]$a.h, [int]$a.r) }
       'gc'           { [GC]::Collect(); [GC]::WaitForPendingFinalizers() }
       'ping'         { $res = '"pong"' }
       default        { throw "Commande inconnue: $($req.cmd)" }
