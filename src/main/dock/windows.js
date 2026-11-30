@@ -90,7 +90,8 @@ function createWindow() {
       if (process.env.AYBAR_SNAPSHOT_SEC_JS) {
         for (const d of S.secondary.values()) log('snapshot écran', d.key, JSON.stringify(await d.win.webContents.executeJavaScript(process.env.AYBAR_SNAPSHOT_SEC_JS).catch((e) => 'échec : ' + e.message)));
       }
-      const img = await S.win.webContents.capturePage();
+      // la capture échoue parfois sous un écran virtuel (UnknownVizError) : un 2e essai un peu plus tard
+      const img = await S.win.webContents.capturePage().catch(() => new Promise((r) => setTimeout(r, 1500)).then(() => S.win.webContents.capturePage()));
       fs.writeFileSync(process.env.AYBAR_SNAPSHOT, img.toPNG());
       log('snapshot', process.env.AYBAR_SNAPSHOT);
       if (process.env.AYBAR_SNAPSHOT_QUIT !== '0') app.quit();
