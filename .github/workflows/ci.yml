@@ -81,6 +81,7 @@ jobs:
         run: |
           $exe = Get-ChildItem "$env:APPDATA\aybar\bin\aybar-native-*.exe" | Select-Object -First 1
           if (-not $exe) { throw "hôte natif non compilé" }
+          Select-String -Path "$env:APPDATA\aybar\aybar.log" -Pattern 'hôte natif' | Select-Object -Last 3 | ForEach-Object { Write-Host "journal : $($_.Line)" }
           # un fichier dans la corbeille, pour que « recycle » ait quelque chose à compter
           $f = "$env:TEMP\aybar-rb.txt"; 'x' | Set-Content $f
           Add-Type -AssemblyName Microsoft.VisualBasic

@@ -597,7 +597,10 @@ def scenarios():
     after = wait_log('NOTE-AFTER', 40)
     expect('notes : note retrouvée après AyBar tué', json.dumps(text, ensure_ascii=False) in after, after[-200:])
     filled = fill_dialog('Enregistrer la note', bk); time.sleep(1.5)
-    out = open(bk, encoding='utf8').read() if os.path.exists(bk) else ''
+    # la boîte peut garder son dossier (Documents) : on lit le chemin réellement écrit dans le journal
+    got = [x.split('note enregistrée', 1)[1].strip() for x in log_text().splitlines() if 'note enregistrée' in x]
+    path_ = got[-1] if got else bk
+    out = open(path_, encoding='utf8').read() if os.path.exists(path_) else ''
     expect('notes : Enregistrer sous (vraie boîte de dialogue)', filled and out == text,
            f'dialogue rempli={filled}, fichier={out!r} ; journal={[l for l in log_text().splitlines() if "note" in l.lower()][-3:]}')
     quit_app()

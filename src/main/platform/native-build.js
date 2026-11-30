@@ -44,6 +44,9 @@ async function buildNative(outDir, log = () => {}) {
     const sys32 = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'WinMetadata');
     const winrt = [path.join(fw, 'System.Runtime.dll'),
       path.join(sys32, 'Windows.Foundation.winmd'), path.join(sys32, 'Windows.Media.winmd'), path.join(sys32, 'Windows.Storage.winmd'), path.join(sys32, 'Windows.Devices.winmd')];
+    // événements WinRT (DeviceWatcher de la recherche Bluetooth) : abonnement via WindowsRuntimeMarshal
+    const marshal = path.join(fw, 'System.Runtime.InteropServices.WindowsRuntime.dll');
+    if (fs.existsSync(marshal)) winrt.push(marshal);
     const csc = path.join(fw, 'csc.exe');
     const inputs = Object.keys(files).map((n) => path.join(src, n));
     let r = { ok: false, out: '' };
