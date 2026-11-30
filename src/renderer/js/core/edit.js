@@ -1,7 +1,7 @@
 // Personnaliser le dock (comme l'écran d'accueil de l'iPhone / la barre de menus du Mac).
 (() => {
   const K = AY._;
-  const { $, h, esc, SECONDARY, widgetsOf } = K;
+  const { $, h, esc, SCREEN_KEY, listOf, widgetsOf } = K;
   let badgeRaf = 0;
   // • clic droit sur le dock > « Personnaliser le dock… » (ou Réglages) : les widgets frémissent
   // • glisser un widget : le déplace ; le tirer hors du dock : le retire ; pastille « − » : le retire
@@ -9,13 +9,21 @@
   // • Alt + glisser : déplace un widget à tout moment, sans passer par ce mode
   const LOCKED = new Set(['settings']);   // toujours présent (accès aux réglages)
   const MULTI = new Set(['sep', 'space']); // peut être ajouté plusieurs fois
-  const listKey = () => (SECONDARY ? 'widgetsSecondary' : 'widgets');
   const dockIds = () => [...$('#dock').children].filter((n) => n.dataset.id).map((n) => n.dataset.id);
-  let tray, badges;
+  let tray, badges, screens = [];
 
   function saveWidgets(list) {
     if (!list.includes('settings') && widgetsOf(K.config).includes('settings')) list.push('settings');
-    if (list.join(',') !== widgetsOf(K.config).join(',')) window.ay.setConfig({ [listKey()]: list });
+    if (list.join(',') === widgetsOf(K.config).join(',')) return;
+    window.ay.setConfig(SCREEN_KEY ? { widgetsScreens: { ...K.config.widgetsScreens, [SCREEN_KEY]: list } } : { widgets: list });
+  }
+  // « Copier la barre de… » : la liste de cet écran est remplacée par celle d'un autre écran (Annuler pendant 5 s)
+  const screenLabel = (s) => [s.name, s.where, s.size].filter(Boolean).join(' · ');
+  function copyBar(key) {
+    const s = screens.find((x) => x.key === key); if (!s) return;
+    const before = [...widgetsOf(K.config)];
+    saveWidgets([...listOf(K.config, key)]);
+    AY.undo(tray, `Barre copiée depuis : ${s.name}`, () => saveWidgets(before));
   }
   function removeWidget(index) {
     const l = dockIds(); const id = l[index];
@@ -41,6 +49,7 @@
       K.closePanel(); K.hideTip();
       window.ay.setFocusable(true); window.ay.panelState(true);
       renderTray(); tray.hidden = false; void tray.offsetWidth; tray.classList.add('show');
+      window.ay.screens().then((l) => { screens = l; if (K.editing) renderTray(); }).catch(() => {});
       const loop = () => { placeBadges(); badgeRaf = requestAnimationFrame(loop); }; loop();
     } else {
       tray.classList.remove('show');
@@ -85,11 +94,25 @@
     for (const d of all) (cats[d.category || 'Autres'] = cats[d.category || 'Autres'] || []).push(d);
     const c = K.config;
     const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button data-k="${key}" data-v="${v}" class="${String(c[key]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    const others = screens.filter((s) => !s.mine);
+    const refocus = !!(document.activeElement && document.activeElement.closest('#edit-tray .et-copy, #edit-tray .et-copy-list'));
+    const undoBar = tray.querySelector('.undo-bar'); // la barre « Annuler » survit au nouveau rendu (la copie change la liste)
     tray.innerHTML = `<div class="et-head"><div><b>Personnaliser le dock</b><small>Glisse pour déplacer · tire hors du dock ou « − » pour retirer · glisse un widget d'ici vers le dock</small></div>
-        <button class="btn et-done">Terminé</button></div>
+        ${others.length ? '<button class="btn et-copy" aria-expanded="false" aria-controls="et-copy">Copier la barre de…</button>' : ''}<button class="btn et-done">Terminé</button></div>
+      ${others.length ? `<div class="et-copy-list" id="et-copy" role="group" aria-label="Copier la barre d'un autre écran" hidden><small>Remplace les widgets de cet écran par ceux de :</small>
+        ${others.map((s) => `<button class="btn small" data-copy="${esc(s.key)}">${esc(screenLabel(s))}</button>`).join('')}</div>` : ''}
       <div class="et-gal">${all.length ? Object.entries(cats).map(([cat, l]) => `<div class="et-cat">${esc(cat)}</div>` + l.map((d) => `<button class="et-w" data-add="${d.id}" title="${esc(d.name)}"><span class="et-ic">${K.wIcon(d.id, 18)}</span><span class="ellipsis">${esc(d.name)}</span></button>`).join('')).join('') : '<p class="muted small">Tous les widgets sont déjà dans le dock.</p>'}</div>
       <div class="et-opts"><span>Taille</span>${seg('size', [['small', 'S'], ['medium', 'M'], ['large', 'L']])}<span>Position</span>${seg('position', [['bottom', 'Bas'], ['top', 'Haut']])}<span>Forme</span>${seg('layout', AY.LAYOUTS)}<span>Clair / sombre</span>${seg('mode', [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']])}<span>Style</span>${seg('style', AY.STYLES)}</div>`;
     tray.querySelector('.et-done').onclick = () => setEdit(false);
+    if (undoBar) tray.appendChild(undoBar);
+    const copyBtn = tray.querySelector('.et-copy'), copyList = tray.querySelector('.et-copy-list');
+    if (copyBtn) {
+      const openList = (on) => { copyList.hidden = !on; copyBtn.setAttribute('aria-expanded', String(on)); };
+      copyBtn.onclick = () => { openList(copyList.hidden); if (!copyList.hidden) copyList.querySelector('button').focus(); };
+      copyList.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); openList(false); copyBtn.focus(); } });
+      copyList.querySelectorAll('[data-copy]').forEach((b) => (b.onclick = () => { openList(false); copyBtn.focus(); copyBar(b.dataset.copy); }));
+      if (refocus) copyBtn.focus();
+    }
     tray.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => window.ay.setConfig({ [b.dataset.k]: b.dataset.v })));
     tray.querySelectorAll('[data-add]').forEach((b) => b.addEventListener('pointerdown', (e) => { if (e.button === 0) { e.preventDefault(); K.wadd = { id: b.dataset.add, src: b, x0: e.clientX, y0: e.clientY, on: false }; } }));
     // au clavier (Entrée, Espace) : ajout direct

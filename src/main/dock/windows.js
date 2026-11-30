@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, screen } = require('electron');
 const fs = require('fs');
 const { log } = require('../core/log');
 const cfg = require('../core/config');
@@ -86,6 +86,10 @@ function createWindow() {
         await new Promise((r) => setTimeout(r, 1500));
       }
       if (process.env.AYBAR_SNAPSHOT_JS2) { await S.win.webContents.executeJavaScript(process.env.AYBAR_SNAPSHOT_JS2).catch((e) => log('snapshot js2', e.message)); await new Promise((r) => setTimeout(r, 700)); }
+      // même script dans chaque dock secondaire, l'un après l'autre ; son résultat est écrit dans le journal
+      if (process.env.AYBAR_SNAPSHOT_SEC_JS) {
+        for (const d of S.secondary.values()) log('snapshot écran', d.key, JSON.stringify(await d.win.webContents.executeJavaScript(process.env.AYBAR_SNAPSHOT_SEC_JS).catch((e) => 'échec : ' + e.message)));
+      }
       const img = await S.win.webContents.capturePage();
       fs.writeFileSync(process.env.AYBAR_SNAPSHOT, img.toPNG());
       log('snapshot', process.env.AYBAR_SNAPSHOT);
@@ -113,10 +117,17 @@ function sendPrimary(channel, data) {
 const senderWin = (e) => BrowserWindow.fromWebContents(e.sender) || S.win;
 
 // ---------------- Docks secondaires : un dock compact par écran en plus (comme Windows 11) ----------------
-// AYBAR_FAKE_SECONDARY=1 : test sur un seul écran, un dock secondaire simulé en haut de l'écran principal.
-const monKey = (d) => { const p = screen.dipToScreenPoint({ x: d.bounds.x, y: d.bounds.y }); return p.x + ',' + p.y; };
+// AYBAR_FAKE_SECONDARY=1 (ou 2) : test sur un seul écran, docks secondaires simulés en haut de l'écran principal.
+// Chacun a une place inventée (`virt` : à gauche, puis à droite de l'écran principal) qui lui donne sa clé et son repère.
+// Clé d'un écran : position physique de son coin haut gauche (« 1920,0 ») ; elle survit au redémarrage et au rebranchement
+// tant que la disposition des écrans ne change pas (les fenêtres par écran et l'espace réservé l'utilisent aussi).
+const monKey = (d) => { const p = d.virt || screen.dipToScreenPoint({ x: d.bounds.x, y: d.bounds.y }); return p.x + ',' + p.y; };
 function secondaryDisplays() {
-  if (FAKE_SEC) return [{ ...screen.getPrimaryDisplay(), id: 'fake', fake: true }];
+  if (FAKE_SEC) {
+    const p = screen.getPrimaryDisplay(), b = p.bounds;
+    const virt = [{ x: -1280, y: 0, width: 1280, height: 1024 }, { x: b.width, y: 0, width: b.width, height: b.height }];
+    return virt.slice(0, FAKE_SEC).map((v, i) => ({ ...p, id: i ? 'fake' + (i + 1) : 'fake', fake: true, virt: v }));
+  }
   if (config.multiDock === false) return [];
   const pid = screen.getPrimaryDisplay().id;
   return screen.getAllDisplays().filter((d) => d.id !== pid);
@@ -135,16 +146,19 @@ function syncDocks() {
   for (const disp of want) {
     const id = String(disp.id);
     let d = S.secondary.get(id);
+    const key = monKey(disp);
+    const query = { screen: id, key, ...(disp.fake ? { pos: 'top' } : {}) };
+    if (d && d.key !== key) { d.key = key; d.win.loadFile(paths.RENDERER_INDEX, { query }); } // écran déplacé : il prend la barre de sa nouvelle place
     if (!d) {
-      const { w, h } = newDockWindow({ screen: id, ...(disp.fake ? { pos: 'top' } : {}) });
-      d = { win: w, hwnd: h, display: disp, appbar: false, away: false, fsSignal: false, votes: 0, timer: null };
+      const { w, h } = newDockWindow(query);
+      d = { win: w, hwnd: h, display: disp, key, appbar: false, away: false, fsSignal: false, votes: 0, timer: null };
       S.secondary.set(id, d);
       w.hookWindowMessage(WM_APPBAR_MSG, (wp, lp) => {
         const code = Number(wp.readBigUInt64LE(0));
         if (code === 1) appbar.secAppbarApply(d);
         if (code === 2) { d.fsSignal = Number(lp.readBigUInt64LE(0)) !== 0; away.checkFullscreen(); }
       });
-      log('dock secondaire', id, JSON.stringify(disp.bounds));
+      log('dock secondaire', id, key, JSON.stringify(disp.bounds));
     }
     d.display = disp;
     const b = disp.bounds;
@@ -154,6 +168,21 @@ function syncDocks() {
     appbar.secAppbarApply(d);
   }
 }
+
+// Écrans branchés, pour « Copier la barre de… » (mode personnalisation) : nom, repère par rapport à l'écran principal, définition.
+// Écran 2, 3… de gauche à droite. key '' = écran principal (liste `widgets`), sinon clé de la liste dans `widgetsScreens`.
+ipcMain.handle('screens:list', (e) => {
+  const me = senderWin(e), prim = screen.getPrimaryDisplay(), pb = prim.bounds;
+  const box = (d) => d.virt || d.bounds;
+  const size = (d) => `${Math.round(box(d).width * (d.scaleFactor || 1))}×${Math.round(box(d).height * (d.scaleFactor || 1))}`;
+  const where = (d) => {
+    const b = box(d), dx = b.x + b.width / 2 - (pb.x + pb.width / 2), dy = b.y + b.height / 2 - (pb.y + pb.height / 2);
+    return Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'à gauche' : 'à droite') : (dy < 0 ? 'au-dessus' : 'en dessous');
+  };
+  const secs = [...S.secondary.values()].filter((d) => !d.win.isDestroyed()).sort((a, b) => box(a.display).x - box(b.display).x || box(a.display).y - box(b.display).y);
+  return [{ key: '', name: 'Écran principal', where: '', size: size(prim), mine: me === S.win },
+    ...secs.map((d, i) => ({ key: d.key, name: `Écran ${i + 2}`, where: where(d.display), size: size(d.display), mine: me === d.win }))];
+});
 
 // Toute modification de la config est renvoyée aux docks ; certaines demandent de les replacer
 cfg.events.on('saved', () => send('config', config));

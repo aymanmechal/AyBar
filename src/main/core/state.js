@@ -4,7 +4,7 @@
 module.exports = {
   win: null,              // fenêtre du dock principal (BrowserWindow)
   hwnd: 0,                // son handle Win32
-  secondary: new Map(),   // displayId -> { win, hwnd, display, appbar, away, fsSignal, votes, timer }
+  secondary: new Map(),   // displayId -> { win, hwnd, display, key (monKey), appbar, away, fsSignal, votes, timer }
   away: false,            // dock rangé : app plein écran OU masquage automatique
   fullscreen: false,      // une app plein écran (film, jeu) occupe l'écran principal
   peek: false,            // dock rangé mais révélé temporairement par la souris

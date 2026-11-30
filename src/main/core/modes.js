@@ -7,6 +7,7 @@ const { config } = cfg;
 const { log } = require('./log');
 
 const MODES = [['global', 'Global'], ['dev', 'Dev'], ['jeu', 'Jeu']];
+// Les barres des écrans secondaires (widgetsSecondary, widgetsScreens) sont communes à tous les modes.
 const KEYS = ['widgets', 'iconWidgets', 'eco', 'revealInFullscreen', 'boost'];
 // Première visite d'un mode : une barre prête à l'emploi (modifiable ensuite comme d'habitude)
 const PRESETS = {

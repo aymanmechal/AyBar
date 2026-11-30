@@ -83,5 +83,60 @@ for (const panel of panels) {
     for (const l of log.trim().split('\n').slice(-6)) console.log('    journal ' + l.slice(0, 300));
   }
 }
+// Trois écrans (deux docks secondaires simulés) : chaque dock a sa barre, « Copier la barre de… » marche,
+// et une config d'avant (une seule liste pour les écrans secondaires) s'affiche sans changement.
+{
+  const dir = path.join(OUT, 'ecrans');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  const old = ['start', 'apps', 'clock', 'settings'];
+  const widgets = ['start', 'search', 'apps', 'cpu', 'clock', 'settings'];
+  const seenWidgets = ['claude', 'timer', 'agenda', 'status', 'media', 'taskview', 'settings@secondary', 'battery@tray', 'battery@right']; // anciennes migrations déjà faites
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ widgets, widgetsSecondary: old, seenWidgets, welcomed: true }));
+  // dans chaque dock secondaire, l'un après l'autre (Écran 2 à gauche, puis Écran 3 à droite)
+  const SEC_JS = `(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const ids = () => [...document.querySelectorAll('#dock > .w')].map((n) => n.dataset.id).filter(Boolean).join(',');
+    const before = ids(), screens = await window.ay.screens(), me = screens.find((s) => s.mine);
+    AY.editDock(true); await wait(900);
+    let opened = null;
+    if (me.name === 'Écran 2') document.querySelector('#edit-tray [data-add="cpu"]').click();
+    else {
+      document.querySelector('#edit-tray .et-copy').click();
+      opened = !document.querySelector('#edit-tray .et-copy-list').hidden;
+      [...document.querySelectorAll('#edit-tray [data-copy]')].find((b) => b.textContent.startsWith('Écran 2')).click();
+    }
+    await wait(900);
+    const after = ids(), undo = !!document.querySelector('#edit-tray .undo-bar');
+    AY.editDock(false);
+    return { name: me.name, before, after, opened, undo, labels: screens.filter((s) => !s.mine).map((s) => [s.name, s.where, s.size].filter(Boolean).join(' · ')) };
+  })()`;
+  const t = Date.now();
+  spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+    cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+    env: { ...process.env, ...(WIN ? {} : { AYBAR_FAKE: '1' }), AYBAR_FAKE_SECONDARY: '2', AYBAR_SNAPSHOT: path.join(OUT, 'ecrans.png'), AYBAR_SNAPSHOT_SEC_JS: SEC_JS, AYBAR_SNAPSHOT_DELAY: '6000' },
+  });
+  const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+  const res = Object.fromEntries([...log.matchAll(/snapshot écran \S+ (\{.*\})$/gm)].map((m) => JSON.parse(m[1])).map((r) => [r.name, r]));
+  let cfgAfter = {};
+  try { cfgAfter = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8')); } catch {}
+  const e2 = res['Écran 2'] || {}, e3 = res['Écran 3'] || {};
+  const copied = [...old.slice(0, -1), 'cpu', 'settings'].join(',');
+  const checks = [
+    ['3 docks (2 secondaires)', Object.keys(res).length === 2],
+    ['config d\'avant : même barre sur les écrans 2 et 3', e2.before === old.join(',') && e3.before === old.join(',')],
+    ['ajout sur l\'écran 2 seulement', e2.after === copied],
+    ['repères des autres écrans', String(e3.labels).includes('Écran 2 · à gauche') && String(e3.labels).includes('Écran principal')],
+    ['copie de l\'écran 2 vers l\'écran 3 (liste ouverte, Annuler proposé)', e3.opened === true && e3.after === copied && e3.undo === true],
+    ['config : barre principale et barre par défaut intactes, 2 barres d\'écran', JSON.stringify(cfgAfter.widgets) === JSON.stringify(widgets)
+      && JSON.stringify(cfgAfter.widgetsSecondary) === JSON.stringify(old) && Object.keys(cfgAfter.widgetsScreens || {}).length === 2],
+    ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} 3 écrans (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    résultats ' + JSON.stringify(res).slice(0, 600));
+}
 console.log(failed ? `${failed} échec(s)` : `Tout est bon. Captures dans ${OUT}`);
 process.exit(failed ? 1 : 0);
