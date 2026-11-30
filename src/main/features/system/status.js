@@ -137,7 +137,8 @@ async function capture(hwnds, width) {
 }
 function keepFrames(sessions) {
   for (const h of frames.keys()) if (!sessions.some((s) => s.hwnd === h)) frames.delete(h);
-  const want = sessions.filter((s) => s.playing && s.hwnd && !s.minimized).map((s) => s.hwnd);
+  // musique avec pochette (Spotify…) : le panneau montre la pochette, pas besoin d'image de la fenêtre
+  const want = sessions.filter((s) => s.playing && s.hwnd && !s.minimized && (s.browser || !s.art)).map((s) => s.hwnd);
   if (!want.length || Date.now() - framesAt < 15e3) return;
   framesAt = Date.now();
   capture(want, 480);

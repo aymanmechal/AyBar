@@ -568,9 +568,11 @@
       if (!m) { $('.md-srcs').hidden = true; rowsKey = ''; shown = ''; return; }
       const view = mediaView();
       p.querySelectorAll('[data-view]').forEach((b) => { const on = b.dataset.view === view; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-      live = view === 'video' && !!m.hwnd && !m.minimized;
+      // musique avec pochette (Spotify…) : toujours la pochette en carré, jamais la fenêtre de l'app
+      const music = !isVideo(m) && !!m.art;
+      live = view === 'video' && !!m.hwnd && !m.minimized && !music;
       // 16:9 pour l'aperçu en direct, une vidéo, une image fixe ou une icône ; carré pour une pochette de musique
-      const wide = (view === 'video' && !!m.hwnd) || isVideo(m) || !m.art;
+      const wide = (view === 'video' && !!m.hwnd && !music) || isVideo(m) || !m.art;
       stage.classList.toggle('video', wide);
       stage.classList.toggle('open', !!m.hwnd);
       stage.classList.toggle('min', !!(m.hwnd && m.minimized && wide));
