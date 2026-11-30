@@ -13,7 +13,7 @@
   --r-sm: 7px;             /* petits éléments (infobulle, pastilles) */
   --brand-1: #cf75ff;      /* haut du logo */
   --brand-2: #5976ff;      /* bas du logo */
-  --brand: #8470ff;        /* iris AyBar (sombre) */
+  --brand: #9486ff;        /* iris AyBar (sombre, lisible en texte sur fond sombre) */
   --brand-light: #5e4cf0;  /* iris AyBar (clair, contraste sur fond blanc) */
   --accent: var(--brand);
   --accent-fg: #fff;

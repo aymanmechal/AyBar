@@ -1,5 +1,6 @@
 /* Glass (style par défaut) : verre fumé, le fond d'écran transparaît */
 body[data-style="glass"] {
+  --accent-fg: #17142b;   /* iris clair en sombre : texte foncé dessus (contraste AA) */
   --dock-bg: rgba(24, 24, 28, .48);
   --dock-border: rgba(255,255,255,.13);
   --dock-hl: inset 0 1px 0 rgba(255,255,255,.16), inset 0 -1px 0 rgba(255,255,255,.04);
@@ -18,5 +19,5 @@ body[data-style="glass"][data-scheme="light"] {
   --fg: #111114; --fg2: rgba(17,17,20,.56); --fg3: rgba(17,17,20,.48);
   --hover: rgba(0,0,0,.06); --ring-bg: rgba(0,0,0,.09); --border: rgba(0,0,0,.1);
   --shadow: 0 10px 30px rgba(0,0,0,.14), 0 1px 3px rgba(0,0,0,.08);
-  --accent: var(--brand-light); --good: #28a745; --warn: #f08c00; --bad: #ff3b30;
+  --accent: var(--brand-light); --accent-fg: #fff; --good: #28a745; --warn: #f08c00; --bad: #ff3b30;
 }

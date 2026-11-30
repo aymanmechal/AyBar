@@ -1,5 +1,6 @@
 /* Liquid Glass (Apple, 2025) : verre très clair, peu flouté mais saturé, reflets sur les arêtes, formes en capsule */
 body[data-style="liquid"] {
+  --accent-fg: #17142b;   /* iris clair en sombre : texte foncé dessus (contraste AA) */
   --blur: blur(14px) saturate(2.2) brightness(.82);
   --panel-blur: blur(26px) saturate(2) brightness(.8);
   --dock-bg: rgba(30, 30, 36, .2);
@@ -23,7 +24,7 @@ body[data-style="liquid"][data-scheme="light"] {
   --fg: #0b0b10; --fg2: rgba(11,11,16,.62); --fg3: rgba(11,11,16,.4);
   --hover: rgba(255,255,255,.45); --ring-bg: rgba(0,0,0,.1); --border: rgba(0,0,0,.08);
   --shadow: 0 12px 34px rgba(0,0,0,.14);
-  --accent: var(--brand-light); --good: #28a745; --warn: #f08c00; --bad: #ff3b30;
+  --accent: var(--brand-light); --accent-fg: #fff; --good: #28a745; --warn: #f08c00; --bad: #ff3b30;
 }
 
 /* Liquid Glass : reflets sur les arêtes, texte lisible sur n'importe quel fond */

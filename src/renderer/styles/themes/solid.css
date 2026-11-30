@@ -1,5 +1,6 @@
 /* Solide : opaque, sobre (ex-White / Black) */
 body[data-style="solid"] {
+  --accent-fg: #17142b;   /* iris clair en sombre : texte foncé dessus (contraste AA) */
   --dock-bg: rgba(6, 6, 7, .94);
   --dock-border: rgba(255,255,255,.09);
   --dock-hl: inset 0 1px 0 rgba(255,255,255,.07);
@@ -18,5 +19,5 @@ body[data-style="solid"][data-scheme="light"] {
   --fg: #111114; --fg2: rgba(17,17,20,.55); --fg3: rgba(17,17,20,.48);
   --hover: rgba(0,0,0,.06); --ring-bg: rgba(0,0,0,.08); --border: rgba(0,0,0,.09);
   --shadow: 0 10px 30px rgba(0,0,0,.14), 0 1px 3px rgba(0,0,0,.08);
-  --accent: var(--brand-light); --good: #34c759; --warn: #ff9500; --bad: #ff3b30;
+  --accent: var(--brand-light); --accent-fg: #fff; --good: #34c759; --warn: #ff9500; --bad: #ff3b30;
 }
