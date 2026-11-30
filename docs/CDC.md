@@ -171,6 +171,7 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 | 8.61 | Linux : réseau (`/sys/class/net`, `ip -j`), clavier (`setxkbmap`, première disposition = active), luminosité du portable (`/sys/class/backlight`, réglage par logind), corbeille XDG (`gio trash --empty`), disques (`df`, point de montage à la place de la lettre) | 🟡 lecture vérifiée sur la machine de test ; réglage de luminosité et vidage de la corbeille non testés (pour ne pas toucher la vraie session) ; écrans externes (DDC) et zone de notification non pris en charge |
 | 8.62 | Test de fumée et CI Linux restent en mode simulé (`AYBAR_FAKE=1` forcé hors Windows par `smoke.js`) | ✅ |
 | 8.63 | Paquets Linux : cibles AppImage et deb dans `build.linux` (cible Windows inchangée) | 🟡 AppImage construit et lancé (version dépaquetée) sous Xvfb ; .deb construit aussi (`dist/AyBar-1.0.8-amd64.deb`, contient le helper), non installé ; mises à jour automatiques absentes du paquet (dépendances d'`electron-updater` non trouvées par electron-builder, erreur rattrapée au lancement) |
+| 8.64 | v1.0.9 : CI Windows 46327818856 verte (Explorer 0,05 % de CPU barre cachée sur 30 s, Garder éveillé, Extraits) ; paquets Linux publiés ; mise à jour réelle 1.0.8 → 1.0.9 (run 46329420319) | ✅ CI Windows · Linux : pas testé sur un vrai bureau |
 
 ## Priorités suivantes
 1. Tester sur un vrai 2ᵉ écran (4.8).
