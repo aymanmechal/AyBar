@@ -184,6 +184,7 @@ async function volumes() {
     .map((d) => ({ letter: d.target, label: d.target === '/' ? 'Système' : path.basename(d.target), total: d.size, free: d.avail, type: /^\/(media|run\/media|mnt)\//.test(d.target) ? 'Removable' : 'Fixed' }));
 }
 
+let topPrev = null; // dernier relevé de top-procs
 const helper = {
   // pas de barre des tâches Windows : rien à cacher ni à rendre
   'taskbar-get': () => '0',
@@ -395,6 +396,37 @@ const system = {
     const r = await run('busctl', ['call', 'org.freedesktop.login1', '/org/freedesktop/login1/session/auto', 'org.freedesktop.login1.Session', 'SetBrightness', 'ssu', 'backlight', n, raw]);
     if (r == null) throw new Error('luminosité refusée par logind');
     return null;
+  },
+  // processus les plus gourmands : temps processeur lu dans /proc, comparé à l'appel précédent
+  'top-procs': async (a) => {
+    const tick = 100, page = 4096; // USER_HZ et taille de page usuels
+    const sample = () => {
+      const m = new Map();
+      for (const p of readDir('/proc')) {
+        if (!/^\d+$/.test(p)) continue;
+        const st = readText(`/proc/${p}/stat`);
+        const i = st.lastIndexOf(')');
+        if (i < 0) continue;
+        const f = st.slice(i + 2).split(' ');
+        m.set(+p, { name: st.slice(st.indexOf('(') + 1, i), t: (+f[11] + +f[12]) / tick, mem: (+f[21] || 0) * page });
+      }
+      return m;
+    };
+    if (!topPrev) { topPrev = { m: sample(), at: Date.now() }; await new Promise((r) => setTimeout(r, 700)); }
+    const now = sample(), at = Date.now(), span = Math.max(1, at - topPrev.at) / 1000 * os.cpus().length;
+    const groups = new Map();
+    for (const [pid, x] of now) {
+      if (!x.mem) continue; // threads du noyau
+      const g = groups.get(x.name) || { name: x.name, title: '', path: '', cpu: 0, mem: 0, ids: [] };
+      groups.set(x.name, g);
+      g.ids.push(pid); g.mem += x.mem;
+      const b = topPrev.m.get(pid);
+      if (b && x.t >= b.t) g.cpu += (x.t - b.t) / span * 100;
+      if (!g.path) { try { g.path = fs.readlinkSync(`/proc/${pid}/exe`); } catch {} }
+    }
+    topPrev = { m: now, at };
+    const by = a && a.by === 'mem' ? (x, y) => y.mem - x.mem || y.cpu - x.cpu : (x, y) => y.cpu - x.cpu || y.mem - x.mem;
+    return [...groups.values()].sort(by).slice(0, 8).map((g) => ({ ...g, cpu: Math.round(g.cpu * 10) / 10 }));
   },
   // corbeille XDG (~/.local/share/Trash)
   recycle: async () => {

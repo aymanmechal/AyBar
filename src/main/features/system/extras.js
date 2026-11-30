@@ -24,15 +24,12 @@ Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll",CharSet
 $r=[UIntPtr]::Zero; [void][W.U]::SendMessageTimeout([IntPtr]0xffff,0x1A,[UIntPtr]::Zero,'ImmersiveColorSet',2,3000,[ref]$r)`, 15000);
   theme.readSysTheme(); // le dock en mode Auto suit tout de suite
 });
-ipcMain.handle('extra:top', async (_e, by) => {
-  // deux relevés du temps CPU à 1 s d'intervalle, regroupés par application
-  const s = await psOut(`$a=@{}; Get-Process | %{ $a[$_.Id]=$_.CPU }; Start-Sleep -Milliseconds 1000
-$n=[Environment]::ProcessorCount; Get-Process | ?{ $_.Id -ne 0 -and $_.ProcessName -ne 'Idle' } | %{ $d=0; if($a.ContainsKey($_.Id) -and $_.CPU){ $d=($_.CPU-$a[$_.Id])/$n*100 }; [pscustomobject]@{n=$_.ProcessName;id=$_.Id;c=$d;m=$_.WorkingSet64;p=$_.Path;t=$_.Description} } | group n | %{ [pscustomobject]@{name=$_.Name;title=($_.Group|?{$_.t}|select -First 1).t;cpu=[math]::Round(($_.Group|measure c -Sum).Sum,1);mem=($_.Group|measure m -Sum).Sum;ids=@($_.Group.id);path=($_.Group|?{$_.p}|select -First 1).p} } | sort ${by === 'mem' ? 'mem,cpu' : 'cpu,mem'} -Descending | select -First 8 | ConvertTo-Json -Compress`, 15000);
-  try { const j = JSON.parse(s.trim() || '[]'); return Array.isArray(j) ? j : [j]; } catch { return []; }
-});
+// Relevé fait par l'hôte système (temps processeur depuis l'appel précédent, regroupé par application)
+ipcMain.handle('extra:top', (_e, by) => native.sys.call('top-procs', { by: by === 'mem' ? 'mem' : 'cpu' }, 10000));
 ipcMain.handle('extra:kill', (_e, ids) => {
   const list = (ids || []).map(Number).filter((n) => n > 4 && n !== process.pid);
   if (!list.length) return false;
+  if (process.platform !== 'win32') { for (const i of list) { try { process.kill(i, 'SIGKILL'); } catch {} } return true; }
   return proc.run('taskkill', ['/F', '/T', ...list.flatMap((i) => ['/PID', String(i)])]).then(() => true);
 });
 ipcMain.handle('extra:clipboard', () => native.call('combo', { a: 0x5b, b: 0x56 }));   // Win+V

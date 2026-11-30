@@ -288,6 +288,63 @@ public static class AySys {
     if (hr < 0 && RecycleInfo()[0] > 0) Marshal.ThrowExceptionForHR(hr); // corbeille déjà vide : Windows répond E_UNEXPECTED
   }
 
+  // ================= Processus les plus gourmands =================
+  // Relevé du temps processeur gardé entre deux appels : pas d'attente, sauf au tout premier appel
+  [DllImport("kernel32.dll")] static extern bool GetProcessTimes(IntPtr h, out long c, out long e, out long k, out long u);
+  class ProcGroup { public string name, path = "", title = ""; public double cpu; public long mem; public List<int> ids = new List<int>(); }
+  static Dictionary<int, long> procPrev = new Dictionary<int, long>();
+  static long procPrevAt;
+  static Dictionary<string, string> procTitles = new Dictionary<string, string>();
+  static long CpuTime(int pid) {
+    IntPtr h = OpenProcess(0x1000, false, (uint)pid);
+    if (h == IntPtr.Zero) return -1;
+    try { long c, e, k, u; return GetProcessTimes(h, out c, out e, out k, out u) ? k + u : -1; } finally { CloseHandle(h); }
+  }
+  static Dictionary<int, long> ProcSample(Process[] ps) {
+    var d = new Dictionary<int, long>();
+    foreach (var p in ps) { if (p.Id <= 4) continue; long t = CpuTime(p.Id); if (t >= 0) d[p.Id] = t; }
+    return d;
+  }
+  static string ProcTitle(string path) {
+    if (path == "") return "";
+    string t;
+    if (procTitles.TryGetValue(path, out t)) return t;
+    try { t = FileVersionInfo.GetVersionInfo(path).FileDescription ?? ""; } catch { t = ""; }
+    procTitles[path] = t.Trim();
+    return procTitles[path];
+  }
+  public static string TopProcs(bool byMem) {
+    var ps = Process.GetProcesses();
+    if (procPrevAt == 0) { procPrev = ProcSample(ps); procPrevAt = DateTime.UtcNow.Ticks; Thread.Sleep(700); ps = Process.GetProcesses(); }
+    var now = ProcSample(ps); long at = DateTime.UtcNow.Ticks;
+    double span = Math.Max(1, at - procPrevAt) * Environment.ProcessorCount;
+    var groups = new Dictionary<string, ProcGroup>();
+    foreach (var p in ps) {
+      if (p.Id <= 4) continue;
+      string n; long mem;
+      try { n = p.ProcessName; mem = p.WorkingSet64; } catch { continue; }
+      ProcGroup g;
+      if (!groups.TryGetValue(n, out g)) { g = new ProcGroup(); g.name = n; groups[n] = g; }
+      g.ids.Add(p.Id); g.mem += mem;
+      long a, b;
+      if (now.TryGetValue(p.Id, out a) && procPrev.TryGetValue(p.Id, out b) && a >= b) g.cpu += (a - b) * 100.0 / span;
+      if (g.path == "") g.path = ProcPath((uint)p.Id);
+    }
+    procPrev = now; procPrevAt = at;
+    var l = new List<ProcGroup>(groups.Values);
+    l.Sort((x, y) => byMem ? (y.mem != x.mem ? y.mem.CompareTo(x.mem) : y.cpu.CompareTo(x.cpu)) : (y.cpu != x.cpu ? y.cpu.CompareTo(x.cpu) : y.mem.CompareTo(x.mem)));
+    var sb = new StringBuilder("[");
+    for (int i = 0; i < l.Count && i < 8; i++) {
+      var g = l[i];
+      if (i > 0) sb.Append(',');
+      sb.Append("{\"name\":").Append(J(g.name)).Append(",\"title\":").Append(J(ProcTitle(g.path))).Append(",\"path\":").Append(J(g.path))
+        .Append(",\"cpu\":").Append(Math.Round(g.cpu, 1).ToString(CultureInfo.InvariantCulture)).Append(",\"mem\":").Append(g.mem).Append(",\"ids\":[");
+      for (int j = 0; j < g.ids.Count; j++) { if (j > 0) sb.Append(','); sb.Append(g.ids[j]); }
+      sb.Append("]}");
+    }
+    return sb.Append(']').ToString();
+  }
+
   // ================= Langue du clavier =================
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
@@ -699,6 +756,7 @@ while ($true) {
       'net'          { $res = [AySys]::Net() }
       'brightness'   { $res = [AySys]::Brightness() }
       'recycle'      { $res = [AySys]::Recycle() }
+      'top-procs'    { $res = [AySys]::TopProcs([string]$a.by -eq 'mem') }
       'recycle-empty' { [AySys]::RecycleEmpty() }
       'brightness-set' { [AySys]::SetBrightness([string]$a.id, [int]$a.value) }
       'tray-start'   { $res = [AySys]::TrayStart() }

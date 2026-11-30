@@ -97,6 +97,11 @@ const system = {
   },
   brightness: () => screens.map((s) => ({ ...s })),
   'brightness-set': (a) => { const s = screens.find((x) => x.id === a.id); if (s) s.value = Math.max(0, Math.min(100, Number(a.value) || 0)); return null; },
+  'top-procs': (a) => {
+    const l = [['chrome', 'Google Chrome', 4], ['Code', 'Visual Studio Code', 3], ['explorer', 'Explorateur Windows', 1], ['Discord', 'Discord', 2], ['electron', 'AyBar', 1]]
+      .map(([name, title, n], i) => ({ name, title, path: '', cpu: Math.round(Math.random() * (12 - i * 2) * 10) / 10 + 0.1, mem: (900 - i * 150) * 1048576, ids: Array.from({ length: n }, (_, j) => 4000 + i * 10 + j) }));
+    return l.sort((x, y) => (a && a.by === 'mem' ? y.mem - x.mem : y.cpu - x.cpu));
+  },
   recycle: () => ({ ...bin }),
   'recycle-empty': () => { bin = { count: 0, size: 0 }; return null; },
   'tray-start': () => true,

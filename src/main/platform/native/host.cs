@@ -107,6 +107,7 @@ public static class AyHost {
       case "net": return AySys.Net();
       case "brightness": return AySys.Brightness();
       case "recycle": return AySys.Recycle();
+      case "top-procs": return AySys.TopProcs(S(a, "by") == "mem");
       case "recycle-empty": AySys.RecycleEmpty(); return null;
       case "brightness-set": AySys.SetBrightness(S(a, "id"), I(a, "value")); return null;
       case "tray-start": return AySys.TrayStart();

@@ -14,6 +14,7 @@ Chaque scénario lance AyBar, provoque un incident réel et vérifie l'état de 
  12. Boost : plan Performances élevées, app de fond fermée puis relancée, plan d'avant rendu ;
  20. Garder éveillé : demande « écran allumé » vue par powercfg, retirée à l'arrêt ;
  21. Extraits : presse-papiers de Windows lu puis écrit.
+ 22. Processus actifs : programme gourmand en tête, puis arrêté par « Fin de tâche ».
  13. coût de la barre Windows cachée : processeur d'Explorer et d'AyBar sur 30 s, barre affichée (relevé, jamais en échec).
 La config est sauvegardée puis restaurée. Code de sortie 1 en cas d'échec.
 """
@@ -440,6 +441,24 @@ def scenarios():
     expect('extraits : presse-papiers lu', any('Clé épinglée 42' in l for l in got), str(got[-2:]))
     back = subprocess.run(['powershell', '-NoProfile', '-Command', '[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Clipboard'], capture_output=True, text=True, encoding='utf8', timeout=30).stdout.strip()
     expect('extraits : presse-papiers écrit', back == 'Écrit par AyBar', repr(back))
+    quit_app()
+    # 22. Processus actifs : un programme qui occupe le processeur sort en tête, avec son chemin, puis « Fin de tâche » l'arrête
+    busy = os.path.join(os.environ['TEMP'], 'aybusy.exe')
+    shutil.copy(sys.executable, busy)
+    bp = subprocess.Popen([busy, '-c', 'import time\nt = time.time()\nwhile time.time() - t < 90: pass'])
+    top_js = ("(async () => { await window.ay.topProcs(); await new Promise((r) => setTimeout(r, 2000)); const l = await window.ay.topProcs();"
+              " console.warn('TOP', JSON.stringify(l.map((x) => [x.name, x.cpu, x.mem, x.ids, x.path, x.title])));"
+              " const b = l.find((x) => x.name.toLowerCase() === 'aybusy'); if (b) await window.ay.killProcs(b.ids); })(); 0")
+    start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-top.png'), 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_JS': top_js}, wait=14)
+    tops = [l for l in log_text().splitlines() if 'TOP' in l]
+    row = None
+    try: row = next((x for x in json.loads(tops[-1].split('TOP', 1)[1].rsplit(':', 1)[0].strip()) if x[0].lower() == 'aybusy'), None)
+    except Exception: pass
+    expect('processus actifs : liste lue (hote natif)', bool(tops) and '[[' in tops[-1], str(tops[-1:])[:400] + ' ; ' + str([l for l in log_text().splitlines() if 'procs' in l or 'top-procs' in l][-3:]))
+    expect('processus actifs : programme gourmand en tete, avec son chemin', bool(row) and row[1] >= 5 and 'aybusy' in (row[4] or '').lower(), str(row) + ' ; ' + str(tops[-1:])[:400])
+    time.sleep(2)
+    expect('processus actifs : fin de tache', bp.poll() is not None, 'aybusy tourne encore')
+    if bp.poll() is None: bp.kill()
     quit_app()
     # 13. Barre Windows cachée, AyBar affiché, sans rien toucher : processeur consommé sur 30 s (relevé seulement)
     def cpu_s(names):

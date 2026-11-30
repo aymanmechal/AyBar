@@ -143,10 +143,10 @@
 
   // ---------- Processus actifs (les plus gourmands) ----------
   AY.register({
-    id: 'procs', name: 'Processus actifs', category: 'Système', win: true, tip: 'Processus les plus gourmands', panelWidth: 340,
+    id: 'procs', name: 'Processus actifs', category: 'Système', tip: 'Processus les plus gourmands', panelWidth: 340,
     render(el, ctx) { el.classList.add('clickable'); el.innerHTML = Icons.get('activity', 17); el.addEventListener('click', () => ctx.openPanel(el)); },
     panel(p, ctx) {
-      p.innerHTML = ctx.ui.head(Icons.get('activity', 16), 'Processus actifs', '', `<button class="icon-btn" data-tm title="Gestionnaire des tâches">${Icons.get('external', 15)}</button>`)
+      p.innerHTML = ctx.ui.head(Icons.get('activity', 16), 'Processus actifs', '', `<button class="icon-btn" data-tm data-win title="Gestionnaire des tâches">${Icons.get('external', 15)}</button>`)
         + '<div class="x-pl"><div class="muted small" style="padding:12px">Mesure en cours…</div></div>';
       p.querySelector('[data-tm]').onclick = () => { window.ay.open('ms-taskmanager:'); ctx.closePanel(); };
       const list = p.querySelector('.x-pl');
@@ -156,13 +156,14 @@
       const load = async (force) => {
         clearTimeout(timer);
         if (!force && list.matches(':hover')) { timer = setTimeout(load, 2500); return; }
-        const l = await window.ay.topProcs().catch(() => []);
+        let l, failed = false;
+        try { l = await window.ay.topProcs(); } catch (e) { console.error('procs', e); l = []; failed = true; }
         if (!alive) return;
         const max = Math.max(1, ...l.map((x) => x.cpu));
         list.innerHTML = l.map((x, i) => `<div class="x-pr" data-i="${i}"><span class="x-pi">${icons.get(x.path) ? `<img src="${icons.get(x.path)}">` : Icons.get('activity', 14)}</span>
             <span class="x-pn"><b class="ellipsis" title="${esc(x.name)}">${esc(x.title || x.name)}</b><span class="x-pb"><i style="width:${Math.min(100, x.cpu / max * 100)}%"></i></span></span>
             <span class="x-pv num"><b>${x.cpu.toFixed(x.cpu < 10 ? 1 : 0).replace('.', ',')}\u202f%</b><small>${fmt.bytes(x.mem, 0)}</small></span>
-            <button class="icon-btn x-pk" title="Fin de tâche">${Icons.get('x', 14)}</button></div>`).join('') || '<div class="muted small" style="padding:12px">Rien à afficher</div>';
+            <button class="icon-btn x-pk" title="Fin de tâche">${Icons.get('x', 14)}</button></div>`).join('') || `<div class="muted small" style="padding:12px">${failed ? 'Impossible de lire les processus pour l’instant · nouvel essai dans un instant' : 'Rien à afficher'}</div>`;
         list.querySelectorAll('.x-pr').forEach((r) => {
           const x = l[+r.dataset.i];
           r.querySelector('.x-pk').onclick = async (e) => {
