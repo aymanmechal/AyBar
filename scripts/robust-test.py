@@ -20,6 +20,7 @@ Chaque scénario lance AyBar, provoque un incident réel et vérifie l'état de 
  24. Notes : note gardée après AyBar tué (taskkill /F) 1 s après la frappe, copie notes.md, Enregistrer sous.
  25. Bluetooth : forme des réponses des commandes bt* (hôte natif et PowerShell), sans blocage ; la CI n'a pas
      d'adaptateur : « absent » attendu, et une erreur claire pour connecter / oublier un appareil inconnu.
+ 26. IA : installation réelle de Gemini CLI par le bouton (npm, Node portable si besoin), version lue, durée relevée.
  13. coût de la barre Windows cachée : processeur d'Explorer et d'AyBar sur 30 s, barre affichée (relevé, jamais en échec).
 La config est sauvegardée puis restaurée. Code de sortie 1 en cas d'échec.
 """
@@ -651,6 +652,27 @@ def scenarios():
         finally:
             try: hp.stdin.close(); hp.wait(10)
             except Exception: hp.kill()
+    # 26. Installation en un clic de Gemini CLI (bouton « Installer » du panneau Gemini, par IPC) : npm avec le Node
+    #     de la machine s'il est assez récent, sinon Node portable téléchargé ; l'outil trouvé par findCli donne sa version
+    tools = os.path.join(APPDATA, 'aybar', 'outils')
+    shutil.rmtree(tools, ignore_errors=True)
+    inst_js = ("window.ay.onAiInstall((e) => console.warn('AIINST', JSON.stringify(e))); "
+               "window.ay.aiInstall('gemini').then((r) => console.warn('AIRES', JSON.stringify(r))); 0")
+    skip = len(log_text())
+    t0 = time.time()
+    start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-ai.png'), 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_JS': inst_js}, wait=5)
+    res = None
+    while time.time() - t0 < 600 and res is None:
+        m = [l for l in log_text()[skip:].splitlines() if 'AIRES' in l]
+        if m: res = json.loads(m[-1].split('AIRES', 1)[1].strip().rsplit(' :', 1)[0])
+        else: time.sleep(2)
+    steps = [l.split('AIINST', 1)[1][:160] for l in log_text()[skip:].splitlines() if 'AIINST' in l and '%' not in l]
+    print(f'RELEVE installation Gemini CLI : {time.time() - t0:.0f} s ; Node portable : {any("Node.js" in s and "charg" in s for s in steps)} ; etapes {steps}', flush=True)
+    expect('IA : Gemini CLI installe en un clic, version lue', bool(res and res.get('ok') and res.get('version') and str(res.get('file', '')).lower().startswith(tools.lower())),
+           f'{res} ; journal={[l for l in log_text()[skip:].splitlines() if "ai install" in l][-3:]}')
+    quit_app()
+    shutil.rmtree(tools, ignore_errors=True)
+
     # 13. Barre Windows cachée, AyBar affiché, sans rien toucher : processeur consommé sur 30 s (relevé seulement)
     def cpu_s(names):
         ps = f"Get-Process {','.join(names)} -ErrorAction SilentlyContinue | Group-Object Name | % {{ $_.Name + '=' + ($_.Group | Measure-Object -Sum CPU).Sum }}"

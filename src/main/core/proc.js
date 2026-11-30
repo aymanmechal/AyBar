@@ -8,11 +8,11 @@ const { Worker } = require('worker_threads');
 const WORKER = `
 const { parentPort } = require('worker_threads');
 const { execFile } = require('child_process');
-parentPort.on('message', ({ id, file, args, timeout }) => {
+parentPort.on('message', ({ id, file, args, timeout, env }) => {
   try {
-    execFile(file, args, { windowsHide: true, timeout, maxBuffer: 32 * 1024 * 1024, encoding: 'utf8' },
-      (err, out) => parentPort.postMessage({ id, ok: !err, out: String(out || '') }));
-  } catch (e) { parentPort.postMessage({ id, ok: false, out: '' }); }
+    execFile(file, args, { windowsHide: true, timeout, env, maxBuffer: 32 * 1024 * 1024, encoding: 'utf8' },
+      (err, out, errOut) => parentPort.postMessage({ id, ok: !err, out: String(out || ''), err: String(errOut || (err && err.message) || '') }));
+  } catch (e) { parentPort.postMessage({ id, ok: false, out: '', err: e.message }); }
 });`;
 
 let worker = null, idle = null, nextId = 1;
@@ -23,11 +23,11 @@ function getWorker() {
   if (worker) return worker;
   worker = new Worker(WORKER, { eval: true });
   worker.unref();
-  worker.on('message', ({ id, ok, out }) => {
+  worker.on('message', ({ id, ok, out, err }) => {
     const p = pending.get(id);
     if (!p) return;
     pending.delete(id);
-    p({ ok, out });
+    p({ ok, out, err });
     armIdle();
   });
   const dead = () => { worker = null; for (const p of pending.values()) p({ ok: false, out: '' }); pending.clear(); };
@@ -40,12 +40,12 @@ function armIdle() {
   if (!pending.size) idle = setTimeout(() => { if (worker && !pending.size) worker.terminate(); }, 30e3);
 }
 
-// run('reg', ['query', ...]) -> { ok, out }
-function run(file, args = [], timeout = 15000) {
+// run('reg', ['query', ...]) -> { ok, out, err }   (env : environnement du processus, celui d'AyBar par défaut)
+function run(file, args = [], timeout = 15000, env = undefined) {
   return new Promise((resolve) => {
     const id = nextId++;
     pending.set(id, resolve);
-    try { getWorker().postMessage({ id, file, args, timeout }); } catch { pending.delete(id); resolve({ ok: false, out: '' }); }
+    try { getWorker().postMessage({ id, file, args, timeout, env }); } catch { pending.delete(id); resolve({ ok: false, out: '' }); }
   });
 }
 

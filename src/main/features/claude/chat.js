@@ -19,6 +19,14 @@ const CHAT_SYS = 'Tu es Claude, dans le mini chat de la barre des taches AyBar s
 // officiel dans ~\.local\bin) serait « introuvable ». On relit le PATH à jour dans le registre, plus les dossiers connus.
 // Sert aussi aux autres outils en ligne de commande (Codex pour « Mettre au clair » des notes).
 const found = new Map(); // nom -> { file, PATH }
+// Outils installés par AyBar (voir features/ai/install.js), sans droits admin : Node portable et préfixe npm
+// dans le dossier de données. Cherchés en premier : Node portable en tête du PATH des outils lancés.
+const toolsDir = () => path.join(app.getPath('userData'), 'outils');
+const WIN = process.platform === 'win32';
+const nodeBin = () => (WIN ? path.join(toolsDir(), 'node') : path.join(toolsDir(), 'node', 'bin'));
+const npmPrefix = () => path.join(toolsDir(), 'npm');
+const npmBin = () => (WIN ? npmPrefix() : path.join(npmPrefix(), 'bin'));
+const npmRoot = () => (WIN ? path.join(npmPrefix(), 'node_modules') : path.join(npmPrefix(), 'lib', 'node_modules'));
 const NOT_INSTALLED = 'Claude Code n\'est pas installé sur ce PC. Le chat rapide passe par lui (ton abonnement Claude, rien à payer en plus).';
 async function findCli(name) {
   const hit = found.get(name);
@@ -35,10 +43,10 @@ async function findCli(name) {
     const known = [path.join(home, '.local', 'bin'), env.APPDATA && path.join(env.APPDATA, 'npm'), path.join(home, 'scoop', 'shims'),
       env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Microsoft', 'WinGet', 'Links'), env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Volta', 'bin'),
       path.join(home, '.bun', 'bin'), env.NVM_SYMLINK];
-    dirs = [...new Set([...fresh.split(';'), ...(env.PATH || '').split(';'), ...known].filter(Boolean))];
+    dirs = [...new Set([nodeBin(), npmBin(), ...fresh.split(';'), ...(env.PATH || '').split(';'), ...known].filter(Boolean))];
     exts = ['.exe', '.cmd'];
   } else {
-    dirs = [...new Set([...(env.PATH || '').split(':'), path.join(home, '.local', 'bin')].filter(Boolean))];
+    dirs = [...new Set([nodeBin(), npmBin(), ...(env.PATH || '').split(':'), path.join(home, '.local', 'bin')].filter(Boolean))];
     exts = [''];
   }
   const PATH = dirs.join(path.delimiter);
@@ -74,7 +82,7 @@ function killTree(p) {
 async function claudeChat(id, { dir, text, session, model }) {
   const cli = await findCli('claude');
   if (!cli) {
-    dock.send('claude:chat', { id, type: 'error', missing: process.platform === 'win32', text: NOT_INSTALLED });
+    dock.send('claude:chat', { id, type: 'error', missing: true, text: NOT_INSTALLED });
     dock.send('claude:chat', { id, type: 'end' });
     return;
   }
@@ -106,7 +114,7 @@ async function claudeChat(id, { dir, text, session, model }) {
   proc.on('close', (code) => {
     chats.delete(id);
     if (code && !got) { log('claude chat', code, err.slice(0, 300)); const missing = /not found|n.est pas reconnu|introuvable/i.test(err);
-      dock.send('claude:chat', { id, type: 'error', missing: missing && process.platform === 'win32', text: missing ? NOT_INSTALLED : /login|auth|401/i.test(err) ? 'Compte déconnecté : reconnecte-le dans les Réglages' : 'Réponse impossible, réessaie dans un instant' }); }
+      dock.send('claude:chat', { id, type: 'error', missing, text: missing ? NOT_INSTALLED : /login|auth|401/i.test(err) ? 'Compte déconnecté : reconnecte-le dans les Réglages' : 'Réponse impossible, réessaie dans un instant' }); }
     dock.send('claude:chat', { id, type: 'end' });
   });
   proc.stdin.end(String(text || ''), 'utf8');
@@ -121,12 +129,6 @@ function chatLimits(dir, info) {
   dock.send('claude', claudeCache);
 }
 ipcMain.handle('claude:chat', (_e, id, o) => claudeChat(String(id), o || {}));
-// installeur officiel de Claude Code, dans une fenêtre PowerShell visible (l'utilisateur suit et se connecte ensuite)
-ipcMain.handle('claude:install', () => {
-  found.delete('claude');
-  const ps = "Write-Host 'Installation de Claude Code...'; irm https://claude.ai/install.ps1 | iex; Write-Host ''; Write-Host 'Fini. Tu peux fermer cette fenetre et reposer ta question dans AyBar.'";
-  spawn('cmd.exe', ['/c', 'start', '', 'powershell.exe', '-NoExit', '-EncodedCommand', Buffer.from(ps, 'utf16le').toString('base64')], { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref();
-});
 ipcMain.handle('claude:chatStop', (_e, id) => { const p = chats.get(String(id)); if (p) killTree(p); });
 
-Object.assign(module.exports, { claudeChat, findCli, cliEnv, claudeEnv, spawnCli, killTree });
+Object.assign(module.exports, { claudeChat, findCli, cliEnv, claudeEnv, spawnCli, killTree, toolsDir, nodeBin, npmPrefix, npmRoot });
