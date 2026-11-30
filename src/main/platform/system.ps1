@@ -92,6 +92,20 @@ interface IPolicyConfig {
   [PreserveSig] int GetPropertyValue(IntPtr a, IntPtr b, IntPtr c); [PreserveSig] int SetPropertyValue(IntPtr a, IntPtr b, IntPtr c);
   [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int role);
 }
+// Topologie audio : sortie -> filtre du pilote qui la porte ; IKsControl : propriétés KS de ce filtre
+[ComImport, Guid("2A07407E-6497-4A18-9787-32F79BD0D98F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IAyDeviceTopology { [PreserveSig] int GetConnectorCount(out int n); [PreserveSig] int GetConnector(int i, out IAyConnector c); }
+[ComImport, Guid("9C2C4058-23F5-41DE-877A-DF3AF236A09E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IAyConnector {
+  [PreserveSig] int GetConnectorType(out int t); [PreserveSig] int GetDataFlow(out int f);
+  [PreserveSig] int ConnectTo(IntPtr c); [PreserveSig] int Disconnect(); [PreserveSig] int IsConnected(out int b);
+  [PreserveSig] int GetConnectedTo(out IntPtr c);
+  [PreserveSig] int GetConnectorIdConnectedTo([MarshalAs(UnmanagedType.LPWStr)] out string id);
+  [PreserveSig] int GetDeviceIdConnectedTo([MarshalAs(UnmanagedType.LPWStr)] out string id);
+}
+[StructLayout(LayoutKind.Sequential)] public struct AyKsProperty { public Guid set; public int id, flags; }
+[ComImport, Guid("28F54685-06FD-11D2-B27A-00A0C9223196"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IAyKsControl { [PreserveSig] int KsProperty(ref AyKsProperty p, int len, IntPtr data, int dataLen, out int got); }
 [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class AyMMDeviceEnumerator { }
 [ComImport, Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")] class AyPolicyConfigClient { }
 
@@ -266,6 +280,59 @@ public static class AySys {
       // id périmé (casque Bluetooth déconnecté...) : erreur renvoyée, l'interface revient à l'état réel
       for (int r = 0; r < 3; r++) { int hr = p.SetDefaultEndpoint(id, r); if (hr < 0) Marshal.ThrowExceptionForHR(hr); }
     } finally { Marshal.ReleaseComObject(p); }
+  }
+
+  // ================= Bluetooth : casques et enceintes =================
+  // Chaque sortie audio Bluetooth est portée par un filtre du pilote Bluetooth ({2}.\\?\bthenum#…, bthhfenum#…).
+  // Connecter / Déconnecter comme les Paramètres son de Windows : propriété KS « BtAudio » de ces filtres
+  // (ONESHOT_RECONNECT = 0, ONESHOT_DISCONNECT = 1). L'appareil est reconnu par son conteneur (ContainerId).
+  static Guid IID_TOPO = new Guid("2A07407E-6497-4A18-9787-32F79BD0D98F");
+  static Guid IID_KSCONTROL = new Guid("28F54685-06FD-11D2-B27A-00A0C9223196");
+  static Guid KSPROPSETID_BTAUDIO = new Guid("7FA06C40-B8F6-4C7E-8556-E8C33A12E54D");
+  static string DevContainer(IMMDevice d) {
+    try {
+      IAyPropStore ps; if (d.OpenPropertyStore(0, out ps) != 0) return "";
+      var k = new AyPKEY(); k.fmtid = new Guid("8c7ed206-3f8a-4827-b3ab-ae9e1faefc6c"); k.pid = 2; // PKEY_Device_ContainerId
+      AyPV v; string s = "";
+      if (ps.GetValue(ref k, out v) == 0 && v.vt == 72 && v.p != IntPtr.Zero) s = ((Guid)Marshal.PtrToStructure(v.p, typeof(Guid))).ToString();
+      Marshal.ReleaseComObject(ps);
+      return s;
+    } catch { return ""; }
+  }
+  // conteneur (en minuscules, sans accolades) -> filtres Bluetooth de ses sorties et entrées audio, branchées ou non
+  static Dictionary<string, List<string>> BtAudioFilters() {
+    var r = new Dictionary<string, List<string>>();
+    IMMDeviceCollection c; if (En().EnumAudioEndpoints(2, 0xF, out c) != 0) return r;
+    int n; c.GetCount(out n);
+    for (int i = 0; i < n; i++) {
+      IMMDevice d; if (c.Item(i, out d) != 0) continue;
+      string cont = DevContainer(d);
+      if (cont == "") continue;
+      var t = Act<IAyDeviceTopology>(d, IID_TOPO);
+      int nc; if (t == null || t.GetConnectorCount(out nc) != 0) continue;
+      for (int j = 0; j < nc; j++) {
+        IAyConnector con; string fid;
+        if (t.GetConnector(j, out con) != 0 || con.GetDeviceIdConnectedTo(out fid) != 0 || fid == null) continue;
+        if (!fid.StartsWith(@"{2}.\\?\bth", StringComparison.OrdinalIgnoreCase)) continue;
+        List<string> l; if (!r.TryGetValue(cont, out l)) { l = new List<string>(); r[cont] = l; }
+        if (!l.Contains(fid)) l.Add(fid);
+      }
+    }
+    return r;
+  }
+  public static List<string> BtAudioContainers() { return new List<string>(BtAudioFilters().Keys); }
+  public static void BtAudioConnect(string container, bool on) {
+    List<string> l;
+    if (string.IsNullOrEmpty(container) || !BtAudioFilters().TryGetValue(container, out l)) throw new Exception("Pas de sortie audio Bluetooth pour cet appareil");
+    int ok = 0, hr = 0;
+    foreach (var fid in l) {
+      IMMDevice f; if (En().GetDevice(fid, out f) != 0) continue;
+      var ks = Act<IAyKsControl>(f, IID_KSCONTROL); if (ks == null) continue;
+      var p = new AyKsProperty(); p.set = KSPROPSETID_BTAUDIO; p.id = on ? 0 : 1; p.flags = 1; // KSPROPERTY_TYPE_GET
+      int got; hr = ks.KsProperty(ref p, Marshal.SizeOf(typeof(AyKsProperty)), IntPtr.Zero, 0, out got);
+      if (hr >= 0) ok++;
+    }
+    if (ok == 0) throw new Exception("Windows a refus\u00e9 la " + (on ? "connexion" : "d\u00e9connexion") + " (0x" + hr.ToString("x8") + ")");
   }
 
   // ================= Corbeille =================
@@ -786,11 +853,12 @@ try {
   $script:asTaskGen = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
   $script:mediaOk = $true
 } catch { }
-function Await($op, [Type]$t) {
+function Await($op, [Type]$t, [int]$ms = 2500) {
   $task = $script:asTaskGen.MakeGenericMethod($t).Invoke($null, @($op))
-  if (-not $task.Wait(2500)) { throw 'timeout' }
+  if (-not $task.Wait($ms)) { throw 'timeout' }
   $task.Result
 }
+function AsTask($op, [Type]$t) { $script:asTaskGen.MakeGenericMethod($t).Invoke($null, @($op)) }
 $script:mgr = $null
 $script:arts = @{}
 function MediaMgr {
@@ -867,6 +935,115 @@ function MediaCmd($c, $id, [double]$pos) {
   }
 }
 
+# ================= Bluetooth (WinRT) : appareils appairés, recherche, appairage =================
+# Même contrat que l'hôte natif (native/host.cs). Ici la recherche relance des FindAllAsync en arrière-plan
+# (pas d'événements WinRT dans cette boucle) ; chaque appel renvoie ce qui a été trouvé jusque-là.
+$script:btOk = $false
+try {
+  $null = [Windows.Devices.Enumeration.DeviceInformation, Windows.Devices.Enumeration, ContentType = WindowsRuntime]
+  $null = [Windows.Devices.Enumeration.DeviceInformationCollection, Windows.Devices.Enumeration, ContentType = WindowsRuntime]
+  $null = [Windows.Devices.Bluetooth.BluetoothDevice, Windows.Devices.Bluetooth, ContentType = WindowsRuntime]
+  $null = [Windows.Devices.Bluetooth.BluetoothLEDevice, Windows.Devices.Bluetooth, ContentType = WindowsRuntime]
+  $null = [Windows.Devices.Radios.Radio, Windows.System.Devices, ContentType = WindowsRuntime]
+  $script:btOk = $null -ne $script:asTaskGen
+} catch { }
+$script:btProps = [string[]]@('System.Devices.Aep.IsConnected', 'System.Devices.Aep.ContainerId', 'System.Devices.Aep.Bluetooth.Cod.Major', 'System.Devices.Aep.Bluetooth.Cod.Minor',
+  'System.Devices.Aep.Bluetooth.Le.Appearance.Category', 'System.Devices.Aep.Bluetooth.Le.Appearance.Subcategory', 'System.Devices.Aep.Bluetooth.Le.IsConnectable')
+$script:btBattery = '{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2'
+$script:scanTasks = $null
+$script:scanFound = @{}
+$script:pair = $null
+function BtNum($d, $k) { $v = $d.Properties[$k]; if ($null -eq $v) { -1 } else { [int]$v } }
+function BtDev($d) {
+  [ordered]@{ id = $d.Id; name = $d.Name; le = $d.Id.StartsWith('BluetoothLE#'); major = BtNum $d 'System.Devices.Aep.Bluetooth.Cod.Major'; minor = BtNum $d 'System.Devices.Aep.Bluetooth.Cod.Minor'
+    cat = BtNum $d 'System.Devices.Aep.Bluetooth.Le.Appearance.Category'; sub = BtNum $d 'System.Devices.Aep.Bluetooth.Le.Appearance.Subcategory'; connectable = BtNum $d 'System.Devices.Aep.Bluetooth.Le.IsConnectable' }
+}
+function BtFind($sel) { Await ([Windows.Devices.Enumeration.DeviceInformation]::FindAllAsync($sel, $script:btProps)) ([Windows.Devices.Enumeration.DeviceInformationCollection]) 5000 }
+function BtById($id) {
+  Await ([Windows.Devices.Enumeration.DeviceInformation]::CreateFromIdAsync($id, $script:btProps, [Windows.Devices.Enumeration.DeviceInformationKind]::AssociationEndpoint)) ([Windows.Devices.Enumeration.DeviceInformation])
+}
+function BtRadioObj {
+  $rs = Await ([Windows.Devices.Radios.Radio]::GetRadiosAsync()) ([System.Collections.Generic.IReadOnlyList[Windows.Devices.Radios.Radio]])
+  foreach ($r in $rs) { if ([string]$r.Kind -eq 'Bluetooth') { return $r } }
+  return $null
+}
+# Batterie : propriété posée par Windows sur un des nœuds du conteneur (casques mains libres surtout)
+function BtBattery($cont) {
+  try {
+    $l = Await ([Windows.Devices.Enumeration.DeviceInformation]::FindAllAsync("System.Devices.ContainerId:=`"{$cont}`"", [string[]]@($script:btBattery), [Windows.Devices.Enumeration.DeviceInformationKind]::Device)) ([Windows.Devices.Enumeration.DeviceInformationCollection])
+    foreach ($d in $l) { $v = $d.Properties[$script:btBattery]; if ($null -ne $v) { return [int]$v } }
+  } catch { }
+  return -1
+}
+function BtGet {
+  if (-not $script:btOk) { return 'null' }
+  # sans service de gestion des radios (certaines éditions de Windows), le Bluetooth ne se pilote pas : « absent »
+  $r = $null
+  try { $r = BtRadioObj } catch { }
+  $audio = [AySys]::BtAudioContainers()
+  $byCont = @{}
+  $list = New-Object System.Collections.ArrayList
+  foreach ($sel in @([Windows.Devices.Bluetooth.BluetoothDevice]::GetDeviceSelectorFromPairingState($true), [Windows.Devices.Bluetooth.BluetoothLEDevice]::GetDeviceSelectorFromPairingState($true))) {
+    foreach ($d in (BtFind $sel)) {
+      $cont = [string]$d.Properties['System.Devices.Aep.ContainerId']
+      $on = $true -eq $d.Properties['System.Devices.Aep.IsConnected']
+      # appareil double (classique + LE) : une seule ligne, connectée si l'une l'est
+      if ($cont -and $byCont.ContainsKey($cont)) { if ($on) { $byCont[$cont].connected = $true }; continue }
+      $o = BtDev $d
+      $o.connected = $on; $o.container = $cont; $o.canConnect = [bool]($cont -and $audio.Contains($cont)); $o.battery = -1
+      if ($cont) { $byCont[$cont] = $o }
+      $null = $list.Add($o)
+    }
+  }
+  foreach ($o in $list) { if ($o.connected -and $o.container) { $o.battery = BtBattery $o.container } }
+  return (ConvertTo-Json -InputObject ([ordered]@{ radio = $(if ($r) { [string]$r.State } else { 'absent' }); devices = @($list) }) -Compress -Depth 4)
+}
+function BtRadio([bool]$on) {
+  $null = Await ([Windows.Devices.Radios.Radio]::RequestAccessAsync()) ([Windows.Devices.Radios.RadioAccessStatus])
+  $r = BtRadioObj
+  if ($null -eq $r) { throw 'Pas de Bluetooth sur ce PC' }
+  $st = Await ($r.SetStateAsync($(if ($on) { 'On' } else { 'Off' }))) ([Windows.Devices.Radios.RadioAccessStatus]) 8000
+  return '"' + [string]$st + '"'
+}
+function BtScan([bool]$on) {
+  if (-not $on) { $script:scanTasks = $null; $script:scanFound = @{}; $script:pair = $null; return 'null' }
+  if (-not $script:btOk) { throw 'Bluetooth indisponible' }
+  if ($null -eq $script:scanTasks) { $script:scanTasks = @($null, $null) }
+  $sels = @([Windows.Devices.Bluetooth.BluetoothDevice]::GetDeviceSelectorFromPairingState($false), [Windows.Devices.Bluetooth.BluetoothLEDevice]::GetDeviceSelectorFromPairingState($false))
+  for ($i = 0; $i -lt 2; $i++) {
+    $t = $script:scanTasks[$i]
+    if ($t -and $t.IsCompleted) {
+      if ([string]$t.Status -eq 'RanToCompletion') { foreach ($d in $t.Result) { $script:scanFound[$d.Id] = $d } }
+      $t = $null
+    }
+    if ($null -eq $t) { $t = AsTask ([Windows.Devices.Enumeration.DeviceInformation]::FindAllAsync($sels[$i], $script:btProps)) ([Windows.Devices.Enumeration.DeviceInformationCollection]) }
+    $script:scanTasks[$i] = $t
+  }
+  $pair = $null
+  if ($script:pair) {
+    $t = $script:pair.task
+    $st = if (-not $t.IsCompleted) { 'pending' } elseif ([string]$t.Status -ne 'RanToCompletion') { 'Failed' } else { [string]$t.Result.Status }
+    $pair = [ordered]@{ id = $script:pair.id; status = $st }
+  }
+  $devs = @($script:scanFound.Values | Where-Object { -not $_.Pairing.IsPaired } | ForEach-Object { BtDev $_ })
+  return (ConvertTo-Json -InputObject ([ordered]@{ scanning = $true; devices = $devs; pair = $pair }) -Compress -Depth 4)
+}
+function BtPair($id) {
+  if ($script:pair -and -not $script:pair.task.IsCompleted) { throw 'Un appairage est en cours' }
+  $d = $script:scanFound[$id]
+  if ($null -eq $d) { $d = BtById $id }
+  $script:pair = @{ id = $id; task = (AsTask ($d.Pairing.PairAsync()) ([Windows.Devices.Enumeration.DevicePairingResult])) }
+}
+function BtForget($id) {
+  $d = BtById $id
+  $r = Await ($d.Pairing.UnpairAsync()) ([Windows.Devices.Enumeration.DeviceUnpairingResult]) 15000
+  return '"' + [string]$r.Status + '"'
+}
+function BtConnect($id, [bool]$on) {
+  $d = BtById $id
+  [AySys]::BtAudioConnect([string]$d.Properties['System.Devices.Aep.ContainerId'], $on)
+}
+
 function Reply($id, $ok, $payload) {
   if ($ok) { $line = '{"id":' + $id + ',"ok":true,"result":' + $payload + '}' }
   else { $msg = ($payload -replace '\\', '\\' -replace '"', '\"' -replace "[\r\n]+", ' '); $line = '{"id":' + $id + ',"ok":false,"error":"' + $msg + '"}' }
@@ -908,6 +1085,12 @@ while ($true) {
       'media'        { $res = MediaGet }
       'media-cmd'    { MediaCmd ([string]$a.cmd) ([string]$a.id) ([double]$a.pos) }
       'media-preview' { $res = [AySys]::MediaPreview([long]$a.hwnd, [int]$a.x, [int]$a.y, [int]$a.w, [int]$a.h, [int]$a.r) }
+      'bt'           { $res = BtGet }
+      'bt-radio'     { $res = BtRadio ([bool]$a.on) }
+      'bt-scan'      { $res = BtScan ([bool]$a.on) }
+      'bt-pair'      { BtPair ([string]$a.id) }
+      'bt-connect'   { BtConnect ([string]$a.id) ([bool]$a.on) }
+      'bt-forget'    { $res = BtForget ([string]$a.id) }
       'gc'           { [GC]::Collect(); [GC]::WaitForPendingFinalizers() }
       'ping'         { $res = '"pong"' }
       default        { throw "Commande inconnue: $($req.cmd)" }

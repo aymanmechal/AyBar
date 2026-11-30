@@ -40,6 +40,27 @@ const sessions = [
   { id: 'MSEdge', app: 'MSEdge', exe: wins[5].path, title: 'Speedrun en direct', artist: 'Twitch', album: '', playing: false, canNext: false, canPrev: false, canSeek: false, pos: 0, dur: 0, art: svgArt(320, 180, '#9146ff', '#1f1033') },
 ].map((s) => ({ ...s, at: Date.now() }));
 const media = (id) => sessions.find((s) => s.id === id) || sessions[1];
+// Bluetooth : appareils appairés (classe Bluetooth pour les classiques, apparence pour les LE) et appareils trouvés
+// pendant une recherche, qui apparaissent peu à peu
+const bt = {
+  radio: 'On',
+  devices: [
+    { id: 'bt-casque', name: 'WH-1000XM4', le: false, major: 4, minor: 6, cat: -1, sub: -1, connected: true, canConnect: true, battery: 80 },
+    { id: 'bt-souris', name: 'MX Master 3', le: true, major: -1, minor: -1, cat: 15, sub: 2, connected: true, canConnect: false, battery: 55 },
+    { id: 'bt-enceinte', name: 'JBL Flip 5', le: false, major: 4, minor: 5, cat: -1, sub: -1, connected: false, canConnect: true, battery: -1 },
+    { id: 'bt-clavier', name: 'Keychron K2', le: false, major: 5, minor: 0x10, cat: -1, sub: -1, connected: false, canConnect: false, battery: -1 },
+    { id: 'bt-manette', name: 'Manette Xbox', le: true, major: -1, minor: -1, cat: 15, sub: 4, connected: false, canConnect: false, battery: -1 },
+    { id: 'bt-tel', name: 'Pixel 7', le: false, major: 2, minor: 3, cat: -1, sub: -1, connected: false, canConnect: false, battery: -1 },
+  ],
+  nearby: [
+    { id: 'bt-buds', name: 'Galaxy Buds2', le: false, major: 4, minor: 1, cat: -1, sub: -1, connectable: -1 },
+    { id: 'bt-go', name: 'JBL Go 3', le: false, major: 4, minor: 5, cat: -1, sub: -1, connectable: -1 },
+    { id: 'bt-anon', name: '', le: true, major: -1, minor: -1, cat: -1, sub: -1, connectable: 0 },
+    { id: 'bt-montre', name: 'Galaxy Watch5', le: true, major: -1, minor: -1, cat: 3, sub: -1, connectable: 1 },
+  ],
+  scanAt: 0, pair: null,
+};
+const btDev = (id) => bt.devices.find((d) => d.id === id);
 const mediaNow = (s) => ({ ...s, pos: s.playing ? s.pos + (Date.now() - s.at) / 1000 : s.pos, at: Date.now() });
 
 const list = () => wins.map((w) => ({ hwnd: w.hwnd, pid: w.pid, mon: w.mon, title: w.title, cls: w.cls, path: w.path, aumid: w.aumid, active: w.hwnd === fg && !w.minimized, minimized: w.minimized }));
@@ -132,6 +153,28 @@ const system = {
     return null;
   },
   'media-preview': (a) => (Number(a.hwnd) ? { ok: true } : null),
+  bt: () => ({ radio: bt.radio, devices: bt.devices.map((d) => ({ ...d, connected: bt.radio === 'On' && d.connected })) }),
+  'bt-radio': (a) => { bt.radio = a.on ? 'On' : 'Off'; return 'Allowed'; },
+  'bt-scan': (a) => {
+    if (!a.on) { bt.scanAt = 0; bt.pair = null; return null; }
+    if (!bt.scanAt) bt.scanAt = Date.now();
+    const p = bt.pair;
+    if (p && p.status === 'pending' && Date.now() - p.at > 2000) {
+      p.status = p.id === 'bt-go' ? 'AuthenticationFailure' : 'Paired'; // JBL Go 3 : échec simulé (code PIN demandé)
+      const i = bt.nearby.findIndex((d) => d.id === p.id);
+      if (p.status === 'Paired' && i >= 0) bt.devices.push({ ...bt.nearby.splice(i, 1)[0], connected: true, canConnect: true, battery: -1 });
+    }
+    const n = Math.floor((Date.now() - bt.scanAt) / 1200);
+    return { scanning: true, devices: bt.nearby.slice(0, n).map((d) => ({ ...d })), pair: p && { id: p.id, status: p.status } };
+  },
+  'bt-pair': (a) => { bt.pair = { id: a.id, status: 'pending', at: Date.now() }; return null; },
+  'bt-connect': (a) => {
+    const d = btDev(a.id);
+    if (!d || !d.canConnect) throw new Error('Pas de sortie audio Bluetooth pour cet appareil');
+    d.connected = !!a.on;
+    return null;
+  },
+  'bt-forget': (a) => { const i = bt.devices.findIndex((d) => d.id === a.id); if (i < 0) throw new Error('appareil inconnu'); bt.devices.splice(i, 1); return 'Unpaired'; },
   gc: () => null,
   ping: () => 'pong',
 };

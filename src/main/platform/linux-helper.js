@@ -340,6 +340,23 @@ function artOf(url) {
   try { return 'data:image/jpeg;base64,' + fs.readFileSync(decodeURIComponent(new URL(url).pathname)).toString('base64'); } catch { return ''; }
 }
 
+// ---------- Bluetooth (BlueZ, par bluetoothctl) ----------
+// Appareils connus de BlueZ (appairés ou vus pendant une recherche), lus un par un avec « info »
+const btctl = (args, t = 4000) => run('bluetoothctl', args, t);
+async function btKnown() {
+  const macs = [...((await btctl(['devices'])) || '').matchAll(/^Device ([0-9A-F:]{17}) /gim)].map((m) => m[1]);
+  return Promise.all(macs.map(async (mac) => {
+    const s = (await btctl(['info', mac])) || '';
+    const g = (k) => { const m = new RegExp(`^\\s*${k}: (.+)$`, 'm').exec(s); return m ? m[1].trim() : ''; };
+    const bat = /Battery Percentage: 0x[0-9a-f]+ \((\d+)\)/i.exec(s);
+    const paired = g('Paired') === 'yes';
+    return { id: mac, name: g('Name') || (paired ? g('Alias') : ''), icon: g('Icon'), paired, connected: g('Connected') === 'yes', battery: bat ? Number(bat[1]) : -1 };
+  }));
+}
+// Recherche : un bluetoothctl « scan on » tourne en fond (BlueZ arrête la recherche quand il se termine)
+let btScanProc = null, btPair = null;
+const btOk = (out, re) => { if (out == null || !re.test(out)) throw new Error('refusé par BlueZ'); };
+
 const system = {
   audio: async () => { const s = await audioState(); return s && { out: s.out, mic: s.mic }; },
   'audio-full': async () => {
@@ -470,6 +487,29 @@ const system = {
     return null;
   },
   'media-preview': () => null,
+  bt: async () => {
+    if (!has('bluetoothctl')) return null;
+    const show = await btctl(['show']);
+    if (!/^Controller /m.test(show || '')) return { radio: 'absent', devices: [] }; // pas d'adaptateur (ou service bluetooth arrêté)
+    const devices = (await btKnown()).filter((d) => d.paired).map(({ paired, ...d }) => ({ ...d, canConnect: true }));
+    return { radio: /Powered: yes/.test(show) ? 'On' : 'Off', devices };
+  },
+  'bt-radio': async (a) => { btOk(await btctl(['power', a.on ? 'on' : 'off'], 8000), /succeeded/); return 'Allowed'; },
+  'bt-scan': async (a) => {
+    if (!a.on) { if (btScanProc) btScanProc.kill(); btScanProc = null; btPair = null; return null; }
+    if (!btScanProc) {
+      btScanProc = execFile('bluetoothctl', ['--timeout', '120', 'scan', 'on'], { env: ENV }, () => { btScanProc = null; });
+    }
+    const devices = (await btKnown()).filter((d) => !d.paired && d.name);
+    return { scanning: true, devices, pair: btPair && { id: btPair.id, status: btPair.status } };
+  },
+  'bt-pair': (a) => {
+    const p = btPair = { id: a.id, status: 'pending' };
+    btctl(['pair', a.id], 60000).then((s) => { p.status = /Pairing successful/.test(s || '') ? 'Paired' : 'Failed'; });
+    return null;
+  },
+  'bt-connect': async (a) => { btOk(await btctl([a.on ? 'connect' : 'disconnect', a.id], 20000), a.on ? /Connection successful/ : /Successful disconnected/); return null; },
+  'bt-forget': async (a) => { btOk(await btctl(['remove', a.id], 8000), /removed/); return 'Unpaired'; },
   'game-pause': () => null,
   gc: () => null,
   ping: () => 'pong',

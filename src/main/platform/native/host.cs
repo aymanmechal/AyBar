@@ -14,6 +14,9 @@ using System.Web.Script.Serialization;
 #if !NOMEDIA
 using Windows.Media.Control;
 using Windows.Storage.Streams;
+using Windows.Devices.Bluetooth;
+using Windows.Devices.Enumeration;
+using Windows.Devices.Radios;
 #endif
 
 public static class AyHost {
@@ -117,6 +120,12 @@ public static class AyHost {
       case "media": return MediaGet();
       case "media-cmd": MediaCmd(S(a, "cmd"), S(a, "id"), D(a, "pos")); return null;
       case "media-preview": return AySys.MediaPreview(L(a, "hwnd"), I(a, "x"), I(a, "y"), I(a, "w"), I(a, "h"), I(a, "r"));
+      case "bt": return Bt();
+      case "bt-radio": return BtRadio(Bo(a, "on"));
+      case "bt-scan": return BtScan(Bo(a, "on"));
+      case "bt-pair": BtPair(S(a, "id")); return null;
+      case "bt-connect": BtConnect(S(a, "id"), Bo(a, "on")); return null;
+      case "bt-forget": return BtForget(S(a, "id"));
       case "gc": Collect(); return null;
       case "ping": return "\"pong\"";
     }
@@ -141,19 +150,25 @@ public static class AyHost {
 #if NOMEDIA
   static string MediaGet() { return "null"; }
   static void MediaCmd(string c, string id, double pos) { }
+  static string Bt() { return "null"; }
+  static string BtRadio(bool on) { throw new Exception("Bluetooth indisponible"); }
+  static string BtScan(bool on) { if (on) throw new Exception("Bluetooth indisponible"); return "null"; }
+  static void BtPair(string id) { throw new Exception("Bluetooth indisponible"); }
+  static void BtConnect(string id, bool on) { throw new Exception("Bluetooth indisponible"); }
+  static string BtForget(string id) { throw new Exception("Bluetooth indisponible"); }
 #else
   static GlobalSystemMediaTransportControlsSessionManager mgr;
   static Dictionary<string, string[]> arts = new Dictionary<string, string[]>(); // session -> { titre|artiste, image }
   // Attente d'une opération Windows sans System.Runtime.WindowsRuntime (absent hors SDK) : simple sondage de l'état
-  static void Wait(Windows.Foundation.IAsyncInfo op) {
-    var until = DateTime.UtcNow.AddMilliseconds(2500);
+  static void Wait(Windows.Foundation.IAsyncInfo op, int ms = 2500) {
+    var until = DateTime.UtcNow.AddMilliseconds(ms);
     while (op.Status == Windows.Foundation.AsyncStatus.Started) {
       if (DateTime.UtcNow > until) { try { op.Cancel(); } catch { } throw new Exception("timeout"); }
       System.Threading.Thread.Sleep(4);
     }
     if (op.Status == Windows.Foundation.AsyncStatus.Error) throw new Exception(op.ErrorCode != null ? op.ErrorCode.Message : "erreur");
   }
-  static T Await<T>(Windows.Foundation.IAsyncOperation<T> op) { Wait(op); return op.GetResults(); }
+  static T Await<T>(Windows.Foundation.IAsyncOperation<T> op, int ms = 2500) { Wait(op, ms); return op.GetResults(); }
   // Sessions de lecture avec un identifiant stable : AUMID, suivi de « #2 », « #3 »… si l'app en a plusieurs (onglets)
   static List<KeyValuePair<string, GlobalSystemMediaTransportControlsSession>> Sessions() {
     if (mgr == null) mgr = Await(GlobalSystemMediaTransportControlsSessionManager.RequestAsync());
@@ -225,6 +240,112 @@ public static class AyHost {
     else if (c == "prev") Await(s.TrySkipPreviousAsync());
     else if (c == "seek") Await(s.TryChangePlaybackPositionAsync((long)(Math.Max(0, pos) * 1e7)));
   }
+
+  // ---------- Bluetooth : appareils appairés, recherche d'appareils à proximité, appairage ----------
+  // Même contrat que system.ps1 (BtGet, BtScan…). Les sorties audio (connexion des casques) sont dans AySys.
+  static readonly string[] BtProps = { "System.Devices.Aep.IsConnected", "System.Devices.Aep.ContainerId", "System.Devices.Aep.Bluetooth.Cod.Major",
+    "System.Devices.Aep.Bluetooth.Cod.Minor", "System.Devices.Aep.Bluetooth.Le.Appearance.Category", "System.Devices.Aep.Bluetooth.Le.Appearance.Subcategory",
+    "System.Devices.Aep.Bluetooth.Le.IsConnectable" };
+  const string BtBattery = "{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2";
+  static object Prop(DeviceInformation d, string k) { object v; return d.Properties.TryGetValue(k, out v) ? v : null; }
+  static int PNum(DeviceInformation d, string k) { var v = Prop(d, k); return v == null ? -1 : Convert.ToInt32(v, Inv); }
+  static string Container(DeviceInformation d) { var v = Prop(d, "System.Devices.Aep.ContainerId"); return v is Guid ? ((Guid)v).ToString() : ""; }
+  static string BtDev(DeviceInformation d, string extra) {
+    return "{\"id\":" + J(d.Id) + ",\"name\":" + J(d.Name) + ",\"le\":" + (d.Id.StartsWith("BluetoothLE#") ? "true" : "false") +
+      ",\"major\":" + PNum(d, "System.Devices.Aep.Bluetooth.Cod.Major") + ",\"minor\":" + PNum(d, "System.Devices.Aep.Bluetooth.Cod.Minor") +
+      ",\"cat\":" + PNum(d, "System.Devices.Aep.Bluetooth.Le.Appearance.Category") + ",\"sub\":" + PNum(d, "System.Devices.Aep.Bluetooth.Le.Appearance.Subcategory") +
+      ",\"connectable\":" + PNum(d, "System.Devices.Aep.Bluetooth.Le.IsConnectable") + extra + "}";
+  }
+  static DeviceInformation BtById(string id) {
+    return Await(DeviceInformation.CreateFromIdAsync(id, BtProps, DeviceInformationKind.AssociationEndpoint));
+  }
+  static Radio BtRadioObj() {
+    foreach (var r in Await(Radio.GetRadiosAsync())) if (r.Kind == RadioKind.Bluetooth) return r;
+    return null;
+  }
+  // Batterie : propriété posée par Windows sur un des nœuds du conteneur (casques mains libres surtout)
+  static int BtBatteryOf(string cont) {
+    try {
+      var l = Await(DeviceInformation.FindAllAsync("System.Devices.ContainerId:=\"{" + cont + "}\"", new[] { BtBattery }, DeviceInformationKind.Device));
+      foreach (var d in l) { var v = Prop(d, BtBattery); if (v != null) return Convert.ToInt32(v, Inv); }
+    } catch { }
+    return -1;
+  }
+  class BtRow { public DeviceInformation d; public string cont; public bool on; }
+  static string Bt() {
+    // sans service de gestion des radios (certaines éditions de Windows), le Bluetooth ne se pilote pas : « absent »
+    Radio radio = null;
+    try { radio = BtRadioObj(); } catch { }
+    var audio = AySys.BtAudioContainers();
+    var rows = new List<BtRow>();
+    var byCont = new Dictionary<string, BtRow>();
+    foreach (var sel in new[] { BluetoothDevice.GetDeviceSelectorFromPairingState(true), BluetoothLEDevice.GetDeviceSelectorFromPairingState(true) }) {
+      foreach (var d in Await(DeviceInformation.FindAllAsync(sel, BtProps), 5000)) {
+        var r = new BtRow(); r.d = d; r.cont = Container(d); r.on = Prop(d, "System.Devices.Aep.IsConnected") as bool? == true;
+        BtRow same;
+        // appareil double (classique + LE) : une seule ligne, connectée si l'une l'est
+        if (r.cont != "" && byCont.TryGetValue(r.cont, out same)) { same.on |= r.on; continue; }
+        if (r.cont != "") byCont[r.cont] = r;
+        rows.Add(r);
+      }
+    }
+    var parts = new List<string>();
+    foreach (var r in rows)
+      parts.Add(BtDev(r.d, ",\"connected\":" + (r.on ? "true" : "false") + ",\"container\":" + J(r.cont) +
+        ",\"canConnect\":" + (r.cont != "" && audio.Contains(r.cont) ? "true" : "false") + ",\"battery\":" + (r.on && r.cont != "" ? BtBatteryOf(r.cont) : -1)));
+    return "{\"radio\":" + J(radio != null ? radio.State.ToString() : "absent") + ",\"devices\":[" + string.Join(",", parts) + "]}";
+  }
+  static string BtRadio(bool on) {
+    Await(Radio.RequestAccessAsync());
+    var r = BtRadioObj();
+    if (r == null) throw new Exception("Pas de Bluetooth sur ce PC");
+    return J(Await(r.SetStateAsync(on ? RadioState.On : RadioState.Off), 8000).ToString());
+  }
+  // Recherche : deux observateurs (classique, LE) ; la recherche active de Windows dure tant qu'ils tournent
+  static DeviceWatcher[] scanW;
+  static readonly Dictionary<string, DeviceInformation> scanFound = new Dictionary<string, DeviceInformation>();
+  static Windows.Foundation.IAsyncOperation<DevicePairingResult> pairOp;
+  static string pairId = "";
+  static DeviceWatcher Watch(string aqs) {
+    var w = DeviceInformation.CreateWatcher(aqs, BtProps);
+    w.Added += (s, d) => { lock (scanFound) scanFound[d.Id] = d; };
+    w.Updated += (s, u) => { lock (scanFound) { DeviceInformation d; if (scanFound.TryGetValue(u.Id, out d)) d.Update(u); } };
+    w.Removed += (s, u) => { lock (scanFound) scanFound.Remove(u.Id); };
+    w.Start();
+    return w;
+  }
+  static string BtScan(bool on) {
+    if (!on) {
+      var old = scanW; scanW = null;
+      if (old != null) foreach (var w in old) { try { w.Stop(); } catch { } }
+      pairOp = null; // un appairage en cours continue (confirmation de Windows), seul son suivi s'arrête
+      lock (scanFound) scanFound.Clear();
+      return "null";
+    }
+    if (scanW == null) scanW = new[] { Watch(BluetoothDevice.GetDeviceSelectorFromPairingState(false)), Watch(BluetoothLEDevice.GetDeviceSelectorFromPairingState(false)) };
+    bool scanning = false;
+    foreach (var w in scanW) if (w.Status == DeviceWatcherStatus.Started || w.Status == DeviceWatcherStatus.EnumerationCompleted) scanning = true;
+    var parts = new List<string>();
+    lock (scanFound) foreach (var d in scanFound.Values) if (!d.Pairing.IsPaired) parts.Add(BtDev(d, ""));
+    string pair = "null";
+    if (pairOp != null) {
+      var st = pairOp.Status;
+      string res = st == Windows.Foundation.AsyncStatus.Started ? "pending" : st == Windows.Foundation.AsyncStatus.Completed ? pairOp.GetResults().Status.ToString() : "Failed";
+      pair = "{\"id\":" + J(pairId) + ",\"status\":" + J(res) + "}";
+    }
+    return "{\"scanning\":" + (scanning ? "true" : "false") + ",\"devices\":[" + string.Join(",", parts) + "],\"pair\":" + pair + "}";
+  }
+  // Appairage simple (Windows affiche lui-même une éventuelle confirmation) ; résultat lu par bt-scan
+  static void BtPair(string id) {
+    if (pairOp != null && pairOp.Status == Windows.Foundation.AsyncStatus.Started) throw new Exception("Un appairage est d\u00e9j\u00e0 en cours");
+    DeviceInformation d;
+    lock (scanFound) scanFound.TryGetValue(id, out d);
+    if (d == null) d = BtById(id);
+    pairId = id;
+    pairOp = d.Pairing.PairAsync();
+  }
+  static void BtConnect(string id, bool on) { AySys.BtAudioConnect(Container(BtById(id)), on); }
+  static string BtForget(string id) { return J(Await(BtById(id).Pairing.UnpairAsync(), 15000).Status.ToString()); }
 #endif
 
   // ---------- Arguments (mêmes conversions que PowerShell : absent = 0 / "" / false) ----------
