@@ -517,6 +517,20 @@ def scenarios():
         finally:
             try: hp.stdin.close(); hp.wait(10)
             except Exception: hp.kill()
+    if src:
+        # image fixe de la fenêtre (mode Image sans pochette) : capture Electron, couleur lue au centre de l'image
+        u.ShowWindow(src, 9); time.sleep(0.5)
+        shot_js = ("(async () => { const d = await window.ay.mediaShot(%d, 480); let c = null;"
+                   " if (d) { const i = new Image(); i.src = d; await i.decode(); const k = document.createElement('canvas'); k.width = i.width; k.height = i.height;"
+                   " const g = k.getContext('2d'); g.drawImage(i, 0, 0); c = [...g.getImageData(i.width >> 1, i.height >> 1, 1, 1).data].slice(0, 3); }"
+                   " console.warn('SHOT', JSON.stringify(c)); })(); 0") % src
+        start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-shot.png'), 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_JS': shot_js}, wait=12)
+        shots = [l for l in log_text().splitlines() if 'SHOT' in l]
+        c = None
+        try: c = json.loads(shots[-1].split('SHOT', 1)[1].rsplit(':', 1)[0].strip())
+        except Exception: pass
+        expect('media : image fixe de la fenetre (mode Image)', bool(c) and green(tuple(c)), str(shots[-1:])[:300])
+        quit_app()
     u.ReleaseDC(0, sdc)
     tk.kill()
     # 13. Barre Windows cachée, AyBar affiché, sans rien toucher : processeur consommé sur 30 s (relevé seulement)
