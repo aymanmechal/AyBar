@@ -82,11 +82,14 @@ def fill_dialog(title, file):
     w.FindWindowExW.restype = ctypes.c_void_p
     w.FindWindowExW.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_wchar_p]
     w.SendMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_void_p]
-    ed = w.FindWindowExW(h, 0, 'DUIViewWndClassName', None)
-    ed = w.FindWindowExW(ed, 0, 'DirectUIHWND', None) if ed else 0
-    ed = w.FindWindowExW(ed, 0, 'FloatNotifySink', None) if ed else 0
-    ed = w.FindWindowExW(ed, 0, 'ComboBox', None) if ed else 0
-    ed = w.FindWindowExW(ed, 0, 'Edit', None) if ed else 0
+    for _ in range(20):   # la boîte vient de s'ouvrir : ses contrôles arrivent un peu après
+        ed = w.FindWindowExW(h, 0, 'DUIViewWndClassName', None)
+        ed = w.FindWindowExW(ed, 0, 'DirectUIHWND', None) if ed else 0
+        ed = w.FindWindowExW(ed, 0, 'FloatNotifySink', None) if ed else 0
+        ed = w.FindWindowExW(ed, 0, 'ComboBox', None) if ed else 0
+        ed = w.FindWindowExW(ed, 0, 'Edit', None) if ed else 0
+        if ed: break
+        time.sleep(0.25)
     if ed:
         w.SendMessageW(ed, 0x000C, 0, ctypes.cast(ctypes.c_wchar_p(file), ctypes.c_void_p))   # WM_SETTEXT
         w.SendMessageW(h, 0x0111, 1, None); time.sleep(1.5)          # WM_COMMAND IDOK
