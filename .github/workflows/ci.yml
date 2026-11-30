@@ -110,6 +110,28 @@ jobs:
           Write-Host "corbeille après vidage : $c"
           if (-not ($c -like '*"count":0,*')) { $bad++ }
           if ($bad) { exit 1 }
+      - name: Widget Discord face à une fausse fenêtre Discord (pastille 3)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 4
+        shell: powershell
+        run: |
+          # faux Discord.exe : une fenetre titree comme Discord avec 3 messages non lus
+          $dir = "$env:RUNNER_TEMP\discord-test"
+          New-Item -ItemType Directory -Force $dir, "$env:RUNNER_TEMP\aybar-smoke" | Out-Null
+          Add-Type -OutputAssembly "$dir\Discord.exe" -OutputType WindowsApplication -ReferencedAssemblies System.Windows.Forms -TypeDefinition @'
+          public static class P { public static void Main() { var f = new System.Windows.Forms.Form(); f.Text = "(3) Discord | #general | AyBar"; System.Windows.Forms.Application.Run(f); } }
+          '@
+          $p = Start-Process "$dir\Discord.exe" -PassThru
+          Start-Sleep 2
+          $env:AYBAR_SNAPSHOT = "$env:RUNNER_TEMP\aybar-smoke\discord-fenetre.png"
+          $env:AYBAR_SNAPSHOT_PANEL = 'discord'
+          $env:AYBAR_SNAPSHOT_DELAY = '6000'
+          $env:AYBAR_SNAPSHOT_JS2 = "console.warn('DISCORD-TEST', (document.querySelector('.w-discord .dc-badge') || { textContent: 'aucune' }).textContent, document.querySelector('#panel').innerText.replace(/\s+/g, ' '))"
+          npx electron .
+          Stop-Process -Id $p.Id -ErrorAction SilentlyContinue
+          $line = Select-String -Path "$env:APPDATA\aybar\aybar.log" -Pattern 'DISCORD-TEST' | Select-Object -Last 1
+          Write-Host "Discord : $line"
+          if (-not ($line -match 'DISCORD-TEST 3 ')) { Write-Host 'ECHEC : pastille 3 attendue sur la tuile Discord'; exit 1 }
       - name: Résolution de l'écran
         if: always()
         shell: pwsh

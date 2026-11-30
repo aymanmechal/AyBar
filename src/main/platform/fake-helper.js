@@ -17,6 +17,7 @@ const wins = [
   { hwnd: 1004, pid: 4004, title: 'Spotify', cls: 'Chrome_WidgetWin_0', path: 'C:\\Users\\demo\\AppData\\Roaming\\Spotify\\Spotify.exe', aumid: '' },
   { hwnd: 1005, pid: 4003, title: 'Lofi Girl - radio en direct - YouTube — Google Chrome', cls: 'Chrome_WidgetWin_1', path: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', aumid: '' },
   { hwnd: 1006, pid: 4006, title: 'Lofi Girl - Twitch — Microsoft Edge', cls: 'Chrome_WidgetWin_1', path: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', aumid: '' },
+  { hwnd: 1007, pid: 4007, title: '(3) Discord | #général | AyBar', cls: 'Chrome_WidgetWin_1', path: 'C:\\Users\\demo\\AppData\\Local\\Discord\\app-1.0.9200\\Discord.exe', aumid: '' },
 ].map((w) => ({ ...w, mon: MON, minimized: false, maximized: false }));
 let fg = 1002;
 let taskbarState = 2;
@@ -26,6 +27,7 @@ const apps = [
   { key: 'c:\\users\\demo\\appdata\\roaming\\spotify\\spotify.exe', name: 'Spotify', path: wins[3].path, sys: false, vol: 0.7, mute: false, active: true },
   { key: wins[2].path.toLowerCase(), name: 'Google Chrome', path: wins[2].path, sys: false, vol: 0.4, mute: false, active: true },
   { key: wins[5].path.toLowerCase(), name: 'Microsoft Edge', path: wins[5].path, sys: false, vol: 1, mute: true, active: false },
+  { key: wins[6].path.toLowerCase(), name: 'Discord', path: wins[6].path, sys: false, vol: 0.8, mute: false, active: true },
 ];
 const layouts = [{ hkl: '67896332', code: 'FRA', name: 'Français (France)' }, { hkl: '67699721', code: 'ENU', name: 'English (United States)' }];
 let curKbd = 0;

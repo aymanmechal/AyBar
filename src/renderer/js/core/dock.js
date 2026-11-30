@@ -9,7 +9,7 @@
     todos: ['checksq'], notes: ['note'], status: ['sliders'], agenda: ['calendar'], clock: ['clock'], tray: ['up'], lang: ['globe'],
     audio: ['vol2'], mic: ['mic'], network: ['activity'], notif: ['bell'], recycle: ['trash'], theme: ['contrast', 'moon'],
     clipboard: ['clipboard'], worldclock: ['earth', 'globe'], procs: ['gauge'], screenshot: ['scissors'], settings: ['settings'],
-    brightness: ['sun'], screentime: ['hourglass', 'clock'], chatgpt: ['sparkles'], gemini: ['star4'], cursor: ['cube'], timeline: ['calclock', 'calendar'],
+    brightness: ['sun'], screentime: ['hourglass', 'clock'], chatgpt: ['sparkles'], gemini: ['star4'], cursor: ['cube'], discord: ['discord'], timeline: ['calclock', 'calendar'],
   };
 
   const wIcon = (id, size) => {

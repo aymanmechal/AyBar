@@ -12,7 +12,7 @@ const KEYS = ['widgets', 'iconWidgets', 'eco', 'revealInFullscreen', 'boost'];
 // Première visite d'un mode : une barre prête à l'emploi (modifiable ensuite comme d'habitude)
 const PRESETS = {
   dev: { widgets: ['start', 'search', 'taskview', 'apps', 'claude', 'chatgpt', 'cursor', 'cpu', 'ram', 'timer', 'todos', 'notes', 'status', 'battery', 'clock', 'settings'], iconWidgets: [], eco: 'off', revealInFullscreen: true, boost: false },
-  jeu: { widgets: ['start', 'apps', 'media', 'cpu', 'ram', 'status', 'battery', 'clock', 'settings'], iconWidgets: [], eco: 'on', revealInFullscreen: false, boost: true },
+  jeu: { widgets: ['start', 'apps', 'media', 'discord', 'cpu', 'ram', 'status', 'battery', 'clock', 'settings'], iconWidgets: [], eco: 'on', revealInFullscreen: false, boost: true },
 };
 const pick = (c) => Object.fromEntries(KEYS.map((k) => [k, Array.isArray(c[k]) ? [...c[k]] : c[k]]));
 const nameOf = (id) => (MODES.find(([m]) => m === id) || [, id])[1];

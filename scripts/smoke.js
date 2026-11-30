@@ -38,7 +38,7 @@ const ARGS = WIN ? ['.'] : ['.', '--no-sandbox'];
 const OUT = process.env.AYBAR_SMOKE_OUT || path.join(os.tmpdir(), 'aybar-smoke');
 fs.mkdirSync(OUT, { recursive: true });
 const panels = process.argv.slice(2).length ? process.argv.slice(2)
-  : ['', 'agenda', 'claude', 'status', 'settings', 'timer', 'todos', 'brightness', 'screentime', 'chatgpt', 'gemini', 'cursor', 'timeline', 'recycle', 'awake', 'snippets', 'calc', 'media'];
+  : ['', 'agenda', 'claude', 'status', 'settings', 'timer', 'todos', 'brightness', 'screentime', 'chatgpt', 'gemini', 'cursor', 'timeline', 'recycle', 'awake', 'snippets', 'calc', 'media', 'discord'];
 const BAD = /\bERR\b|uncaught|render-process-gone|renderer error|TypeError|ReferenceError|is not a function|is not defined|compilation impossible|illisible/i;
 
 // Faux dossier Codex (limites ChatGPT) : un journal de session avec un relevé récent
@@ -91,7 +91,7 @@ for (const panel of panels) {
   fs.mkdirSync(dir, { recursive: true });
   const old = ['start', 'apps', 'clock', 'settings'];
   const widgets = ['start', 'search', 'apps', 'cpu', 'clock', 'settings'];
-  const seenWidgets = ['claude', 'timer', 'agenda', 'status', 'media', 'taskview', 'settings@secondary', 'battery@tray', 'battery@right']; // anciennes migrations déjà faites
+  const seenWidgets = ['claude', 'timer', 'agenda', 'status', 'media', 'taskview', 'discord', 'settings@secondary', 'battery@tray', 'battery@right']; // anciennes migrations déjà faites
   fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ widgets, widgetsSecondary: old, seenWidgets, welcomed: true }));
   // dans chaque dock secondaire, l'un après l'autre (Écran 2 à gauche, puis Écran 3 à droite)
   const SEC_JS = `(async () => {
