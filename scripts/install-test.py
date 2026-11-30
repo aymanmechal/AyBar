@@ -93,7 +93,7 @@ expect('version installée : pas d\'erreur dans le journal', not errs, str(errs[
 # 3. Fermeture comme l'installeur ou le désinstalleur (« --quit ») : la barre revient
 subprocess.run([EXE, '--quit'], timeout=30)
 expect('--quit : AyBar fermé', wait(lambda: not running('AyBar.exe'), 20))
-expect('--quit : barre Windows rendue', wait(lambda: u.IsWindowVisible(real_tray()), 10))
+expect('--quit : barre Windows rendue', wait(lambda: u.IsWindowVisible(real_tray()), 10), f'barre {real_tray()} ; journal : {log_new(mark).splitlines()[-12:]}')
 
 # 4. Désinstallation silencieuse : l'app part, les données restent, plus de démarrage avec Windows
 unins = os.path.join(DIR, 'Uninstall AyBar.exe')
