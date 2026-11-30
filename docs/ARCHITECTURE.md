@@ -63,7 +63,7 @@ Pas de framework ni de bundler : des scripts classiques chargés **dans l'ordre*
 - Les modules du noyau se parlent uniquement par `K.x` (`const K = AY._`). Chaque module ajoute ses fonctions
   avec `Object.assign(K, { … })`.
 - **Un widget n'utilise que `AY`**, jamais `AY._`, et ne lit rien de ce qu'un autre widget publie, sauf les services
-  listés dans `SERVICES` (`scripts/check-arch.js` : tâches, pomodoro, limites Claude, agenda, météo). Ce qui sert à
+  listés dans `SERVICES` (`scripts/check-arch.js` : tâches, limites Claude, agenda, météo). Ce qui sert à
   plusieurs widgets va dans `js/core/`.
 - La tuile « Système » (`widgets/status.js`) ouvre les panneaux des widgets `tray`, `network` et `audio` par
   `AY.registry` : pas de copie de leur code.

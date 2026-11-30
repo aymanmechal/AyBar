@@ -139,7 +139,7 @@ for (const [f, t] of Object.entries(rsrc)) {
 // 10. Widgets : ils n'utilisent que l'API publique AY (jamais AY._, le noyau interne) et ne dépendent pas d'un autre widget.
 //     Seuls les services ci-dessous sont publiés par un widget pour d'autres widgets.
 const SERVICES = {
-  Todos: 'productivity.js', Pomo: 'productivity.js',          // tâches (agenda) et pomodoro (minuteur)
+  Todos: 'todos.js',                                         // tâches (agenda)
   claude: 'claude.js', claudeLabel: 'claude.js',              // limites Claude (horloge, réglages)
   calendarItems: 'clock.js', newCalendar: 'clock.js',         // agenda (timeline, réglages)
   weatherNow: 'weather.js', weatherLocate: 'weather.js',      // météo (horloge, réglages)
