@@ -380,7 +380,6 @@
         body.dataset.view = v;
         if (v === 'limits') { body.innerHTML = limitsHTML(); wireLimits(); } else { body.innerHTML = chatHTML(); wireChat(); }
         drawFoot();
-        requestAnimationFrame(() => AY.refreshPosition && AY.refreshPosition());
       };
       const setView = (v) => { ctx.store.set('claude.view', v); draw(); };
       p.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => setView(b.dataset.view)));

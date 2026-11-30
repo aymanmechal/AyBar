@@ -5,54 +5,75 @@ AyBar = un processus principal Electron (Node) + une fenêtre de rendu par écra
 
 ```
             rendu (src/renderer)                      processus principal (src/main)
- ┌───────────────────────────────┐  IPC   ┌──────────────────────────────────────────────┐
- │ js/core/ : noyau (7 modules)  │◄──────►│ preload.js (window.ay)                        │
- │ widgets/*.js : 1 fichier/widget│       │ features/  apps · claude · calendar · system  │
- │                               │        │            screentime · ai · notes            │
- └───────────────────────────────┘        │ dock/      fenêtre, AppBar, souris, plein écran│
-                                          │ app/       tray, mises à jour                  │
-                                          │ platform/  native.js ─► aybar-native.exe (JSON)│
-                                          │ core/      config, état, log, bus, proc        │
-                                          └──────────────────────────────────────────────┘
+ ┌────────────────────────────────┐  IPC  ┌──────────────────────────────────────────────────┐
+ │ js/core/   noyau + briques     │◄─────►│ preload.js (window.ay) : seul passage            │
+ │ js/widgets/ une famille/fichier│       │ features/  apps · media · claude · ai · discord   │
+ │ styles/    CSS du noyau        │       │            notes · calendar · screentime · system │
+ └────────────────────────────────┘       │ dock/      fenêtre, AppBar, souris, plein écran   │
+                                          │ app/       réglages, session, sauvegarde, MAJ     │
+                                          │ platform/  native.js ─► aybar-native.exe (JSON)   │
+                                          │ core/      config, état, log, bus, proc           │
+                                          └──────────────────────────────────────────────────┘
 ```
 
 ## Les couches (processus principal)
 
 | Couche | Rôle | Peut importer |
 |---|---|---|
-| `core/` | socle sans métier : `log`, `config` (+ `cfg.events`), `state`, `constants`, `util`, `timers`, `bus`, `proc`, `profile` | `core` |
-| `platform/` | pont Windows : `native.js` (hôtes `helper` et `sys`), `taskbar.js`, `shortcut.js` (.lnk en cache), scripts `.ps1`, `native/host.cs` | `core`, `platform` |
+| `core/` | socle sans métier : `log`, `config` (+ `cfg.events`), `state`, `constants`, `paths`, `util`, `timers`, `bus`, `proc`, `profile`, `modes` | `core` |
+| `platform/` | pont Windows : `native.js` (hôtes `helper` et `sys`), `taskbar.js`, `shortcut.js` (.lnk en cache), scripts `.ps1`, `native/host.cs`, faux helper et helper Linux | `core`, `platform` (journal : `console.error`, jamais `core/log`) |
 | `dock/` | la fenêtre du dock : écrans, AppBar (espace réservé), plein écran, souris, maximisé, thème, veille | `core`, `platform`, `dock` |
-| `features/` | **une fonctionnalité = un dossier**, qui déclare elle-même ses canaux IPC | tout sauf `app` |
-| `app/` | icône de notification, mises à jour | tout sauf `features` |
-| `main.js` | démarrage et arrêt **uniquement** | tout |
+| `features/` | **une fonctionnalité = un dossier** (ou un fichier de `features/system/`), qui déclare elle-même ses canaux IPC | tout sauf `app` |
+| `app/` | réglages (`config:get/set`), démarrage avec la session, sauvegarde, icône de notification, mises à jour | tout sauf `features` |
+| `main.js` | démarrage, arrêt et branchements entre couches (événements des helpers, barre Windows) **uniquement** | tout |
 
-Le dock n'importe jamais une fonctionnalité : il annonce un fait sur le **bus** (`core/bus.js`), les
-fonctionnalités réagissent :
+- Canaux IPC : seulement dans `dock/`, `features/` et `app/`, dans le module qui possède le canal.
+- Une fonctionnalité peut en appeler une autre directement (`media` lit les icônes de `apps/pins`, `notes` et `ai`
+  utilisent `claude/chat`).
+- Le dock n'importe jamais une fonctionnalité : il annonce un fait sur le **bus** (`core/bus.js`), les
+  fonctionnalités réagissent :
+  - `dock:loaded` (fenêtre) : un dock vient de (re)charger son interface, il faut lui renvoyer les données ;
+  - `wake` : sortie de veille, on relance les sondages.
 
-- `dock:loaded` (fenêtre) : un dock vient de (re)charger son interface, il faut lui renvoyer les données ;
-- `wake` : sortie de veille, on relance les sondages.
+| `features/` | Contenu |
+|---|---|
+| `apps/` | apps épinglées et dossiers (`pins`), fenêtres ouvertes (`windows`), menus et listes de raccourcis (`menus`) |
+| `media/` | sessions de lecture, commandes, aperçu en direct (`index`) ; images fixes et aperçu Twitch (`images`) |
+| `system/` | un fichier par sujet : `status` (son, clavier, réseau), `tray` (icônes cachées), `bluetooth`, `radios`, `stats`, `boost`, `brightness`, `awake`, `clip`, `shell` (touches Windows, ouvrir), `extras` (corbeille, thème, processus) |
+| `claude/`, `ai/`, `discord/`, `notes/`, `calendar/`, `screentime/` | une fonctionnalité chacun |
 
 ## Le rendu (src/renderer)
 
-Pas de framework ni de bundler : des scripts classiques chargés **dans l'ordre** par `index.html`.
+Pas de framework ni de bundler : des scripts classiques chargés **dans l'ordre** par `index.html`
+(`icons.js`, `calc-engine.js`, le noyau, les widgets, puis `boot.js`).
 
 | Fichier `js/core/` | Rôle |
 |---|---|
-| `base.js` | crée `window.AY` (API publique des widgets : `register`, `bus`, `store`…) et `AY._` (noyau interne, noté `K`) : état partagé (`config`, `openPanel`, `editing`, `wdrag`…) et utilitaires |
+| `base.js` | crée `window.AY` (API publique des widgets : `register`, `bus`, `store`, `fmt`, `esc`, `clamp`…) et `AY._` (noyau interne, noté `K`) |
 | `perf.js` | veille du rendu (minuteries suspendues), mode économie, `AY.alarm` |
 | `pointer.js` | clic traversant : envoie les zones cliquables au processus principal, filet de sécurité des glisser |
 | `panel.js` | panneaux (un seul ouvert, accroché à son widget) et infobulles |
 | `dock.js` | montage des widgets, mise en page, repli sur petit écran, mode maximisé |
 | `edit.js` | mode personnalisation : glisser les widgets, ajout, suppression |
 | `app.js` | démarrage : événements globaux, application de la config, thème clair / sombre |
+| `slider.js` | brique `AY.slider` : curseur de volume ou de luminosité (styles : `styles/slider.css`) |
+| `sys.js` | `AY.sys` : état du coin système partagé (un seul sondage son / clavier / réseau, icônes cachées) et actions communes |
+| `proclist.js` | brique `AY.procList` : liste des apps gourmandes avec fin de tâche (styles : `styles/proclist.css`) |
 
 - Les modules du noyau se parlent uniquement par `K.x` (`const K = AY._`). Chaque module ajoute ses fonctions
-  avec `Object.assign(K, { … })`. Les widgets n'utilisent que `AY` (jamais `AY._`).
-- `styles/` : `tokens.css` (variables), `base`, `dock`, `panel`, `edit`, `perf.css`, puis un fichier par
-  style dans `styles/themes/` (glass, liquid, solid, midnight, catppuccin, terminal, clay, pop).
-- **Ajouter un style** : `styles/themes/<nom>.css` (règles sous `body[data-style="<nom>"]`), la balise
-  `<link>` dans `index.html`, l'entrée dans `STYLES` et sa pastille `.sw-<nom>` dans `widgets/settings.js`.
+  avec `Object.assign(K, { … })`.
+- **Un widget n'utilise que `AY`**, jamais `AY._`, et ne lit rien de ce qu'un autre widget publie, sauf les services
+  listés dans `SERVICES` (`scripts/check-arch.js` : tâches, pomodoro, limites Claude, agenda, météo). Ce qui sert à
+  plusieurs widgets va dans `js/core/`.
+- La tuile « Système » (`widgets/status.js`) ouvre les panneaux des widgets `tray`, `network` et `audio` par
+  `AY.registry` : pas de copie de leur code.
+- Icônes : un widget ajoute les siennes avec `Icons.add` ; une icône utilisée par plusieurs fichiers va dans `js/icons.js`.
+- CSS : le noyau a ses feuilles dans `styles/` (`tokens`, `base`, `dock`, `panel`, `edit`, `slider`, `proclist`,
+  puis un fichier par style dans `styles/themes/`, puis `perf.css`) ; **chaque widget injecte son propre CSS**
+  (`document.createElement('style')` en fin de fichier).
+- **Ajouter un style** : `styles/themes/<nom>.css` (règles sous `body[data-style="<nom>"]`), la balise `<link>` dans
+  `index.html`, l'entrée dans `STYLES` (`src/main/core/config.js` et `js/core/base.js`) et sa pastille `.sw-<nom>`
+  dans `widgets/settings.js`.
 
 ## Règles qui gardent la barre fluide
 
@@ -67,8 +88,7 @@ Pas de framework ni de bundler : des scripts classiques chargés **dans l'ordre*
      (`await setImmediate` toutes les 30 ms).
 2. **Les réglages sont réactifs.**
    - `cfg.update(patch)` enregistre et émet `change(patch, avant)`.
-   - Chaque module écoute `cfg.events.on('change')` pour les options qui le concernent. On n'ajoute rien dans
-     `main.js`.
+   - Chaque module écoute `cfg.events.on('change')` pour les options qui le concernent.
 3. **Les minuteries passent par `timers.every`.** Elles sont toutes arrêtées à la fermeture, et `power.idle()`
    met les sondages en pause pendant la veille ou le plein écran.
 4. **La fermeture rend toujours la barre Windows**, y compris après une erreur ou un signal d'arrêt
@@ -85,23 +105,39 @@ Pas de framework ni de bundler : des scripts classiques chargés **dans l'ordre*
 1. Créer `src/main/features/<nom>/index.js` avec ses `ipcMain.handle('<nom>:…')`, puis l'importer dans `main.js`
    (`require('./features/<nom>')`).
 2. Exposer les canaux dans `preload.js` (`window.ay.…`).
-3. Créer le widget `src/renderer/js/widgets/<nom>.js` (`AY.register({ id, render, panel })`), l'ajouter dans
-   `index.html` et, si besoin, dans `FOLD_ORDER` (repli sur petit écran).
+3. Créer le widget `src/renderer/js/widgets/<nom>.js` : `AY.register({ id, icon, name, category, render, panel })`,
+   son CSS injecté en fin de fichier ; l'ajouter dans `index.html` et, si besoin, dans `FOLD_ORDER`
+   (`js/core/dock.js`, repli sur petit écran).
 4. Lancer `npm run check`.
+
+## Ajouter une commande native (appel Win32)
+
+1. Windows : le code C# et la ligne du `switch` dans `src/main/platform/helper.ps1` (hôte principal) ou
+   `system.ps1` (coin système : son, réseau, média…) ; pas de `System.Linq` dans `helper.ps1`.
+2. La même ligne `case "<commande>"` dans `src/main/platform/native/host.cs` (hôte compilé).
+3. Une réponse inventée dans `src/main/platform/fake-helper.js` (mode simulé, tests).
+4. Sous Linux, si la commande y a un sens : `src/main/platform/linux-helper.js`.
+
+`host.cs`, `helper.ps1` et `system.ps1` ne sont compilés que par la CI Windows.
 
 ## Garde-fous (`npm run check`)
 
 - **ESLint** : 0 erreur, 0 avertissement.
 - **`scripts/check-arch.js`** :
-  - chaque canal IPC a un émetteur et un récepteur ;
+  - chaque canal IPC a un émetteur et un récepteur, et n'est déclaré que dans `dock/`, `features/` ou `app/` ;
   - les appels `module.fonction` visent des fonctions réellement exportées ;
-  - les couches sont respectées ;
+  - les couches sont respectées ; `platform/` n'utilise pas `core/log` ;
   - aucune commande n'est lancée en direct dans le fil principal ;
-  - chaque `K.x` du rendu est fourni par un module, et chaque fichier de `js/core/` et `widgets/` est chargé
-    par `index.html`.
+  - aucun fichier source de plus de 600 lignes (exception justifiée : `widgets/apps.js`) ;
+  - le rendu passe toujours par `window.ay` et chaque `window.ay.x` existe dans `preload.js` ;
+  - les widgets n'utilisent ni `AY._` ni ce qu'un autre widget publie (hors `SERVICES`) ;
+  - une icône ajoutée par un fichier n'est utilisée que par lui ;
+  - chaque `K.x` du rendu est fourni par un module, et chaque fichier de `js/core/`, `widgets/` et `styles/`
+    est chargé par `index.html`.
 - **`scripts/smoke.js`** :
   - lance l'app ;
-  - capture le dock et les panneaux agenda, claude, status, settings, timer, todos, brightness, screentime, chatgpt, gemini, cursor et timeline
+  - capture le dock et les panneaux agenda, claude, status, network, settings, timer, todos, brightness, screentime,
+    chatgpt, gemini, cursor, timeline, recycle, awake, snippets, calc, media, discord et notes
     (un widget absent du dock y est ajouté en mémoire pour la capture ; faux journal Codex dans `CODEX_HOME`,
     fausse base Cursor avec un jeton expiré, aucun appel réseau) ;
   - échoue si le journal contient une erreur.
