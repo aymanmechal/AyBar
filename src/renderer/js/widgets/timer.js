@@ -63,6 +63,7 @@
     }
     if (!AY.asleep) AY.bus.emit('timer');
   }, 500);
+  AY.bus.on('asleep', (v) => { if (!v) AY.bus.emit('timer'); }); // dock réveillé : le temps juste tout de suite
 
   // un autre dock (autre écran) a changé le minuteur : on reprend son état
   window.addEventListener('storage', (e) => { if (e.key === 'ay.timer' && e.newValue) { try { Object.assign(st, JSON.parse(e.newValue)); AY.bus.emit('timer'); } catch {} } });

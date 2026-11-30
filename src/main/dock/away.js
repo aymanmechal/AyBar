@@ -18,8 +18,8 @@ function setSecAway(d, v) {
   log(v ? (d.fsAway ? 'plein écran : dock secondaire masqué' : 'masquage automatique (écran secondaire)') : 'dock secondaire affiché');
   d.win.webContents.send('dock:away', v);
   // comme parkDock : déplacé hors de l'écran plutôt que hide()/show() (sinon la souris ne passe plus après)
-  if (v) setTimeout(() => { if (d.away && !d.win.isDestroyed()) { d.home = d.win.getBounds(); d.win.setBounds({ ...d.home, y: -30000 }); mouse.release(d.win); } }, 320);
-  else { if (d.home) d.win.setBounds(d.home); d.win.showInactive(); d.win.setAlwaysOnTop(true, 'screen-saver'); mouse.applyMouse(d.win, true); }
+  if (v) setTimeout(() => { if (d.away && !d.win.isDestroyed()) { d.home = d.win.getBounds(); d.win.setBounds({ ...d.home, y: -30000 }); mouse.release(d.win); power.updateSleep(); } }, 320);
+  else { if (d.home) d.win.setBounds(d.home); d.win.showInactive(); d.win.setAlwaysOnTop(true, 'screen-saver'); mouse.applyMouse(d.win, true); power.updateSleep(); }
   appbar.secAppbarApply(d);
 }
 // Plein écran sur un écran secondaire : le dock de cet écran s'efface (pas de révélation au bord ici)

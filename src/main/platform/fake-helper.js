@@ -80,8 +80,9 @@ const helper = {
   'taskbar-guard': () => null,
   windows: () => list(),
   foreground: () => { const w = win(fg); return w && !w.minimized ? { path: w.path, aumid: w.aumid, title: w.title } : null; },
-  fullscreen: () => '',
-  'fullscreen-mon': () => '',
+  // AYBAR_FAKE_FULLSCREEN=1 (tests) : un jeu sans cadre couvre l'écran principal
+  fullscreen: () => (process.env.AYBAR_FAKE_FULLSCREEN ? '* Jeu simulé' : ''),
+  'fullscreen-mon': () => (process.env.AYBAR_FAKE_FULLSCREEN ? '* ' + MON : ''),
   'covered-mons': () => [],
   zoomed: () => [...new Set(wins.filter((w) => w.maximized && !w.minimized).map((w) => w.mon))],
   assoc: (a) => Object.fromEntries((a.exts || []).map((e) => [e, 'C:\\Windows\\System32\\notepad.exe'])),
