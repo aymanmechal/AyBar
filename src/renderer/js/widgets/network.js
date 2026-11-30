@@ -23,7 +23,7 @@
     const area = (a) => `${line(a)}L${w},${h}L0,${h}Z`;
     return `<svg width="100%" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" class="nt-chart">
       <defs><linearGradient id="nt-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--net-rx)" stop-opacity=".35"/><stop offset="1" style="stop-color:var(--net-rx)" stop-opacity="0"/></linearGradient></defs>
-      ${rx.length > 1 ? `<path d="${area(rx)}" fill="url(#nt-g)"/><path d="${line(rx)}" fill="none" style="stroke:var(--net-rx)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="${line(tx)}" fill="none" stroke="#bf5af2" stroke-width="2" vector-effect="non-scaling-stroke"/>` : ''}</svg>`;
+      ${rx.length > 1 ? `<path d="${area(rx)}" fill="url(#nt-g)"/><path d="${line(rx)}" fill="none" style="stroke:var(--net-rx)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="${line(tx)}" fill="none" style="stroke:var(--net-tx)" stroke-width="2" vector-effect="non-scaling-stroke"/>` : ''}</svg>`;
   }
   // Le panneau Réseau a trois vues : réseau, Bluetooth (appareils appairés), ajout d'un appareil Bluetooth
   function netPanel(p, ctx) {
@@ -334,7 +334,7 @@
     .w-network { width: calc(128 * var(--u)); flex-direction: column; align-items: stretch !important; justify-content: center !important; gap: 2px !important; }
     .nw-r { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 700; line-height: 1; }
     .nw-r span { display: inline-flex; align-items: center; gap: 2px; }
-    .nw-d svg { color: var(--net-rx); } .nw-u svg { color: #bf5af2; }
+    .nw-d svg { color: var(--net-rx); } .nw-u svg { color: var(--net-tx); }
     .nw-ch { height: 12px; }
     /* réseau (panneau) */
     .nt { display: flex; flex-direction: column; gap: 10px; padding: 2px 14px 12px; }
@@ -346,7 +346,7 @@
     .nt-live { padding: 8px 10px 4px; border-radius: 14px; background: var(--row); box-shadow: inset 0 0 0 1px var(--tile-line); }
     .nt-rates { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; }
     .nt-rates span { display: inline-flex; align-items: center; gap: 4px; }
-    .nt-down svg { color: var(--net-rx); } .nt-up svg { color: #bf5af2; }
+    .nt-down svg { color: var(--net-rx); } .nt-up svg { color: var(--net-tx); }
     .nt-ch { margin-top: 4px; }
     .nt-toggles { display: flex; gap: 6px; }
     .qt { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 9px 4px 7px; border-radius: 14px; background: var(--row); font-size: 11px; font-weight: 600; color: var(--fg2); transition: background .15s, color .15s; box-shadow: inset 0 0 0 1px var(--tile-line); }
