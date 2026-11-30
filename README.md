@@ -123,8 +123,9 @@ only the changed blocks in the background, and install from Settings → Update,
   (Snipping Tool, popups) and maximized windows no longer hide it. Browser full screen (YouTube) is detected too
 - Windows taskbar **hidden**, **auto-hidden** or **visible** (restored on exit, even after a crash)
 - **Several screens**: a compact dock on each extra screen (Start, Search, Task view, Apps, Clock) showing the windows of
-  that screen, with its own reserved space and full-screen hiding. Settings → Behaviour. Widget list: `widgetsSecondary` in config.json.
-  Test on one screen: `AYBAR_FAKE_SECONDARY=1` shows a simulated secondary dock at the top.
+  that screen, with its own reserved space and full-screen hiding. Settings → Behaviour. Each screen has its own widget list
+  (`widgetsScreens` in config.json; `widgetsSecondary` until the screen gets its own), and Customize → « Copier la barre de… »
+  copies another screen's list. Test on one screen: `AYBAR_FAKE_SECONDARY=1` (or `2` for three screens) shows simulated secondary docks at the top.
 - Widgets: Start, Search, **Task view**, Apps **& folders**, Weather, **Claude**, CPU, RAM, **Storage (all drives)**, Battery,
   **Focus / Timer / Stopwatch** (one tile), **Todos**, Notes, **Agenda**, Clock & **calendar**, Show desktop, Separator, Settings,
   **System corner** (hidden icons `^`, keyboard language, network, sound, notifications), Sound / Mic / Network / Now playing

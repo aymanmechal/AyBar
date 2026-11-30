@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('ay', {
   platform: process.platform, // 'win32', 'linux'… : le rendu cache ce qui n'existe que sous Windows
   getConfig: () => invoke('config:get'),
   setConfig: (patch) => invoke('config:set', patch),
+  screens: () => invoke('screens:list'),
   onConfig: (cb) => on('config', cb),
   getScheme: () => invoke('scheme:get'),
   onScheme: (cb) => on('scheme', cb),

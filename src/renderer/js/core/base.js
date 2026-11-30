@@ -5,11 +5,15 @@ window.AY = (() => {
   // État partagé : lu et écrit par les modules via K.xxx (jamais copié dans une variable locale)
   const K = { mounted: new Map(), config: null, openPanel: null, editing: false, wdrag: null, wadd: null, wsup: false, stats: null, eco: { on: false } };
   const registry = new Map();
-  // Dock secondaire (autre écran) : liste de widgets compacte ; pos=top seulement pour les tests
+  // Dock secondaire (autre écran) : sa propre liste de widgets (widgetsScreens[clé de l'écran]), à défaut la liste
+  // commune widgetsSecondary ; pos=top seulement pour les tests
   const QS = new URLSearchParams(location.search);
   const SECONDARY = QS.has('screen');
+  const SCREEN_KEY = SECONDARY ? QS.get('key') || '' : '';
   const FORCE_POS = QS.get('pos');
-  const widgetsOf = (c) => (SECONDARY ? c.widgetsSecondary || ['start', 'search', 'taskview', 'apps', 'clock', 'settings'] : c.widgets);
+  // key '' = écran principal
+  const listOf = (c, key) => (key ? (c.widgetsScreens || {})[key] || c.widgetsSecondary || ['start', 'search', 'taskview', 'apps', 'clock', 'settings'] : c.widgets);
+  const widgetsOf = (c) => listOf(c, SCREEN_KEY);
   if (SECONDARY) document.documentElement.classList.add('secondary');
   // Hors Windows : widgets marqués `win` non proposés, éléments [data-win] et liens ms-settings: cachés (voir panel.css)
   const WIN = window.ay.platform === 'win32';
@@ -155,7 +159,7 @@ window.AY = (() => {
       get panelAnchor() { return K.openPanel && K.openPanel.id === id ? K.openPanel.anchor : null; },
     };
   }
-  Object.assign(K, { registry, SECONDARY, FORCE_POS, widgetsOf, $, h, esc, set, store, bus, fmt, ring, updateRing, spark, levelColor, ui, notify, uid, register, ctxFor, pollStats });
+  Object.assign(K, { registry, SECONDARY, SCREEN_KEY, FORCE_POS, listOf, widgetsOf, $, h, esc, set, store, bus, fmt, ring, updateRing, spark, levelColor, ui, notify, uid, register, ctxFor, pollStats });
   // Bandeau « Supprimé · Annuler » (5 s) en bas d'un panneau, après une suppression
   function undo(panel, text, restore) {
     panel.querySelectorAll('.undo-bar').forEach((n) => n.remove());

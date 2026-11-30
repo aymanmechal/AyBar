@@ -29,6 +29,8 @@ body.ay-edit #dock > .w.space { min-width: 14px; }
 .et-head b { font-family: var(--font-num); font-size: 15px; }
 .et-head small { font-size: 11.5px; color: var(--fg2); line-height: 1.35; }
 .et-done { background: var(--accent) !important; color: var(--accent-fg) !important; padding: 7px 16px; font-weight: 600; }
+.et-copy-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 14px 12px 16px; }
+.et-copy-list small { width: 100%; font-size: 11.5px; color: var(--fg2); }
 .et-gal { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 0 12px 12px; max-height: 300px; overflow: auto; }
 .et-cat { grid-column: 1 / -1; font-size: 11px; font-weight: 650; color: var(--fg3); text-transform: uppercase; letter-spacing: .4px; padding: 6px 4px 0; }
 .et-w { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px 8px; border-radius: 12px; background: var(--row); font-size: 11px; color: var(--fg2); min-width: 0; cursor: grab; transition: background .12s, transform .2s var(--spring); }

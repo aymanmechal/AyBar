@@ -8,7 +8,9 @@ const cfg = require('../core/config');
 const dock = require('../dock/windows');
 const { expandEnv } = require('../core/util');
 
-// propres à ce PC (chemins, disques, comptes Claude) : jamais exportés ni importés
+// propres à ce PC (chemins, disques, comptes Claude) : jamais exportés ni importés.
+// Les barres par écran (widgetsScreens) sont exportées : remises telles quelles sur le même PC ; ailleurs leurs clés
+// (positions des écrans) ne correspondent à rien et chaque écran secondaire prend widgetsSecondary, comme avant.
 const LOCAL = ['installedOnce', 'welcomed', 'launchAtLogin', 'taskbarMode', 'claudeDirs', 'claudeHidden', 'claudeNames', 'claudeMain', 'disks'];
 const strip = (c) => Object.fromEntries(Object.entries(c).filter(([k]) => !LOCAL.includes(k)));
 
