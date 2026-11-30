@@ -1,5 +1,5 @@
-// Coin système : tuile « Système » (^ · langue · réseau · son · notifications), tuiles Langue et Notifications.
-// État et actions communes : js/core/sys.js ; panneaux : widgets tray.js, network.js, sound.js.
+// Tuile « Système » : ^ · langue · réseau · son · notifications, comme le coin de la barre Windows.
+// État et actions communes : js/core/sys.js ; panneaux : ceux des widgets tray.js, network.js et sound.js.
 (() => {
   const sys = AY.sys;
   const { nextLayout, volStep, toggleMute, netKind, speed, volIcon, devName } = sys;
@@ -11,7 +11,7 @@
   let seg = 'sound';
   const segDef = () => AY.registry.get(PANELS[seg]);
   AY.register({
-    id: 'status', name: 'Système (son, réseau, langue…)', category: 'Système', tile: true,
+    id: 'status', icon: 'sliders', name: 'Système (son, réseau, langue…)', category: 'Système', tile: true,
     get panelWidth() { return segDef().panelWidth; },
     render(el, ctx) {
       el.innerHTML = `<button class="ss" data-seg="tray" data-tip="Icônes cachées">${Icons.get('up', 15)}</button>
@@ -49,24 +49,6 @@
     panel(p, ctx) { const a = ctx.panelAnchor; if (a && a.dataset.seg) seg = a.dataset.seg; return segDef().panel(p, ctx); },
   });
 
-  // ================= Tuiles séparées =================
-  AY.register({
-    id: 'lang', name: 'Langue du clavier', category: 'Système', tile: true,
-    render(el, ctx) {
-      el.innerHTML = '<b class="lg-code num"></b>';
-      el.classList.add('clickable');
-      el.addEventListener('click', nextLayout);
-      const draw = () => { const k = sys.status && sys.status.kbd; if (!k) return; el.querySelector('.lg-code').textContent = k.cur.code; el.dataset.tip = `${k.cur.name}${k.list.length > 1 ? ' · clic pour changer' : ''}`; };
-      draw(); const stop = sys.use(); const off = ctx.bus.on('sys', draw);
-      return () => { off(); stop(); };
-    },
-  });
-
-  AY.register({
-    id: 'notif', name: 'Notifications', category: 'Système', tip: AY.win ? 'Notifications (Win+N)' : 'Notifications',
-    render(el) { el.innerHTML = Icons.get('bell', 17); el.classList.add('clickable'); el.addEventListener('click', () => window.ay.notifications()); },
-  });
-
   const css = document.createElement('style');
   css.textContent = `
     /* tuile Système */
@@ -77,9 +59,6 @@
     .ss.off { color: var(--fg3); }
     .ss-lang { font-size: 11px; font-weight: 750; letter-spacing: .02em; min-width: calc(30 * var(--u)); }
     .ss[hidden] { display: none; }
-    /* langue seule */
-    .w-lang { width: calc(48 * var(--u)); justify-content: center !important; }
-    .lg-code { font-size: 13px; font-weight: 800; letter-spacing: .03em; }
   `;
   document.head.appendChild(css);
 })();

@@ -75,7 +75,7 @@
   }
 
   AY.register({
-    id: 'cpu', name: 'CPU', category: 'Système', panelWidth: 360, tile: true,
+    id: 'cpu', icon: 'cpu', name: 'CPU', category: 'Système', panelWidth: 360, tile: true,
     render: (el, ctx) => ringTile(el, ctx, 'cpu', (s) => s.cpu, (s) => `Processeur · ${s.cpu}\u202f%`),
     panel: (p, ctx) => monitorPanel(p, ctx, {
       key: 'cpu', icon: 'cpu', title: 'Processeur', by: 'cpu', listTitle: 'Apps les plus actives',
@@ -86,7 +86,7 @@
   });
 
   AY.register({
-    id: 'ram', name: 'RAM', category: 'Système', panelWidth: 360, tile: true,
+    id: 'ram', icon: 'ram', name: 'RAM', category: 'Système', panelWidth: 360, tile: true,
     render: (el, ctx) => ringTile(el, ctx, 'ram', ramPct, (s) => `Mémoire · ${ctx.fmt.bytes(s.memTotal - s.memFree)} / ${ctx.fmt.bytes(s.memTotal)}`),
     panel: (p, ctx) => monitorPanel(p, ctx, {
       key: 'ram', icon: 'ram', title: 'Mémoire', by: 'mem', listTitle: 'Apps les plus gourmandes',
@@ -98,7 +98,7 @@
 
   // Stockage : une ligne par disque (« 24 Go libres » + barre)
   AY.register({
-    id: 'storage', name: 'Stockage', category: 'Système', panelWidth: 360, tile: true,
+    id: 'storage', icon: 'disk', name: 'Stockage', category: 'Système', panelWidth: 360, tile: true,
     render(el, ctx) {
       const draw = (s) => {
         if (!s) { ctx.set(el, `${Icons.get('disk', 16)}<div class="t-col"><span class="t-sub">…</span></div>`); return; }
@@ -161,7 +161,7 @@
     return { pct, t, color: bat.charging ? 'var(--good)' : pct <= 20 ? 'var(--bad)' : pct <= 35 ? 'var(--warn)' : 'var(--fg)' };
   };
   AY.register({
-    id: 'battery', name: 'Batterie', category: 'Système', tile: true, panelWidth: 320,
+    id: 'battery', icon: 'battery', name: 'Batterie', category: 'Système', tile: true, panelWidth: 320,
     render(el, ctx) {
       el.innerHTML = `<span class="batt"><i></i><svg class="batt-bolt" viewBox="0 0 24 24" width="11" height="11"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span><b class="num">--</b>`;
       const fill = el.querySelector('.batt i'), b = el.querySelector('b');

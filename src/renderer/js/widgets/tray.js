@@ -59,7 +59,7 @@
   }
 
   AY.register({
-    id: 'tray', name: 'Icônes cachées', category: 'Système', panelWidth: 300, tip: 'Icônes cachées',
+    id: 'tray', icon: 'up', name: 'Icônes cachées', category: 'Système', panelWidth: 300, tip: 'Icônes cachées',
     render(el) { el.innerHTML = Icons.get('up', 17); },
     panel: trayPanel,
   });

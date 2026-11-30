@@ -32,7 +32,7 @@
   };
 
   AY.register({
-    id: 'timeline', name: 'Timeline du jour', category: 'Productivité', tile: true, panelWidth: 360,
+    id: 'timeline', icon: 'calclock', name: 'Timeline du jour', category: 'Productivité', tile: true, panelWidth: 360,
     render(el, ctx) {
       const draw = () => {
         const t = today();

@@ -6,7 +6,6 @@
     clipList: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
     clipPaste: '<path d="M11 14h10"/><path d="M16 4h2a2 2 0 0 1 2 2v1.344"/><path d="m17 18 4-4-4-4"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 1.793-1.113"/><rect x="8" y="2" width="8" height="4" rx="1"/>',
   });
-  AY._.WICON.snippets = ['clipList'];
   const MAX = 30, MAX_LEN = 5000;
   const all = () => AY.store.get('snippets', []);
   const save = (l) => AY.store.set('snippets', l.slice(0, MAX));
@@ -14,7 +13,7 @@
   const add = (text) => { const t = text.slice(0, MAX_LEN); save([{ id: AY.uid(), text: t }, ...all().filter((x) => x.text !== t)]); };
 
   AY.register({
-    id: 'snippets', name: 'Extraits épinglés', category: 'Productivité', panelWidth: 340,
+    id: 'snippets', icon: 'clipList', name: 'Extraits épinglés', category: 'Productivité', panelWidth: 340,
     render(el, ctx) {
       el.innerHTML = Icons.get('clipList', 17);
       const draw = () => { const n = all().length; el.dataset.tip = n ? `Extraits épinglés · ${n}` : 'Extraits épinglés'; };

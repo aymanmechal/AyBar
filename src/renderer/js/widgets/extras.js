@@ -5,8 +5,6 @@
 
   Icons.add({
     scissors: '<circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/>',
-    clipboard: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
-    activity: '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
     earth: '<path d="M21.54 15H17a2 2 0 0 0-2 2v4.54"/><path d="M7 3.34V5a3 3 0 0 0 3 3a2 2 0 0 1 2 2c0 1.1.9 2 2 2a2 2 0 0 0 2-2c0-1.1.9-2 2-2h3.17"/><path d="M11 21.95V18a2 2 0 0 0-2-2a2 2 0 0 1-2-2v-1a2 2 0 0 0-2-2H2.05"/><circle cx="12" cy="12" r="10"/>',
     contrast: '<circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12v12z"/>',
   });
@@ -19,7 +17,7 @@
     AY.bus.emit('recycle', bin);
   };
   AY.register({
-    id: 'recycle', name: 'Corbeille', category: 'Système', panelWidth: 300,
+    id: 'recycle', icon: 'trash', name: 'Corbeille', category: 'Système', panelWidth: 300,
     render(el, ctx) {
       el.classList.add('clickable');
       el.innerHTML = `${Icons.get('trash', 17)}<i class="x-badge" hidden></i>`;
@@ -66,7 +64,7 @@
 
   // ---------- Thème clair / sombre de Windows ----------
   AY.register({
-    id: 'theme', name: 'Thème clair/sombre', category: 'Système', win: true,
+    id: 'theme', icon: 'contrast', name: 'Thème clair/sombre', category: 'Système', win: true,
     render(el) {
       el.classList.add('clickable');
       let light = false;
@@ -85,11 +83,11 @@
 
   // ---------- Capture d'écran & presse-papiers ----------
   AY.register({
-    id: 'screenshot', name: "Capture d'écran", category: 'Système', win: true, tip: "Capture d'écran (Win+Maj+S)",
+    id: 'screenshot', icon: 'scissors', name: "Capture d'écran", category: 'Système', win: true, tip: "Capture d'écran (Win+Maj+S)",
     render(el) { el.classList.add('clickable'); el.innerHTML = Icons.get('scissors', 17); el.addEventListener('click', () => window.ay.open('ms-screenclip:')); },
   });
   AY.register({
-    id: 'clipboard', name: 'Presse-papiers', category: 'Système', win: true, tip: 'Historique du presse-papiers (Win+V)',
+    id: 'clipboard', icon: 'clipboard', name: 'Presse-papiers', category: 'Système', win: true, tip: 'Historique du presse-papiers (Win+V)',
     render(el) { el.classList.add('clickable'); el.innerHTML = Icons.get('clipboard', 17); el.addEventListener('click', () => window.ay.clipboard()); },
   });
 
@@ -110,7 +108,7 @@
   };
   const isNight = (tz) => { const h = +new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: tz }); return h < 7 || h >= 20; };
   AY.register({
-    id: 'worldclock', name: 'Horloges du monde', category: 'Productivité', tile: true, panelWidth: 320,
+    id: 'worldclock', icon: 'earth', name: 'Horloges du monde', category: 'Productivité', tile: true, panelWidth: 320,
     render(el, ctx) {
       const draw = () => {
         const l = clocks().slice(0, 2);
@@ -142,7 +140,7 @@
 
   // ---------- Processus actifs (les plus gourmands) ----------
   AY.register({
-    id: 'procs', name: 'Processus actifs', category: 'Système', tip: 'Processus les plus gourmands', panelWidth: 340,
+    id: 'procs', icon: 'gauge', name: 'Processus actifs', category: 'Système', tip: 'Processus les plus gourmands', panelWidth: 340,
     render(el, ctx) { el.classList.add('clickable'); el.innerHTML = Icons.get('activity', 17); el.addEventListener('click', () => ctx.openPanel(el)); },
     panel(p, ctx) {
       p.innerHTML = ctx.ui.head(Icons.get('activity', 16), 'Processus actifs', '', `<button class="icon-btn" data-tm data-win title="Gestionnaire des tâches">${Icons.get('external', 15)}</button>`)

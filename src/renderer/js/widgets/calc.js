@@ -3,14 +3,12 @@
   const { esc } = AY;
   Icons.add({
     calculator: '<rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/>',
-    copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
   });
-  AY._.WICON.calc = ['calculator'];
   const EXAMPLES = ['(12 + 8) × 3', '15 % de 80', '2,5 km en mi', '20 °C en °F', '4 Go en Mo'];
   let draft = '';
 
   AY.register({
-    id: 'calc', name: 'Calcul rapide', category: 'Productivité', tip: 'Calculer ou convertir', panelWidth: 330,
+    id: 'calc', icon: 'calculator', name: 'Calcul rapide', category: 'Productivité', tip: 'Calculer ou convertir', panelWidth: 330,
     render(el) { el.innerHTML = Icons.get('calculator', 17); },
     panel(p, ctx) {
       p.innerHTML = ctx.ui.head(Icons.get('calculator', 16), 'Calcul rapide')

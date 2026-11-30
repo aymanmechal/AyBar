@@ -5,7 +5,6 @@
   Icons.add({
     coffee: '<path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/>',
   });
-  AY._.WICON.awake = ['coffee'];
   const CHOICES = [[30, '30 min'], [60, '1 h'], [120, '2 h'], [240, '4 h'], [-1, 'Sans limite']];
   let st = { on: false, minutes: 0, from: 0, until: 0 };
   window.ay.awake().then((s) => { st = s; AY.bus.emit('awake'); }).catch(() => {});
@@ -14,7 +13,7 @@
   const status = () => (!st.on ? 'Veille normale' : st.until ? `Éveillé jusqu'à ${fmt.time(st.until)} · encore ${remain()}` : 'Éveillé sans limite');
 
   AY.register({
-    id: 'awake', name: 'Garder éveillé', category: 'Système', panelWidth: 300,
+    id: 'awake', icon: 'coffee', name: 'Garder éveillé', category: 'Système', panelWidth: 300,
     render(el, ctx) {
       el.innerHTML = Icons.get('coffee', 17) + '<i class="aw-dot"></i>';
       const draw = () => {

@@ -76,7 +76,7 @@
   const setMode = (m) => { st.mode = m; save(); AY.bus.emit('timer'); };
 
   AY.register({
-    id: 'timer', name: 'Focus, minuteur & chrono', category: 'Productivité', panelWidth: 320, tile: true,
+    id: 'timer', icon: 'timer', name: 'Focus, minuteur & chrono', category: 'Productivité', panelWidth: 320, tile: true,
     render(el, ctx) {
       // Tuile : libellé coloré + temps + boutons ronds (passer, lecture)
       el.innerHTML = `<div class="t-col"><span class="tm-l"><b></b><span class="tm-k num"></span></span><span class="t-val num tm-v"></span></div>

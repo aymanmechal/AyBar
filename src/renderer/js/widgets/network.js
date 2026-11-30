@@ -312,7 +312,7 @@
   }
 
   AY.register({
-    id: 'network', name: 'Réseau (débit)', category: 'Système', tile: true, panelWidth: 340,
+    id: 'network', icon: 'activity', name: 'Réseau (débit)', category: 'Système', tile: true, panelWidth: 340,
     render(el, ctx) {
       el.innerHTML = `<div class="nw-r"><span class="nw-d">${Icons.get('arrowDown', 12)}<b class="num"></b></span><span class="nw-u"><b class="num"></b>${Icons.get('arrowUp', 12)}</span></div><div class="nw-ch"></div>`;
       const draw = () => {

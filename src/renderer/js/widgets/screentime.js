@@ -20,7 +20,7 @@
   const days7 = () => [...Array(7)].map((_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - 6 + i); return d; });
 
   AY.register({
-    id: 'screentime', name: "Temps d'écran", category: 'Productivité', tile: true, panelWidth: 360,
+    id: 'screentime', icon: 'hourglass', name: "Temps d'écran", category: 'Productivité', tile: true, panelWidth: 360,
     render(el, ctx) {
       const draw = () => {
         const d = dayOf(new Date()), t = total(d);

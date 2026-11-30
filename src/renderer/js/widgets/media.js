@@ -395,7 +395,7 @@
   }
 
   AY.register({
-    id: 'media', name: 'Lecture en cours', category: 'Système', tile: true, panelWidth: 300,
+    id: 'media', icon: 'music', name: 'Lecture en cours', category: 'Système', tile: true, panelWidth: 300,
     actions: mediaActions,
     render(el, ctx) {
       el.innerHTML = `<span class="me-art"><span class="me-img"></span><span class="me-app"></span></span><div class="me-t"><b class="ellipsis"></b><span class="ellipsis"></span></div><button class="me-pp"></button><i class="me-bar"><i></i></i>`;

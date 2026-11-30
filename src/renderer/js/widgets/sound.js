@@ -123,7 +123,7 @@
   }
 
   AY.register({
-    id: 'audio', name: 'Son (sortie)', category: 'Système', tile: true, panelWidth: 360,
+    id: 'audio', icon: 'vol2', name: 'Son (sortie)', category: 'Système', tile: true, panelWidth: 360,
     render(el, ctx) {
       el.innerHTML = `<div class="au-top"><span class="au-ic" aria-label="Couper / rétablir"></span><b class="au-name ellipsis"></b><span class="au-pct num"></span></div>
         <div class="au-bar"><i></i></div>`;
@@ -154,7 +154,7 @@
   });
 
   AY.register({
-    id: 'mic', name: 'Micro & son', category: 'Système', tile: true,
+    id: 'mic', icon: 'mic', name: 'Micro & son', category: 'Système', tile: true,
     render(el, ctx) {
       el.innerHTML = `<button class="rb" data-t="mic"></button><button class="rb" data-t="out"></button>`;
       el.querySelectorAll('.rb').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); toggleMute(b.dataset.t); }));

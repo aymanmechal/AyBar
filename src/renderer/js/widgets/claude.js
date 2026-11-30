@@ -7,7 +7,6 @@
   Icons.add({
     chat: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
     send: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
-    copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
     stop: '<rect width="12" height="12" x="6" y="6" rx="2"/>',
     compose: '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a1 1 0 0 1 3 3l-9 9a2 2 0 0 1-.85.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.85z"/>',
     star: '<path d="M11.5 2.3a.6.6 0 0 1 1 0l2.6 5.3 5.8.9a.6.6 0 0 1 .3 1l-4.2 4.1 1 5.8a.6.6 0 0 1-.8.6L12 17.3l-5.2 2.7a.6.6 0 0 1-.8-.6l1-5.8L2.8 9.5a.6.6 0 0 1 .3-1l5.8-.9z"/>',
@@ -93,8 +92,7 @@
   function setData(d) { data = d; checkAlerts(); AY.claude = d; AY.bus.emit('claude', d); }
   async function load(force) {
     // pas de widget Claude dans la barre actuelle (ex. mode Jeu) : pas de requête réseau
-    const c = AY._.config;
-    if (!force && c && !AY._.widgetsOf(c).includes('claude')) return;
+    if (!force && AY.config && !AY.widgets.includes('claude')) return;
     try { setData(await window.ay.claudeUsage(force)); } catch (e) { console.error('claude', e); }
   }
   AY.__setClaude = (d) => { data = d; AY.claude = d; AY.bus.emit('claude', d); }; // tests (captures)

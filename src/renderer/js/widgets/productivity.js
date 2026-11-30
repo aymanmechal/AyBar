@@ -48,7 +48,7 @@
   }
 
   AY.register({
-    id: 'todos', name: 'Tâches', category: 'Productivité', panelWidth: 360, tile: true,
+    id: 'todos', icon: 'checksq', name: 'Tâches', category: 'Productivité', panelWidth: 360, tile: true,
     render(el, ctx) {
       // Anneau (tâches faites aujourd'hui / total) + prochaine tâche cochable
       el.innerHTML = `<div class="ring-wrap">${ctx.ring(0, 28, 3)}<div class="ring-in"><b class="num td-n" style="font-size:12px">0</b></div></div>
@@ -239,10 +239,6 @@
   // La note vit dans le stockage local (ay.notes, partagé par les docks de tous les écrans) et, à chaque modification,
   // dans une copie sur le disque écrite par le processus principal (features/notes : notes.md, stockage local écrit
   // sur le disque au passage). Au démarrage, la plus récente des deux gagne (ay.notesAt : heure de la dernière frappe).
-  Icons.add({
-    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
-    sparkles: '<path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0L14.06 8.5A2 2 0 0 0 15.5 9.94l6.14 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/>',
-  });
   const Note = {
     get() { const v = AY.store.get('notes', ''); return typeof v === 'string' ? v : ''; },
     // stockage local tout de suite, disque 400 ms après la dernière frappe
@@ -263,7 +259,7 @@
   }
 
   AY.register({
-    id: 'notes', name: 'Notes', category: 'Productivité', panelWidth: 360, tip: 'Notes',
+    id: 'notes', icon: 'note', name: 'Notes', category: 'Productivité', panelWidth: 360, tip: 'Notes',
     render(el) { el.innerHTML = Icons.get('note', 18); },
     panel(p, ctx) {
       const { esc } = ctx;

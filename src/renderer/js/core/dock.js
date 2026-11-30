@@ -3,20 +3,13 @@
 (() => {
   const K = AY._;
   const { $, h, widgetsOf } = K;
-  const WICON = {
-    start: ['grid'], search: ['search'], taskview: ['taskview'], desktop: ['desktop'], sep: ['minus'], space: ['maximize'], apps: ['grid'],
-    weather: ['cloudsun'], cpu: ['cpu'], ram: ['ram'], storage: ['disk'], battery: ['battery'], timer: ['timer'], media: ['music'],
-    todos: ['checksq'], notes: ['note'], status: ['sliders'], agenda: ['calendar'], clock: ['clock'], tray: ['up'], lang: ['globe'],
-    audio: ['vol2'], mic: ['mic'], network: ['activity'], notif: ['bell'], recycle: ['trash'], theme: ['contrast', 'moon'],
-    clipboard: ['clipboard'], worldclock: ['earth', 'globe'], procs: ['gauge'], screenshot: ['scissors'], settings: ['settings'],
-    brightness: ['sun'], screentime: ['hourglass', 'clock'], chatgpt: ['sparkles'], gemini: ['star4'], cursor: ['cube'], discord: ['discord'], timeline: ['calclock', 'calendar'],
-  };
+  // icône d'un widget : celle déclarée par le widget (AY.register({ icon })), sinon une grille
+  const iconOf = (id) => { const n = (K.registry.get(id) || {}).icon; return n && Icons.has(n) ? n : 'grid'; };
 
   const wIcon = (id, size) => {
     if (id === 'claude') return Icons.claudeTile(size + 4);
     if (id === 'start' && window.ay.platform === 'win32') return Icons.start(size);
-    const n = (WICON[id] || []).find((x) => Icons.has(x)) || 'grid';
-    return Icons.get(n, size);
+    return Icons.get(iconOf(id), size);
   };
   // Montage par réconciliation : un widget déplacé, ajouté ou retiré ne recrée pas les autres
   function mountDock() {
@@ -65,7 +58,7 @@
     foldDone.add(id);
     let svg, color = '';
     if (id === 'claude') { svg = Icons.claude(18, '#000'); color = '#D97757'; }
-    else svg = Icons.get((WICON[id] || []).find((x) => Icons.has(x)) || 'grid', 18);
+    else svg = Icons.get(iconOf(id), 18);
     const url = `url("data:image/svg+xml,${encodeURIComponent(svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"'))}")`;
     let st = document.getElementById('ay-fold-css');
     if (!st) { st = document.createElement('style'); st.id = 'ay-fold-css'; document.head.appendChild(st); }
@@ -183,5 +176,5 @@
   }
   window.addEventListener('resize', () => fitDock());
   setInterval(() => { if (!document.hidden && needsFit()) fitDock(); else reportDockRect(); }, 2000);
-  Object.assign(K, { mountDock, fitDock, layoutMax, clearMaxLayout, reportDockRect, wIcon, WICON });
+  Object.assign(K, { mountDock, fitDock, layoutMax, clearMaxLayout, reportDockRect, wIcon });
 })();

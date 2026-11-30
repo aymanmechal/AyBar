@@ -115,7 +115,7 @@
   const HOLD_MS = 420;        // maintien d'une icône sur une autre avant de créer un dossier
 
   AY.register({
-    id: 'apps', name: 'Apps', category: 'Système', panelWidth: 352, panelManual: true,
+    id: 'apps', icon: 'grid', name: 'Apps', category: 'Système', panelWidth: 352, panelManual: true,
     render(el, ctx) {
       el.classList.add('apps');
       el.classList.remove('btn-w');

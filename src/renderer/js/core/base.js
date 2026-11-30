@@ -207,6 +207,7 @@ window.AY = (() => {
     openPanelId: { get: () => K.openPanel && K.openPanel.id },
     scheme: { get: () => document.body.dataset.scheme },
     kbd: { get: () => !!K.kbd },   // dock piloté au clavier (Ctrl+Alt+Espace)
+    widgets: { get: () => (K.config ? widgetsOf(K.config) : []) },   // widgets de ce dock (selon l'écran)
   });
   return AY;
 })();
