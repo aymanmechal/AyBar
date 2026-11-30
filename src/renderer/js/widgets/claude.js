@@ -269,6 +269,15 @@
     }
   });
 
+  // Installation de Claude Code (bouton du chat) : progression dans le bouton, sans fenêtre
+  let installing = null;
+  const drawInstall = () => panelEl && panelEl.querySelectorAll('[data-install]').forEach((b) => { if (installing) { b.disabled = !installing.done || !installing.error; b.textContent = installing.error ? `${installing.error} · Réessayer` : installing.text; } });
+  window.ay.onAiInstall((ev) => {
+    if (ev.id !== 'claude') return;
+    installing = ev.done && !ev.error ? { ...ev, text: `${ev.text} : repose ta question` } : ev;
+    drawInstall();
+  });
+
   // ---------- Enregistrement ----------
   AY.register({
     id: 'claude', name: 'Claude', category: 'IA', panelWidth: 380, tile: true,
@@ -349,12 +358,13 @@
           log.querySelectorAll('[data-sugg]').forEach((b) => (b.onclick = () => { ta.value = b.dataset.sugg; chat.draft = ta.value; ta.focus(); fit(); }));
           log.onclick = (e) => {
             const ins = e.target.closest('[data-install]');
-            if (ins) { window.ay.claudeInstall(); ins.disabled = true; ins.textContent = 'Installation dans la fenêtre ouverte…'; return; }
+            if (ins) { installing = { text: 'Installation de Claude Code…' }; drawInstall(); window.ay.aiInstall('claude'); return; }
             const c = e.target.closest('[data-copy]'); if (!c) return;
             navigator.clipboard.writeText(chat.messages[+c.dataset.copy].text).catch(() => {});
             c.innerHTML = Icons.get('check', 12); setTimeout(() => (c.innerHTML = Icons.get('copy', 12)), 1200);
           };
           scrollLog();
+          drawInstall();
         }
         if (top) wireTop(top);
       };

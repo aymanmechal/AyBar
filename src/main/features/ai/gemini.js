@@ -3,6 +3,7 @@ const { net } = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const chat = require('../claude/chat');
 
 // Gemini via Gemini CLI : avec la connexion Google de la CLI (~/.gemini/oauth_creds.json), Google donne
 // la part restante du quota du jour par modèle (Pro, Flash). Le fichier de la CLI n'est jamais modifié :
@@ -13,10 +14,10 @@ const credFile = () => path.join(home(), '.gemini', 'oauth_creds.json');
 const CA = 'https://cloudcode-pa.googleapis.com/v1internal:';
 let fresh = null; // { token, exp } jeton rafraîchi par AyBar
 
-// Identifiant OAuth public de Gemini CLI : lu dans la CLI installée (npm global)
+// Identifiant OAuth public de Gemini CLI : lu dans la CLI installée (npm global, ou celle installée par AyBar)
 function oauthClient() {
   if (process.env.GEMINI_OAUTH_CLIENT_ID) return { id: process.env.GEMINI_OAUTH_CLIENT_ID, secret: process.env.GEMINI_OAUTH_CLIENT_SECRET || '' };
-  const roots = [process.env.APPDATA && path.join(process.env.APPDATA, 'npm', 'node_modules'), '/usr/local/lib/node_modules', '/usr/lib/node_modules',
+  const roots = [chat.npmRoot(), process.env.APPDATA && path.join(process.env.APPDATA, 'npm', 'node_modules'), '/usr/local/lib/node_modules', '/usr/lib/node_modules',
     path.join(os.homedir(), '.npm-global', 'lib', 'node_modules')].filter(Boolean);
   const jsIn = (d) => (fs.existsSync(d) ? fs.readdirSync(d).filter((f) => f.endsWith('.js')).map((f) => path.join(d, f)) : []);
   for (const r of roots) {

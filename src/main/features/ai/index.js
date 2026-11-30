@@ -3,6 +3,7 @@ const { ipcMain } = require('electron');
 const codex = require('./codex');
 const cursor = require('./cursor');
 const gemini = require('./gemini');
+require('./install');
 const { log } = require('../../core/log');
 
 // ---------------- Limites des autres IA : ChatGPT (Codex), Gemini, Cursor ----------------
