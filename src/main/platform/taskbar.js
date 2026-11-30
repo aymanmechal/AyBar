@@ -26,9 +26,15 @@ async function doApply(mode) {
   if (mode === 'hide') {
     await native.call('taskbar-show', { show: false });
     // Le helper recache la barre dès qu'Explorer la réaffiche (hook d'événements).
-    // Rappel régulier : réarme le gardien si le helper a redémarré.
+    // Le gardien est réarmé seulement si le helper a redémarré (nouvelle génération) : un appel toutes les 3 s
+    // reposait aussi le crochet clavier. Explorer relancé est suivi par le helper lui-même.
     // restore : état d'origine, que le helper remet lui-même si AyBar est tué ou plante (fin de son entrée)
-    const guard = () => native.call('taskbar-guard', { on: true, restore: savedOriginal() }).catch(() => {});
+    let armed = -1;
+    const guard = async () => {
+      if (armed === native.gen) return;
+      const gen = native.gen;
+      await native.call('taskbar-guard', { on: true, restore: savedOriginal() }).then(() => { if (gen === native.gen) armed = gen; }, () => {});
+    };
     await guard();
     guardTimer = setInterval(guard, 3000);
   } else {

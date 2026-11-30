@@ -14,6 +14,7 @@ Chaque scénario lance AyBar, provoque un incident réel et vérifie l'état de 
  12. Boost : plan Performances élevées, app de fond fermée puis relancée, plan d'avant rendu ;
  20. Garder éveillé : demande « écran allumé » vue par powercfg, retirée à l'arrêt ;
  21. Extraits : presse-papiers de Windows lu puis écrit.
+ 13. coût de la barre Windows cachée : processeur d'Explorer et d'AyBar sur 30 s, barre affichée (relevé, jamais en échec).
 La config est sauvegardée puis restaurée. Code de sortie 1 en cas d'échec.
 """
 import ctypes, ctypes.wintypes, glob, json, os, shutil, subprocess, sys, time, winreg
@@ -440,6 +441,22 @@ def scenarios():
     back = subprocess.run(['powershell', '-NoProfile', '-Command', '[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Clipboard'], capture_output=True, text=True, encoding='utf8', timeout=30).stdout.strip()
     expect('extraits : presse-papiers écrit', back == 'Écrit par AyBar', repr(back))
     quit_app()
+    # 13. Barre Windows cachée, AyBar affiché, sans rien toucher : processeur consommé sur 30 s (relevé seulement)
+    def cpu_s(names):
+        ps = f"Get-Process {','.join(names)} -ErrorAction SilentlyContinue | Group-Object Name | % {{ $_.Name + '=' + ($_.Group | Measure-Object -Sum CPU).Sum }}"
+        out = subprocess.run(['powershell', '-NoProfile', '-Command', ps], capture_output=True, text=True).stdout
+        return {k: float(v.replace(',', '.') or 0) for k, v in (l.strip().split('=', 1) for l in out.splitlines() if '=' in l)}
+    set_cfg(taskbarMode='hide', reserveSpace=True)
+    start(wait=20)
+    names = ['explorer', 'electron', os.path.splitext(os.path.basename(EXE))[0]]
+    c0, t0, shown = cpu_s(names), time.time(), 0
+    while time.time() - t0 < 30:
+        shown += tray_visible(); time.sleep(1)
+    c1, dt = cpu_s(names), time.time() - t0
+    pct = {k: round((c1.get(k, 0) - c0.get(k, 0)) / dt * 100 / os.cpu_count(), 2) for k in c1}
+    print(f'     PERF barre Windows cachée, 30 s : processeur % (de toute la machine, {os.cpu_count()} cœurs) {pct} ; barre Windows vue {shown} fois', flush=True)
+    quit_app()
+    set_cfg(taskbarMode='off')
 
 
 def main():

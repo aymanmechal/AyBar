@@ -41,6 +41,10 @@ Measured on Windows 11 (private memory, like Task Manager; CPU as a share of the
 | Eco mode (auto on ≤ 8 GB PCs or on battery) | ~0.2 % | ~70 MB |
 | Fullscreen game / bar hidden / session locked | ~0.1 % | trimmed |
 
+Simulated mode on Linux (Xvfb, software rendering, 30 s idle, all Electron processes, one core = 100 %), measured
+2026-11-29: bar visible ~2.5–5 % (was ~23–26 % before the gauges stopped animating every small change), bar hidden
+~1.2 %. These figures only compare versions; the Windows numbers above were not re-measured.
+
 When the bar is hidden (fullscreen app, auto-hide) or the session is locked, AyBar sleeps: widget timers and
 animations pause, processes drop to below-normal priority, and unused memory is handed back to Windows.
 Alarms (timer, Pomodoro, reminders) keep running.

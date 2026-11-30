@@ -87,23 +87,24 @@ window.AY = (() => {
   function updateRing(svg, pct, color) {
     if (!svg) return;
     const c = svg.querySelectorAll('circle')[1];
-    const len = +c.getAttribute('stroke-dasharray');
-    c.setAttribute('stroke-dashoffset', (len * (1 - Math.min(Math.max(pct, 0), 100) / 100)).toFixed(2));
+    const len = +c.getAttribute('stroke-dasharray'), off = len * (1 - Math.min(Math.max(pct, 0), 100) / 100);
+    // petit écart (processeur qui varie de 2 %) : posé tout de suite, une animation de 0,7 s redessinerait la barre ~40 fois
+    c.style.transition = Math.abs(off - (+c.getAttribute('stroke-dashoffset') || 0)) < len * 0.05 ? 'none' : '';
+    c.setAttribute('stroke-dashoffset', off.toFixed(2));
     if (color) c.setAttribute('stroke', color);
   }
   // Widget replié en icône : anneau + valeur au centre (comme Processeur/Mémoire), ou icône qui suit l'état (lecture/pause).
   // Tout passe par des variables CSS sur la tuile : le contenu de la tuile peut être redessiné sans perdre la version repliée.
   const miniIcons = new Map();
+  // variable CSS écrite seulement si elle change (le média repasse toutes les 2,5 s avec la même icône)
+  const prop = (el, k, v) => { if (v == null) el.style.removeProperty(k); else if (el.style.getPropertyValue(k) !== v) el.style.setProperty(k, v); };
   function mini(el, o) {
-    el.style.removeProperty('--mini-ic');
-    if (o && o.icon) {
-      if (!miniIcons.has(o.icon)) miniIcons.set(o.icon, `url("data:image/svg+xml,${encodeURIComponent(Icons.get(o.icon, 18).replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"'))}")`);
-      el.style.setProperty('--mini-ic', miniIcons.get(o.icon));
-    }
+    if (o && o.icon && !miniIcons.has(o.icon)) miniIcons.set(o.icon, `url("data:image/svg+xml,${encodeURIComponent(Icons.get(o.icon, 18).replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"'))}")`);
+    prop(el, '--mini-ic', o && o.icon ? miniIcons.get(o.icon) : null);
     if (!o || o.pct == null) { delete el.dataset.mini; return; }
     el.dataset.mini = o.text;
-    el.style.setProperty('--mp', Math.min(100, Math.max(0, o.pct)).toFixed(1));
-    el.style.setProperty('--mc', o.color || 'var(--accent)');
+    prop(el, '--mp', Math.min(100, Math.max(0, o.pct)).toFixed(1));
+    prop(el, '--mc', o.color || 'var(--accent)');
   }
   const levelColor = (p) => (p >= 90 ? 'var(--bad)' : p >= 70 ? 'var(--warn)' : 'var(--good)');
 
