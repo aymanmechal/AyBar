@@ -108,6 +108,7 @@ public static class AyNative {
   [DllImport("user32.dll")] static extern IntPtr DispatchMessage(ref MSG m);
   [DllImport("user32.dll")] static extern IntPtr SetTimer(IntPtr h, IntPtr id, uint ms, IntPtr fn);
   [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h, int cmd);
+  [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
   static volatile bool guardOn = false;
   static Thread guardThread;
   static WinEventProc guardProc;
@@ -120,15 +121,22 @@ public static class AyNative {
     if (ProcPath(pid).ToLower().EndsWith("explorer.exe")) { explorerPid = pid; return true; }
     return false;
   }
+  // Contrôle de chaque seconde sans réveiller Explorer : la barre trouvée est gardée tant qu'elle existe, et l'état
+  // « masquage automatique » (un message envoyé à Explorer) n'est relu qu'à un changement de barre ou toutes les 10 s
+  static IntPtr guardTray = IntPtr.Zero;
+  static int guardTick = 0;
   static void GuardCheck() {
     if (!guardOn) return;
-    IntPtr main = RealTray();
+    bool fresh = guardTray == IntPtr.Zero || !IsWindow(guardTray) || !IsExplorerBar(guardTray);
+    if (fresh) { guardTray = RealTray(); if (guardTray != IntPtr.Zero && !IsExplorerBar(guardTray)) guardTray = IntPtr.Zero; }
+    IntPtr main = guardTray;
     if (main != IntPtr.Zero && IsWindowVisible(main)) ShowWindowAsync(main, 0);
     IntPtr h = IntPtr.Zero;
     while ((h = FindWindowEx(IntPtr.Zero, h, "Shell_SecondaryTrayWnd", null)) != IntPtr.Zero) if (IsWindowVisible(h)) ShowWindowAsync(h, 0);
     // explorer redémarré : il oublie le masquage automatique
-    if (main != IntPtr.Zero && (GetTaskbarState() & 1) == 0) SetTaskbarState(1);
+    if (main != IntPtr.Zero && (fresh || ++guardTick % 10 == 0) && (GetTaskbarState() & 1) == 0) SetTaskbarState(1);
   }
+
   // ---------- Raccourcis de la barre Windows (Win+T, Win+B, Win+Alt+D) ----------
   // La barre Windows est cachée : Windows lui donnerait le clavier sans rien montrer. Un crochet clavier bas niveau
   // les garde pour AyBar (événement « winkey ») tant que la barre est cachée.
@@ -187,6 +195,7 @@ public static class AyNative {
     if (keyThreadId != 0) PostThreadMessage(keyThreadId, 0x0401, IntPtr.Zero, IntPtr.Zero);
   }
   static void WinKeys(bool on) {
+    if (on == winKeysOn && keyThread != null) return; // déjà dans cet état : le crochet en place n'est pas reposé
     winKeysOn = on;
     if (keyThreadId != 0) { PostThreadMessage(keyThreadId, 0x0401, IntPtr.Zero, IntPtr.Zero); return; }
     if (!on || keyThread != null) return;
@@ -290,9 +299,21 @@ public static class AyNative {
     lock (pathCache) pathCache[pid] = p;
     return p;
   }
+  // AppUserModelID par fenêtre (et processus : une app UWP change de CoreWindow), seulement une fois trouvé :
+  // une app qui le pose après sa création (Chrome) est relue au tour suivant
+  static Dictionary<string, string> aumidCache = new Dictionary<string, string>();
+  static string CachedAumid(IntPtr h, uint pid, HashSet<string> seen) {
+    string key = h.ToInt64() + ":" + pid, a;
+    seen.Add(key);
+    if (aumidCache.TryGetValue(key, out a)) return a;
+    a = WindowAumid(h, pid);
+    if (a != "") aumidCache[key] = a;
+    return a;
+  }
   public static string ListWindows(uint excludePid) {
     var items = new List<string>();
     var seen = new HashSet<uint>();
+    var seenW = new HashSet<string>();
     IntPtr fg = GetForegroundWindow();
     EnumWindows((h, l) => {
       if (!IsWindowVisible(h)) return true;
@@ -312,7 +333,7 @@ public static class AyNative {
       string pp = CachedPath(pid, seen);
       if (cls == "ApplicationFrameWindow") { uint cp = CoreWindowPid(h, pid); if (cp != 0) { pid = cp; pp = CachedPath(cp, seen); } }
       items.Add("{\"hwnd\":" + h.ToInt64() + ",\"pid\":" + pid + ",\"mon\":\"" + MonKey(h) + "\",\"title\":\"" + Esc(t.ToString()) +
-                "\",\"cls\":\"" + Esc(cls) + "\",\"path\":\"" + Esc(pp) + "\",\"aumid\":\"" + Esc(WindowAumid(h, pid)) +
+                "\",\"cls\":\"" + Esc(cls) + "\",\"path\":\"" + Esc(pp) + "\",\"aumid\":\"" + Esc(CachedAumid(h, pid, seenW)) +
                 "\",\"active\":" + (h == fg ? "true" : "false") + ",\"minimized\":" + (IsIconic(h) ? "true" : "false") + "}");
       return true;
     }, IntPtr.Zero);
@@ -321,6 +342,9 @@ public static class AyNative {
       foreach (var x in pathCache.Keys) if (!seen.Contains(x)) gone.Add(x);
       foreach (var x in gone) pathCache.Remove(x);
     }
+    var goneW = new List<string>();
+    foreach (var x in aumidCache.Keys) if (!seenW.Contains(x)) goneW.Add(x);
+    foreach (var x in goneW) aumidCache.Remove(x);
     return "[" + string.Join(",", items) + "]";
   }
   // Fenêtre au premier plan (temps d'écran) : app réelle (UWP : processus de la CoreWindow), null pour le bureau et la barre

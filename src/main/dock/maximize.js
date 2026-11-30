@@ -15,12 +15,14 @@ let maxBusy = false, maxTick = 0;
 async function checkMaximized() {
   if (!S.win || maxBusy || power.idle()) return;
   if (S.ecoOn && ++maxTick % 2) return; // économie : toutes les 0,5 s au lieu de 0,25 s
+  const docks = [[S.win, screen.getPrimaryDisplay(), S.away], ...[...S.secondary.values()].map((d) => [d.win, d.display, d.away])];
+  // aucun dock ne peut s'étendre (tous cachés, ou espace non réservé) : pas d'aller-retour avec le helper
+  const useful = config.expandOnMax !== false && config.reserveSpace !== false && docks.some(([w, disp, hidden]) => w && !hidden && !disp.fake);
   maxBusy = true;
   let mons = [];
-  try { if (config.expandOnMax !== false) mons = await native.call('zoomed', { excludePid: process.pid }); }
+  try { if (useful) mons = await native.call('zoomed', { excludePid: process.pid }); }
   catch { maxBusy = false; return; }
   maxBusy = false;
-  const docks = [[S.win, screen.getPrimaryDisplay(), S.away], ...[...S.secondary.values()].map((d) => [d.win, d.display, d.away])];
   for (const [w, disp, hidden] of docks) {
     if (!w || w.isDestroyed()) continue;
     const want = !hidden && !disp.fake && config.reserveSpace !== false && mons.includes(dock.monKey(disp));
