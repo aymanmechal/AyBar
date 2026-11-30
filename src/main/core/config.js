@@ -95,7 +95,7 @@ function migrate(saved) {
   if (!['auto', 'light', 'dark'].includes(config.mode)) config.mode = 'auto';
   if (!['pill', 'left', 'full'].includes(config.layout)) config.layout = 'pill';
   // Nouveaux widgets : ajoutés une seule fois aux configs existantes (l'utilisateur peut ensuite les retirer)
-  const NEW = { claude: 'cpu', timer: 'todos', agenda: 'clock', status: 'agenda', media: 'todos', taskview: 'apps' }; // id -> inséré avant
+  const NEW = { claude: 'cpu', timer: 'todos', agenda: 'clock', status: 'agenda', media: 'todos', taskview: 'apps', discord: 'cpu' }; // id -> inséré avant
   let changed = false;
   for (const [id, before] of Object.entries(NEW)) {
     if (config.seenWidgets.includes(id)) continue;
