@@ -52,7 +52,8 @@ const maximize = require('./dock/maximize');
 const mouse = require('./dock/mouse');
 const appsWin = require('./features/apps/windows');
 const menus = require('./features/apps/menus');
-const status = require('./features/system/status');
+const tray = require('./features/system/tray');
+const media = require('./features/media');
 const claude = require('./features/claude');
 const screentime = require('./features/screentime');
 const boost = require('./features/system/boost');
@@ -61,6 +62,9 @@ const updates = require('./app/updates');
 // Fonctionnalités qui n'exposent que des canaux IPC : les charger suffit
 require('./features/apps/pins');
 require('./features/calendar');
+require('./features/system/status');
+require('./features/system/bluetooth');
+require('./features/system/radios');
 require('./features/system/stats');
 require('./features/system/extras');
 require('./features/system/shell');
@@ -71,6 +75,12 @@ require('./features/ai');
 require('./features/discord');
 require('./features/notes');
 require('./app/backup');
+
+// Événements spontanés du helper du coin système
+native.sys.onEvent = (m) => {
+  if (m.event === 'tray') tray.refreshTray();
+  if (m.event === 'media-preview') media.focusPreview(m.hwnd); // clic sur l'aperçu en direct
+};
 
 // ---------- Réglages (IPC) ----------
 // Chaque module réagit lui-même aux options qui le concernent (cfg.events 'change') : rien à ajouter ici.
@@ -157,7 +167,7 @@ app.whenReady().then(async () => {
     try { log('raccourci', keys, globalShortcut.register(keys, () => away.keyboardFocus(target)) ? 'pris' : 'refusé par le système'); } catch (e) { log('raccourci', keys, e.message); }
   }
   setTimeout(() => menus.recentFiles().catch(() => {}), 4000);
-  setTimeout(() => status.refreshTray(), 1500);
+  setTimeout(() => tray.refreshTray(), 1500);
   // Session verrouillée / mise en veille : rien à afficher
   powerMonitor.on('lock-screen', () => power.setLocked(true));
   powerMonitor.on('unlock-screen', () => power.setLocked(false));
