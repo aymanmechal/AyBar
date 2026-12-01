@@ -25,6 +25,7 @@
       <defs><linearGradient id="nt-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--net-rx)" stop-opacity=".35"/><stop offset="1" style="stop-color:var(--net-rx)" stop-opacity="0"/></linearGradient></defs>
       ${rx.length > 1 ? `<path d="${area(rx)}" fill="url(#nt-g)"/><path d="${line(rx)}" fill="none" style="stroke:var(--net-rx)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="${line(tx)}" fill="none" style="stroke:var(--net-tx)" stroke-width="2" vector-effect="non-scaling-stroke"/>` : ''}</svg>`;
   }
+  let lastRadios = null; // dernier état des radios lu, affiché dès l'ouverture suivante
   // Le panneau Réseau a trois vues : réseau, Bluetooth (appareils appairés), ajout d'un appareil Bluetooth
   function netPanel(p, ctx) {
     let stop = null;
@@ -65,21 +66,19 @@
       }
       ctx.set(p.querySelector('.nt-rows'), rows.map(([a, b]) => `<div class="nt-row"><span>${a}</span><b class="ellipsis">${esc(b || '—')}</b></div>`).join(''));
     };
-    // radio Wi-Fi : lue à l'ouverture, basculée au clic
+    // radio Wi-Fi : dernier état connu tout de suite, relu à l'ouverture, basculée au clic
     // cachée jusqu'à la première lecture : un clic avant elle enverrait toujours « allumer »
-    p.querySelectorAll('[data-radio]').forEach((b) => (b.hidden = true));
     let closed = false;
+    const drawRadios = (r) => p.querySelectorAll('[data-radio]').forEach((b) => {
+      const v = r && r[b.dataset.radio];
+      b.hidden = v == null; b.classList.toggle('on', v === 'On'); b.disabled = v === 'Disabled';
+      if (v === 'Disabled') b.title = 'Désactivé par un interrupteur ou le pilote';
+    });
     const radios = async () => {
-      try {
-        const r = await window.ay.radios();
-        if (closed) return;
-        p.querySelectorAll('[data-radio]').forEach((b) => {
-          const v = r[b.dataset.radio];
-          b.hidden = v == null; b.classList.toggle('on', v === 'On'); b.disabled = v === 'Disabled';
-          if (v === 'Disabled') b.title = 'Désactivé par un interrupteur ou le pilote';
-        });
-      } catch {}
+      try { lastRadios = await window.ay.radios(); } catch { return; }
+      if (!closed) drawRadios(lastRadios);
     };
+    drawRadios(lastRadios);
     p.querySelectorAll('[data-radio]').forEach((b) => (b.onclick = async () => {
       if (b.classList.contains('busy')) return; // un double clic lancerait deux bascules dans le désordre
       const on = !b.classList.contains('on'); b.classList.toggle('on', on); b.classList.add('busy');
@@ -99,8 +98,8 @@
     const loadBt = async () => { await btLoad(); if (!closed) drawBt(); };
     btTile.onclick = async () => {
       if (btTile.classList.contains('busy')) return;
-      btTile.classList.add('busy');
-      await btSetRadio(!btTile.classList.contains('on'));
+      const on = !btTile.classList.contains('on'); btTile.classList.toggle('on', on); btTile.classList.add('busy');
+      await btSetRadio(on);
       btTile.classList.remove('busy');
       if (!closed) drawBt();
     };

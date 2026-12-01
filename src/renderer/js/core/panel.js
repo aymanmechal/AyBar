@@ -12,7 +12,6 @@
     const closing = K.openPanel;
     K.openPanel = null;
     setTimeout(() => { if (!K.openPanel) { p.hidden = true; p.innerHTML = ''; } }, 160);
-    void closing;
     if (K.kbd) closing.anchor.focus(); // au clavier : on revient sur le widget
     else window.ay.setFocusable(false);
     window.ay.panelState(false);
@@ -44,6 +43,25 @@
     p.style.left = Math.round(x) + 'px';
     p.style.setProperty('--arrow-x', Math.round(a.left + a.width / 2 - x) + 'px');
   }
+
+  // Saisie en cours : focus dans un champ que l'utilisateur a touché (clic ou frappe : le focus automatique à l'ouverture
+  // ne compte pas), ou champ rempli à la main et pas encore validé (une validation redessine le champ ou le vide).
+  // Un tel panneau reste ouvert quand la fenêtre perd le focus.
+  const TEXT = 'textarea, input:not([type]), input[type=text], input[type=search], input[type=password], input[type=email], input[type=url], input[type=number], input[type=tel]';
+  function typing() {
+    const p = $('#panel'), a = document.activeElement;
+    if (!K.openPanel) return false;
+    if (a && p.contains(a) && a.matches(TEXT) && a.dataset.touched) return true;
+    return [...p.querySelectorAll(TEXT)].some((f) => f.dataset.touched && f.value.trim() && f.value !== f.defaultValue);
+  }
+  for (const ev of ['input', 'pointerdown']) $('#panel').addEventListener(ev, (e) => { if (e.target.matches(TEXT)) e.target.dataset.touched = '1'; });
+  // panneau gardé ouvert hors de la fenêtre : un clic dans le dock le ferme (la tuile du panneau et les autres tuiles à panneau gèrent leur clic)
+  $('#dock').addEventListener('pointerdown', (e) => {
+    if (!K.openPanel || !K.openPanel.kept || K.editing) return;
+    const w = e.target.closest('[data-id]'), def = w && K.registry.get(w.dataset.id);
+    if (w && (w.contains(K.openPanel.anchor) || (def && def.panel && !def.panelManual))) return;
+    closePanel();
+  });
 
   // Le dock peut se recalculer après l'ouverture (apps qui arrivent, texte qui change) : le panneau suit son widget
   setInterval(() => { if (K.openPanel && !document.hidden) positionPanel(); }, 400);
@@ -78,6 +96,18 @@
     // au clavier : focus sur le premier contrôle du panneau (sauf si le panneau a déjà placé le focus)
     if (K.kbd) setTimeout(() => { if (!p.contains(document.activeElement)) { const f = p.querySelector('input, button, [tabindex], select, textarea'); if (f) f.focus(); } }, 80);
   }
+  // Panneau lourd (AY.register({ prewarm: true })) : dessiné une fois hors de l'écran au premier moment calme,
+  // pour que sa première ouverture soit aussi rapide que les suivantes (polices, styles et images déjà prêts)
+  function prewarmPanels() {
+    for (const def of K.registry.values()) {
+      if (!def.prewarm || !def.panel) continue;
+      const d = document.createElement('div');
+      d.className = 'panel'; d.style.cssText = `visibility:hidden;left:-9999px;width:${def.panelWidth || 320}px`;
+      document.body.appendChild(d);
+      try { const c = def.panel(d, K.ctxFor(def.id)); void d.offsetHeight; if (c) c(); } catch (e) { console.error('prewarm', def.id, e); }
+      d.remove();
+    }
+  }
   // ---------- Tooltips ----------
   let tipTimer = null;
   function showTip(el) {
@@ -102,5 +132,5 @@
   document.addEventListener('mouseout', (e) => { if (e.target.closest('[data-tip]')) hideTip(); });
   // infobulle orpheline (élément retiré ou souris partie sans mouseout) : on la ferme
   setInterval(() => { const t = $('#tooltip'); if (!t.hidden && !document.querySelector('#dock [data-tip]:hover, #dock-hide:hover')) hideTip(); }, 400);
-  Object.assign(K, { closePanel, renderPanel, positionPanel, togglePanel, showTip, hideTip });
+  Object.assign(K, { closePanel, renderPanel, positionPanel, togglePanel, typing, prewarmPanels, showTip, hideTip });
 })();
