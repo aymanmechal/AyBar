@@ -222,8 +222,11 @@ ipcMain.handle('discord:voiceCmd', async (_e, o) => {
   const c = rpc;
   if (!c || state.status !== 'ready' || !o) return false;
   try {
-    if (o.cmd === 'mute' || o.cmd === 'deaf') {
-      const vs = await c.request('SET_VOICE_SETTINGS', { [o.cmd]: !state[o.cmd] });
+    if (o.cmd === 'settings') {
+      // valeurs voulues (pas une bascule) : deux clics rapides donnent bien l'état du dernier clic
+      const s = o.set || {}, args = {};
+      for (const k of ['mute', 'deaf']) if (typeof s[k] === 'boolean') args[k] = s[k];
+      const vs = await c.request('SET_VOICE_SETTINGS', args);
       set({ mute: !!vs.mute, deaf: !!vs.deaf });
     } else if (o.cmd === 'leave') {
       await c.request('SELECT_VOICE_CHANNEL', { channel_id: null });

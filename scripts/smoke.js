@@ -335,21 +335,30 @@ async function notesTest() {
   return bad.length ? 1 : 0;
 }
 
-// Vocal Discord (hors Windows) : faux Discord (scripts/fake-discord.js, socket Unix + faux échange OAuth2).
-// 1er lancement : guide, Client ID refusé, connexion (Autoriser), salon de 3 personnes, parole, micro, volume, clic droit.
-// 2e lancement : Discord fermé puis ouvert => reconnexion seule avec jeton renouvelé (sans nouvel « Autoriser »), Quitter, Se déconnecter.
+// Vocal Discord (hors Windows) : faux Discord (scripts/fake-discord.js, socket Unix + faux échange OAuth2), seule la version PTB
+// « installée » (faux discord-ptb dans le PATH).
+// 1er lancement : clic sur la tuile = panneau, PTB jamais montrée mais lancée, codes collés gardés panneau fermé, guide, Client ID
+// refusé, connexion (Autoriser), salon de 3 personnes, parole, arrivée / départ sans reconstruire la liste, boutons icônes
+// micro / casque (réaction au clic avant la réponse de Discord, sans retour en arrière), volume, clic droit, Afficher Discord.
+// 2e lancement : Discord fermé puis ouvert => reconnexion seule avec jeton renouvelé (sans nouvel « Autoriser »), Quitter le salon,
+// Déconnecter AyBar (avec confirmation).
 async function discordVoiceTest() {
   const fakeDiscord = require('./fake-discord');
-  const dir = path.join(OUT, 'dv'), run = path.join(dir, 'run');
+  const dir = path.join(OUT, 'dv'), run = path.join(dir, 'run'), bin = path.join(dir, 'bin'), ptbMark = path.join(dir, 'ptb-lance');
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(run, { recursive: true });
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, 'discord-ptb'), `#!/bin/sh\necho ptb > "${ptbMark}"\n`, { mode: 0o755 });
+  // un vrai Discord (flatpak) sur la machine de test passerait avant la PTB : on ne le lance pas
+  const realDiscord = [path.join(os.homedir(), '.local/share/flatpak/app'), '/var/lib/flatpak/app'].some((d) => fs.existsSync(path.join(d, 'com.discordapp.Discord')));
   fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true, widgets: ['start', 'apps', 'discord', 'clock', 'settings'] }));
   const log = () => { try { return fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8'); } catch { return ''; } };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const result = async (tag) => { for (let i = 0; i < 240; i++) { const m = new RegExp(tag + ' (\\{.*\\})').exec(log()); if (m) return JSON.parse(m[1].replace(/ \S+:\d+$/, '')); await sleep(250); } return {}; };
   const launch = (png, js2, tokenUrl) => new Promise((done) => {
     const p = require('child_process').spawn(electron, [...ARGS, '--user-data-dir=' + dir], { cwd: ROOT, stdio: 'ignore',
-      env: { ...process.env, AYBAR_FAKE: '1', XDG_RUNTIME_DIR: run, AYBAR_DISCORD_TOKEN_URL: tokenUrl, AYBAR_SNAPSHOT: path.join(OUT, png), AYBAR_SNAPSHOT_PANEL: 'discord', AYBAR_SNAPSHOT_DELAY: '3000', AYBAR_SNAPSHOT_JS2: js2 } });
+      env: { ...process.env, AYBAR_FAKE: '1', PATH: bin + path.delimiter + process.env.PATH, XDG_RUNTIME_DIR: run, AYBAR_DISCORD_TOKEN_URL: tokenUrl,
+        AYBAR_SNAPSHOT: path.join(OUT, png), AYBAR_SNAPSHOT_PANEL: 'discord', AYBAR_SNAPSHOT_DELAY: '3000', AYBAR_SNAPSHOT_JS2: js2 } });
     const t = setTimeout(() => p.kill('SIGKILL'), 120e3);
     p.on('exit', () => { clearTimeout(t); done(); });
   });
@@ -358,44 +367,89 @@ async function discordVoiceTest() {
   const tokenUrl = fake.tokenUrl;
   const talk = setInterval(() => fake && fake.speak('200', true), 500);
   const js1 = `(async () => {
-    const w = (ms) => new Promise((r) => setTimeout(r, ms)), q = (x) => document.querySelector(x), r = {};
+    const w = (ms) => new Promise((r) => setTimeout(r, ms)), q = (x) => document.querySelector(x), r = {}, K = AY._;
     const until = async (f, s = 8) => { for (let i = 0; i < s * 10 && !f(); i++) await w(100); return !!f(); };
+    const type = (sel, v) => { const i = q(sel); i.value = v; i.dispatchEvent(new Event('input')); };
+    const menu = () => AY.registry.get('discord').actions(q('.w-discord')).map((a) => a.label);
+    let wins = []; window.ay.onWindows((l) => { wins = l; });
+    K.closePanel(); await w(400);
+    q('.w-discord').click(); await w(500);
+    r.tileOpens = !!K.openPanel && K.openPanel.id === 'discord' && !!q('#panel .dc-setup');
+    r.noPtb = !/PTB|Canary/i.test(q('#panel').innerText + menu().join());
+    r.showBtn = q('[data-act=show]').textContent.trim();
+    r.menu0 = menu();
+    r.opened = ${realDiscord} || await window.ay.discordOpen();
     r.setup = !!q('#panel .dc-setup');
     const p0 = q('#panel').getBoundingClientRect(), b0 = q('[data-v=login]').getBoundingClientRect();
     r.setupFits = p0.top >= 0 && p0.bottom <= innerHeight && b0.bottom <= p0.bottom && b0.height > 20;
-    q('.dc-id').value = '42'; q('.dc-secret').value = 'x'; q('[data-v=login]').click(); await w(400);
+    type('.dc-id', '${fake.CLIENT_ID}'); type('.dc-secret', '${fake.SECRET}');
+    K.closePanel(); await w(400); q('.w-discord').click(); await w(500);
+    r.draftKept = q('.dc-id').value === '${fake.CLIENT_ID}' && q('.dc-secret').value === '${fake.SECRET}';
+    type('.dc-id', '42'); type('.dc-secret', 'x'); q('[data-v=login]').click(); await w(400);
     r.localError = q('.dc-err').textContent;
-    q('.dc-id').value = '999999999999999999'; q('.dc-secret').value = 'x'; q('[data-v=login]').click();
+    type('.dc-id', '999999999999999999'); q('[data-v=login]').click();
     await until(() => q('.dc-msg.bad'));
     r.badId = q('.dc-msg.bad') ? q('.dc-msg.bad').textContent : '';
-    q('[data-v=logout]').click(); await until(() => q('.dc-setup'));
-    q('.dc-id').value = '${fake.CLIENT_ID}'; q('.dc-secret').value = '${fake.SECRET}'; q('[data-v=login]').click();
+    q('[data-v=logout]').click(); await w(300);
+    r.askFirst = !!q('[data-v=logout-yes]') && !q('.dc-setup');
+    q('[data-v=logout-yes]').click(); await until(() => q('.dc-setup'));
+    type('.dc-id', '${fake.CLIENT_ID}'); type('.dc-secret', '${fake.SECRET}'); q('[data-v=login]').click();
     r.joined = await until(() => q('.dc-ch'));
-    r.channel = q('.dc-ch b').textContent + ' / ' + q('.dc-ch span').textContent;
+    r.channel = q('.dc-chn b').textContent + ' / ' + q('.dc-chn span').textContent;
     r.names = [...document.querySelectorAll('.dc-m .dc-mn')].map((n) => n.textContent);
     r.tomMuted = !!q('.dc-m[data-uid="300"] .dc-mi svg');
     r.talk = await until(() => q('.dc-m[data-uid="200"].talk'));
+    r.share = !q('.dc-share').hidden && /Partager mon écran/.test(q('[data-act=share]').textContent);
     const tile = q('.w-discord'), dot = q('.w-discord .dc-vc');
     r.dotOn = !!dot && !dot.classList.contains('off');
     const tr = tile.getBoundingClientRect(), dr = dot.getBoundingClientRect();
     r.dotInTile = dr.width === 9 && dr.left >= tr.left - 2 && dr.bottom <= tr.bottom + 2;
     r.tip = tile.dataset.tip;
+    r.icons = ['mute', 'deaf', 'leave'].map((v) => { const b = q('[data-v=' + v + ']'); return !b.textContent.trim() && !!b.querySelector('svg') && b.title === b.getAttribute('aria-label') ? b.title : ''; });
+    // clic sur Micro : l'icône change dans la même tâche (Discord répond en 250 ms), puis ne revient jamais en arrière
+    const mb = q('[data-v=mute]'), t1 = performance.now();
+    mb.click();
+    r.latency = mb.classList.contains('on') && q('[data-v=mute] svg') && mb.dataset.ic === 'micoff' ? Math.round((performance.now() - t1) * 10) / 10 : -1;
+    let flicker = 0;
+    for (let i = 0; i < 80; i++) { await w(10); if (!q('[data-v=mute]').classList.contains('on')) flicker++; }
+    r.flicker = flicker;
+    r.muted = !!q('.w-discord .dc-vc.off') && q('[data-v=mute]').title === 'Rétablir le micro' && !!q('.dc-m[data-uid="100"] .dc-mi svg');
+    r.menu = menu().slice(0, 3);
+    q('[data-v=deaf]').click();
+    r.deafNow = q('[data-v=deaf]').classList.contains('on');
+    await w(600);
     q('[data-v=mute]').click();
-    r.muted = await until(() => q('[data-v=mute]').classList.contains('on') && q('.w-discord .dc-vc.off'));
-    r.menu = AY.registry.get('discord').actions(tile).map((a) => a.label).slice(0, 3);
+    r.micBack = !q('[data-v=mute]').classList.contains('on') && !q('[data-v=deaf]').classList.contains('on');
+    await w(600);
+    r.micBackKept = !q('[data-v=mute]').classList.contains('on') && !q('[data-v=deaf]').classList.contains('on');
+    // arrivée puis départ (faux Discord) : les autres lignes et les boutons restent les mêmes éléments
+    const row = q('.dc-m[data-uid="200"]'), btn = q('[data-v=mute]');
+    console.warn('DV-JOIN {}');
+    r.arrived = await until(() => q('.dc-m[data-uid="400"]'));
+    r.gone = await until(() => !q('.dc-m[data-uid="400"]'));
+    r.sameNodes = row === q('.dc-m[data-uid="200"]') && btn === q('[data-v=mute]');
     const range = q('.dc-m[data-uid="200"] .dc-mv');
     range.value = 150; range.dispatchEvent(new Event('input')); await w(300);
     r.selfNoVolume = !q('.dc-m[data-uid="100"] .dc-mv');
     const av = q('.dc-m .dc-av').getBoundingClientRect(), pr = q('#panel').getBoundingClientRect();
     r.layout = av.width === 24 && av.height === 24 && [...document.querySelectorAll('.dc-m')].every((m) => m.getBoundingClientRect().height === 32) && pr.width === 320;
+    K.closePanel(); await w(300);
     console.warn('DV-1', JSON.stringify(r));
     return 1; })()`;
-  await launch('discord-vocal.png', js1, tokenUrl);
+  const first = launch('discord-vocal.png', js1, tokenUrl);
+  await result('DV-JOIN');
+  fake.join('400', 'Sam');
+  await sleep(1500);
+  fake.part('400');
+  await first;
   const r1 = await result('DV-1');
   const seen1 = fake.seen.slice();
   fake.close(); fake = null;
   const files = ['config.json', 'aybar.log'].map((f) => { try { return fs.readFileSync(path.join(dir, f), 'utf8'); } catch { return ''; } }).join('\n');
-  const bin = fs.existsSync(path.join(dir, 'discord-voice.bin')) ? fs.readFileSync(path.join(dir, 'discord-voice.bin')).toString('latin1') : '';
+  const vbin = fs.existsSync(path.join(dir, 'discord-voice.bin')) ? fs.readFileSync(path.join(dir, 'discord-voice.bin')).toString('latin1') : '';
+  // le secret collé n'est écrit nulle part en clair dans le dossier de données (stockage local du rendu compris)
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.isFile() ? [path.join(d, e.name)] : []));
+  const leaks = walk(dir).filter((f) => { try { return fs.readFileSync(f).includes('secret-de-test'); } catch { return false; } }).map((f) => path.relative(dir, f));
 
   const js2 = `(async () => {
     const w = (ms) => new Promise((r) => setTimeout(r, ms)), q = (x) => document.querySelector(x), r = {};
@@ -405,9 +459,11 @@ async function discordVoiceTest() {
     console.warn('DV-CLOSED {}');
     r.back = await until(() => q('.dc-ch'), 25);
     q('[data-v=leave]').click();
+    r.leftNow = !q('.dc-ch') && q('.dc-share').hidden;
     r.left = await until(() => !q('.dc-ch') && /aucun salon/.test((q('.dc-msg') || {}).textContent));
-    r.leftMenu = AY.registry.get('discord').actions(q('.w-discord')).some((a) => /micro|vocal/.test(a.label));
-    q('[data-v=logout]').click();
+    r.leftMenu = AY.registry.get('discord').actions(q('.w-discord')).some((a) => /micro|salon/.test(a.label));
+    q('[data-v=logout]').click(); await w(200);
+    q('[data-v=logout-yes]').click();
     r.loggedOut = await until(() => q('.dc-setup'));
     console.warn('DV-2', JSON.stringify(r));
     return 1; })()`;
@@ -421,27 +477,38 @@ async function discordVoiceTest() {
   clearInterval(talk);
   fake.close();
   const checks = [
+    ['clic sur la tuile = panneau', r1.tileOpens],
+    ['PTB seule installée : jamais montrée, mais lancée', r1.noPtb && r1.showBtn === 'Afficher Discord' && r1.opened === true && (realDiscord || fs.existsSync(ptbMark))],
+    ['clic droit : Afficher Discord, plus de « Son et liens »', r1.menu0 && r1.menu0.includes('Afficher Discord') && !r1.menu0.some((l) => /Son et liens/.test(l))],
+    ['codes collés gardés après fermeture du panneau', r1.draftKept],
     ['guide affiché (bouton visible dans la fenêtre), Client ID mal formé refusé', r1.setup && r1.setupFits && /Client ID invalide/.test(r1.localError)],
     ['Client ID refusé par Discord (4000)', /Client ID invalide/.test(r1.badId)],
+    ['déconnexion demandée : confirmation d\'abord', r1.askFirst],
     ['connexion : Autoriser puis échange du code', r1.joined && seen1.filter((c) => c === 'AUTHORIZE').length === 1 && seen1.includes('token authorization_code')],
     ['salon, serveur et 3 personnes', r1.channel === 'Général / Les copains' && JSON.stringify(r1.names) === JSON.stringify(['Ayman (toi)', 'Lina 🎮', 'tom'])],
     ['micro coupé de tom, anneau de parole de Lina', r1.tomMuted && r1.talk],
+    ['partage d\'écran : section et bouton en vocal', r1.share],
     ['point vert sur la tuile, infobulle « En vocal »', r1.dotOn && r1.dotInTile && /En vocal : Général/.test(r1.tip)],
-    ['bouton Micro : coupé (bouton et point rouge)', r1.muted && seen1.includes('SET_VOICE_SETTINGS')],
-    ['clic droit : micro, sourdine, quitter', JSON.stringify(r1.menu) === JSON.stringify(['Rétablir le micro', 'Sourdine', 'Quitter le vocal'])],
+    ['boutons icônes avec infobulle (micro, casque, quitter le salon)', JSON.stringify(r1.icons) === JSON.stringify(['Couper le micro', 'Sourdine (couper le son et le micro)', 'Quitter le salon'])],
+    [`micro coupé dès le clic (${r1.latency} ms ; Discord répond en 250 ms), sans retour en arrière`, r1.latency >= 0 && r1.latency < 50 && r1.flicker === 0],
+    ['micro coupé : bouton, point rouge, sa ligne', r1.muted && seen1.includes('SET_VOICE_SETTINGS')],
+    ['sourdine puis micro : tout rétabli', r1.deafNow && r1.micBack && r1.micBackKept],
+    ['clic droit : micro, sourdine, quitter le salon', JSON.stringify(r1.menu) === JSON.stringify(['Rétablir le micro', 'Sourdine', 'Quitter le salon'])],
+    ['arrivée puis départ en direct, sans reconstruire la liste', r1.arrived && r1.gone && r1.sameNodes],
     ['volume par personne (pas pour soi)', seen1.includes('volume 200 150') && r1.selfNoVolume],
     ['mesures : avatars 24 px, lignes 32 px, panneau 320 px', r1.layout],
-    ['secret et jetons absents de config.json et du journal, fichier chiffré', !/secret-de-test|jeton-/.test(files) && bin.length > 20 && !/secret-de-test|jeton-|clientSecret/.test(bin)],
+    ['secret et jetons absents de config.json et du journal, fichier chiffré', !/secret-de-test|jeton-/.test(files) && vbin.length > 20 && !/secret-de-test|jeton-|clientSecret/.test(vbin)],
+    ['secret en clair nulle part dans le dossier de données', !leaks.length],
     ['Discord fermé : message, pas de point', /Discord est fermé/.test(r2.closed) && r2.noDot],
     ['Discord ouvert : reconnexion seule, jeton renouvelé, sans Autoriser', r2.back && seen2.includes('token refresh_token') && !seen2.includes('AUTHORIZE')],
-    ['Quitter le vocal', r2.left && seen2.includes('SELECT_VOICE_CHANNEL') && r2.leftMenu === false],
-    ['Se déconnecter efface tout', r2.loggedOut && !fs.existsSync(path.join(dir, 'discord-voice.bin'))],
+    ['Quitter le salon (immédiat)', r2.leftNow && r2.left && seen2.includes('SELECT_VOICE_CHANNEL') && r2.leftMenu === false],
+    ['Déconnecter AyBar efface tout', r2.loggedOut && !fs.existsSync(path.join(dir, 'discord-voice.bin'))],
     ['journal sans erreur', !log().split('\n').some((l) => BAD.test(l))],
   ];
   const bad = checks.filter(([, ok]) => !ok);
-  console.log(`${bad.length ? '✗' : '✓'} vocal Discord : faux RPC, connexion, salon, micro, reconnexion, déconnexion (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+  console.log(`${bad.length ? '✗' : '✓'} vocal Discord : clic = panneau, faux RPC, connexion, salon, micro (${r1.latency} ms), reconnexion, déconnexion${realDiscord ? ' (vrai Discord installé : lancement de la PTB non testé)' : ''} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
   for (const [name] of bad) console.log('    échec : ' + name);
-  if (bad.length) console.log('    ' + JSON.stringify({ r1, r2, seen1, seen2 }).slice(0, 1500));
+  if (bad.length) console.log('    ' + JSON.stringify({ r1, r2, leaks, seen1, seen2 }).slice(0, 2000));
   return bad.length ? 1 : 0;
 }
 
