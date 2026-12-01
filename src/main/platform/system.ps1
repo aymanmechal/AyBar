@@ -502,6 +502,8 @@ public static class AySys {
   [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
   [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string n);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
   static IntPtr H32(uint v) { return new IntPtr((int)v); }
 
   public class TrayIcon { public string key; public uint hwnd, uid, cb, ver, pid; public Guid guid; public string tip = "", png = "", path = ""; public bool hidden; public long at; }
@@ -658,6 +660,25 @@ public static class AySys {
     else if (button == "double") { send(0x0201); send(0x0202); send(0x0203); send(0x0202); }
     else { send(0x0201); send(0x0202); if (v4) send(0x0400); }
     return "{\"ver\":" + t.ver + ",\"cb\":" + t.cb + ",\"hwnd\":" + t.hwnd + ",\"uid\":" + t.uid + "}";
+  }
+
+  // Suivi du menu ouvert par un clic droit relayé : "menu" (menu Windows « #32768 » affiché, ou menu maison de l'app :
+  // WinForms, Qt, Steam… = fenêtre surgissante outil sans barre de titre), sinon selon le premier plan :
+  // "self" (AyBar), "window" (une autre fenêtre, bureau compris), "none" (rien de visible : menu fermé par Échap)
+  public static string TrayMenu(uint appPid, uint excludePid) {
+    IntPtr m = IntPtr.Zero;
+    while ((m = FindWindowEx(IntPtr.Zero, m, "#32768", null)) != IntPtr.Zero) if (IsWindowVisible(m)) return "\"menu\"";
+    while ((m = FindWindowEx(IntPtr.Zero, m, null, null)) != IntPtr.Zero) {
+      if (!IsWindowVisible(m)) continue;
+      uint p; GetWindowThreadProcessId(m, out p);
+      if (p != appPid) continue;
+      int st = GetWindowLong(m, -16), ex = GetWindowLong(m, -20);
+      if ((st & unchecked((int)0x80000000)) != 0 && (st & 0x00C00000) != 0x00C00000 && (ex & 0x80) != 0) return "\"menu\""; // WS_POPUP, WS_CAPTION, WS_EX_TOOLWINDOW
+    }
+    IntPtr f = GetForegroundWindow();
+    if (f == IntPtr.Zero || !IsWindowVisible(f)) return "\"none\"";
+    uint pid; GetWindowThreadProcessId(f, out pid);
+    return pid == excludePid ? "\"self\"" : "\"window\"";
   }
 
   // ================= Luminosité =================
@@ -1082,6 +1103,7 @@ while ($true) {
       'tray-start'   { $res = [AySys]::TrayStart() }
       'tray'         { $res = [AySys]::TrayList() }
       'tray-click'   { $res = [AySys]::TrayClick([string]$a.key, [string]$a.button, [int]$a.x, [int]$a.y) }
+      'tray-menu'    { $res = [AySys]::TrayMenu([uint32]$a.pid, [uint32]$a.excludePid) }
       'media'        { $res = MediaGet }
       'media-cmd'    { MediaCmd ([string]$a.cmd) ([string]$a.id) ([double]$a.pos) }
       'media-preview' { $res = [AySys]::MediaPreview([long]$a.hwnd, [int]$a.x, [int]$a.y, [int]$a.w, [int]$a.h, [int]$a.r) }

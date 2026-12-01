@@ -322,6 +322,7 @@ if (!WIN) {
   if (bad.length) console.log('    résultats ' + JSON.stringify(res).slice(0, 600));
   for (const l of log.split('\n').filter((x) => BAD.test(x)).slice(0, 8)) console.log('    ' + l.slice(0, 300));
 }
+<<<<<<< HEAD
 // Média sans image (mode simulé : vidéo VLC sans pochette, onglet Netflix à la miniature illisible) : logo de l'app
 // (ou du site) centré, à 34–40 % de la zone, sans badge en coin, dans la tuile et le panneau (Image et Vidéo)
 {
@@ -348,11 +349,68 @@ if (!WIN) {
       }
     }
     console.warn('MEDIA-LOGO ' + JSON.stringify(out));
+=======
+// Icônes cachées (faux helper : ordre d'arrivée, images et infobulles qui changent à chaque relevé, Teams qui disparaît et revient) :
+// aucune icône ne bouge ni n'est recréée sur 20 s ; clic droit : le panneau reste ouvert pendant le menu de l'app (focus perdu),
+// puis se ferme si une fenêtre s'ouvre ; sans menu, perdre le focus le ferme toujours ; flèches entre les icônes
+if (!WIN) {
+  const dir = path.join(OUT, 'icones-cachees');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true }));
+  const JS = `(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms)), K = AY._;
+    const a = document.querySelector('.w-tray') || document.querySelector('#dock [data-seg=tray]');
+    AY.togglePanel('tray', a, true); await w(1200);
+    const p = document.querySelector('#panel'), grid = p.querySelector('.tr-grid'), res = { cols: getComputedStyle(grid).gridTemplateColumns };
+    p.dispatchEvent(new PointerEvent('pointerenter')); // souris dans le panneau : une icône disparue garde sa place
+    let added = 0;
+    new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n.classList && n.classList.contains('tr-ic')) added++; }).observe(grid, { childList: true, subtree: true });
+    const app = (b) => (b.title.match(/Steam|OneDrive|Discord|Teams/) || ['?'])[0];
+    const pos = () => Object.fromEntries([...grid.querySelectorAll('.tr-ic')].map((b) => { const r = b.getBoundingClientRect(); return [app(b), Math.round(r.left) + ',' + Math.round(r.top)]; }));
+    // 1. 20 s : ordre d'arrivée, images et infobulles qui changent à chaque relevé (faux helper)
+    let moves = 0, samples = 0, prev = pos(), tips = new Set(), imgs = new Set();
+    const first = Object.keys(prev);
+    for (const t0 = Date.now(); Date.now() - t0 < 20000; samples++) {
+      await w(250);
+      const cur = pos();
+      for (const k of Object.keys(cur)) if (prev[k] && prev[k] !== cur[k]) moves++;
+      for (const b of grid.querySelectorAll('.tr-ic')) { tips.add(b.title); imgs.add(b.querySelector('img').src); }
+      prev = { ...prev, ...cur };
+    }
+    Object.assign(res, { samples, moves, added, first, tips: tips.size, imgs: imgs.size, tipOk: [...grid.querySelectorAll('.tr-ic')].every((b) => b.title && b.getAttribute('aria-label') === b.title) });
+    // 2. clic droit : le menu de l'app prend le focus (simulé : document.hasFocus() faux), le panneau reste ouvert
+    let focused = true;
+    document.hasFocus = () => focused;
+    const icon = (n) => [...grid.querySelectorAll('.tr-ic')].find((b) => app(b) === n);
+    const right = (n) => icon(n).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    const blur = () => { focused = false; window.dispatchEvent(new Event('blur')); };
+    const steam = icon('Steam');
+    right('Steam'); await w(50); blur(); await w(700);
+    res.openDuringMenu = !!AY.openPanelOpen;
+    focused = true; await w(2000); // Échap dans le menu : rien ne s'ouvre, le dock reprend le focus
+    res.openAfterEsc = !!AY.openPanelOpen && icon('Steam') === steam;
+    right('OneDrive'); await w(50); blur(); await w(700);
+    res.openDuringMenu2 = !!AY.openPanelOpen;
+    await w(2000); // entrée du menu qui ouvre une fenêtre : le panneau se ferme
+    res.closedAfterWindow = !AY.openPanelOpen;
+    // témoin : sans menu en cours, perdre le focus ferme le panneau
+    focused = true; AY.togglePanel('tray', a, true); await w(800);
+    blur(); await w(300);
+    res.closedOnBlur = !AY.openPanelOpen;
+    // clavier : focus sur une icône, flèche droite = icône suivante
+    focused = true; AY.togglePanel('tray', a, true); await w(800);
+    const g2 = document.querySelector('#panel .tr-grid'), l = [...g2.querySelectorAll('.tr-ic')];
+    l[0].focus(); g2.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    res.kbd = document.activeElement === l[1];
+    console.warn('TRAY-RESULT ' + JSON.stringify(res));
+>>>>>>> feat-trayfix
     return 1;
   })()`;
   const t = Date.now();
   spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
     cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+<<<<<<< HEAD
     env: { ...process.env, AYBAR_FAKE: '1', AYBAR_SNAPSHOT: path.join(OUT, 'media-logo.png'), AYBAR_SNAPSHOT_PANEL: 'media', AYBAR_SNAPSHOT_JS2: JS2, AYBAR_SNAPSHOT_DELAY: '5000' },
   });
   const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
@@ -364,13 +422,35 @@ if (!WIN) {
     ['sans image : logo de l\'app centré (tuile + panneau Image + panneau Vidéo), sans badge', views('vlc.exe', (x) => centred(x.panel, 34, 40) && centred(x.tile, 60, 80) && !x.badge && !x.tileBadge)],
     ['image illisible (Netflix) : logo du site centré à la place, sans image cassée', views('Firefox', (x) => centred(x.panel, 34, 40) && /e50914/.test(x.panel.src) && centred(x.tile, 60, 80) && !x.badge && !x.broken)],
     ['pochette présente (Spotify) : pochette et badge', views('Spotify.exe', (x) => x.cover && !x.panel && x.badge && x.tileBadge)],
+=======
+    env: { ...process.env, AYBAR_FAKE: '1', AYBAR_SNAPSHOT: path.join(OUT, 'icones-cachees.png'), AYBAR_SNAPSHOT_JS: JS, AYBAR_SNAPSHOT_DELAY: '4000' },
+  });
+  const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+  let r = {};
+  try { r = JSON.parse(/TRAY-RESULT (\{.*\})/.exec(log)[1]); } catch {}
+  const checks = [
+    ['grille fixe de 6 × 40 px', r.cols === '40px 40px 40px 40px 40px 40px'],
+    [`aucune icône déplacée ni recréée sur 20 s (${r.samples} relevés, ${r.tips} infobulles et ${r.imgs} images vues)`, r.samples >= 60 && r.moves === 0 && r.added === 0 && r.tips > 4 && r.imgs > 4],
+    ['ordre alphabétique par app', JSON.stringify(r.first) === JSON.stringify(['Discord', 'Teams', 'OneDrive', 'Steam']) || JSON.stringify(r.first) === JSON.stringify(['Discord', 'OneDrive', 'Steam'])],
+    ['infobulle et nom accessible sur chaque icône', r.tipOk],
+    ['clic droit + focus perdu : panneau ouvert pendant le menu, puis ouvert après Échap (même bouton)', r.openDuringMenu && r.openAfterEsc],
+    ['clic droit puis fenêtre ouverte par le menu : panneau fermé', r.openDuringMenu2 && r.closedAfterWindow],
+    ['sans menu, focus perdu : panneau fermé', r.closedOnBlur],
+    ['flèche droite : icône suivante', r.kbd],
+>>>>>>> feat-trayfix
     ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
   ];
   const bad = checks.filter(([, ok]) => !ok);
   if (bad.length) failed++;
+<<<<<<< HEAD
   console.log(`${bad.length ? '✗' : '✓'} média sans image : logo de l'app centré (${((Date.now() - t) / 1000).toFixed(1)} s)`);
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 800));
+=======
+  console.log(`${bad.length ? '✗' : '✓'} icônes cachées : grille stable, clic droit (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 600));
+>>>>>>> feat-trayfix
 }
 // À propos (Réglages) : logo et mot-symbole chargés depuis assets/, promesse, version, liens ; barre de marque sous le widget ouvert
 {

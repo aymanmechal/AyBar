@@ -33,6 +33,20 @@ const apps = [
 ];
 const layouts = [{ hkl: '67896332', code: 'FRA', name: 'Français (France)' }, { hkl: '67699721', code: 'ENU', name: 'English (United States)' }];
 let curKbd = 0;
+// Zone de notification qui bouge comme la vraie : l'ordre d'arrivée tourne à chaque relevé, Discord s'anime,
+// l'infobulle de OneDrive change, Teams disparaît et revient toutes les 10 s. Une blanche (faite pour la barre sombre), une noire.
+const tray = { n: 0, menu: null };
+const dot = (c, r) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="${r}" fill="${c}"/></svg>`);
+function trayIcons() {
+  const n = tray.n++;
+  const l = [
+    { key: 'tray0', tip: 'Steam', path: 'C:\\Program Files (x86)\\Steam\\steam.exe', icon: dot('#ffffff', 7) },
+    { key: 'tray1', tip: `OneDrive - Synchronisation de ${n % 9 + 1} fichiers`, path: 'C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe', icon: dot('#111111', 7) },
+    { key: 'tray2', tip: 'Discord', path: wins[6].path, icon: dot(n % 2 ? '#2f80ff' : '#5865f2', 5 + (n % 3)) },
+  ];
+  if (Math.floor(Date.now() / 10000) % 2) l.push({ key: 'tray3', tip: 'Microsoft Teams', path: 'C:\\Program Files\\Teams\\ms-teams.exe', icon: dot('#6264a7', 7) });
+  return l.map((_, i) => ({ pid: 5000 + i, ...l[(i + n) % l.length] }));
+}
 let net = { rx: 1e9, tx: 2e8 };
 let bin = { count: 12, size: 48e6 };
 const screens = [{ id: 'wmi', kind: 'internal', name: '', value: 70 }, { id: 'ddc:0', kind: 'external', name: 'DELL U2720Q', value: 45 }];
@@ -155,11 +169,14 @@ const system = {
   'recycle-empty': () => { bin = { count: 0, size: 0 }; return null; },
   'tray-start': () => true,
   'game-pause': () => null,
-  // icônes de la zone de notification : une blanche (faite pour la barre sombre), une noire, une en couleur
-  tray: () => [['#ffffff', 'Steam'], ['#111111', 'OneDrive'], ['#2f80ff', 'Discord']].map(([c, tip], i) => ({
-    key: 'tray' + i, tip, icon: 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="7" fill="${c}"/></svg>`),
-  })),
-  'tray-click': () => 'absent',
+  tray: () => trayIcons(),
+  // clic droit : le menu de l'app reste ouvert 1,2 s ; celui de OneDrive ouvre ensuite une fenêtre, les autres se ferment sans rien
+  'tray-click': (a) => {
+    if (!trayIcons().some((t) => t.key === a.key)) return 'absent';
+    if (a.button === 'right') tray.menu = { key: a.key, at: Date.now() };
+    return { ver: 4, cb: 1024, hwnd: 2000, uid: 1 };
+  },
+  'tray-menu': () => (!tray.menu ? 'self' : Date.now() - tray.menu.at < 1200 ? 'menu' : tray.menu.key === 'tray1' ? 'window' : 'none'),
   media: () => ({ current: 'Chrome', sessions: sessions.map(mediaNow) }),
   'media-cmd': (a) => {
     const s = media(a.id);
@@ -195,6 +212,8 @@ const system = {
 };
 
 const table = mode === 'system' ? system : helper;
+// la vraie fenêtre de la zone de notification signale chaque changement d'icône
+if (mode === 'system') setInterval(() => out({ event: 'tray' }), 1000);
 readline.createInterface({ input: process.stdin }).on('line', (line) => {
   let req;
   try { req = JSON.parse(line); } catch { return; }

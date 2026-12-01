@@ -21,10 +21,11 @@ Chaque scénario lance AyBar, provoque un incident réel et vérifie l'état de 
  25. Bluetooth : forme des réponses des commandes bt* (hôte natif et PowerShell), sans blocage ; la CI n'a pas
      d'adaptateur : « absent » attendu, et une erreur claire pour connecter / oublier un appareil inconnu.
  26. IA : installation réelle de Gemini CLI par le bouton (npm, Node portable si besoin), version lue, durée relevée.
+ 27. Icônes cachées : vraie icône (NotifyIcon .NET), clic droit relayé : menu ouvert, panneau gardé ouvert, Échap.
  13. coût de la barre Windows cachée : processeur d'Explorer et d'AyBar sur 30 s, barre affichée (relevé, jamais en échec).
 La config est sauvegardée puis restaurée. Code de sortie 1 en cas d'échec.
 """
-import ctypes, ctypes.wintypes, glob, json, os, shutil, subprocess, sys, time, winreg
+import ctypes, ctypes.wintypes, glob, json, os, re, shutil, subprocess, sys, time, winreg
 
 u = ctypes.windll.user32
 APPDATA = os.environ['APPDATA']
@@ -491,6 +492,42 @@ def scenarios():
     time.sleep(2)
     expect('processus actifs : fin de tache', bp.poll() is not None, 'aybusy tourne encore')
     if bp.poll() is None: bp.kill()
+    quit_app()
+    # 27. Icônes cachées : une vraie icône de la zone de notification (NotifyIcon .NET avec un menu) ; clic droit depuis le panneau :
+    #     le menu de l'app s'ouvre, le panneau reste ouvert ; Échap ferme le menu sans rien ouvrir : le panneau est toujours là
+    ps = ("Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $n = New-Object System.Windows.Forms.NotifyIcon; "
+          "$n.Icon = [System.Drawing.SystemIcons]::Information; $n.Text = 'AyBar test tray'; $m = New-Object System.Windows.Forms.ContextMenuStrip; "
+          "[void]$m.Items.Add('Entree de test'); $n.ContextMenuStrip = $m; $n.Visible = $true; [System.Windows.Forms.Application]::Run()")
+    ni = subprocess.Popen(['powershell', '-NoProfile', '-STA', '-Command', ps])
+    time.sleep(4)
+    tray_js = ("(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); let t = null;"
+               " for (let i = 0; i < 20 && !t; i++) { t = (await window.ay.trayList()).find((x) => x.tip === 'AyBar test tray'); if (!t) await w(500); }"
+               " const a = document.querySelector('.w-tray') || document.querySelector('#dock [data-seg=tray]'); AY.togglePanel('tray', a, true); await w(1000);"
+               " const b = [...document.querySelectorAll('#panel .tr-ic')].find((x) => x.title === 'AyBar test tray');"
+               " console.warn('TRAYTEST found ' + !!t + ' ' + !!b); if (!b) return;"
+               " b.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await w(2500);"
+               " console.warn('TRAYTEST menu ' + AY.openPanelOpen); await w(5000); console.warn('TRAYTEST after ' + AY.openPanelOpen); })(); 0")
+    start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-tray.png'), 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_JS': tray_js}, wait=5)
+    for _ in range(80):
+        if re.search(r'TRAYTEST (menu|found \w+ false)', log_text()): break
+        time.sleep(0.5)
+    menus = []
+    def ni_win(h, _):
+        pid = ctypes.c_ulong(); u.GetWindowThreadProcessId(h, ctypes.byref(pid))
+        if pid.value == ni.pid and u.IsWindowVisible(h): menus.append(h)
+        return True
+    u.EnumWindows(ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)(ni_win), 0)
+    key(0x1B)
+    for _ in range(20):
+        if 'TRAYTEST after' in log_text(): break
+        time.sleep(0.5)
+    lg = log_text()
+    expect('icônes cachées : vraie icône listée et affichée', 'TRAYTEST found true true' in lg, str([l for l in lg.splitlines() if 'TRAYTEST' in l or 'tray' in l][-6:]))
+    expect('icônes cachées : clic droit, menu de l\'app ouvert', bool(menus), str([l for l in lg.splitlines() if 'tray-click' in l][-3:]))
+    expect('icônes cachées : panneau ouvert pendant le menu', 'TRAYTEST menu true' in lg)
+    expect('icônes cachées : Échap, menu fermé sans fenêtre, panneau encore ouvert', 'TRAYTEST after true' in lg and 'tray-click menu none' in lg,
+           str([l for l in lg.splitlines() if 'TRAYTEST' in l or 'tray-click' in l][-4:]))
+    ni.kill()
     quit_app()
     # 23. Média : aperçu en direct (miniature DWM) d'une fenêtre de couleur unie, posé sur une zone de l'écran,
     #     retiré quand la source est réduite ; mêmes commandes avec l'hôte natif et avec system.ps1 (PowerShell)

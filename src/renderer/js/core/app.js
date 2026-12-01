@@ -64,6 +64,7 @@
     document.addEventListener('dragover', (e) => { if (!e.defaultPrevented) { e.preventDefault(); e.dataTransfer.dropEffect = 'none'; } });
     document.addEventListener('drop', (e) => e.preventDefault());
     $('#panel').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) K.closePanel(); });
+<<<<<<< HEAD
     // fenêtre quittée : le panneau se ferme, sauf saisie en cours (Échap, sa tuile ou un clic dans le dock le ferment)
     window.addEventListener('blur', () => setTimeout(() => {
       if (document.hasFocus()) return;
@@ -71,6 +72,9 @@
       else { kbdOff(); K.closePanel(); }
       if (K.editing && !K.wdrag && !K.wadd) K.setEdit(false);
     }, 50));
+=======
+    window.addEventListener('blur', () => setTimeout(() => { if (!document.hasFocus() && !K.panelKept()) { kbdOff(); K.closePanel(); if (K.editing && !K.wdrag && !K.wadd) K.setEdit(false); } }, 50));
+>>>>>>> feat-trayfix
     K.initEdit();
     window.addEventListener('resize', K.positionPanel);
     window.ay.onDockLeave(() => K.hideTip()); // la souris a quitté le dock (même sans événement « mouseout »)
