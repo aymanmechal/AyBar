@@ -68,7 +68,7 @@ contextBridge.exposeInMainWorld('ay', {
   appMenu: (item) => ipcRenderer.send('menu:app', item),
   appIcon: (p) => invoke('apps:icon', p),
   pickApps: () => invoke('pins:pick'),
-  pinMenu: (id, appIndex) => ipcRenderer.send('menu:pin', { id, appIndex }),
+  pinMenu: (id, appIndex, acts) => ipcRenderer.send('menu:pin', { id, appIndex, acts }),
   folderAdd: (o) => invoke('folder:add', o),
   pinsAdd: (o) => invoke('pins:add', o),
   folderRemoveApp: (id, index) => invoke('folder:removeApp', { id, index }),

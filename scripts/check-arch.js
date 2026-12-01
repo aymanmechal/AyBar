@@ -114,9 +114,9 @@ for (const [f, t] of Object.entries(src)) {
 }
 
 // 8. Taille : un fichier source dépasse rarement 600 lignes ; au-delà, le découper par responsabilité.
-//    Exception : widgets/apps.js (apps épinglées, fenêtres ouvertes, dossiers et aperçus partagent l'état du glisser-déposer).
+//    Exceptions justifiées dans BIG_OK (aucune aujourd'hui).
 const MAX_LINES = 600;
-const BIG_OK = new Set(['src/renderer/js/widgets/apps.js']);
+const BIG_OK = new Set([]);
 const ROOT = path.join(MAIN, '..', '..');
 const allJs = [];
 (function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (f.endsWith('.js')) allJs.push(p); } })(path.join(ROOT, 'src'));
@@ -143,6 +143,7 @@ const SERVICES = {
   claude: 'claude.js', claudeLabel: 'claude.js',              // limites Claude (horloge, réglages)
   calendarItems: 'clock.js', newCalendar: 'clock.js',         // agenda (timeline, réglages)
   weatherNow: 'weather.js', weatherLocate: 'weather.js',      // météo (horloge, réglages)
+  folderPanel: 'apps-folders.js',                             // panneau d'un dossier d'apps (Apps)
 };
 const widgets = rjs.filter((f) => rrel(f).startsWith('widgets/'));
 const coreFiles = rjs.filter((f) => !rrel(f).startsWith('widgets/'));

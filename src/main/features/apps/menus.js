@@ -25,15 +25,12 @@ async function open(p, name) {
   try { new Notification({ title: 'AyBar', body: r === 'introuvable' ? `${name || 'Cette app'} est introuvable (désinstallée ou déplacée).` : `${WIN ? 'Windows' : 'Le système'} n'a pas pu ouvrir ${name || 'cette app'}.` }).show(); } catch {}
 }
 
-// Clic droit sur le dock (fond ou widget) : personnalisation, comme la barre Windows / la barre de menus du Mac
-ipcMain.on('menu:dock', (e, { id, index, name, removable, tile, acts = [] }) => {
-  const w = dock.senderWin(e);
-  const cmd = (o) => w && !w.isDestroyed() && w.webContents.send('dock:cmd', o);
-  // actions du widget (envoyées par le dock) : « group » = sous-menu, « checked » = coche
+// Actions envoyées par le dock (AY.menuActs) : « group » = sous-menu, « checked » = coche ; le choix lui est renvoyé
+function actItems(w, acts) {
   const tpl = [];
   for (const [i, a] of acts.entries()) {
     if (a.sep) { tpl.push({ type: 'separator' }); continue; }
-    const item = { label: String(a.label), enabled: a.enabled !== false, click: () => cmd({ cmd: 'act', i }) };
+    const item = { label: String(a.label), enabled: a.enabled !== false, click: () => w && !w.isDestroyed() && w.webContents.send('dock:cmd', { cmd: 'act', i }) };
     if (typeof a.checked === 'boolean') Object.assign(item, { type: 'checkbox', checked: a.checked });
     const last = tpl[tpl.length - 1];
     if (a.group) {
@@ -41,6 +38,14 @@ ipcMain.on('menu:dock', (e, { id, index, name, removable, tile, acts = [] }) => 
       else tpl.push({ label: String(a.group), submenu: [item] });
     } else tpl.push(item);
   }
+  return tpl;
+}
+
+// Clic droit sur le dock (fond ou widget) : personnalisation, comme la barre Windows / la barre de menus du Mac
+ipcMain.on('menu:dock', (e, { id, index, name, removable, tile, acts = [] }) => {
+  const w = dock.senderWin(e);
+  const cmd = (o) => w && !w.isDestroyed() && w.webContents.send('dock:cmd', o);
+  const tpl = actItems(w, acts);
   if (tpl.length) tpl.push({ type: 'separator' });
   tpl.push({ label: 'Personnaliser le dock…', click: () => cmd({ cmd: 'edit' }) });
   if (id && removable) tpl.push({ label: `Retirer « ${name} » du dock`, click: () => cmd({ cmd: 'remove', id, index }) });
@@ -157,7 +162,7 @@ ipcMain.handle('apps:openWith', async (_e, it) => {
   return true;
 });
 ipcMain.handle('file:info', (_e, files) => (files || []).map((f) => { try { return { path: f, dir: fs.statSync(f).isDirectory() }; } catch { return { path: f, dir: false }; } }));
-ipcMain.on('menu:pin', (_e, { id, appIndex }) => {
+ipcMain.on('menu:pin', (_e, { id, appIndex, acts = [] }) => {
   pinStore.setMenuSender(dock.senderWin(_e));
   const pins = config.pins || [];
   const p = pins.find((x) => x.id === id); if (!p) return;
@@ -167,6 +172,7 @@ ipcMain.on('menu:pin', (_e, { id, appIndex }) => {
     tpl.push({ label: 'Ouvrir', click: () => open(a.path, a.name) });
     if (!/^shell:/i.test(a.path)) tpl.push({ label: 'Ouvrir l\'emplacement', click: () => shell.showItemInFolder(pinStore.targetOf(a.path) || a.path) });
     tpl.push({ type: 'separator' });
+    if (acts.length) tpl.push(...actItems(dock.senderWin(_e), acts), { type: 'separator' }); // app ouverte : Fermer…
     tpl.push({ label: 'Remettre dans le dock', click: () => pinStore.folderRemoveApp(id, appIndex) });
   } else if (p.type === 'folder') {
     tpl.push({ label: 'Ouvrir le dossier', click: () => pinStore.openFolderIn(id) });

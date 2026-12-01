@@ -282,6 +282,64 @@ if (!WIN) {
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 600));
 }
+// Dossier d'apps (mode simulé) : une app ouverte se ferme depuis le panneau du dossier, par la croix ou le clic droit ;
+// elle quitte tout de suite l'état « ouverte », et la fenêtre est vraiment fermée (relevé suivant du faux helper).
+if (!WIN) {
+  const dir = path.join(OUT, 'dossier');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  const app = (name, exe) => ({ name, path: exe });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true, seededPins: true, widgets: ['start', 'apps', 'clock', 'settings'],
+    pins: [{ id: 'fd1', type: 'folder', name: 'Perso', color: '#30d158', apps: [
+      app('Spotify', 'C:\\Users\\demo\\AppData\\Roaming\\Spotify\\Spotify.exe'),
+      app('Chrome', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'),
+      app('Bloc-notes', 'C:\\Windows\\notepad.exe')] }] }));
+  const JS2 = `(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms)), q = (x) => document.querySelector(x), r = {};
+    let last = null; window.ay.onWindows((l) => { last = l.map((x) => x.hwnd); });
+    const cell = (n) => [...document.querySelectorAll('#panel .fd-app[data-i]')].find((b) => b.textContent.includes(n));
+    const run = () => [...document.querySelectorAll('#panel .fd-app.run')].map((b) => b.textContent.trim());
+    q('#dock .app.folder').click(); await w(900);
+    r.run0 = run(); r.x0 = cell('Chrome').querySelector('.fd-x').title;
+    cell('Spotify').querySelector('.fd-x').click();
+    r.run1 = run(); r.open1 = !!q('#panel:not([hidden]) .fd-apps');
+    await w(1500); r.after1 = last;
+    cell('Chrome').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    r.menu = AY._.menuActs.map((a) => (a.group ? a.group + ' > ' : '') + a.label);
+    cell('Bloc-notes').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    r.menuClosed = AY._.menuActs.length;
+    cell('Chrome').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    AY._.menuActs.find((a) => a.label === 'Fermer toutes les fenêtres').run();
+    r.run2 = run(); r.dot2 = q('#dock .app.folder').classList.contains('running');
+    await w(1500); r.after2 = last; r.run3 = run();
+    console.warn('DOSSIER ' + JSON.stringify(r));
+    return 1;
+  })()`;
+  const t = Date.now();
+  spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+    cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+    env: { ...process.env, AYBAR_FAKE: '1', AYBAR_SNAPSHOT: path.join(OUT, 'dossier.png'), AYBAR_SNAPSHOT_JS2: JS2, AYBAR_SNAPSHOT_DELAY: '5000' },
+  });
+  const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+  let r = {};
+  try { r = JSON.parse(/DOSSIER (\{.*\})/.exec(log)[1].replace(/ \S+:\d+$/, '')); } catch {}
+  const has = (l, h) => Array.isArray(l) && l.includes(h);
+  const checks = [
+    ['Spotify et Chrome ouverts dans le dossier, croix « Fermer les 2 fenêtres »', JSON.stringify(r.run0) === '["Spotify","Chrome"]' && r.x0 === 'Fermer les 2 fenêtres'],
+    ['croix : Spotify n\'est plus ouverte tout de suite, le panneau reste ouvert', JSON.stringify(r.run1) === '["Chrome"]' && r.open1],
+    ['croix : fenêtre fermée (absente du relevé suivant)', Array.isArray(r.after1) && !has(r.after1, 1004) && has(r.after1, 1003)],
+    ['clic droit : Fermer (une fenêtre au choix) et Fermer toutes les fenêtres', JSON.stringify(r.menu) === JSON.stringify(['Fermer > GitHub — Google Chrome', 'Fermer > Lofi Girl - radio en direct - YouTube — Google Chrome', 'Fermer toutes les fenêtres'])],
+    ['clic droit sur une app fermée : rien à fermer', r.menuClosed === 0],
+    ['Fermer toutes les fenêtres : plus ouverte tout de suite, point du dossier éteint', JSON.stringify(r.run2) === '[]' && r.dot2 === false],
+    ['fenêtres de Chrome fermées, état stable', Array.isArray(r.after2) && !has(r.after2, 1003) && !has(r.after2, 1005) && JSON.stringify(r.run3) === '[]'],
+    ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} dossier d'apps : fermer une app depuis le panneau (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 800));
+}
 // Notes (hors Windows ; sous Windows : robust-test.py) : la note survit à AyBar tué 1 s après la frappe, la copie
 // notes.md existe ; « Mettre au clair » avec un faux Claude Code (dans le PATH) propose, remplace, puis Annuler la remet.
 async function notesTest() {

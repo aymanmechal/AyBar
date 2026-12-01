@@ -135,6 +135,12 @@
     }
   }
 
+  // Actions d'un menu natif (clic droit) : gardées ici, le processus principal renvoie le numéro choisi (dock:cmd « act »)
+  AY.menuActs = (acts) => {
+    K.menuActs = acts;
+    return acts.map((a) => ({ label: a.label, checked: a.checked, enabled: a.enabled, sep: a.sep, group: a.group }));
+  };
+
   function initEdit() {
     const dock = $('#dock');
     tray = h('<div id="edit-tray" class="panel interactive" hidden></div>');
@@ -177,8 +183,7 @@
       if (def && def.panel && !def.panelManual && !w.classList.contains('none')) K.menuActs.push({ label: `Ouvrir « ${def.name || id} »`, run: () => K.togglePanel(id, w, true) });
       if (def && def.actions) try { K.menuActs.push(...def.actions(w)); } catch (err) { console.error('actions', id, err); }
       window.ay.dockMenu({ id, index, name: id ? (def || {}).name || id : '', removable: !!id && !LOCKED.has(id),
-        tile: !!w && w.classList.contains('tile') && id !== 'clock',
-        acts: K.menuActs.map((a) => ({ label: a.label, checked: a.checked, enabled: a.enabled, sep: a.sep, group: a.group })) });
+        tile: !!w && w.classList.contains('tile') && id !== 'clock', acts: AY.menuActs(K.menuActs) });
     });
     window.ay.onDockCmd((c) => {
       // après la fermeture du menu (qui rend le focus et ferme les panneaux) : sinon le panneau ouvert se refermerait aussitôt

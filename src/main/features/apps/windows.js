@@ -88,7 +88,8 @@ ipcMain.handle('win:peek', (_e, h) => native.call('peek', { hwnd: h }).then(poll
 // Clic sur une icône : réduit l'app si elle est au premier plan, sinon la ramène (décidé côté natif, état réel)
 ipcMain.handle('win:toggle', (_e, hwnds) => native.call('toggle-group', { hwnds }).then((r) => { pollWindows(); return r; }));
 ipcMain.handle('win:maximize', (_e, h) => native.call('maximize', { hwnd: h }).then(pollWindows));
-ipcMain.handle('win:close', (_e, h) => native.call('close', { hwnd: h }).then(() => setTimeout(pollWindows, 400)));
+// le dock retire tout de suite la fenêtre fermée : relevé renvoyé même inchangé, pour la remettre si elle a refusé
+ipcMain.handle('win:close', (_e, h) => native.call('close', { hwnd: h }).then(() => { setTimeout(() => { resetWindows(); pollWindows(); }, 400); }));
 ipcMain.handle('win:minimize', (_e, h) => native.call('minimize', { hwnd: h }).then(pollWindows));
 
 function resetWindows() { lastWindowsJson = ''; }

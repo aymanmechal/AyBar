@@ -21,6 +21,13 @@
     for (const w of list) if (!seen.has(w.hwnd)) seen.set(w.hwnd, seq++);
     winListeners.forEach((f) => f());
   });
+  // Fermeture demandée : les fenêtres quittent tout de suite l'état « ouverte » ; si l'une refuse
+  // (document non enregistré…), le relevé suivant la remet
+  const closeWindows = (hwnds) => {
+    hwnds.forEach((h) => window.ay.closeWindow(h));
+    windows = windows.filter((w) => !hwnds.includes(w.hwnd));
+    winListeners.forEach((f) => f());
+  };
   // Raccourcis d'apps acceptés à l'épinglage (comme le bouton « Ajouter »)
   const APP_RE = /\.(exe|lnk|url|appref-ms|bat|cmd)$/i;
   let lastPinned = []; // dernière rangée épinglée (le panneau d'un dossier y lit les clés de ses apps)
@@ -102,13 +109,6 @@
   });
   window.addEventListener('blur', () => pvHide());
 
-  // ---------- Icônes (dossiers) ----------
-  const iconCache = new Map();
-  const getIcon = (p) => {
-    if (!iconCache.has(p)) iconCache.set(p, window.ay.appIcon(p).catch(() => null));
-    return iconCache.get(p);
-  };
-  const FOLDER_COLORS = ['', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff', '#8e8e93'];
   let openFolder = null;      // id du dossier affiché dans le panneau
   let pendingOpen = null;     // dossier à ouvrir dès qu'il apparaît dans la rangée (création)
   let pendingRename = false;  // et son nom à éditer tout de suite
@@ -480,114 +480,14 @@
       return () => { winListeners.delete(draw); clearInterval(t); offCfg(); offOpen(); zone.removeEventListener('dragover', onDragOver); zone.removeEventListener('dragleave', onDragLeave); zone.removeEventListener('drop', onDrop); };
     },
 
-    // ---------- Panneau d'un dossier : grille façon Launchpad ----------
-    // nom modifiable, couleur, apps réorganisables par glisser ; tirer une app hors du panneau la remet dans le dock
+    // ---------- Panneau d'un dossier (widgets/apps-folders.js) ----------
     panel(p, ctx) {
-      const f = (ctx.config.pins || []).find((x) => x.id === openFolder && x.type === 'folder');
-      if (!f) {
-        // dossier tout juste créé : la config arrive dans un instant
-        p.innerHTML = ctx.ui.head(Icons.get('folder', 16), 'Dossier');
-        return ctx.bus.on('config', () => { if ((ctx.config.pins || []).some((x) => x.id === openFolder)) ctx.refreshPanel(); });
-      }
-      const save = (patch) => window.ay.setConfig({ pins: (ctx.config.pins || []).map((x) => (x.id === f.id ? { ...x, ...patch } : x)) });
-      const keys = new Map(((lastPinned.find((x) => x.folder && x.id === f.id) || {}).apps || []).map((a) => [norm(a.path), a.key]));
-      const running = (a) => { const k = keys.get(norm(a.path)) || norm(a.path); return windows.some((w) => winKey(w) === k); };
-      p.innerHTML = `<div class="ph fd-head"><span class="fd-swatch" style="--fc:${f.color || 'var(--fg3)'}">${Icons.get('folder', 15)}</span><input class="fd-name" value="${ctx.esc(f.name)}" maxlength="30" spellcheck="false"><span class="ph-act"><button class="icon-btn" data-close title="Fermer">${Icons.get('x', 16)}</button></span></div>
-        <div class="fd-colors">${FOLDER_COLORS.map((c) => `<button class="fd-c ${(f.color || '') === c ? 'on' : ''}" data-c="${c}" style="--c:${c || 'transparent'}" title="${c ? 'Couleur' : 'Aucune couleur'}">${c ? '' : Icons.get('x', 10)}</button>`).join('')}</div>
-        <div class="fd-apps">${f.apps.map((a, i) => `<button class="fd-app ${running(a) ? 'run' : ''}" data-i="${i}"><img draggable="false"><span class="ellipsis">${ctx.esc(a.name)}</span><i class="fd-dot"></i></button>`).join('')}
-          <button class="fd-app add" data-add><span class="fd-plus">${Icons.get('plus', 20)}</span><span>Ajouter</span></button></div>
-        <div class="pf"><span>Glisse une app hors du panneau pour la remettre dans le dock</span></div>`;
-      const grid = p.querySelector('.fd-apps');
-      grid.style.position = 'relative'; // offsetLeft/Top des apps relatifs à la grille
-      p.querySelectorAll('.fd-app[data-i]').forEach((b) => {
-        const a = f.apps[+b.dataset.i];
-        getIcon(a.path).then((u) => { if (u) b.querySelector('img').src = u; });
-        b.addEventListener('click', (e) => {
-          if (sup) return;
-          const k = keys.get(norm(a.path)) || norm(a.path);
-          const wins = windows.filter((w) => winKey(w) === k);
-          // ouverte : ramène ses fenêtres (Maj+clic : nouvelle fenêtre), comme une icône du dock
-          if (wins.length && !e.shiftKey) window.ay.toggleApp(wins.map((w) => w.hwnd)); else launchApp(a.path, a);
-          ctx.closePanel();
-        });
-        b.addEventListener('contextmenu', (e) => { e.preventDefault(); window.ay.pinMenu(f.id, +b.dataset.i); });
-        b.addEventListener('pointerdown', (e) => { if (e.button === 0) dg = { b, x0: e.clientX, y0: e.clientY, on: false }; });
-        b.addEventListener('pointermove', (e) => move(e, b));
-        b.addEventListener('pointerup', (e) => up(e, b));
-        b.addEventListener('pointercancel', (e) => up(e, b, true));
+      return AY.folderPanel(p, ctx, {
+        id: openFolder, apps: (lastPinned.find((x) => x.folder && x.id === openFolder) || {}).apps || [],
+        windows: () => windows, winKey, launchApp, closeWindows,
+        onWindows: (fn) => { winListeners.add(fn); return () => winListeners.delete(fn); },
+        takeRename: () => { const r = pendingRename; pendingRename = false; return r; },
       });
-      // glisser une app dans la grille
-      let dg = null, sup = false;
-      const cells = () => [...grid.querySelectorAll('.fd-app[data-i]')];
-      function move(e, b) {
-        if (!dg || dg.b !== b) return;
-        if (!dg.on) {
-          if (Math.hypot(e.clientX - dg.x0, e.clientY - dg.y0) < 5) return;
-          dg.on = true; b.setPointerCapture(e.pointerId); b.classList.add('dragging'); document.body.classList.add('ay-drag');
-          const r = b.getBoundingClientRect(); dg.ox = e.clientX - r.left; dg.oy = e.clientY - r.top;
-          // copie de l'icône sous le curseur, hors du panneau : elle n'est jamais coupée par ses bords
-          // (sous Windows, la souris traverse les pixels transparents de la fenêtre)
-          dg.ghost = Object.assign(document.createElement('div'), { id: 'fd-ghost', innerHTML: b.querySelector('img').outerHTML });
-          document.getElementById('root').appendChild(dg.ghost);
-        }
-        dg.ghost.style.transform = `translate(${e.clientX - 26}px, ${e.clientY - 26}px)`;
-        const pr = p.getBoundingClientRect();
-        dg.out = e.clientX < pr.left - 16 || e.clientX > pr.right + 16 || e.clientY < pr.top - 16 || e.clientY > pr.bottom + 16;
-        b.classList.toggle('out', dg.out);
-        if (!dg.out) {
-          // cellule sous le curseur, d'après sa place « au repos » (pas sa position animée : sinon l'ordre oscille)
-          const g = grid.getBoundingClientRect();
-          const x = e.clientX - g.left, y = e.clientY - g.top;
-          let best = null;
-          for (const n of cells()) { if (n === b) continue; if (x >= n.offsetLeft && x <= n.offsetLeft + n.offsetWidth && y >= n.offsetTop && y <= n.offsetTop + n.offsetHeight) { best = n; break; } }
-          const bd = best ? 0 : 1e9;
-          if (best && bd === 0) {
-            const all = cells(), bi = all.indexOf(b), ti = all.indexOf(best);
-            const ref = bi < ti ? best.nextSibling : best;
-            if (ref !== b && b.nextSibling !== ref) {
-              const before = new Map(all.map((n) => [n, n.getBoundingClientRect()]));
-              grid.insertBefore(b, ref);
-              for (const [n, r0] of before) {
-                if (n === b) continue;
-                const r1 = n.getBoundingClientRect(); const dx = r0.left - r1.left, dy = r0.top - r1.top; if (!dx && !dy) continue;
-                n.style.transition = 'none'; n.style.transform = `translate(${dx}px,${dy}px)`; n.getBoundingClientRect();
-                n.style.transition = 'transform .22s var(--ease)'; n.style.transform = '';
-              }
-            }
-          }
-        }
-        dg.ghost.classList.toggle('out', dg.out);
-      }
-      function up(e, b, cancel) {
-        if (!dg || dg.b !== b) return;
-        const d = dg; dg = null;
-        if (!d.on) return;
-        sup = true; setTimeout(() => (sup = false), 0);
-        document.body.classList.remove('ay-drag');
-        b.classList.remove('dragging', 'out');
-        if (d.ghost) { d.ghost.classList.add(d.out && !cancel ? 'drop' : 'back'); setTimeout(() => d.ghost.remove(), 180); }
-        if (cancel) return ctx.refreshPanel();
-        if (d.out) { b.classList.add('gone'); return window.ay.folderRemoveApp(f.id, +b.dataset.i); }
-        const order = cells().map((n) => +n.dataset.i);
-        if (order.some((v, i) => v !== i)) save({ apps: order.map((i) => f.apps[i]) });
-      }
-      p.querySelector('[data-add]').onclick = async () => {
-        const l = await window.ay.pickApps();
-        if (l.length) window.ay.folderAdd({ id: f.id, apps: l });
-      };
-      p.querySelectorAll('.fd-c').forEach((b) => (b.onclick = () => save({ color: b.dataset.c })));
-      const name = p.querySelector('.fd-name');
-      const commit = () => { const v = name.value.trim() || 'Dossier'; if (v !== f.name) save({ name: v }); };
-      name.onchange = commit;
-      // Entrée : on valide et on rend le focus au panneau (blur() ferait perdre le focus à toute la fenêtre)
-      name.onkeydown = (e) => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (e.key === 'Escape') name.value = f.name; commit(); p.tabIndex = -1; p.focus({ preventScroll: true }); } };
-      if (pendingRename) { pendingRename = false; setTimeout(() => { name.focus(); name.select(); }, 60); }
-      const off = ctx.bus.on('config', () => {
-        const nf = (ctx.config.pins || []).find((x) => x.id === f.id);
-        if (!nf) return ctx.closePanel();
-        if (JSON.stringify(nf) !== JSON.stringify(f) && document.activeElement !== name) ctx.refreshPanel();
-      });
-      return off;
     },
   });
 
@@ -659,33 +559,6 @@
     @keyframes ay-merge { from { transform: scale(.6); opacity: 0; } }
     .app.dragging.merging img { transform: scale(.8) !important; opacity: .85; }
     .app.folder.drop-done .fd-tile { animation: ay-bounce .6s cubic-bezier(.3,.7,.4,1) 1; }
-    /* panneau dossier */
-    .fd-head { gap: 8px; }
-    #panel[data-panel="apps"]:focus, #panel:focus { outline: none; }
-    .fd-swatch { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; flex: none; color: #fff; background: color-mix(in srgb, var(--fc) 80%, transparent); }
-    .fd-name { flex: 1; min-width: 0; background: none; border: 0; outline: none; font-family: var(--font-num); font-size: 16px; font-weight: 700; padding: 3px 6px; border-radius: 7px; }
-    .fd-name:hover { background: var(--row); }
-    .fd-name:focus { background: var(--row); box-shadow: inset 0 0 0 1.5px var(--accent); }
-    .fd-colors { display: flex; gap: 7px; padding: 0 14px 8px; }
-    .fd-c { width: 18px; height: 18px; border-radius: 50%; background: var(--c); display: grid; place-items: center; color: var(--fg3); box-shadow: inset 0 0 0 1px rgba(128,128,128,.35); transition: transform .2s var(--spring); }
-    .fd-c:hover { transform: scale(1.15); }
-    .fd-c.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--fg); }
-    .fd-apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 2px 10px 6px; }
-    .fd-app { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 4px 9px; border-radius: 12px; font-size: 11px; color: var(--fg2); min-width: 0; transition: background .12s, opacity .2s; touch-action: none; }
-    .fd-app:hover { background: var(--hover); color: var(--fg); }
-    .fd-app img { width: 40px; height: 40px; object-fit: contain; pointer-events: none; }
-    .fd-app span.ellipsis { max-width: 100%; }
-    .fd-app .fd-dot { position: absolute; top: 50px; width: 4px; height: 4px; border-radius: 4px; background: var(--accent); opacity: 0; }
-    .fd-app.run .fd-dot { opacity: 1; }
-    .fd-app.dragging { background: none; opacity: .25; }
-    .fd-app.out { opacity: 0; }
-    #fd-ghost { position: absolute; left: 0; top: 0; z-index: 12; width: 52px; height: 52px; pointer-events: none; display: grid; place-items: center;
-      border-radius: 14px; background: color-mix(in srgb, var(--panel) 70%, transparent); }
-    #fd-ghost img { width: 46px; height: 46px; object-fit: contain; filter: drop-shadow(0 8px 14px rgba(0,0,0,.4)); transition: transform .2s var(--spring); }
-    #fd-ghost.out img { transform: scale(.88); }
-    #fd-ghost.drop, #fd-ghost.back { transition: opacity .16s; opacity: 0; }
-    .fd-app.gone { opacity: 0; }
-    .fd-plus { width: 40px; height: 40px; border-radius: 11px; border: 1.5px dashed var(--border); display: grid; place-items: center; }
     /* aperçu des fenêtres */
     #win-preview { position: absolute; z-index: 9; display: flex; gap: 8px; padding: 8px; border-radius: 16px; max-width: calc(100vw - 16px); overflow-x: auto;
       background: var(--panel); border: 1px solid var(--dock-border); box-shadow: var(--dock-hl), 0 18px 50px rgba(0,0,0,.4); backdrop-filter: blur(40px) saturate(1.9);
