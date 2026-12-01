@@ -127,7 +127,7 @@ contextBridge.exposeInMainWorld('ay', {
   aiLogin: (id) => invoke('ai:login', id),
   onAiInstall: (cb) => on('ai:install', cb),
   discordInfo: () => invoke('discord:info'),
-  discordOpen: (id) => invoke('discord:open', id),
+  discordOpen: () => invoke('discord:open'),
   discordVoice: () => invoke('discord:voice'),
   discordVoiceLogin: (clientId, clientSecret) => invoke('discord:voiceLogin', { clientId, clientSecret }),
   discordVoiceConnect: () => invoke('discord:voiceConnect'),

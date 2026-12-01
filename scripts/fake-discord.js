@@ -1,5 +1,5 @@
 // Faux Discord pour les tests (Linux) : RPC local sur <dossier>/discord-ipc-0 (handshake, AUTHORIZE, salon de 3 personnes,
-// parole, micro, sourdine, volume, quitter) et faux échange OAuth2 en HTTP (AYBAR_DISCORD_TOKEN_URL).
+// parole, arrivées / départs, micro, sourdine, volume, quitter) et faux échange OAuth2 en HTTP (AYBAR_DISCORD_TOKEN_URL).
 // Usage : node scripts/fake-discord.js <dossier>   (ou require : start(dossier) dans smoke.js)
 'use strict';
 const fs = require('fs');
@@ -64,9 +64,9 @@ async function start(dir, { expired = false, port = 0 } = {}) {
           case 'GET_SELECTED_VOICE_CHANNEL': reply(channel && { ...channel, voice_states: members }); break;
           case 'GET_CHANNEL': reply({ ...channel, voice_states: members }); break;
           case 'GET_GUILD': reply({ id: a.guild_id, name: 'Les copains', icon_url: null }); break;
-          case 'SET_VOICE_SETTINGS':
+          case 'SET_VOICE_SETTINGS': // réponse après 250 ms, comme un vrai Discord chargé : le panneau ne doit pas l'attendre
             Object.assign(settings, 'mute' in a ? { mute: a.mute } : {}, 'deaf' in a ? { deaf: a.deaf } : {});
-            reply({ ...settings }); dispatch('VOICE_SETTINGS_UPDATE', { ...settings });
+            setTimeout(() => { reply({ ...settings }); dispatch('VOICE_SETTINGS_UPDATE', { ...settings }); }, 250);
             break;
           case 'SET_USER_VOICE_SETTINGS': {
             const m = members.find((x) => x.user.id === a.user_id);
@@ -104,6 +104,14 @@ async function start(dir, { expired = false, port = 0 } = {}) {
   return {
     CLIENT_ID, SECRET, seen,
     tokenUrl: `http://127.0.0.1:${tokens.address().port}/api/oauth2/token`,
+    join: (id, name) => {
+      const m = { user: user(id, name.toLowerCase(), name), nick: null, volume: 100, mute: false, voice_state: { mute: false, deaf: false, self_mute: false, self_deaf: false } };
+      members.push(m); dispatch('VOICE_STATE_CREATE', m);
+    },
+    part: (id) => {
+      const i = members.findIndex((m) => m.user.id === id);
+      if (i >= 0) dispatch('VOICE_STATE_DELETE', members.splice(i, 1)[0]);
+    },
     speak: (id, on) => dispatch(on ? 'SPEAKING_START' : 'SPEAKING_STOP', { user_id: id, channel_id: channel && channel.id }),
     close: () => { for (const s of clients) s.destroy(); server.close(); tokens.close(); fs.rmSync(sockPath, { force: true }); },
   };
