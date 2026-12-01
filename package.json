@@ -2,7 +2,7 @@
   "name": "aybar",
   "productName": "AyBar",
   "desktopName": "aybar.desktop",
-  "version": "1.0.16",
+  "version": "1.0.17",
   "description": "Tout ton bureau, dans une barre calme : le dock léger qui remplace la barre des tâches Windows",
   "homepage": "https://github.com/aymanmechal/AyBar",
   "main": "src/main/main.js",
