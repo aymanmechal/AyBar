@@ -161,7 +161,11 @@ for (const panel of panels) {
       K.closePanel(); await w(250);
       AY.togglePanel(id, document.querySelector('.w-' + id), true); await w(1300);
       const p = document.querySelector('#panel'), r = p.getBoundingClientRect(), bad = [];
-      if (!K.openPanel || K.openPanel.id !== id) { out[id] = ['pas ouvert']; continue; }
+      if (!K.openPanel || K.openPanel.id !== id) {
+        // tuile masquée faute de contenu (rien en lecture sur un vrai Windows) : rien à ouvrir
+        if (!document.querySelector('.w-' + id + ':not(.none)')) continue;
+        out[id] = ['pas ouvert']; continue;
+      }
       if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) bad.push('hors de la fenêtre');
       if (p.scrollWidth > p.clientWidth + 1) bad.push('défilement horizontal');
       for (const n of [...p.querySelectorAll('*')].filter((x) => ownText(x) && vis(x) && x.clientWidth > 0 && x.scrollWidth > x.clientWidth + 2)) {
