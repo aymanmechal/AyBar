@@ -18,7 +18,9 @@ const wins = [
   { hwnd: 1005, pid: 4003, title: 'Lofi Girl - radio en direct - YouTube — Google Chrome', cls: 'Chrome_WidgetWin_1', path: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', aumid: '' },
   { hwnd: 1006, pid: 4006, title: 'Lofi Girl - Twitch — Microsoft Edge', cls: 'Chrome_WidgetWin_1', path: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', aumid: '' },
   { hwnd: 1007, pid: 4007, title: '(3) Discord | #général | AyBar', cls: 'Chrome_WidgetWin_1', path: 'C:\\Users\\demo\\AppData\\Local\\Discord\\app-1.0.9200\\Discord.exe', aumid: '' },
-].map((w) => ({ ...w, mon: MON, minimized: false, maximized: false }));
+  { hwnd: 1008, pid: 4008, title: 'Vacances 2024.mp4 - Lecteur multimédia VLC', cls: 'Qt5QWindowIcon', path: 'C:\\Program Files\\VideoLAN\\VLC\\vlc.exe', aumid: '', minimized: true },
+  { hwnd: 1009, pid: 4009, title: 'Netflix — Mozilla Firefox', cls: 'MozillaWindowClass', path: 'C:\\Program Files\\Mozilla Firefox\\firefox.exe', aumid: '' },
+].map((w) => ({ mon: MON, minimized: false, maximized: false, ...w }));
 let fg = 1002;
 let taskbarState = 2;
 const audio = { out: { id: 'out1', name: 'Haut-parleurs (simulés)', form: 1, vol: 0.5, mute: false }, mic: { id: 'mic1', name: 'Micro (simulé)', form: 4, vol: 0.8, mute: false } };
@@ -34,12 +36,16 @@ let curKbd = 0;
 let net = { rx: 1e9, tx: 2e8 };
 let bin = { count: 12, size: 48e6 };
 const screens = [{ id: 'wmi', kind: 'internal', name: '', value: 70 }, { id: 'ddc:0', kind: 'external', name: 'DELL U2720Q', value: 45 }];
-// Sessions de lecture : une musique (pochette carrée), une vidéo YouTube et un live Twitch (miniatures 16:9)
+// Sessions de lecture : une musique (pochette carrée), une vidéo YouTube et un live Twitch (miniatures 16:9),
+// une vidéo locale sans image et un onglet Netflix à l'image illisible
 const svgArt = (w, h, a, b) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#g)"/></svg>`);
 const sessions = [
   { id: 'Spotify.exe', app: 'Spotify.exe', exe: wins[3].path, title: 'Morceau simulé', artist: 'Artiste démo', album: 'Album démo', playing: false, canNext: true, canPrev: true, canSeek: true, pos: 42, dur: 215, art: svgArt(300, 300, '#1db954', '#123') },
   { id: 'Chrome', app: 'Chrome', exe: wins[2].path, title: 'Lofi Girl - radio en direct', artist: 'Lofi Girl', album: '', playing: true, canNext: false, canPrev: false, canSeek: false, pos: 0, dur: 0, art: svgArt(320, 180, '#f5a3c7', '#3a2a6b') },
   { id: 'MSEdge', app: 'MSEdge', exe: wins[5].path, title: 'Speedrun en direct', artist: 'Twitch', album: '', playing: false, canNext: false, canPrev: false, canSeek: false, pos: 0, dur: 0, art: svgArt(320, 180, '#9146ff', '#1f1033') },
+  // sans image : vidéo locale (fenêtre réduite) et onglet Netflix dont la miniature est illisible
+  { id: 'vlc.exe', app: 'vlc.exe', exe: wins[7].path, title: 'Vacances 2024', artist: '', album: '', playing: false, canNext: false, canPrev: false, canSeek: true, pos: 75, dur: 600, art: '' },
+  { id: 'Firefox', app: '308046B0AF4A39CB', exe: wins[8].path, title: 'Stranger Things', artist: '', album: '', playing: false, canNext: false, canPrev: false, canSeek: true, pos: 300, dur: 3100, art: 'data:image/jpeg;base64,AAAA' },
 ].map((s) => ({ ...s, at: Date.now() }));
 const media = (id) => sessions.find((s) => s.id === id) || sessions[1];
 // Bluetooth : appareils appairés (classe Bluetooth pour les classiques, apparence pour les LE) et appareils trouvés
@@ -113,7 +119,13 @@ const helper = {
     { letter: 'C', label: 'Système', total: 512e9, free: 180e9, type: 'Fixed' },
     { letter: 'D', label: 'Données', total: 1e12, free: 640e9, type: 'Fixed' },
   ],
-  icon: () => '',
+  // icône d'un .exe : carré de couleur avec l'initiale, à la taille demandée (taille réelle vérifiable dans le rendu)
+  icon: (a) => {
+    const name = String(a.path || '').split('\\').pop();
+    if (!/\.exe$/i.test(name)) return '';
+    const n = Number(a.size) || 64, hue = [...name].reduce((h, c) => h * 31 + c.charCodeAt(0), 7) % 360;
+    return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${n}" height="${n}" viewBox="0 0 64 64"><rect x="4" y="4" width="56" height="56" rx="14" fill="hsl(${hue} 70% 50%)"/><text x="32" y="44" font-family="sans-serif" font-size="32" font-weight="700" text-anchor="middle" fill="#fff">${name[0].toUpperCase()}</text></svg>`);
+  },
   trim: () => null,
   ping: () => 'pong',
 };

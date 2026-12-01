@@ -45,7 +45,8 @@ ipcMain.handle('media:get', async () => {
     s.minimized = !!(w && w.minimized);
     s.browser = BROWSERS.test(exe.split(/[\\/]/).pop().replace(/\.exe$/i, '').toLowerCase() || s.app.toLowerCase());
     s.twitch = twitchLogin(s, w);
-    s.icon = w && w.icon ? w.icon : await pins.iconFor(s.exe || (s.app.includes('!') ? 'shell:AppsFolder\\' + s.app : ''));
+    // grande icône (128 px) : sans image, le panneau la montre en grand au centre
+    s.icon = await pins.iconFor(w ? pins.iconSource(w) : s.exe || (s.app.includes('!') ? 'shell:AppsFolder\\' + s.app : ''), 128);
   }
   images.keepFrames(r.sessions);
   return r;

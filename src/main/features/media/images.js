@@ -1,5 +1,6 @@
 'use strict';
 // Images fixes du panneau Média : dernière image des fenêtres qui jouent, aperçu officiel d'un live Twitch.
+// Capture vide ou noire : ignorée (le panneau garde l'image d'avant, sinon le logo de l'app).
 const { ipcMain, desktopCapturer, net } = require('electron');
 const { log } = require('../../core/log');
 const S = require('../../core/state');
@@ -9,13 +10,20 @@ const S = require('../../core/state');
 // une capture au plus toutes les 15 s, seulement pendant une lecture dont la fenêtre est visible.
 const frames = new Map();
 let framesAt = 0, slowLogged = false;
+// capture presque toute noire (vidéo protégée comme Netflix, fenêtre pas encore dessinée) : inutilisable
+function blank(img) {
+  const b = img.resize({ width: 32 }).toBitmap();
+  let dark = 0;
+  for (let i = 0; i < b.length; i += 4) if (Math.max(b[i], b[i + 1], b[i + 2]) < 20) dark++;
+  return dark / (b.length / 4) > 0.85;
+}
 async function capture(hwnds, width) {
   const t = Date.now();
   try {
     const l = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width, height: Math.round(width * 9 / 16) }, fetchWindowIcons: false });
     for (const s of l) {
       const h = Number(s.id.split(':')[1]);
-      if (hwnds.includes(h) && !s.thumbnail.isEmpty()) frames.set(h, 'data:image/jpeg;base64,' + s.thumbnail.toJPEG(82).toString('base64'));
+      if (hwnds.includes(h) && !s.thumbnail.isEmpty() && !blank(s.thumbnail)) frames.set(h, 'data:image/jpeg;base64,' + s.thumbnail.toJPEG(82).toString('base64'));
     }
     // capture lente : signalée une fois (elle revient toutes les 15 s pendant une lecture)
     if (Date.now() - t > 300 && !slowLogged) { slowLogged = true; log('media-shot', `${l.length} fenêtres en ${Date.now() - t} ms`); }

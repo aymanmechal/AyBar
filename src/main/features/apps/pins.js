@@ -15,17 +15,18 @@ const { readLink } = require('../../platform/shortcut');
 // ---------------- Applications ----------------
 const iconCache = new Map();
 // Icône HD via le shell Windows (alpha propre, sans flèche de raccourci). Repli : Electron.
-async function iconFor(p) {
+async function iconFor(p, size = 64) {
   if (!p) return null;
-  if (iconCache.has(p)) return iconCache.get(p);
+  const k = size + '|' + p;
+  if (iconCache.has(k)) return iconCache.get(k);
   const job = (async () => {
     let url = null;
-    try { url = (await native.call('icon', { path: p, size: 64 }, 4000)) || null; } catch {}
+    try { url = (await native.call('icon', { path: p, size }, 4000)) || null; } catch {}
     if (!url && !p.startsWith('shell:')) { try { url = (await app.getFileIcon(p, { size: 'large' })).toDataURL(); } catch {} }
-    if (!url) setTimeout(() => iconCache.delete(p), 60e3); // échec (hôte occupé au démarrage…) : on réessaie plus tard
+    if (!url) setTimeout(() => iconCache.delete(k), 60e3); // échec (hôte occupé au démarrage…) : on réessaie plus tard
     return url;
   })();
-  iconCache.set(p, job); // une seule demande à la fois par icône
+  iconCache.set(k, job); // une seule demande à la fois par icône
   return job;
 }
 // Source d'icône d'une fenêtre : les apps du Store passent par leur AppUserModelID
