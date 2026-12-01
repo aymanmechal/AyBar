@@ -68,7 +68,7 @@
         if (!r) return;
         if (r.error) { say(esc(r.error), true); return; }
         say(`Enregistré dans <a href="#" data-reveal>${esc(r.path)}</a>`);
-        $('[data-reveal]').onclick = (e) => { e.preventDefault(); window.ay.notesReveal(r.path); };
+        msg.querySelector('[data-reveal]').onclick = (e) => { e.preventDefault(); window.ay.notesReveal(r.path); };
       };
       $('[data-saveas]').onclick = saveAs;
       ta.onkeydown = (e) => { if (e.ctrlKey && e.key.toLowerCase() === 's') { e.preventDefault(); saveAs(); } };
