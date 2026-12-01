@@ -282,6 +282,97 @@ if (!WIN) {
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 600));
 }
+// Gemini (hors Windows) : barre de recherche dans le dock (frappe, Échap, Entrée => mode IA de Google), grand champ du panneau
+// (texte partagé, cibles, Maj+Entrée, presse-papiers pour Gemini), dernières recherches, icône seule. Un faux xdg-open
+// (dans le PATH) note les adresses au lieu d'ouvrir le navigateur.
+if (!WIN) {
+  const dir = path.join(OUT, 'gemini-barre'), bin = path.join(dir, 'bin'), opened = path.join(dir, 'ouvert.txt');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, 'xdg-open'), `#!/bin/sh\necho "$1" >> "${opened}"\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true, widgets: ['start', 'apps', 'gemini', 'chatgpt', 'cursor', 'clock', 'settings'] }));
+  const JS2 = `(async () => {
+  const w = (ms) => new Promise((r) => setTimeout(r, ms)), q = (x) => document.querySelector(x), r = {}, K = AY._;
+  const key = (n, k, o = {}) => n.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+  const type = (n, v) => { n.value = v; n.dispatchEvent(new Event('input')); };
+  const tile = q('.w-gemini'), inp = tile.querySelector('.gb-in');
+  r.bar = !!inp && !tile.querySelector('.cl-rows') && inp.placeholder === 'Demander à Google IA…';
+  inp.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); inp.click(); await w(300);
+  r.typing = document.activeElement === inp && !K.openPanel;
+  type(inp, 'météo à Paris'); key(inp, 'Escape');
+  r.escClears = inp.value === '' && document.activeElement === inp;
+  key(inp, 'Escape'); r.escLeaves = document.activeElement !== inp;
+  inp.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); await w(200);
+  type(inp, 'météo à Paris'); key(inp, 'Enter'); await w(300);
+  r.sent = inp.value === '' && document.activeElement !== inp;
+  type(inp, 'texte partagé');
+  tile.querySelector('.gb-big').click(); await w(600);
+  const p = q('#panel'), ta = p.querySelector('.gs-in');
+  r.panel = K.openPanel && K.openPanel.id === 'gemini' && ta.value === 'texte partagé' && document.activeElement === ta;
+  r.segs = [...p.querySelectorAll('.gs-t button')].map((b) => b.textContent + (b.classList.contains('on') ? '*' : ''));
+  r.cli = /Gemini CLI/i.test(p.querySelector('[data-cli]').textContent) && !!p.querySelector('[data-cli] [data-act=refresh]');
+  key(ta, 'Enter', { shiftKey: true }); r.shiftEnter = K.openPanel && K.openPanel.id === 'gemini';
+  p.querySelector('.gs-t [data-t=web]').click();
+  type(ta, 'horaires piscine'); r.shared = inp.value === 'horaires piscine';
+  key(ta, 'Enter'); await w(400);
+  r.closed = !K.openPanel;
+  tile.querySelector('.ai-logo').click(); await w(600);
+  r.targetKept = q('#panel .gs-t .on').dataset.t === 'web';
+  q('#panel .gs-t [data-t=gemini]').click();
+  type(q('#panel .gs-in'), 'idée de cadeau');
+  q('#panel .gs-go').click(); await w(400);
+  r.clip = await window.ay.clipRead();
+  tile.querySelector('.ai-logo').click(); await w(600);
+  r.hist = [...q('#panel').querySelectorAll('.gs-h')].map((n) => n.querySelector('.gs-hq').textContent + ' · ' + n.querySelector('.gs-ht').textContent);
+  q('#panel .gs-h[data-i="1"]').click(); await w(100);
+  r.refill = q('#panel .gs-in').value === 'horaires piscine' && q('#panel .gs-t .on').dataset.t === 'web';
+  q('#panel .gs-h [data-del="0"]').click(); await w(100);
+  r.del = q('#panel').querySelectorAll('.gs-h').length === 2;
+  q('#panel [data-clear]').click(); await w(100);
+  r.cleared = !q('#panel .gs-h') && AY.store.get('gemini.hist').length === 0;
+  K.closePanel(); await w(300);
+  // icône seule : logo seul, clic = panneau
+  await window.ay.setConfig({ iconWidgets: ['gemini'] }); await w(900);
+  r.icon = tile.classList.contains('fold') && inp.offsetParent === null && tile.getBoundingClientRect().width < 50;
+  tile.click(); await w(600);
+  r.iconPanel = K.openPanel && K.openPanel.id === 'gemini';
+  K.closePanel(); await window.ay.setConfig({ iconWidgets: [] }); await w(900);
+  r.back = !tile.classList.contains('fold') && inp.offsetParent !== null;
+  r.others = ['chatgpt', 'cursor'].every((id) => q('.w-' + id + ' .ai-logo') && q('.w-' + id + ' :is(.cl-rows, .t-col)') && !q('.w-' + id + ' .gb-in'));
+  console.warn('GEMINI ' + JSON.stringify(r));
+  return 1; })()`;
+  const t = Date.now();
+  spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+    cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+    env: { ...process.env, AYBAR_FAKE: '1', PATH: bin + path.delimiter + process.env.PATH, AYBAR_SNAPSHOT: path.join(OUT, 'gemini-barre.png'), AYBAR_SNAPSHOT_JS2: JS2, AYBAR_SNAPSHOT_DELAY: '4000' },
+  });
+  const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+  let r = {};
+  try { r = JSON.parse(/GEMINI (\{.*\})/.exec(log)[1].replace(/ \S+:\d+$/, '')); } catch {}
+  const urls = fs.existsSync(opened) ? fs.readFileSync(opened, 'utf8').trim().split('\n') : [];
+  const checks = [
+    ['tuile = barre de recherche (sans quotas)', r.bar],
+    ['clic dans la barre : saisie, sans panneau', r.typing],
+    ['Échap vide, puis quitte la barre', r.escClears && r.escLeaves],
+    ['Entrée : mode IA de Google ouvert, barre vidée', r.sent && urls[0] === 'https://www.google.com/search?udm=50&q=m%C3%A9t%C3%A9o%20%C3%A0%20Paris'],
+    ['agrandir : panneau, même texte, curseur dans le grand champ', r.panel],
+    ['cibles Mode IA Google (par défaut), Gemini, Recherche Google', JSON.stringify(r.segs) === JSON.stringify(['Mode IA Google*', 'Gemini', 'Recherche Google'])],
+    ['Maj+Entrée ne lance pas, texte partagé avec la barre', r.shiftEnter && r.shared],
+    ['Recherche Google classique, cible gardée', r.closed && urls[1] === 'https://www.google.com/search?q=horaires%20piscine' && r.targetKept],
+    ['Gemini : page ouverte, question copiée', urls[2] === 'https://gemini.google.com/app' && r.clip === 'idée de cadeau'],
+    ['dernières recherches : liste, reprise, effacement', JSON.stringify(r.hist) === JSON.stringify(['idée de cadeau · Gemini', 'horaires piscine · Recherche Google', 'météo à Paris · Mode IA Google'])
+      && r.refill && r.del && r.cleared],
+    ['Gemini CLI plus bas dans le panneau', r.cli],
+    ['icône seule : logo seul, clic = panneau, puis retour à la barre', r.icon && r.iconPanel && r.back],
+    ['ChatGPT et Cursor inchangés', r.others],
+    ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} Gemini : barre de recherche du dock, grand champ, historique, icône seule (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    ' + JSON.stringify({ r, urls }).slice(0, 800));
+}
 // Dossier d'apps (mode simulé) : une app ouverte se ferme depuis le panneau du dossier, par la croix ou le clic droit ;
 // elle quitte tout de suite l'état « ouverte », et la fenêtre est vraiment fermée (relevé suivant du faux helper).
 if (!WIN) {
