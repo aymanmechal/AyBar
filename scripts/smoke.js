@@ -245,6 +245,56 @@ if (!WIN) {
   if (bad.length) console.log('    résultats ' + JSON.stringify(res).slice(0, 600));
   for (const l of log.split('\n').filter((x) => BAD.test(x)).slice(0, 8)) console.log('    ' + l.slice(0, 300));
 }
+// Média sans image (mode simulé : vidéo VLC sans pochette, onglet Netflix à la miniature illisible) : logo de l'app
+// (ou du site) centré, à 34–40 % de la zone, sans badge en coin, dans la tuile et le panneau (Image et Vidéo)
+{
+  const dir = path.join(OUT, 'media-logo');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true }));
+  const JS2 = `(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms)), q = (s) => document.querySelector(s), out = {};
+    const logo = (box) => {
+      const im = box.querySelector('.md-lay:last-child .md-ico, :scope > .md-ico'), b = box.getBoundingClientRect();
+      if (!im || !im.naturalWidth) return null;
+      const r = im.getBoundingClientRect(), k = Math.min(r.width / im.naturalWidth, r.height / im.naturalHeight);
+      return { off: Math.max(Math.abs(r.left + r.width / 2 - b.left - b.width / 2), Math.abs(r.top + r.height / 2 - b.top - b.height / 2)),
+        pct: Math.round(im.naturalHeight * k / b.height * 100), nat: im.naturalWidth, src: decodeURIComponent(im.src) };
+    };
+    const badge = (n) => !!n && getComputedStyle(n).display !== 'none' && n.innerHTML !== '';
+    for (const id of ['vlc.exe', 'Firefox', 'Spotify.exe']) {
+      q('#panel .md-src[data-id="' + id + '"]').click();
+      for (const v of ['image', 'video']) {
+        q('#panel [data-view=' + v + ']').click(); await w(900);
+        out[id + '/' + v] = { panel: logo(q('#panel .md-art')), badge: badge(q('#panel .md-stage .md-app')), tile: logo(q('.w-media .me-img')), tileBadge: badge(q('.w-media .me-app')),
+          cover: !!q('#panel .md-lay:last-child img:not(.md-blur):not(.md-ico)'), broken: [...document.querySelectorAll('#panel img, .w-media img')].some((i) => i.complete && !i.naturalWidth) };
+      }
+    }
+    console.warn('MEDIA-LOGO ' + JSON.stringify(out));
+    return 1;
+  })()`;
+  const t = Date.now();
+  spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+    cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+    env: { ...process.env, AYBAR_FAKE: '1', AYBAR_SNAPSHOT: path.join(OUT, 'media-logo.png'), AYBAR_SNAPSHOT_PANEL: 'media', AYBAR_SNAPSHOT_JS2: JS2, AYBAR_SNAPSHOT_DELAY: '5000' },
+  });
+  const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+  let r = {};
+  try { r = JSON.parse(/MEDIA-LOGO (\{.*\})/.exec(log)[1].replace(/ \S+:\d+$/, '')); } catch {}
+  const centred = (x, lo, hi) => !!x && x.off <= 1 && x.pct >= lo && x.pct <= hi && x.nat >= 128;
+  const views = (id, f) => ['image', 'video'].every((v) => r[id + '/' + v] && f(r[id + '/' + v]));
+  const checks = [
+    ['sans image : logo de l\'app centré (tuile + panneau Image + panneau Vidéo), sans badge', views('vlc.exe', (x) => centred(x.panel, 34, 40) && centred(x.tile, 60, 80) && !x.badge && !x.tileBadge)],
+    ['image illisible (Netflix) : logo du site centré à la place, sans image cassée', views('Firefox', (x) => centred(x.panel, 34, 40) && /e50914/.test(x.panel.src) && centred(x.tile, 60, 80) && !x.badge && !x.broken)],
+    ['pochette présente (Spotify) : pochette et badge', views('Spotify.exe', (x) => x.cover && !x.panel && x.badge && x.tileBadge)],
+    ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} média sans image : logo de l'app centré (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 800));
+}
 // À propos (Réglages) : logo et mot-symbole chargés depuis assets/, promesse, version, liens ; barre de marque sous le widget ouvert
 {
   const dir = path.join(OUT, 'a-propos');

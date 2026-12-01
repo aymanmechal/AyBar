@@ -22,17 +22,21 @@
   let mediaHold = { id: '', until: 0 };
   // position demandée à l'instant : Windows met parfois quelques secondes à renvoyer la nouvelle
   let seekHold = { id: '', pos: 0, at: 0 };
-  const artRatio = new Map(); // image -> largeur / hauteur (chargée une fois)
-  const ratioOf = (url) => {
-    if (!url) return 1;
-    if (!artRatio.has(url)) {
-      artRatio.set(url, 1);
-      const im = new Image();
-      im.onload = () => { artRatio.set(url, im.naturalWidth / Math.max(1, im.naturalHeight)); AY.bus.emit('media', S.media); };
+  // image d'une source, chargée une fois : sa forme (largeur / hauteur), puis ok ou illisible
+  const arts = new Map();
+  const artInfo = (url) => {
+    if (!arts.has(url)) {
+      const a = { ratio: 1, ok: false, bad: false }, im = new Image();
+      arts.set(url, a);
+      im.onload = () => { Object.assign(a, { ratio: im.naturalWidth / Math.max(1, im.naturalHeight), ok: true }); AY.bus.emit('media', S.media); };
+      im.onerror = () => { a.bad = true; AY.bus.emit('media', S.media); };
       im.src = url;
     }
-    return artRatio.get(url);
+    return arts.get(url);
   };
+  const ratioOf = (url) => (url ? artInfo(url).ratio : 1);
+  // pochette ou miniature utilisable (une image illisible compte comme absente)
+  const artOf = (m) => (m.art && !artInfo(m.art).bad ? m.art : '');
   // vidéo (YouTube, Twitch…) : miniature large, ou onglet de navigateur d'un site vidéo
   const isVideo = (m) => !!m && (ratioOf(m.art) > 1.25 || (m.browser && /youtube|twitch|vimeo|dailymotion/i.test(m.winTitle || '')));
   const appLabel = (id) => {
@@ -46,7 +50,18 @@
     return String(id || '').replace(/\.exe$/i, '').split(/[!\\]/).pop();
   };
   const appImg = (m, size) => (m.icon ? `<img src="${m.icon}" draggable="false" alt="">` : Icons.get('music', size));
-  const artHtml = (m, size) => (m.art ? `<img src="${m.art}" draggable="false" alt="">` : m.icon ? `<img class="md-ico" src="${m.icon}" draggable="false" alt="">` : Icons.get('music', size));
+  // Logo des sites connus : un onglet de navigateur sans image montre le site plutôt que le navigateur
+  const svgUrl = (body, vb) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="${vb}">${body}</svg>`);
+  const SITES = [
+    [/youtube/i, svgUrl('<rect y="4" width="28" height="20" rx="6" fill="#f00"/><path d="M11 9.5v9l7.8-4.5z" fill="#fff"/>', '0 0 28 28')],
+    [/twitch/i, svgUrl('<path d="M3 1 1 6v18h6v3.5h3.5L14 24h5l6-6V1z" fill="#9146ff"/><path d="M5 3h18v14l-4 4h-5.5L10 24.5V21H5z" fill="#fff"/><path d="M11 7.5h2.5v6.5H11zm6 0h2.5v6.5H17z" fill="#9146ff"/>', '0 0 26 28')],
+    [/netflix/i, svgUrl('<path d="M5 1h5v26.5L5 28zm13 0h5v27l-5-.5z" fill="#b1060f"/><path d="M5 1h5l13 27h-5z" fill="#e50914"/>', '0 0 28 29')],
+    [/spotify/i, svgUrl('<circle cx="12" cy="12" r="12" fill="#1ed760"/><path d="M5.8 8.6c4-1.2 8.6-.8 12.2 1.3M6.5 12.2c3.4-1 7.1-.6 10.2 1.1M7.2 15.6c2.8-.7 5.7-.4 8.1.9" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round"/>', '0 0 24 24')],
+  ];
+  const logoOf = (m) => (m.browser && (SITES.find(([re]) => re.test(m.winTitle || '')) || [])[1]) || m.icon || '';
+  // sans image : logo de l'app (ou du site), centré sur un fond flou teinté de ses couleurs
+  const logoHtml = (m, size, l = logoOf(m)) => (l ? `<img class="md-blur" src="${l}" alt=""><img class="md-ico" src="${l}" draggable="false" alt="">` : Icons.get('music', size));
+  const artHtml = (m, size) => (artOf(m) ? `<img src="${artOf(m)}" draggable="false" alt="">` : logoHtml(m, size));
   const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const posOf = (m) => clamp(m.playing && m.at ? m.pos + (Date.now() - m.at) / 1000 : m.pos, 0, m.dur > 0 ? m.dur : Infinity);
   const canSeek = (m) => !!(m && m.canSeek && m.dur > 1);
@@ -193,30 +208,33 @@
     };
 
     // image sous l'aperçu : vidéo réduite ou en mode Vidéo = dernière image de la fenêtre, sinon la pochette d'abord
-    const useFrame = (m) => !!m.hwnd && (isVideo(m) || !m.art) && (mediaView() === 'video' || m.minimized);
-    // nouvelle image en fondu par-dessus l'ancienne, une fois décodée (jamais de passage par le noir)
+    const useFrame = (m) => !!m.hwnd && (isVideo(m) || !artOf(m)) && (mediaView() === 'video' || m.minimized);
+    // nouvelle image en fondu par-dessus l'ancienne, une fois décodée (jamais de passage par le noir) ;
+    // sans image utilisable : le logo de l'app, qui reste dessous tant que l'image se charge
     let artKey = '';
+    const layer = (cls, html) => { const l = document.createElement('div'); l.className = 'md-lay ' + cls; l.innerHTML = html; return l; };
     const paintArt = (m, wide) => {
-      const src = twitchShots.get(m.twitch) || (useFrame(m) && shots.get(m.hwnd)) || m.art || '';
+      const cover = artOf(m);
+      const src = twitchShots.get(m.twitch) || (useFrame(m) && shots.get(m.hwnd)) || cover;
       // miniature 4:3 à bandes noires (YouTube) : remplit la zone 16:9 au lieu d'y être réduite
-      const fill = wide && !!src && src === m.art && ratioOf(src) > 1.25 && ratioOf(src) < 1.45;
-      const key = [wide, fill, src || m.icon || ''].join('|');
+      const fill = wide && !!src && src === cover && ratioOf(src) > 1.25 && ratioOf(src) < 1.45;
+      const key = [wide, fill, src || logoOf(m)].join('|');
       if (key === artKey) return;
       const first = !artKey;
       artKey = key;
-      art.classList.toggle('tint', !src && !!m.icon);
-      const lay = document.createElement('div');
-      lay.className = `md-lay${first ? '' : ' x'}${fill ? ' fill' : ''}`;
-      lay.innerHTML = src ? (wide ? `<img class="md-blur" src="${src}" alt="">` : '') + `<img src="${src}" draggable="false" alt="">`
-        : m.icon ? `<img class="md-blur" src="${m.icon}" alt=""><img class="md-ico" src="${m.icon}" draggable="false" alt="">`
-          : Icons.get('music', 40);
-      if (first) { art.replaceChildren(lay); return; }
+      const lay = src ? layer(fill ? 'fill' : '', (wide ? `<img class="md-blur" src="${src}" alt="">` : '') + `<img src="${src}" draggable="false" alt="">`)
+        : layer('ico', logoHtml(m, 40));
+      const show = (l) => { stage.classList.toggle('ico', l.classList.contains('ico')); art.append(l); };
+      // pochette pas encore chargée à l'ouverture : le logo d'abord
+      if (first && src === cover && cover && !artInfo(cover).ok) show(layer('ico', logoHtml(m, 40)));
+      else if (first) { show(lay); return; }
+      lay.classList.add('x');
       const im = lay.querySelector('img:not(.md-blur)');
-      (im ? im.decode().catch(() => {}) : Promise.resolve()).then(() => {
+      (im ? im.decode() : Promise.resolve()).then(() => {
         if (artKey !== key) return;
-        art.append(lay);
+        show(lay);
         setTimeout(() => { while (lay.previousSibling) lay.previousSibling.remove(); }, 500);
-      });
+      }, () => {}); // illisible : l'image est écartée (artOf) et le logo prend la place
     };
 
     const draw = () => {
@@ -228,10 +246,10 @@
       const view = mediaView();
       p.querySelectorAll('[data-view]').forEach((b) => { const on = b.dataset.view === view; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
       // musique avec pochette (Spotify…) : toujours la pochette en carré, jamais la fenêtre de l'app
-      const music = !isVideo(m) && !!m.art;
+      const music = !isVideo(m) && !!artOf(m);
       live = view === 'video' && !!m.hwnd && !m.minimized && !music;
       // 16:9 pour l'aperçu en direct, une vidéo, une image fixe ou une icône ; carré pour une pochette de musique
-      const wide = (view === 'video' && !!m.hwnd && !music) || isVideo(m) || !m.art;
+      const wide = (view === 'video' && !!m.hwnd && !music) || isVideo(m) || !artOf(m);
       stage.classList.toggle('video', wide);
       stage.classList.toggle('open', !!m.hwnd);
       stage.classList.toggle('min', !!(m.hwnd && m.minimized && wide));
@@ -259,11 +277,11 @@
       // sources (dès qu'il y en a plusieurs) : choisir celle que suit le widget, lecture / pause de chacune
       const all = S.mediaList || [];
       $('.md-srcs').hidden = all.length < 2;
-      const rk = all.map((x) => [x.id, x.title, x.playing, (x.art || '').length, (x.icon || '').length].join('|')).join('/') + m.id;
+      const rk = all.map((x) => [x.id, x.title, x.playing, artOf(x).length, logoOf(x).length].join('|')).join('/') + m.id;
       if (rk === rowsKey) return;
       rowsKey = rk;
       list.innerHTML = all.map((x) => `<div class="md-src${x.id === m.id ? ' cur' : ''}${x.playing ? ' on' : ''}" data-id="${AY.esc(x.id)}" role="button" tabindex="0" aria-current="${x.id === m.id}">
-          <span class="md-sart">${artHtml(x, 16)}<span class="md-app">${appImg(x, 10)}</span></span>
+          <span class="md-sart"><span class="md-simg">${artHtml(x, 16)}</span>${artOf(x) ? `<span class="md-app">${appImg(x, 10)}</span>` : ''}</span>
           <span class="md-st"><b class="ellipsis">${AY.esc(x.title || appLabel(x.app))}</b><small class="ellipsis">${x.playing ? '<i class="md-eq"><i></i><i></i><i></i></i>' : ''}${AY.esc(appLabel(x.app))}${x.playing ? '' : ' · en pause'}</small></span>
           <button class="md-spp" aria-label="${x.playing ? 'Pause' : 'Lecture'} : ${AY.esc(x.title || appLabel(x.app))}">${Icons.get(x.playing ? 'pauseFill' : 'playFill', 14)}</button></div>`).join('');
     };
@@ -336,7 +354,7 @@
     let alive = true, shotBusy = false;
     const takeShot = async () => {
       const m = S.media;
-      if (!m || !m.hwnd || (m.art && !useFrame(m)) || twitchShots.has(m.twitch) || shotBusy || document.hidden) return;
+      if (!m || !m.hwnd || (artOf(m) && !useFrame(m)) || twitchShots.has(m.twitch) || shotBusy || document.hidden) return;
       shotBusy = true;
       try {
         const url = await window.ay.mediaShot(m.hwnd, Math.round(stage.clientWidth * devicePixelRatio));
@@ -445,7 +463,7 @@
         }
         el.classList.toggle('playing', !!m.playing);
         ctx.set(el.querySelector('.me-img'), artHtml(m, 15));
-        ctx.set(el.querySelector('.me-app'), m.icon && m.art ? appImg(m, 9) : '');
+        ctx.set(el.querySelector('.me-app'), m.icon && artOf(m) ? appImg(m, 9) : '');
         el.querySelector('.me-t b').textContent = m.title || 'Lecture';
         el.querySelector('.me-t span').textContent = m.artist || appLabel(m.app);
         ctx.set(pp, Icons.get(m.playing ? 'pauseFill' : 'playFill', 13));
@@ -468,7 +486,7 @@
     .w-media.none { display: none !important; }
     .me-art { position: relative; width: calc(var(--item-h) - 8px); height: calc(var(--item-h) - 8px); flex: none; }
     .me-img { width: 100%; height: 100%; border-radius: calc(var(--tile-r) - 3px); overflow: hidden; display: grid; place-items: center; background: var(--hover); color: var(--fg2); transition: transform .35s var(--spring), filter .3s; }
-    .me-img img { width: 100%; height: 100%; object-fit: cover; }
+    .me-img img { width: 100%; height: 100%; object-fit: cover; animation: md-fade .4s var(--ease) both; }
     .w-media:not(.playing) .me-img { transform: scale(.88); filter: saturate(.6); }
     .me-app:empty { display: none; }
     .me-app, .md-app { position: absolute; right: -3px; bottom: -3px; width: 14px; height: 14px; border-radius: 5px; display: grid; place-items: center; overflow: hidden;
@@ -478,7 +496,9 @@
     .me-t b { font-size: 11.5px; } .me-t span { font-size: 10.5px; color: var(--fg2); }
     .me-pp { width: 24px; height: 24px; border-radius: 50%; background: var(--hover); display: grid; place-items: center; flex: none; }
     .me-pp:hover { background: var(--tile-hover); }
-    .me-img .md-ico { width: 72%; height: 72%; object-fit: contain; }
+    .me-img .md-ico, .md-simg .md-ico { width: 72%; height: 72%; object-fit: contain; filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+    /* fond teinté par les couleurs du logo (tuile, liste des sources) */
+    .me-img .md-blur, .md-simg .md-blur { filter: blur(8px) saturate(1.6) brightness(.75); transform: scale(2.2); }
     .w-media.idle .me-t b { color: var(--fg2); font-weight: 600; }
     /* fine barre de progression en bas de la tuile */
     .me-bar { position: absolute; left: 10px; right: 10px; bottom: 2px; height: 2px; border-radius: 2px; background: var(--hover); overflow: hidden; pointer-events: none; }
@@ -493,6 +513,7 @@
       box-shadow: 0 10px 28px rgba(0,0,0,.28), inset 0 0 0 1px var(--tile-line); transition: box-shadow .45s var(--ease); }
     body[data-scheme="light"] .md-art { box-shadow: 0 10px 26px rgba(0,0,0,.14), inset 0 0 0 1px var(--tile-line); }
     .md-p.paused .md-art { box-shadow: 0 4px 12px rgba(0,0,0,.18); }
+    .md-art, .md-lay { grid-template: 100% / 100%; }
     .md-lay { grid-area: 1 / 1; width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden; }
     .md-lay > * { grid-area: 1 / 1; }
     .md-lay.x { animation: md-fade .4s var(--ease) both; }
@@ -509,10 +530,11 @@
       background: rgba(0,0,0,.55); backdrop-filter: blur(8px); opacity: 0; transition: opacity .3s var(--ease); pointer-events: none; }
     .md-stage.min .md-min { opacity: 1; }
     .md-art .md-blur { object-fit: cover; filter: blur(18px) brightness(.55); transform: scale(1.2); }
-    /* pas d'image : grande icône de l'app sur un fond flou teinté de ses couleurs */
-    .md-art.tint .md-blur { filter: blur(26px) saturate(1.6) brightness(.7); transform: scale(2.4); }
-    .md-art .md-ico, .md-stage.video .md-art .md-ico { width: 34%; height: 34%; object-fit: contain; filter: drop-shadow(0 6px 16px rgba(0,0,0,.4)); }
-    .md-stage .md-art.tint ~ .md-app { display: none; }
+    /* pas d'image : grand logo de l'app au centre, sur un fond flou teinté de ses couleurs (le badge en coin ferait doublon) */
+    .md-stage.ico .md-art { background: var(--row); } .md-lay.ico > svg { width: 30%; height: 30%; }
+    .md-lay.ico .md-blur { filter: blur(26px) saturate(1.6) brightness(.7); transform: scale(2.4); }
+    .md-art .md-ico, .md-stage.video .md-art .md-ico { width: 38%; height: 38%; object-fit: contain; filter: drop-shadow(0 6px 16px rgba(0,0,0,.4)); }
+    .md-stage.ico .md-app { display: none; }
     .md-info { display: flex; flex-direction: column; min-width: 0; } .md-info b { font-size: 15px; } .md-info span { font-size: 12.5px; color: var(--fg2); }
     .md-info.in { animation: md-in .45s var(--ease) both; }
     @keyframes md-in { from { opacity: 0; transform: translateY(3px); } }
@@ -555,10 +577,10 @@
     .md-src:hover { background: var(--hover); }
     .md-src.cur { background: var(--row); box-shadow: inset 0 0 0 1px var(--tile-line); }
     .md-src:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-    .md-sart { position: relative; width: 34px; height: 34px; flex: none; border-radius: 8px; background: var(--hover); color: var(--fg3); display: grid; place-items: center; }
-    .md-sart > img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
-    .md-sart > .md-ico { width: 70%; height: 70%; object-fit: contain; border-radius: 0; }
-    .md-sart > .md-ico + .md-app { display: none; }
+    .md-sart { position: relative; width: 34px; height: 34px; flex: none; }
+    .md-simg { width: 100%; height: 100%; border-radius: 8px; overflow: hidden; background: var(--hover); color: var(--fg3); display: grid; place-items: center; }
+    .me-img > *, .md-simg > * { grid-area: 1 / 1; }
+    .md-simg img { width: 100%; height: 100%; object-fit: cover; }
     .md-sart .md-app { width: 15px; height: 15px; border-radius: 5px; right: -4px; bottom: -4px; box-shadow: 0 0 0 1.5px var(--panel), 0 1px 3px rgba(0,0,0,.3); }
     .md-st { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
     .md-st b { font-size: 12.5px; font-weight: 650; } .md-st small { font-size: 11px; color: var(--fg2); display: flex; align-items: center; gap: 5px; }
