@@ -58,7 +58,6 @@
     .ss:hover, .ss.active { background: var(--hover); }
     .ss.off { color: var(--fg3); }
     .ss-lang { font-size: 11px; font-weight: 750; letter-spacing: .02em; min-width: calc(30 * var(--u)); }
-    .ss[hidden] { display: none; }
   `;
   document.head.appendChild(css);
 })();

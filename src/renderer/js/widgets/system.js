@@ -27,7 +27,8 @@
     return ctx.bus.on('stats', draw);
   }
 
-  const uptime = (s) => { const d = Math.floor(s / 86400); return `${d ? d + ' j ' : ''}${Math.floor((s % 86400) / 3600)} h ${fmt.pad(Math.floor((s % 3600) / 60))}`; };
+  // au-delà d'un jour, sans les minutes : la case garde une seule ligne (« 12 j 23 h »)
+  const uptime = (s) => { const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600); return d ? `${d} j ${h} h` : `${h} h ${fmt.pad(Math.floor((s % 3600) / 60))}`; };
   const { fmt, esc } = AY;
 
   // Grand graphique (historique 2 min) avec grille, comme le Gestionnaire des tâches mais épuré

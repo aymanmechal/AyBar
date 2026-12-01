@@ -54,7 +54,7 @@
       }
     };
     draw();
-    window.ay.trayList().then((l) => { sys.tray = l || []; draw(); }).catch(() => {});
+    window.ay.trayList().then(sys.setTray).catch(() => {});
     return ctx.bus.on('tray', draw);
   }
 

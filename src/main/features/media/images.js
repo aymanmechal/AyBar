@@ -8,7 +8,7 @@ const S = require('../../core/state');
 // le panneau montre alors cette image. media:get n'est appelé que si le widget Média est dans le dock :
 // une capture au plus toutes les 15 s, seulement pendant une lecture dont la fenêtre est visible.
 const frames = new Map();
-let framesAt = 0;
+let framesAt = 0, slowLogged = false;
 async function capture(hwnds, width) {
   const t = Date.now();
   try {
@@ -17,7 +17,8 @@ async function capture(hwnds, width) {
       const h = Number(s.id.split(':')[1]);
       if (hwnds.includes(h) && !s.thumbnail.isEmpty()) frames.set(h, 'data:image/jpeg;base64,' + s.thumbnail.toJPEG(82).toString('base64'));
     }
-    if (Date.now() - t > 300) log('media-shot', `${l.length} fenêtres en ${Date.now() - t} ms`);
+    // capture lente : signalée une fois (elle revient toutes les 15 s pendant une lecture)
+    if (Date.now() - t > 300 && !slowLogged) { slowLogged = true; log('media-shot', `${l.length} fenêtres en ${Date.now() - t} ms`); }
   } catch (e) { log('media-shot', e.message); }
 }
 function keepFrames(sessions) {

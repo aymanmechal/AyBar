@@ -386,7 +386,6 @@
     .cal-grid button.past .k-tile, .cal-grid button.past .brand-tile { opacity: .75; }
     .cal-right { display: flex; flex-direction: column; background: var(--row); border-radius: 16px; padding: 14px 10px 10px; min-height: 0; }
     .ag-pane, .cals-pane { display: flex; flex-direction: column; min-height: 0; flex: 1; }
-    .ag-pane[hidden], .cals-pane[hidden] { display: none; }
     .ag-head { display: flex; align-items: center; gap: 8px; padding: 0 4px 10px 6px; }
     .ag-title { font-weight: 750; font-size: 15px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .ag-count { font-size: 11.5px; color: var(--fg2); }

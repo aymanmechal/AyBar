@@ -188,11 +188,9 @@
     .rb { width: calc(var(--item-h) - 8px); height: calc(var(--item-h) - 8px); border-radius: 50%; background: var(--hover); display: grid; place-items: center; transition: background .12s, color .12s; }
     .rb:hover { background: var(--tile-hover); }
     .rb.off { background: color-mix(in srgb, var(--bad) 22%, transparent); color: var(--bad); }
-    .rb[hidden] { display: none; }
     /* mélangeur */
     .mx { display: flex; flex-direction: column; gap: 12px; padding: 2px 14px 12px; }
     .mx-sec { display: flex; flex-direction: column; gap: 6px; }
-    .mx-sec[hidden] { display: none; }
     .mx-h { font-size: 11px; font-weight: 700; color: var(--fg2); text-transform: uppercase; letter-spacing: .05em; padding-left: 2px; }
     .mx-devs { display: flex; flex-direction: column; gap: 2px; }
     .mx-dev { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; font-size: 12.5px; text-align: left; color: var(--fg2); transition: background .12s; min-width: 0; }

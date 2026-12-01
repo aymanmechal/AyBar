@@ -74,5 +74,5 @@
     a.mute = !a.mute; window.ay.audioSet({ target, mute: a.mute }); AY.bus.emit('sys', S.status);
   };
 
-  AY.sys = Object.assign(S, { use, nextLayout, volStep, toggleMute, wifiIcon, volIcon, formIcon, devName, speed, netKind });
+  AY.sys = Object.assign(S, { use, setTray, nextLayout, volStep, toggleMute, wifiIcon, volIcon, formIcon, devName, speed, netKind });
 })();

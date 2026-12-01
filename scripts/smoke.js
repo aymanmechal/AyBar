@@ -144,6 +144,55 @@ for (const panel of panels) {
   if (bad.length) console.log('    résultats ' + JSON.stringify(res).slice(0, 600));
   for (const l of log.split('\n').filter((x) => BAD.test(x)).slice(0, 8)) console.log('    ' + l.slice(0, 300));
 }
+// Tous les panneaux, l'un après l'autre (écran 1366x768) : chacun s'ouvre dans la fenêtre, sans défilement horizontal,
+// sans texte qui dépasse de sa boîte ni texte coupé sans « … », sans élément [hidden] affiché, et Échap le ferme.
+{
+  const dir = path.join(OUT, 'panneaux');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true }));
+  const JS = `(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms)), K = AY._, out = {};
+    const vis = (n) => { const r = n.getBoundingClientRect(), s = getComputedStyle(n); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden'; };
+    const name = (n) => n.tagName.toLowerCase() + '.' + String(n.className).trim().replace(/\\s+/g, '.') + ' «' + n.textContent.trim().slice(0, 30) + '»';
+    const ownText = (n) => [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim());
+    for (const id of [...K.registry.values()].filter((d) => d.panel).map((d) => d.id)) {
+      if (!document.querySelector('.w-' + id)) { K.config.widgets.splice(-1, 0, id); K.mountDock(); await w(300); }
+      K.closePanel(); await w(250);
+      AY.togglePanel(id, document.querySelector('.w-' + id), true); await w(1300);
+      const p = document.querySelector('#panel'), r = p.getBoundingClientRect(), bad = [];
+      if (!K.openPanel || K.openPanel.id !== id) { out[id] = ['pas ouvert']; continue; }
+      if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) bad.push('hors de la fenêtre');
+      if (p.scrollWidth > p.clientWidth + 1) bad.push('défilement horizontal');
+      for (const n of [...p.querySelectorAll('*')].filter((x) => ownText(x) && vis(x) && x.clientWidth > 0 && x.scrollWidth > x.clientWidth + 2)) {
+        const s = getComputedStyle(n);
+        if (s.overflowX === 'visible') bad.push('dépasse : ' + name(n));
+        else if (s.textOverflow !== 'ellipsis') bad.push('coupé : ' + name(n));
+      }
+      for (const n of p.querySelectorAll('[hidden]')) if (getComputedStyle(n).display !== 'none') bad.push('[hidden] affiché : ' + name(n));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await w(300);
+      if (K.openPanel) bad.push('Échap ne ferme pas');
+      out[id] = bad;
+    }
+    console.warn('PANELS-RESULT', JSON.stringify(out));
+    return 1;
+  })()`;
+  const t = Date.now();
+  spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+    cwd: ROOT, timeout: 180e3, windowsHide: true, encoding: 'utf8',
+    env: { ...process.env, ...(WIN ? {} : { AYBAR_FAKE: '1' }), AYBAR_TEST_SCREEN: '1366x768', AYBAR_SNAPSHOT: path.join(OUT, 'panneaux.png'), AYBAR_SNAPSHOT_JS2: JS, AYBAR_SNAPSHOT_DELAY: '4000' },
+  });
+  const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+  let res = null;
+  try { res = JSON.parse(/PANELS-RESULT (\{.*\})/.exec(log)[1]); } catch {}
+  const bad = res ? Object.entries(res).filter(([, l]) => l.length) : [['résultat', ['absent du journal']]];
+  const errors = log.split('\n').filter((l) => BAD.test(l));
+  const ok = res && Object.keys(res).length >= 20 && !bad.length && !errors.length;
+  if (!ok) failed++;
+  console.log(`${ok ? '✓' : '✗'} ${res ? Object.keys(res).length : 0} panneaux : dans la fenêtre, aucun texte coupé, Échap (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [id, l] of bad) console.log(`    ${id} : ${l.slice(0, 4).join(' ; ')}`);
+  for (const e of errors.slice(0, 8)) console.log('    ' + e.slice(0, 300));
+}
 // Plein écran sur l'écran principal (simulé, hors Windows) : son dock est rangé et dort, mais le minuteur lancé depuis
 // l'écran 2 avance sur les docks des écrans 2 et 3 ; la fin du minuteur est notifiée une seule fois et s'affiche partout.
 if (!WIN) {

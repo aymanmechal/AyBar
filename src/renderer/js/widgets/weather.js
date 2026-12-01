@@ -112,7 +112,7 @@
         </div>` +
         ui.sec('Prochaines heures', `<div class="li wx-hours">${hours.map((x) => `<div><span class="muted small">${x.h} h</span>${wxIcon(x.code, x.day, 20)}<b class="num">${Math.round(x.temp)}°</b></div>`).join('')}</div>`) +
         ui.sec('Prévisions', days.map((x, k) => `<div class="li wx-day">
-            <span style="width:62px">${k === 0 ? "Aujourd'hui" : ctx.fmt.cap(x.d.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', ''))}</span>
+            <span style="min-width:78px;flex:none">${k === 0 ? "Aujourd'hui" : ctx.fmt.cap(x.d.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', ''))}</span>
             <span class="row" style="gap:6px;width:62px">${wxIcon(x.code, 1, 18)}<span class="small" style="color:var(--wx-rain);${x.rain >= 20 ? '' : 'visibility:hidden'}">${x.rain ?? 0}\u202f%</span></span>
             <span class="muted num" style="width:28px;text-align:right">${Math.round(x.min)}°</span>
             <span class="bar" style="flex:1;margin:0 6px"><i style="margin-left:${((x.min - lo) / span) * 100}%;width:${Math.max(6, ((x.max - x.min) / span) * 100)}%;background:linear-gradient(90deg,#64d2ff,#ffd60a)"></i></span>
