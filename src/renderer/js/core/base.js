@@ -160,6 +160,7 @@ window.AY = (() => {
       get stats() { return K.stats; },
       openPanel: (anchor) => K.togglePanel(id, anchor, true),
       closePanel: () => K.closePanel(),
+      keepPanelOnBlur: (reason, on) => K.keepPanelOnBlur(reason, on),
       refreshPanel: () => { if (K.openPanel && K.openPanel.id === id) K.renderPanel(); },
       get panelOpen() { return !!(K.openPanel && K.openPanel.id === id); },
       get panelAnchor() { return K.openPanel && K.openPanel.id === id ? K.openPanel.anchor : null; },

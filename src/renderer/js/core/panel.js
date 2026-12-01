@@ -3,8 +3,14 @@
   const K = AY._;
   const { $ } = K;
   // ---------- Panneaux ----------
+  // Raisons de garder le panneau ouvert quand le dock perd le focus (ex. menu d'une app de la zone de notification) ;
+  // toutes levées quand le panneau se ferme ou change
+  const holds = new Set();
+  function keepPanelOnBlur(reason, on) { if (on && K.openPanel) holds.add(reason); else holds.delete(reason); }
+  const panelKept = () => holds.size > 0;
   function closePanel() {
     if (!K.openPanel) return;
+    holds.clear();
     try { K.openPanel.cleanup && K.openPanel.cleanup(); } catch {}
     const p = $('#panel');
     p.classList.remove('show');
@@ -58,6 +64,7 @@
       return;
     }
     const wasOpen = !!K.openPanel;
+    holds.clear();
     if (K.openPanel) {
       try { K.openPanel.cleanup && K.openPanel.cleanup(); } catch {}
       K.openPanel.anchor.classList.remove('active');
@@ -102,5 +109,5 @@
   document.addEventListener('mouseout', (e) => { if (e.target.closest('[data-tip]')) hideTip(); });
   // infobulle orpheline (élément retiré ou souris partie sans mouseout) : on la ferme
   setInterval(() => { const t = $('#tooltip'); if (!t.hidden && !document.querySelector('#dock [data-tip]:hover, #dock-hide:hover')) hideTip(); }, 400);
-  Object.assign(K, { closePanel, renderPanel, positionPanel, togglePanel, showTip, hideTip });
+  Object.assign(K, { closePanel, keepPanelOnBlur, panelKept, renderPanel, positionPanel, togglePanel, showTip, hideTip });
 })();

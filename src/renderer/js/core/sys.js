@@ -45,10 +45,14 @@
   // son, langue, réseau : chaque seconde (toutes les 2 s en mode économie, sauf panneau ouvert)
   let tick = 0;
   const use = () => { if (!users++) { poll(); pollT = setInterval(() => { if (!AY.eco.on || AY.openPanelOpen || ++tick % 2) poll(); }, 1000); } return () => { if (!--users) clearInterval(pollT); }; };
-  // ordre stable d'un lancement à l'autre : par application, puis par infobulle
-  const exe = (t) => String(t.path || '').split('\\').pop().toLowerCase();
+  // Icônes cachées : ordre alphabétique par nom d'app (nom du programme, jamais l'infobulle qui change),
+  // à égalité dans l'ordre d'arrivée ; une icône qui change d'image ou d'infobulle garde donc sa place.
+  const appName = (t) => String(t.path || '').split('\\').pop().replace(/\.exe$/i, '').toLowerCase() || String(t.tip || '').toLowerCase();
+  const seen = new Map();
   const setTray = (l) => {
-    S.tray = (l || []).slice().sort((a, b) => exe(a).localeCompare(exe(b)) || String(a.tip).localeCompare(String(b.tip)));
+    l = l || [];
+    for (const t of l) if (!seen.has(t.key)) seen.set(t.key, seen.size);
+    S.tray = l.slice().sort((a, b) => appName(a).localeCompare(appName(b)) || seen.get(a.key) - seen.get(b.key));
     AY.bus.emit('tray', S.tray);
   };
   window.ay.onTray(setTray);

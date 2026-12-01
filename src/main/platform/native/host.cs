@@ -117,6 +117,7 @@ public static class AyHost {
       case "tray-start": return AySys.TrayStart();
       case "tray": return AySys.TrayList();
       case "tray-click": return AySys.TrayClick(S(a, "key"), S(a, "button"), I(a, "x"), I(a, "y"));
+      case "tray-menu": return AySys.TrayMenu(U(a, "pid"), U(a, "excludePid"));
       case "media": return MediaGet();
       case "media-cmd": MediaCmd(S(a, "cmd"), S(a, "id"), D(a, "pos")); return null;
       case "media-preview": return AySys.MediaPreview(L(a, "hwnd"), I(a, "x"), I(a, "y"), I(a, "w"), I(a, "h"), I(a, "r"));

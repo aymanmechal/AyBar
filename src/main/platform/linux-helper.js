@@ -460,6 +460,7 @@ const system = {
   'tray-start': () => false,
   tray: () => [],
   'tray-click': () => 'absent',
+  'tray-menu': () => 'none',
   media: async () => {
     const all = await allPlayers();
     const sessions = all.map((p) => {
