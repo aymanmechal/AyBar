@@ -3,16 +3,11 @@
 // AY.procList(boîte, { by: 'cpu' | 'mem', max, every, empty(erreur) }) -> fonction d'arrêt. Styles : styles/proclist.css.
 (() => {
   const { esc, fmt } = AY;
+  const last = {}; // dernière liste lue par tri : affichée dès l'ouverture, puis remplacée par la mesure suivante
+  const icons = new Map();
   function procList(box, { by = 'cpu', max = Infinity, every, empty }) {
     let alive = true, timer = null;
-    const icons = new Map();
-    // sous la souris, la liste ne bouge pas (sinon la confirmation de fin de tâche saute)
-    const load = async (force) => {
-      clearTimeout(timer);
-      if (!force && box.matches(':hover')) { timer = setTimeout(load, every); return; }
-      let l, err = null;
-      try { l = await window.ay.topProcs(by); } catch (e) { l = []; err = e; }
-      if (!alive) return;
+    const draw = (l, err) => {
       const top = l.slice(0, max);
       const most = Math.max(1, ...top.map((x) => (by === 'mem' ? x.mem : x.cpu)));
       box.innerHTML = top.map((x, i) => `<div class="x-pr" data-i="${i}"><span class="x-pi">${icons.get(x.path) ? `<img src="${icons.get(x.path)}">` : Icons.get('activity', 14)}</span>
@@ -31,9 +26,19 @@
         icons.set(x.path, '');
         window.ay.appIcon(x.path).then((u) => { if (u) { icons.set(x.path, u); const r = box.querySelector(`.x-pr[data-i="${top.indexOf(x)}"] .x-pi`); if (r) r.innerHTML = `<img src="${u}">`; } }).catch(() => {});
       }
+    };
+    // sous la souris, la liste ne bouge pas (sinon la confirmation de fin de tâche saute)
+    const load = async (force) => {
+      clearTimeout(timer);
+      if (!force && box.matches(':hover')) { timer = setTimeout(load, every); return; }
+      let l, err = null;
+      try { l = await window.ay.topProcs(by); last[by] = l; } catch (e) { l = []; err = e; }
+      if (!alive) return;
+      draw(l, err);
       clearTimeout(timer);
       timer = setTimeout(load, every);
     };
+    if (last[by]) draw(last[by]);
     load();
     return () => { alive = false; clearTimeout(timer); };
   }

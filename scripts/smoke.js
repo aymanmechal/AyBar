@@ -197,6 +197,82 @@ for (const panel of panels) {
   for (const [id, l] of bad) console.log(`    ${id} : ${l.slice(0, 4).join(' ; ')}`);
   for (const e of errors.slice(0, 8)) console.log('    ' + e.slice(0, 300));
 }
+// Réactivité : chaque panneau s'ouvre au clic sur sa tuile (premier dessin < 150 ms, seuil large pour Xvfb ; but : < 50 ms),
+// un interrupteur répond dans le même instant ; un panneau en cours de saisie (champ cliqué ou rempli) reste ouvert quand la
+// fenêtre perd le focus (Échap, sa tuile ou un clic dans le dock le ferment), les autres se ferment.
+{
+  const dir = path.join(OUT, 'reactivite');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true }));
+  const JS = `(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms)), K = AY._, base = K.config.widgets.slice(), lat = {}, r = {};
+    const painted = () => new Promise((res) => { const ch = new MessageChannel(); ch.port1.onmessage = () => res(performance.now()); requestAnimationFrame(() => ch.port2.postMessage(0)); });
+    const mount = async (id) => { K.config.widgets = base.includes(id) ? base.slice() : [...base.slice(0, -1), id, base[base.length - 1]]; K.mountDock(); await w(300); return document.querySelector('.w-' + id); };
+    const click = (n) => n.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    for (const def of [...K.registry.values()].filter((d) => d.panel && !d.panelManual)) {
+      const tile = await mount(def.id);
+      K.closePanel(); await w(250);
+      const t0 = performance.now();
+      click((def.id === 'status' && tile.querySelector('[data-seg]')) || tile);
+      const ms = (await painted()) - t0;
+      lat[def.id] = K.openPanel && K.openPanel.id === def.id ? Math.round(ms) : 'pas ouvert';
+      await w(300);
+    }
+    // perte du focus de la fenêtre, simulée
+    const leave = async () => { document.hasFocus = () => false; window.dispatchEvent(new Event('blur')); await w(150); delete document.hasFocus; };
+    const open = async (id) => { const t = await mount(id); K.closePanel(); await w(250); click(t); await w(300); return t; };
+    const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await open('settings');
+    const sw = document.querySelector('#panel [data-sw]'), was = sw.classList.contains('on');
+    click(sw); r.switchNow = sw.classList.contains('on') !== was; await w(400);
+    click(document.querySelector('#panel [data-sw="' + sw.dataset.sw + '"]')); await w(400);
+    await open('cpu'); await leave(); r.plainCloses = !K.openPanel;
+    await open('todos'); await leave(); r.autoFocusCloses = !K.openPanel; // focus automatique, rien touché
+    await open('calc');
+    const ci = document.querySelector('#panel input'); ci.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); ci.focus();
+    await leave(); r.focusKeeps = K.openPanel && K.openPanel.id === 'calc';
+    document.querySelector('#dock').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); r.dockCloses = !K.openPanel;
+    await open('todos');
+    const inp = document.querySelector('#panel input[type=text], #panel input:not([type])');
+    inp.focus(); inp.value = 'Code 4821'; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.blur();
+    await leave(); r.typedKeeps = K.openPanel && K.openPanel.id === 'todos';
+    esc(); await w(200); r.escCloses = !K.openPanel;
+    const notes = await open('notes'), ta = document.querySelector('#panel textarea');
+    ta.value += ' suite'; ta.dispatchEvent(new Event('input', { bubbles: true }));
+    await leave(); r.notesKeeps = K.openPanel && K.openPanel.id === 'notes';
+    click(notes); await w(200); r.tileCloses = !K.openPanel;
+    K.config.widgets = base; K.mountDock();
+    console.warn('REACT-RESULT', JSON.stringify({ lat, r }));
+    return 1;
+  })()`;
+  const t = Date.now();
+  spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+    cwd: ROOT, timeout: 180e3, windowsHide: true, encoding: 'utf8',
+    env: { ...process.env, ...(WIN ? {} : { AYBAR_FAKE: '1' }), AYBAR_SNAPSHOT: path.join(OUT, 'reactivite.png'), AYBAR_SNAPSHOT_JS2: JS, AYBAR_SNAPSHOT_DELAY: '4000' },
+  });
+  const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+  let res = { lat: {}, r: {} };
+  try { res = JSON.parse(/REACT-RESULT (\{.*\})/.exec(log)[1].replace(/ \S+:\d+$/, '')); } catch {}
+  const slow = Object.entries(res.lat).filter(([, v]) => !(v < 150));
+  const { r } = res;
+  const checks = [
+    ['au moins 25 panneaux mesurés', Object.keys(res.lat).length >= 25],
+    ['chaque panneau ouvert au clic en moins de 150 ms : ' + (slow.map(([k, v]) => `${k} ${v}`).join(', ') || 'oui'), !slow.length],
+    ['interrupteur des Réglages basculé dès le clic', r.switchNow === true],
+    ['panneau sans saisie fermé quand la fenêtre perd le focus (même avec un champ au focus automatique)', r.plainCloses === true && r.autoFocusCloses === true],
+    ['focus dans un champ : panneau gardé, puis fermé par un clic dans le dock', r.focusKeeps === true && r.dockCloses === true],
+    ['champ rempli non validé : panneau gardé, puis fermé par Échap', r.typedKeeps === true && r.escCloses === true],
+    ['notes en cours : panneau gardé, puis fermé par sa tuile', r.notesKeeps === true && r.tileCloses === true],
+    ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  const vals = Object.values(res.lat).filter((v) => typeof v === 'number');
+  console.log(`${bad.length ? '✗' : '✓'} réactivité : ${vals.length} panneaux au clic (pire ${vals.length ? Math.max(...vals) : '?'} ms), saisie gardée hors focus (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    résultats ' + JSON.stringify(res).slice(0, 800));
+}
 // Plein écran sur l'écran principal (simulé, hors Windows) : son dock est rangé et dort, mais le minuteur lancé depuis
 // l'écran 2 avance sur les docks des écrans 2 et 3 ; la fin du minuteur est notifiée une seule fois et s'affiche partout.
 if (!WIN) {

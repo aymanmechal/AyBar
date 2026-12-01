@@ -34,8 +34,15 @@
           <div class="sec"><div class="sec-h">Écran allumé pendant</div><div class="chips aw-chips">${CHOICES.map(([m, l]) => `<button class="chip" data-m="${m}">${l}</button>`).join('')}</div></div>
           <div class="aw-actions"><button class="btn" data-stop>Revenir à la veille normale</button></div>`;
       p.querySelector('[data-open]').onclick = () => { window.ay.open('ms-settings:powersleep'); ctx.closePanel(); };
-      p.querySelectorAll('[data-m]').forEach((b) => (b.onclick = async () => { st = await window.ay.setAwake(+b.dataset.m); AY.bus.emit('awake'); }));
-      p.querySelector('[data-stop]').onclick = async () => { st = await window.ay.setAwake(0); AY.bus.emit('awake'); };
+      // la durée choisie s'allume tout de suite, l'état renvoyé par le processus principal confirme
+      p.querySelectorAll('[data-m]').forEach((b) => (b.onclick = async () => {
+        p.querySelectorAll('[data-m]').forEach((x) => x.classList.toggle('on', x === b));
+        st = await window.ay.setAwake(+b.dataset.m); AY.bus.emit('awake');
+      }));
+      p.querySelector('[data-stop]').onclick = async () => {
+        p.querySelector('.aw-actions').hidden = true; p.querySelectorAll('[data-m]').forEach((x) => x.classList.remove('on'));
+        st = await window.ay.setAwake(0); AY.bus.emit('awake');
+      };
       const draw = () => {
         p.querySelector('.aw-state').classList.toggle('on', st.on);
         p.querySelector('.aw-state b').textContent = st.on ? "L'écran reste allumé" : 'Veille normale';

@@ -44,8 +44,8 @@
         list.querySelectorAll('.sn').forEach((row) => {
           const x = l.find((s) => s.id === row.dataset.id);
           row.querySelector('.sn-t').onclick = async () => {
-            await window.ay.clipWrite(x.text);
             row.classList.add('copied'); say('Copié · Ctrl+V pour coller');
+            await window.ay.clipWrite(x.text);
             setTimeout(() => ctx.closePanel(), 600);
           };
           row.querySelector('.sn-del').onclick = () => {

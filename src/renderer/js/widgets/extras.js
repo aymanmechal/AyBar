@@ -19,14 +19,12 @@
   AY.register({
     id: 'recycle', icon: 'trash', name: 'Corbeille', category: 'Système', panelWidth: 300,
     render(el, ctx) {
-      el.classList.add('clickable');
       el.innerHTML = `${Icons.get('trash', 17)}<i class="x-badge" hidden></i>`;
       const badge = el.querySelector('.x-badge');
       const draw = () => {
         badge.hidden = !bin.count; badge.textContent = bin.count > 99 ? '99+' : bin.count;
         el.dataset.tip = binErr ? 'Corbeille · contenu inconnu' : bin.count ? `Corbeille · ${bin.count} élément${bin.count > 1 ? 's' : ''} · ${fmt.bytes(bin.size)}` : 'Corbeille vide';
       };
-      el.addEventListener('click', () => ctx.openPanel(el));
       const off = ctx.bus.on('recycle', draw);
       loadBin(); const t = setInterval(loadBin, 60e3);
       draw();
@@ -116,7 +114,6 @@
           : `${Icons.get('earth', 17)}`);
         el.dataset.tip = clocks().map((tz) => `${cityOf(tz)} ${timeIn(tz)}`).join(' · ') || 'Horloges du monde';
       };
-      el.addEventListener('click', () => ctx.openPanel(el));
       draw(); const t = setInterval(draw, 15e3);
       const off = ctx.bus.on('config', draw);
       return () => { clearInterval(t); off(); };
@@ -132,7 +129,7 @@
         p.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => save(on.filter((x) => x !== b.dataset.rm))));
         p.querySelectorAll('[data-add]').forEach((b) => (b.onclick = () => save([...on, b.dataset.add])));
       };
-      const save = async (l) => { await window.ay.setConfig({ worldClocks: l }); AY.config.worldClocks = l; draw(); AY.bus.emit('config', AY.config); };
+      const save = (l) => { AY.config.worldClocks = l; draw(); AY.bus.emit('config', AY.config); window.ay.setConfig({ worldClocks: l }); };
       draw(); const t = setInterval(draw, 15e3);
       return () => clearInterval(t);
     },
@@ -141,7 +138,7 @@
   // ---------- Processus actifs (les plus gourmands) ----------
   AY.register({
     id: 'procs', icon: 'gauge', name: 'Processus actifs', category: 'Système', tip: 'Processus les plus gourmands', panelWidth: 340,
-    render(el, ctx) { el.classList.add('clickable'); el.innerHTML = Icons.get('activity', 17); el.addEventListener('click', () => ctx.openPanel(el)); },
+    render(el) { el.innerHTML = Icons.get('activity', 17); },
     panel(p, ctx) {
       p.innerHTML = ctx.ui.head(Icons.get('activity', 16), 'Processus actifs', '', `<button class="icon-btn" data-tm data-win title="Gestionnaire des tâches">${Icons.get('external', 15)}</button>`)
         + '<div class="x-pl"><div class="muted small" style="padding:12px">Mesure en cours…</div></div>';

@@ -321,9 +321,10 @@
         body.querySelectorAll('[data-login]').forEach((b) => (b.onclick = () => { b.textContent = 'Dans le navigateur…'; window.ay.claudeLogin(all()[+b.dataset.login].dir); }));
         body.querySelectorAll('[data-act=add]').forEach((b) => (b.onclick = () => { b.textContent = 'Dans le navigateur…'; window.ay.claudeAdd(); }));
         body.querySelectorAll('[data-chat]').forEach((b) => (b.onclick = () => { const a = all()[+b.dataset.chat]; if (chat.dir !== a.dir && chat.messages.length) { chat.session = null; chat.messages.push({ role: 'note', text: `Nouveau fil avec ${label(a)}` }); } chat.dir = a.dir; saveChat(); setView('chat'); }));
-        body.querySelectorAll('[data-main]').forEach((b) => (b.onclick = async () => {
-          const a = all()[+b.dataset.main];
-          await window.ay.setConfig({ claudeMain: mainAcc() === a ? '' : a.dir });
+        body.querySelectorAll('[data-main]').forEach((b) => (b.onclick = () => {
+          const a = all()[+b.dataset.main], on = mainAcc() !== a;
+          body.querySelectorAll('[data-main]').forEach((x) => { x.classList.toggle('on', on && x === b); x.setAttribute('aria-pressed', on && x === b); });
+          window.ay.setConfig({ claudeMain: on ? a.dir : '' });
         }));
         body.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => {
           if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.classList.add('sure'); b.title = 'Cliquer encore pour retirer'; return; }

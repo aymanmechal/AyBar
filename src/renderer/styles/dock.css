@@ -95,7 +95,7 @@ body[data-position="top"] #dock { animation-name: dock-in-top; }
 .w.active:not(.fold)::after { content: ''; position: absolute; left: calc(50% - 7px); bottom: 2px; width: 14px; height: 3px; border-radius: 2px; background: var(--accent-mark); animation: ay-mark-in var(--t-slow) var(--ease); }
 body[data-position="top"] .w.active:not(.fold)::after { bottom: auto; top: 2px; }
 @keyframes ay-mark-in { from { opacity: 0; transform: scaleX(.2); } }
-.w.clickable:active { transform: scale(.95); }
+.w.clickable:active { transform: scale(.95); transition-duration: var(--t-fast); }
 .w .ring { display: block; }
 /* Écran étroit : un widget « replié » ne montre plus que son icône (clic = même panneau, infobulle = son nom) */
 #dock > .w.tile.fold { width: calc(var(--item-h) + 4px) !important; padding: 0 !important; justify-content: center !important; }

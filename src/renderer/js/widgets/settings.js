@@ -7,7 +7,8 @@
   // résultat du dernier export / import (affiché sous les boutons) ; après un import, la page se recharge
   // « Démarrage avec Windows » coupé côté Windows (Gestionnaire des tâches) : l'interrupteur seul ne suffit plus
   let loginBlocked = false;
-  const readLogin = () => window.ay.loginState().then((s) => { loginBlocked = s.blocked; }).catch(() => {});
+  // vrai si l'état a changé depuis la dernière lecture
+  const readLogin = () => window.ay.loginState().then((s) => { const was = loginBlocked; loginBlocked = s.blocked; return was !== loginBlocked; }).catch(() => false);
   readLogin();
   let dataMsg = sessionStorage.getItem('ay-imported') ? ['✓ Données importées', false] : null;
   sessionStorage.removeItem('ay-imported');
@@ -101,7 +102,7 @@
   };
 
   AY.register({
-    id: 'settings', icon: 'settings', name: 'Réglages', category: 'Système', panelWidth: 380, tip: 'Réglages AyBar',
+    id: 'settings', icon: 'settings', name: 'Réglages', category: 'Système', panelWidth: 380, tip: 'Réglages AyBar', prewarm: true,
     render(el) {
       el.innerHTML = Icons.get('settings', 17) + '<i class="upd-dot"></i><i class="boost-mark">' + Icons.get('bolt', 9) + '</i>';
       const draw = () => {
@@ -117,7 +118,7 @@
     panel(p, ctx) {
       const { ui, esc } = ctx;
       boostApps = null;
-      readLogin().then(() => p.isConnected && draw()); // l'utilisateur a pu le changer dans Windows depuis la dernière fois
+      readLogin().then((changed) => changed && p.isConnected && draw()); // l'utilisateur a pu le changer dans Windows depuis la dernière fois
       const draw = () => {
         const c = ctx.config;
         const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button data-k="${key}" data-v="${v}" class="${String(c[key]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
@@ -202,11 +203,17 @@
           </div>`;
 
         const set = async (patch) => { await window.ay.setConfig(patch); draw(); };
+        // retour immédiat sur le contrôle cliqué ; le redessin après l'enregistrement confirme
+        const pick = (b) => { const g = b.closest('.seg, .styles, .accents'); if (g) g.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); };
         p.querySelectorAll('.li.click').forEach((b) => (b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(); } }));
-        p.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => set({ [b.dataset.k]: /^\d+$/.test(b.dataset.v) ? +b.dataset.v : b.dataset.v })));
-        p.querySelectorAll('[data-accent]').forEach((b) => (b.onclick = () => set({ accent: b.dataset.accent })));
-        p.querySelectorAll('[data-sw]').forEach((b) => (b.onclick = () => set({ [b.dataset.sw]: !c[b.dataset.sw] })));
+        p.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { pick(b); set({ [b.dataset.k]: /^\d+$/.test(b.dataset.v) ? +b.dataset.v : b.dataset.v }); }));
+        p.querySelectorAll('[data-accent]').forEach((b) => (b.onclick = () => { pick(b); set({ accent: b.dataset.accent }); }));
+        p.querySelectorAll('[data-sw]').forEach((b) => (b.onclick = () => {
+          b.classList.toggle('on', !c[b.dataset.sw]); b.setAttribute('aria-checked', !c[b.dataset.sw]);
+          set({ [b.dataset.sw]: !c[b.dataset.sw] });
+        }));
         p.querySelectorAll('[data-disk]').forEach((b) => (b.onclick = () => {
+          b.querySelector('.check').classList.toggle('on');
           const cur = pickDisks.length ? [...pickDisks] : disks.filter((d) => !d.removable).map((d) => d.letter);
           const l = b.dataset.disk;
           const next = cur.includes(l) ? cur.filter((x) => x !== l) : [...cur, l].sort();

@@ -8,6 +8,7 @@
   const appIcon = (p) => { if (!p) return Promise.resolve(null); if (!iconCache.has(p)) iconCache.set(p, window.ay.appIcon(p).catch(() => null)); return iconCache.get(p); };
 
   // ================= Panneau Son (mélangeur) =================
+  let lastFull = null; // dernier état lu : le panneau s'affiche rempli tout de suite, la lecture suivante le met à jour
   function mixerPanel(p, ctx) {
     p.innerHTML = `${ctx.ui.head(Icons.get('sliders', 16), 'Son', '', `<button class="icon-btn" data-open="ms-settings:sound" title="Paramètres son">${Icons.get('settings', 15)}</button>`)}
       <div class="mx">
@@ -97,7 +98,10 @@
       const g = gen;
       let r; try { r = await window.ay.audioFull(); } catch { return; }
       if (!alive || g !== gen || !r) return;
-      st = r;
+      st = lastFull = r;
+      paint();
+    }
+    function paint() {
       paintMaster(); devs('outs');
       const ms = p.querySelector('.mx-micsec'); ms.hidden = !st.mic;
       if (st.mic) { paintMic(); devs('mics'); }
@@ -117,6 +121,7 @@
       if (peakOn) setTimeout(peaks, 70);
     }
     p.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => { window.ay.open(b.dataset.open); ctx.closePanel(); }));
+    if (lastFull) { st = lastFull; paint(); }
     refresh(); peaks();
     const t = setInterval(refresh, 1500);
     return () => { alive = false; clearInterval(t); peakOn = false; };

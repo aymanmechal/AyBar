@@ -64,7 +64,13 @@
     document.addEventListener('dragover', (e) => { if (!e.defaultPrevented) { e.preventDefault(); e.dataTransfer.dropEffect = 'none'; } });
     document.addEventListener('drop', (e) => e.preventDefault());
     $('#panel').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) K.closePanel(); });
-    window.addEventListener('blur', () => setTimeout(() => { if (!document.hasFocus()) { kbdOff(); K.closePanel(); if (K.editing && !K.wdrag && !K.wadd) K.setEdit(false); } }, 50));
+    // fenêtre quittée : le panneau se ferme, sauf saisie en cours (Échap, sa tuile ou un clic dans le dock le ferment)
+    window.addEventListener('blur', () => setTimeout(() => {
+      if (document.hasFocus()) return;
+      if (K.typing()) K.openPanel.kept = true;
+      else { kbdOff(); K.closePanel(); }
+      if (K.editing && !K.wdrag && !K.wadd) K.setEdit(false);
+    }, 50));
     K.initEdit();
     window.addEventListener('resize', K.positionPanel);
     window.ay.onDockLeave(() => K.hideTip()); // la souris a quitté le dock (même sans événement « mouseout »)
@@ -172,6 +178,7 @@
     applyConfig(await window.ay.getConfig());
     window.ay.onConfig(applyConfig);
     K.pollStats();
+    requestIdleCallback(K.prewarmPanels, { timeout: 5000 });
     // CPU / RAM : toutes les 3 s dans la barre (6 s en mode économie), toutes les 2 s panneau ouvert (graphiques)
     let statsAt = Date.now();
     setInterval(() => { const now = Date.now(); if (now - statsAt >= (K.openPanel ? 1900 : K.eco.on ? 5900 : 2900)) { statsAt = now; K.pollStats(); } }, 1000);
