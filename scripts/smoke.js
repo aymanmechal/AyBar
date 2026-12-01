@@ -212,6 +212,7 @@ for (const panel of panels) {
     const click = (n) => n.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     for (const def of [...K.registry.values()].filter((d) => d.panel && !d.panelManual)) {
       const tile = await mount(def.id);
+      if (!tile || tile.classList.contains('none')) continue; // rien à montrer (ex. Média sans lecture sous Windows réel)
       K.closePanel(); await w(250);
       const t0 = performance.now();
       click((def.id === 'status' && tile.querySelector('[data-seg]')) || tile);
