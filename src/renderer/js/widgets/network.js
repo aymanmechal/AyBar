@@ -38,7 +38,7 @@
   }
   function netMain(p, ctx, show) {
     p.innerHTML = `${ctx.ui.head(Icons.get('globe', 16), 'Réseau')}
-      <div class="nt">
+      <div class="net">
         <div class="nt-card"><span class="nt-big"></span><div class="nt-who"><b class="ellipsis"></b><small></small></div><span class="nt-sig num"></span></div>
         <div class="nt-live"><div class="nt-rates"><span class="nt-down">${Icons.get('arrowDown', 13)}<b class="num"></b></span><span class="nt-up"><b class="num"></b>${Icons.get('arrowUp', 13)}</span></div><div class="nt-ch"></div></div>
         <div class="nt-toggles"><button class="qt" data-radio="wifi">${wifiIcon(3, 17)}<span>Wi-Fi</span></button><button class="qt" data-bt hidden>${Icons.get('bluetooth', 17)}<span>Bluetooth</span></button><button class="qt" data-open="ms-settings:network-airplanemode">${Icons.get('plane', 17)}<span>Avion</span></button></div>
@@ -337,7 +337,7 @@
     .nw-d svg { color: var(--net-rx); } .nw-u svg { color: var(--net-tx); }
     .nw-ch { height: 12px; }
     /* réseau (panneau) */
-    .nt { display: flex; flex-direction: column; gap: 10px; padding: 2px 14px 12px; }
+    .net { display: flex; flex-direction: column; gap: 10px; padding: 2px 14px 12px; }
     .nt-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--row); box-shadow: inset 0 0 0 1px var(--tile-line); }
     .nt-big { width: 38px; height: 38px; border-radius: 11px; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; flex: none; }
     .nt-big.off { background: var(--hover); color: var(--fg2); }
@@ -354,18 +354,15 @@
     .qt.on { background: var(--accent); color: var(--accent-fg); box-shadow: none; }
     .qt.busy { opacity: .6; }
     .qt[disabled] { opacity: .4; pointer-events: none; }
-    .qt[hidden] { display: none; }
     .nt-rows { display: flex; flex-direction: column; }
     .nt-row { display: flex; justify-content: space-between; gap: 12px; padding: 5px 2px; font-size: 12px; } .nt-row span { color: var(--fg2); flex: none; } .nt-row b { font-weight: 600; min-width: 0; text-align: right; }
     .nt-bt { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 8px; border-radius: 14px; background: var(--row); box-shadow: inset 0 0 0 1px var(--tile-line); text-align: left; color: var(--fg); transition: background .15s; }
     .nt-bt:hover { background: var(--hover); }
-    .nt-bt[hidden] { display: none; }
     .nt-bt > svg { color: var(--fg2); flex: none; }
     .nt-bt-ic { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--hover); color: var(--accent); flex: none; }
     .nt-bt-t { flex: 1; min-width: 0; display: flex; flex-direction: column; } .nt-bt-t b { font-size: 12.5px; font-weight: 650; } .nt-bt-t small { font-size: 11.5px; color: var(--fg2); }
     /* Bluetooth (vues du panneau Réseau) */
     .bt { display: flex; flex-direction: column; gap: 10px; padding: 2px 14px 6px; }
-    .bt [hidden], .ph .switch[hidden] { display: none !important; }
     .ph .switch { margin-right: 4px; }
     .ph .switch[disabled] { opacity: .4; pointer-events: none; }
     .ph .switch.busy { opacity: .6; }

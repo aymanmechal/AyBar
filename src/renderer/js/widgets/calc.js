@@ -49,7 +49,8 @@
 
   const css = document.createElement('style');
   css.textContent = `
-    .ca-box { margin: 2px 10px 8px; }
+    .ca-box { margin: 2px 14px 8px; }
+    .ca-hist .sec-b { padding: 0 6px 8px; }
     .ca-in { font-size: 15px; padding: 10px 12px; font-variant-numeric: tabular-nums; }
     .ca-out { display: flex; flex-direction: column; gap: 2px; padding: 8px 4px 0; min-height: 44px; }
     .ca-out b { font-size: 20px; font-weight: 700; word-break: break-all; }

@@ -202,7 +202,8 @@
     .td-opt:hover { background: var(--hover); color: var(--fg); }
     .td-opt.set { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
     .td-opt input { position: absolute; inset: 0; opacity: 0; pointer-events: none; width: 100%; }
-    .td-plus { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; flex: none; }
+    .td-plus { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; flex: none; transition: filter .15s, transform .15s; }
+    .td-plus:hover { filter: brightness(1.1); } .td-plus:active { transform: scale(.92); }
     .td-filters { display: flex; margin: 0 12px 6px; }
     .td-filters button { flex: 1; }
     .td-list { max-height: 300px; overflow: auto; padding: 2px 6px; display: flex; flex-direction: column; }

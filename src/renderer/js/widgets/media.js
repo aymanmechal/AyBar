@@ -478,17 +478,14 @@
     .me-t b { font-size: 11.5px; } .me-t span { font-size: 10.5px; color: var(--fg2); }
     .me-pp { width: 24px; height: 24px; border-radius: 50%; background: var(--hover); display: grid; place-items: center; flex: none; }
     .me-pp:hover { background: var(--tile-hover); }
-    .me-pp[hidden] { display: none; }
     .me-img .md-ico { width: 72%; height: 72%; object-fit: contain; }
     .w-media.idle .me-t b { color: var(--fg2); font-weight: 600; }
     /* fine barre de progression en bas de la tuile */
     .me-bar { position: absolute; left: 10px; right: 10px; bottom: 2px; height: 2px; border-radius: 2px; background: var(--hover); overflow: hidden; pointer-events: none; }
-    .me-bar[hidden] { display: none; }
     .me-bar i { display: block; height: 100%; width: 0; background: var(--fg2); border-radius: 2px; transition: width 1s linear; }
     .w-media.playing .me-bar i { background: var(--accent); }
     /* média (panneau) */
     .md-p { padding: 2px 16px 14px; display: flex; flex-direction: column; gap: 10px; }
-    .md-p[hidden], .md-none[hidden], .md-vol[hidden], .md-view[hidden] { display: none; }
     .md-stage { position: relative; width: 100%; aspect-ratio: 1; transition: transform .45s var(--spring); }
     .md-stage.open { cursor: pointer; }
     .md-p.paused .md-stage:not(.video) { transform: scale(.9); }
@@ -532,7 +529,6 @@
     .md-seek.drag .md-prog i { transition: none; }
     .md-at { position: absolute; bottom: 14px; transform: translateX(-50%); padding: 2px 6px; border-radius: 6px; font-size: 10.5px; font-weight: 650; background: var(--fg); color: #fff; pointer-events: none; white-space: nowrap; }
     body[data-scheme="dark"] .md-at { color: #111; }
-    .md-at[hidden] { display: none; }
     .md-times { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--fg2); margin-top: -6px; }
     .md-ctl { display: flex; justify-content: center; align-items: center; gap: 18px; }
     .md-ctl button { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; transition: background .12s, opacity .12s; }

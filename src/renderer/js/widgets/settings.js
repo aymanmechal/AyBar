@@ -170,7 +170,7 @@
             ui.row('Dock sur chaque écran', sw('multiDock'), 'Un dock compact sur les autres écrans') +
             ui.row('Apps de l\'écran seulement', sw('appsPerScreen'), 'Chaque dock montre les fenêtres de son écran')) +
           ui.sec('Horloge, agenda et météo',
-            ui.row('Rappel des événements', seg('eventReminder', [[0, 'Jamais'], [5, '5 min'], [10, '10 min'], [15, '15 min'], [30, '30 min']])) +
+            ui.row('Rappel des événements', seg('eventReminder', [[0, 'Non'], [5, '5'], [10, '10'], [15, '15'], [30, '30']]), 'Minutes avant le début') +
             ui.row('Horloge : secondes', sw('clockSeconds')) +
             ui.row('Horloge : format 12 h', sw('clock12h'), 'Ex. 3:05 PM au lieu de 15:05') +
             ui.row('Ville météo', `<input class="input city" style="width:140px;padding:5px 9px" placeholder="Auto (IP)" value="${esc(c.city)}">`, `<span class="city-st">${c.city ? '' : 'Vide : position approximative (IP)'}</span>`)) +

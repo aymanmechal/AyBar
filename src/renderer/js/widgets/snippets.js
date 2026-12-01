@@ -63,9 +63,9 @@
 
   const css = document.createElement('style');
   css.textContent = `
-    .sn-add { display: flex; gap: 6px; margin: 2px 10px 6px; } .sn-add .btn { flex: none; display: grid; place-items: center; padding: 0 11px; }
-    .sn-tools { display: flex; align-items: center; gap: 8px; margin: 0 10px 8px; } .sn-tools .btn { display: inline-flex; align-items: center; gap: 6px; }
-    .sn-list { display: flex; flex-direction: column; gap: 4px; margin: 0 10px 10px; max-height: 320px; overflow-y: auto; }
+    .sn-add { display: flex; gap: 6px; margin: 2px 14px 6px; } .sn-add .btn { flex: none; display: grid; place-items: center; padding: 0 11px; }
+    .sn-tools { display: flex; align-items: center; gap: 8px; margin: 0 14px 8px; } .sn-tools .btn { display: inline-flex; align-items: center; gap: 6px; }
+    .sn-list { display: flex; flex-direction: column; gap: 4px; margin: 0 14px 14px; max-height: 320px; overflow-y: auto; }
     .sn { display: flex; align-items: center; gap: 4px; padding: 2px 4px 2px 2px; background: var(--row); border-radius: 11px; transition: background .15s; }
     .sn:hover { background: var(--hover); }
     .sn-t { flex: 1; min-width: 0; text-align: left; padding: 8px 8px; font-size: 12.5px; line-height: 1.35; white-space: pre-wrap; word-break: break-word;
