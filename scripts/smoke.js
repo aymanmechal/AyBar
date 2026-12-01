@@ -192,6 +192,43 @@ if (!WIN) {
   if (bad.length) console.log('    résultats ' + JSON.stringify(res).slice(0, 600));
   for (const l of log.split('\n').filter((x) => BAD.test(x)).slice(0, 8)) console.log('    ' + l.slice(0, 300));
 }
+// À propos (Réglages) : logo et mot-symbole chargés depuis assets/, promesse, version, liens ; barre de marque sous le widget ouvert
+{
+  const dir = path.join(OUT, 'a-propos');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true }));
+  const JS2 = `(async () => {
+    const a = document.querySelector('#panel .ay-about');
+    a.scrollIntoView(); await new Promise((r) => setTimeout(r, 300));
+    const img = (s) => { const i = a.querySelector(s); return !!i && i.complete && i.naturalWidth > 0 && i.getBoundingClientRect().height > 0; };
+    const mark = getComputedStyle(document.querySelector('.w-settings.active'), '::after');
+    console.warn('A-PROPOS ' + JSON.stringify({ logo: img('.ay-logo'), wordmark: img('.ay-wordmark'), text: a.innerText,
+      links: [...a.querySelectorAll('[data-url]')].map((l) => l.dataset.url), mark: mark.content !== 'none' && mark.width === '14px' }));
+    return 1;
+  })()`;
+  const t = Date.now();
+  spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+    cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+    env: { ...process.env, ...(WIN ? {} : { AYBAR_FAKE: '1' }), AYBAR_SNAPSHOT: path.join(OUT, 'a-propos.png'), AYBAR_SNAPSHOT_PANEL: 'settings', AYBAR_SNAPSHOT_JS2: JS2, AYBAR_SNAPSHOT_DELAY: '5000' },
+  });
+  const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+  let r = {};
+  try { r = JSON.parse(/A-PROPOS (\{.*\})/.exec(log)[1]); } catch {}
+  const { version, homepage } = require('../package.json');
+  const checks = [
+    ['logo et mot-symbole affichés', r.logo === true && r.wordmark === true],
+    ['promesse et version', /Tout ton bureau, dans une barre calme\./.test(r.text) && String(r.text).includes('Version ' + version)],
+    ['liens Site, Nouveautés, Signaler un souci', JSON.stringify(r.links) === JSON.stringify([homepage, homepage + '/releases', homepage + '/issues'])],
+    ['barre de marque sous le widget ouvert', r.mark === true],
+    ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} à propos : logo, mot-symbole, version, liens (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 600));
+}
 // Notes (hors Windows ; sous Windows : robust-test.py) : la note survit à AyBar tué 1 s après la frappe, la copie
 // notes.md existe ; « Mettre au clair » avec un faux Claude Code (dans le PATH) propose, remplace, puis Annuler la remet.
 async function notesTest() {

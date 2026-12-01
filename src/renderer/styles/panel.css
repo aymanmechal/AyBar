@@ -10,7 +10,7 @@
   box-shadow: var(--dock-hl), 0 24px 60px rgba(0,0,0,.4), 0 2px 8px rgba(0,0,0,.2);
   backdrop-filter: var(--panel-blur, blur(44px) saturate(1.9));
   opacity: 0; transform: translateY(8px) scale(.985);
-  transition: opacity .16s ease, transform .3s var(--ease), left .25s var(--ease), width .25s var(--ease);
+  transition: opacity var(--t-fast) ease, transform var(--t-slow) var(--ease), left var(--t-base) var(--ease), width var(--t-base) var(--ease);
 }
 body[data-scheme="light"] .panel { box-shadow: var(--dock-hl), 0 24px 60px rgba(0,0,0,.16), 0 2px 8px rgba(0,0,0,.06); }
 body[data-position="bottom"] .panel { bottom: calc(var(--dock-h) + 2 * var(--gap) + 4px); transform-origin: var(--arrow-x, 50%) bottom; }

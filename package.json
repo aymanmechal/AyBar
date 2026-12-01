@@ -3,7 +3,7 @@
   "productName": "AyBar",
   "desktopName": "aybar.desktop",
   "version": "1.0.16",
-  "description": "Dock léger qui remplace la barre des tâches Windows : modes, Boost, Claude intégré, widgets",
+  "description": "Tout ton bureau, dans une barre calme : le dock léger qui remplace la barre des tâches Windows",
   "homepage": "https://github.com/aymanmechal/AyBar",
   "main": "src/main/main.js",
   "private": true,
@@ -61,7 +61,7 @@
       "icon": "assets/icon.png",
       "category": "Utility",
       "maintainer": "AyBar <aybar@local>",
-      "synopsis": "Dock pour le bureau",
+      "synopsis": "Tout ton bureau, dans une barre calme",
       "artifactName": "AyBar-${version}-${arch}.${ext}",
       "executableName": "aybar",
       "syncDesktopName": true

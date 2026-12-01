@@ -17,7 +17,7 @@ const UPDATES_ON = !!PKG.aybarUpdates;
 // Linux : seule l'AppImage se remplace toute seule (APPIMAGE posé par son lanceur) ; le .deb se met à jour à la main
 const DEB = process.platform === 'linux' && !process.env.APPIMAGE;
 const RELEASES = PKG.homepage + '/releases/latest';
-let updateState = { status: 'idle', version: null, progress: 0, error: '', current: app.getVersion(), packaged: app.isPackaged };
+let updateState = { status: 'idle', version: null, progress: 0, error: '', current: app.getVersion(), packaged: app.isPackaged, home: PKG.homepage };
 function setUpdate(patch) { updateState = { ...updateState, ...patch }; dock.send('update', updateState); }
 function initUpdater() {
   if (!app.isPackaged) return;

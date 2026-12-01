@@ -1,5 +1,5 @@
-/* Variables communes (tailles, couleurs d'état, polices, rayons). Les styles (themes/) redéfinissent les couleurs.
-   Couleur signature AyBar : l'iris du logo (dégradé violet → bleu de l'icône), accent par défaut. */
+/* Variables communes (tailles, couleurs d'état, polices, rayons, mouvement). Les styles (themes/) redéfinissent les couleurs.
+   Couleur signature AyBar : Iris, le dégradé violet → bleu du logo, accent par défaut. Charte : docs/BRAND.md */
 /* ================= Thèmes ================= */
 :root {
   --dock-h: 46px;          /* doit suivre DOCK_H de main.js */
@@ -26,13 +26,21 @@
   --net-tx: #bf5af2;       /* débit montant (réseau) */
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-num: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  /* Mouvement AyBar : une courbe signature qui part vite et se pose en douceur, un ressort pour les petits rebonds,
+     trois durées. Tout ce qui apparaît (panneaux, accueil, barre du widget ouvert) les utilise. */
   --ease: cubic-bezier(.22, 1, .36, 1);
   --spring: cubic-bezier(.3, 1.4, .5, 1);
+  --t-fast: .12s;          /* survol, fondu de sortie */
+  --t-base: .2s;           /* changement d'état */
+  --t-slow: .32s;          /* entrée d'un panneau */
+  --accent-mark: linear-gradient(90deg, var(--brand-1), var(--brand-2)); /* barre du logo, sous le widget ouvert */
   --icon-filter: invert(1);
 }
 body[data-size="small"] { --dock-h: 40px; --item-h: 31px; --u: .9px; --radius: 13px; --tile-r: 9px; }
 body[data-size="large"] { --dock-h: 54px; --item-h: 44px; --u: 1.14px; --radius: 18px; --tile-r: 12px; }
 body[data-scheme="light"] { --wx-rain: #0a84ff; --net-rx: #0a84ff; }
+/* styles qui ont leur propre accent : la barre du widget ouvert le reprend (accent choisi : voir core/app.js) */
+body:is([data-style="midnight"], [data-style="pop"], [data-style="mocha"], [data-style="terminal"], [data-style="clay"]) { --accent-mark: linear-gradient(var(--accent), var(--accent)); }
 
 /* ================= Styles × mode (clair / sombre) =================
    body[data-style] choisit la famille, body[data-scheme] la variante. Sombre = règle de base, clair = surcharge. */
