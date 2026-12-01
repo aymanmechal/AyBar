@@ -139,9 +139,5 @@
   document.addEventListener('mouseout', (e) => { if (e.target.closest('[data-tip]')) hideTip(); });
   // infobulle orpheline (élément retiré ou souris partie sans mouseout) : on la ferme
   setInterval(() => { const t = $('#tooltip'); if (!t.hidden && !document.querySelector('#dock [data-tip]:hover, #dock-hide:hover')) hideTip(); }, 400);
-<<<<<<< HEAD
-  Object.assign(K, { closePanel, renderPanel, positionPanel, togglePanel, typing, prewarmPanels, showTip, hideTip });
-=======
-  Object.assign(K, { closePanel, keepPanelOnBlur, panelKept, renderPanel, positionPanel, togglePanel, showTip, hideTip });
->>>>>>> feat-trayfix
+  Object.assign(K, { closePanel, keepPanelOnBlur, panelKept, renderPanel, positionPanel, togglePanel, typing, prewarmPanels, showTip, hideTip });
 })();

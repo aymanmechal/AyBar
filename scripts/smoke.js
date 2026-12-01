@@ -322,7 +322,6 @@ if (!WIN) {
   if (bad.length) console.log('    résultats ' + JSON.stringify(res).slice(0, 600));
   for (const l of log.split('\n').filter((x) => BAD.test(x)).slice(0, 8)) console.log('    ' + l.slice(0, 300));
 }
-<<<<<<< HEAD
 // Média sans image (mode simulé : vidéo VLC sans pochette, onglet Netflix à la miniature illisible) : logo de l'app
 // (ou du site) centré, à 34–40 % de la zone, sans badge en coin, dans la tuile et le panneau (Image et Vidéo)
 {
@@ -349,7 +348,30 @@ if (!WIN) {
       }
     }
     console.warn('MEDIA-LOGO ' + JSON.stringify(out));
-=======
+    return 1;
+  })()`;
+  const t = Date.now();
+  spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+    cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+    env: { ...process.env, AYBAR_FAKE: '1', AYBAR_SNAPSHOT: path.join(OUT, 'media-logo.png'), AYBAR_SNAPSHOT_PANEL: 'media', AYBAR_SNAPSHOT_JS2: JS2, AYBAR_SNAPSHOT_DELAY: '5000' },
+  });
+  const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+  let r = {};
+  try { r = JSON.parse(/MEDIA-LOGO (\{.*\})/.exec(log)[1].replace(/ \S+:\d+$/, '')); } catch {}
+  const centred = (x, lo, hi) => !!x && x.off <= 1 && x.pct >= lo && x.pct <= hi && x.nat >= 128;
+  const views = (id, f) => ['image', 'video'].every((v) => r[id + '/' + v] && f(r[id + '/' + v]));
+  const checks = [
+    ['sans image : logo de l\'app centré (tuile + panneau Image + panneau Vidéo), sans badge', views('vlc.exe', (x) => centred(x.panel, 34, 40) && centred(x.tile, 60, 80) && !x.badge && !x.tileBadge)],
+    ['image illisible (Netflix) : logo du site centré à la place, sans image cassée', views('Firefox', (x) => centred(x.panel, 34, 40) && /e50914/.test(x.panel.src) && centred(x.tile, 60, 80) && !x.badge && !x.broken)],
+    ['pochette présente (Spotify) : pochette et badge', views('Spotify.exe', (x) => x.cover && !x.panel && x.badge && x.tileBadge)],
+    ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} média sans image : logo de l'app centré (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 800));
+}
 // Icônes cachées (faux helper : ordre d'arrivée, images et infobulles qui changent à chaque relevé, Teams qui disparaît et revient) :
 // aucune icône ne bouge ni n'est recréée sur 20 s ; clic droit : le panneau reste ouvert pendant le menu de l'app (focus perdu),
 // puis se ferme si une fenêtre s'ouvre ; sans menu, perdre le focus le ferme toujours ; flèches entre les icônes
@@ -404,25 +426,11 @@ if (!WIN) {
     l[0].focus(); g2.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     res.kbd = document.activeElement === l[1];
     console.warn('TRAY-RESULT ' + JSON.stringify(res));
->>>>>>> feat-trayfix
     return 1;
   })()`;
   const t = Date.now();
   spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
     cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
-<<<<<<< HEAD
-    env: { ...process.env, AYBAR_FAKE: '1', AYBAR_SNAPSHOT: path.join(OUT, 'media-logo.png'), AYBAR_SNAPSHOT_PANEL: 'media', AYBAR_SNAPSHOT_JS2: JS2, AYBAR_SNAPSHOT_DELAY: '5000' },
-  });
-  const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
-  let r = {};
-  try { r = JSON.parse(/MEDIA-LOGO (\{.*\})/.exec(log)[1].replace(/ \S+:\d+$/, '')); } catch {}
-  const centred = (x, lo, hi) => !!x && x.off <= 1 && x.pct >= lo && x.pct <= hi && x.nat >= 128;
-  const views = (id, f) => ['image', 'video'].every((v) => r[id + '/' + v] && f(r[id + '/' + v]));
-  const checks = [
-    ['sans image : logo de l\'app centré (tuile + panneau Image + panneau Vidéo), sans badge', views('vlc.exe', (x) => centred(x.panel, 34, 40) && centred(x.tile, 60, 80) && !x.badge && !x.tileBadge)],
-    ['image illisible (Netflix) : logo du site centré à la place, sans image cassée', views('Firefox', (x) => centred(x.panel, 34, 40) && /e50914/.test(x.panel.src) && centred(x.tile, 60, 80) && !x.badge && !x.broken)],
-    ['pochette présente (Spotify) : pochette et badge', views('Spotify.exe', (x) => x.cover && !x.panel && x.badge && x.tileBadge)],
-=======
     env: { ...process.env, AYBAR_FAKE: '1', AYBAR_SNAPSHOT: path.join(OUT, 'icones-cachees.png'), AYBAR_SNAPSHOT_JS: JS, AYBAR_SNAPSHOT_DELAY: '4000' },
   });
   const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
@@ -430,28 +438,22 @@ if (!WIN) {
   try { r = JSON.parse(/TRAY-RESULT (\{.*\})/.exec(log)[1]); } catch {}
   const checks = [
     ['grille fixe de 6 × 40 px', r.cols === '40px 40px 40px 40px 40px 40px'],
-    [`aucune icône déplacée ni recréée sur 20 s (${r.samples} relevés, ${r.tips} infobulles et ${r.imgs} images vues)`, r.samples >= 60 && r.moves === 0 && r.added === 0 && r.tips > 4 && r.imgs > 4],
+    [`aucune icône déplacée ni recréée sur 20 s (${r.samples} relevés, ${r.tips} infobulles et ${r.imgs} images vues)`, r.samples >= 60 && r.moves === 0 && r.added <= 4 - (r.first || []).length && r.tips > 4 && r.imgs > 4],
     ['ordre alphabétique par app', JSON.stringify(r.first) === JSON.stringify(['Discord', 'Teams', 'OneDrive', 'Steam']) || JSON.stringify(r.first) === JSON.stringify(['Discord', 'OneDrive', 'Steam'])],
     ['infobulle et nom accessible sur chaque icône', r.tipOk],
     ['clic droit + focus perdu : panneau ouvert pendant le menu, puis ouvert après Échap (même bouton)', r.openDuringMenu && r.openAfterEsc],
     ['clic droit puis fenêtre ouverte par le menu : panneau fermé', r.openDuringMenu2 && r.closedAfterWindow],
     ['sans menu, focus perdu : panneau fermé', r.closedOnBlur],
     ['flèche droite : icône suivante', r.kbd],
->>>>>>> feat-trayfix
     ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
   ];
   const bad = checks.filter(([, ok]) => !ok);
   if (bad.length) failed++;
-<<<<<<< HEAD
-  console.log(`${bad.length ? '✗' : '✓'} média sans image : logo de l'app centré (${((Date.now() - t) / 1000).toFixed(1)} s)`);
-  for (const [name] of bad) console.log('    échec : ' + name);
-  if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 800));
-=======
   console.log(`${bad.length ? '✗' : '✓'} icônes cachées : grille stable, clic droit (${((Date.now() - t) / 1000).toFixed(1)} s)`);
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 600));
->>>>>>> feat-trayfix
 }
+
 // À propos (Réglages) : logo et mot-symbole chargés depuis assets/, promesse, version, liens ; barre de marque sous le widget ouvert
 {
   const dir = path.join(OUT, 'a-propos');
