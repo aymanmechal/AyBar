@@ -540,6 +540,27 @@ def scenarios():
            str([l for l in lg.splitlines() if 'TRAYTEST' in l or 'tray-click' in l][-4:]))
     ni.kill()
     quit_app()
+    # 29. Spotify « installé » vu sans fichier connu (Microsoft Store, autre dossier) : le lien spotify: déclaré au système suffit
+    SPK = r'Software\Classes\spotify'
+    sp_js = "window.ay.spotifyInfo().then((i) => console.warn('SPOTIFY', JSON.stringify(i))); 0"
+    def spotify_seen(tag):
+        start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], f'aybar-sp{tag}.png'), 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_JS': sp_js}, wait=10)
+        got = [l for l in log_text().splitlines() if 'SPOTIFY' in l]
+        quit_app()
+        return got[-1] if got else ''
+    had = os.path.exists(os.path.join(os.environ.get('APPDATA', ''), 'Spotify', 'Spotify.exe'))
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, SPK) as k:
+        winreg.SetValueEx(k, '', 0, winreg.REG_SZ, 'URL:spotify'); winreg.SetValueEx(k, 'URL Protocol', 0, winreg.REG_SZ, '')
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, SPK + r'\shell\open\command') as k:
+        winreg.SetValueEx(k, '', 0, winreg.REG_SZ, r'"C:\Windows\System32\notepad.exe" "%1"')
+    line = spotify_seen('1')
+    expect('Spotify : installé détecté par le lien spotify: (Store)', '"installed":true' in line, line[-160:])
+    for sub in (r'\shell\open\command', r'\shell\open', r'\shell', ''):
+        try: winreg.DeleteKey(winreg.HKEY_CURRENT_USER, SPK + sub)
+        except OSError: pass
+    if not had:
+        line = spotify_seen('2')
+        expect('Spotify : absent sans lien ni fichier', '"installed":false' in line, line[-160:])
     # 23. Média : aperçu en direct (miniature DWM) d'une fenêtre de couleur unie, posé sur une zone de l'écran,
     #     retiré quand la source est réduite ; mêmes commandes avec l'hôte natif et avec system.ps1 (PowerShell)
     tk = subprocess.Popen([sys.executable, '-c', "import tkinter as t; w = t.Tk(); w.title('AyBar media test'); w.geometry('480x270+900+300'); "

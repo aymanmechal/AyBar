@@ -4,7 +4,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { ipcMain, shell, net, nativeImage } = require('electron');
+const { app, ipcMain, shell, net, nativeImage } = require('electron');
 const { log } = require('../../core/log');
 const S = require('../../core/state');
 const native = require('../../platform/native');
@@ -25,7 +25,12 @@ function installed() {
   const l = process.platform === 'win32'
     ? [path.join(process.env.APPDATA || '', 'Spotify', 'Spotify.exe'), path.join(process.env.LOCALAPPDATA || '', 'Microsoft', 'WindowsApps', 'Spotify.exe')]
     : ['/usr/bin/spotify', '/usr/local/bin/spotify', '/snap/bin/spotify', '/var/lib/flatpak/app/com.spotify.Client', path.join(home, '.local/share/flatpak/app/com.spotify.Client')];
-  return l.some((p) => fs.existsSync(p));
+  // l'alias du Microsoft Store (WindowsApps) est un point d'analyse : existsSync le voit absent, lstat non
+  const here = (p) => { try { fs.lstatSync(p); return true; } catch { return false; } };
+  // Store, installation dans un autre dossier… : le lien spotify: est déclaré au système dès que l'app est installée
+  let proto = '';
+  try { proto = app.getApplicationNameForProtocol('spotify://'); } catch { /* système sans association */ }
+  return l.some(here) || !!proto || running();
 }
 const running = () => S.windows.some((w) => /(^|[\\/])spotify(\.exe)?$/i.test(w.path || ''));
 
