@@ -624,7 +624,7 @@ if (!WIN) {
   const p = q('#panel'), ta = p.querySelector('.gs-in');
   r.panel = K.openPanel && K.openPanel.id === 'gemini' && ta.value === 'texte partagé' && document.activeElement === ta;
   r.segs = [...p.querySelectorAll('.gs-t button')].map((b) => b.textContent + (b.classList.contains('on') ? '*' : ''));
-  r.cli = /Gemini CLI/i.test(p.querySelector('[data-cli]').textContent) && !!p.querySelector('[data-cli] [data-act=refresh]');
+  await w(300); r.cli = !p.querySelector('[data-cli]').textContent.trim() && !/Gemini CLI|ne prend plus/i.test(p.innerText);
   key(ta, 'Enter', { shiftKey: true }); r.shiftEnter = K.openPanel && K.openPanel.id === 'gemini';
   p.querySelector('.gs-t [data-t=web]').click();
   type(ta, 'horaires piscine'); r.shared = inp.value === 'horaires piscine';
@@ -676,7 +676,7 @@ if (!WIN) {
     ['Gemini : page ouverte, question copiée', urls[2] === 'https://gemini.google.com/app' && r.clip === 'idée de cadeau'],
     ['dernières recherches : liste, reprise, effacement', JSON.stringify(r.hist) === JSON.stringify(['idée de cadeau · Gemini', 'horaires piscine · Recherche Google', 'météo à Paris · Mode IA Google'])
       && r.refill && r.del && r.cleared],
-    ['Gemini CLI plus bas dans le panneau', r.cli],
+    ['sans quota lu : aucun texte Gemini CLI dans le panneau', r.cli],
     ['icône seule : logo seul, clic = panneau, puis retour à la barre', r.icon && r.iconPanel && r.back],
     ['ChatGPT et Cursor inchangés', r.others],
     ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
@@ -917,10 +917,12 @@ async function discordVoiceTest() {
     q('.w-discord').click(); await w(500);
     r.tileOpens = !!K.openPanel && K.openPanel.id === 'discord' && !!q('#panel .dc-setup');
     r.noPtb = !/PTB|Canary/i.test(q('#panel').innerText + menu().join());
-    r.showBtn = q('[data-act=show]').textContent.trim();
+    r.showBtn = q('[data-act=show]').title;
     r.menu0 = menu();
     r.opened = ${realDiscord} || await window.ay.discordOpen();
     r.setup = !!q('#panel .dc-setup');
+    q('[data-v=setup]').click(); await w(100);
+    r.setupFocus = document.activeElement === q('.dc-id');
     const p0 = q('#panel').getBoundingClientRect(), b0 = q('[data-v=login]').getBoundingClientRect();
     r.setupFits = p0.top >= 0 && p0.bottom <= innerHeight && b0.bottom <= p0.bottom && b0.height > 20;
     type('.dc-id', '${fake.CLIENT_ID}'); type('.dc-secret', '${fake.SECRET}');
@@ -934,13 +936,16 @@ async function discordVoiceTest() {
     q('[data-v=logout]').click(); await w(300);
     r.askFirst = !!q('[data-v=logout-yes]') && !q('.dc-setup');
     q('[data-v=logout-yes]').click(); await until(() => q('.dc-setup'));
+    if (q('[data-v=setup]')) { q('[data-v=setup]').click(); await w(100); }
     type('.dc-id', '${fake.CLIENT_ID}'); type('.dc-secret', '${fake.SECRET}'); q('[data-v=login]').click();
     r.joined = await until(() => q('.dc-ch'));
     r.channel = q('.dc-chn b').textContent + ' / ' + q('.dc-chn span').textContent;
     r.names = [...document.querySelectorAll('.dc-m .dc-mn')].map((n) => n.textContent);
     r.tomMuted = !!q('.dc-m[data-uid="300"] .dc-mi svg');
     r.talk = await until(() => q('.dc-m[data-uid="200"].talk'));
-    r.share = !q('.dc-share').hidden && /Partager mon écran/.test(q('[data-act=share]').textContent);
+    r.noShare = !/partag/i.test(q('#panel').innerText);
+    const cr = q('.dc-ch').getBoundingClientRect(), br = [...document.querySelectorAll('.dc-ctl .dc-ib')].map((b) => b.getBoundingClientRect());
+    r.ctlRow = br.length === 3 && br.every((b) => Math.abs(b.top - br[0].top) < 1 && b.right <= cr.right + 0.5 && b.width === 34);
     const tile = q('.w-discord'), dot = q('.w-discord .dc-vc');
     r.dotOn = !!dot && !dot.classList.contains('off');
     const tr = tile.getBoundingClientRect(), dr = dot.getBoundingClientRect();
@@ -1000,7 +1005,7 @@ async function discordVoiceTest() {
     console.warn('DV-CLOSED {}');
     r.back = await until(() => q('.dc-ch'), 25);
     q('[data-v=leave]').click();
-    r.leftNow = !q('.dc-ch') && q('.dc-share').hidden;
+    r.leftNow = !q('.dc-ch');
     r.left = await until(() => !q('.dc-ch') && /aucun salon/.test((q('.dc-msg') || {}).textContent));
     r.leftMenu = AY.registry.get('discord').actions(q('.w-discord')).some((a) => /micro|salon/.test(a.label));
     q('[data-v=logout]').click(); await w(200);
@@ -1022,13 +1027,13 @@ async function discordVoiceTest() {
     ['PTB seule installée : jamais montrée, mais lancée', r1.noPtb && r1.showBtn === 'Afficher Discord' && r1.opened === true && (realDiscord || fs.existsSync(ptbMark))],
     ['clic droit : Afficher Discord, plus de « Son et liens »', r1.menu0 && r1.menu0.includes('Afficher Discord') && !r1.menu0.some((l) => /Son et liens/.test(l))],
     ['codes collés gardés après fermeture du panneau', r1.draftKept],
-    ['guide affiché (bouton visible dans la fenêtre), Client ID mal formé refusé', r1.setup && r1.setupFits && /Client ID invalide/.test(r1.localError)],
+    ['guide replié puis déplié (champ prêt à taper, bouton visible), Client ID mal formé refusé', r1.setup && r1.setupFocus && r1.setupFits && /Client ID invalide/.test(r1.localError)],
     ['Client ID refusé par Discord (4000)', /Client ID invalide/.test(r1.badId)],
     ['déconnexion demandée : confirmation d\'abord', r1.askFirst],
     ['connexion : Autoriser puis échange du code', r1.joined && seen1.filter((c) => c === 'AUTHORIZE').length === 1 && seen1.includes('token authorization_code')],
     ['salon, serveur et 3 personnes', r1.channel === 'Général / Les copains' && JSON.stringify(r1.names) === JSON.stringify(['Ayman (toi)', 'Lina 🎮', 'tom'])],
     ['micro coupé de tom, anneau de parole de Lina', r1.tomMuted && r1.talk],
-    ['partage d\'écran : section et bouton en vocal', r1.share],
+    ['pas de partage d\'écran (Discord l\'interdit) ; 3 boutons alignés à droite du salon', r1.noShare && r1.ctlRow],
     ['point vert sur la tuile, infobulle « En vocal »', r1.dotOn && r1.dotInTile && /En vocal : Général/.test(r1.tip)],
     ['boutons icônes avec infobulle (micro, casque, quitter le salon)', JSON.stringify(r1.icons) === JSON.stringify(['Couper le micro', 'Sourdine (couper le son et le micro)', 'Quitter le salon'])],
     [`micro coupé dès le clic (${r1.latency} ms ; Discord répond en 250 ms), sans retour en arrière`, r1.latency >= 0 && r1.latency < 50 && r1.flicker === 0],

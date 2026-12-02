@@ -8,7 +8,6 @@
     discord: '<path fill="currentColor" stroke="none" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.1 14.1 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.009c.12.099.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>',
     headoff: '<line x1="2" x2="22" y1="2" y2="22"/><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 2.6-6.4"/><path d="M8.5 3.7A9 9 0 0 1 21 12v5"/>',
     hangup: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
-    screenshare: '<path d="M13 3H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-3"/><path d="M8 21h8"/><path d="M12 17v4"/><path d="m17 8 5-5"/><path d="M17 3h5v5"/>',
   });
   const COLOR = '#5865F2';
   const DEV = 'https://discord.com/developers/applications';
@@ -87,19 +86,20 @@
   const volIcon = (a, s) => Icons.get(a.mute || a.vol === 0 ? 'volx' : a.vol < 0.5 ? 'vol1' : 'vol2', s);
 
   // ---------- Vocal (RPC) ----------
+  let setupOpen = false; // guide de connexion déplié (ouvert d'office s'il reste des codes collés)
+  const SETUP_SHORT = `<div class="dc-setup short"><p>Vois ton salon vocal et coupe ton micro d'ici, sans ouvrir Discord.</p>
+      <button class="btn small" data-v="setup">Configurer (2 min)</button></div>`;
   const SETUP = `<div class="dc-setup">
-      <p>Pour voir ton salon vocal et couper ton micro d'ici, connecte ta propre app Discord (gratuit, 2 minutes) :</p>
-      <ol><li>Ouvre <a href="#" data-url="${DEV}">discord.com/developers/applications</a> → <b>New Application</b> (nom : AyBar).</li>
+      <ol><li>Ouvre <a href="#" data-url="${DEV}">Discord Developer Portal</a>, puis <b>New Application</b> (nom : AyBar).</li>
         <li>Onglet <b>OAuth2</b> : copie le <b>Client ID</b> et le <b>Client Secret</b> (Reset Secret). Dans <b>Redirects</b>, ajoute <code>http://localhost</code>.</li>
-        <li>Colle-les ici, clique sur Connecter, puis sur <b>Autoriser</b> dans Discord.</li></ol>
+        <li>Colle-les ici, puis clique sur <b>Autoriser</b> dans Discord.</li></ol>
       <input class="input dc-id" placeholder="Client ID" inputmode="numeric" spellcheck="false" autocomplete="off">
       <input class="input dc-secret" type="password" placeholder="Client Secret" spellcheck="false" autocomplete="off">
       <p class="dc-err"></p>
-      <button class="btn small primary" data-v="login">Connecter le vocal</button>
-      <p class="muted small">Le secret et les jetons restent chiffrés sur ce PC, jamais dans les sauvegardes.</p></div>`;
-  const OUT = '<div class="dc-out"><button class="dc-link" data-v="logout">Déconnecter AyBar de Discord</button></div>';
-  const OUT_ASK = `<div class="dc-out ask"><span>AyBar oubliera tes codes Discord.</span>
-      <button class="btn small danger" data-v="logout-yes">Déconnecter</button><button class="btn small" data-v="logout-no">Annuler</button></div>`;
+      <div class="dc-row"><button class="btn small primary" data-v="login">Connecter</button><button class="btn small" data-v="setup-no">Plus tard</button></div>
+      <p class="dc-note">Codes chiffrés sur ce PC, jamais dans les sauvegardes.</p></div>`;
+  const OUT = '<button class="dc-link" data-v="logout">Déconnecter AyBar</button>';
+  const OUT_ASK = `<span class="dc-ask">Oublier tes codes ? <button class="dc-link bad" data-v="logout-yes">Oui</button> <button class="dc-link" data-v="logout-no">Non</button></span>`;
   const memberIcon = (m) => (m.deaf ? Icons.get('headoff', 13) : m.mute ? Icons.get('micoff', 13) : '');
   const avatarHtml = (m) => (m.avatar ? `<img src="${esc(m.avatar)}" alt="">` : esc((String(m.name).trim()[0] || '?').toUpperCase()));
   const memberRow = (m) => `<div class="dc-m" data-uid="${esc(m.id)}"><span class="dc-av"></span><span class="dc-mn ellipsis"></span><span class="dc-mi"></span>
@@ -111,12 +111,13 @@
     closed: 'Discord est fermé : AyBar se reconnecte tout seul dès qu\'il s\'ouvre.',
     ready: `Connecté${voice.user ? ' en tant que ' + voice.user : ''}. Tu n'es dans aucun salon vocal.`,
   })[voice.status] || '';
+  const setupShown = () => setupOpen || !!(draft.id || draft.secret);
   function voiceHtml() {
-    if (!voice.configured) return SETUP;
+    if (!voice.configured) return setupShown() ? SETUP : SETUP_SHORT;
     const c = call();
-    return (c ? `<div class="dc-ch">${Icons.get('vol2', 15)}<span class="dc-chn"><b class="ellipsis">${esc(c.name)}</b>${c.guild ? `<span class="muted small ellipsis">${esc(c.guild)}</span>` : ''}</span>
-          ${iconBtn('mute')}${iconBtn('deaf')}${iconBtn('leave', 'dc-hang')}</div>
-        <div class="dc-ms"></div>`
+    return (c ? `<div class="dc-call"><div class="dc-ch"><span class="dc-chn"><b class="ellipsis">${esc(c.name)}</b>${c.guild ? `<span class="ellipsis">${esc(c.guild)}</span>` : ''}</span>
+          <span class="dc-ctl">${iconBtn('mute')}${iconBtn('deaf')}${iconBtn('leave', 'dc-hang')}</span></div>
+        <div class="dc-ms"></div></div>`
       : `<p class="dc-msg ${voice.status === 'error' ? 'bad' : ''}">${esc(voice.status === 'error' ? voice.error : voiceMsg())}</p>${voice.error && voice.status === 'closed' ? `<p class="dc-msg bad">${esc(voice.error)}</p>` : ''}`
         + (voice.status === 'error' ? '<button class="btn small primary" data-v="retry">Réessayer</button>' : ''));
   }
@@ -159,7 +160,7 @@
   }
   // reconstruit seulement si le salon ou l'état de la connexion changent
   function drawVoice(box, ctx) {
-    const sig = [voice.configured, voice.status, voice.error, call() && call().id].join('|');
+    const sig = [voice.configured, voice.status, voice.error, call() && call().id, setupShown()].join('|');
     if (box.dataset.sig !== sig) {
       box.dataset.sig = sig;
       box.innerHTML = voiceHtml();
@@ -167,14 +168,19 @@
       box.querySelectorAll('[data-url]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); window.ay.open(b.dataset.url); ctx.closePanel(); }));
       const login = async () => {
         const err = await window.ay.discordVoiceLogin(draft.id, draft.secret).catch(() => 'Erreur inattendue');
-        if (!err) { draft.id = ''; draft.secret = ''; }
+        if (!err) { draft.id = ''; draft.secret = ''; setupOpen = false; }
         if (q('.dc-err')) q('.dc-err').textContent = err;
       };
       box.onclick = (e) => {
         const b = e.target.closest('[data-v]');
         if (!b) return;
         const v = b.dataset.v;
-        if (v === 'login') login();
+        if (v === 'setup' || v === 'setup-no') {
+          setupOpen = v === 'setup';
+          if (!setupOpen) { draft.id = ''; draft.secret = ''; }
+          drawVoice(box, ctx);
+          if (setupOpen && q('.dc-id')) q('.dc-id').focus();
+        } else if (v === 'login') login();
         else if (v === 'retry') window.ay.discordVoiceConnect();
         else if (v === 'mute') toggleMic();
         else if (v === 'deaf') toggleDeaf();
@@ -222,52 +228,58 @@
       return () => { off(); clearInterval(t); clearInterval(tv); };
     },
     panel(p, ctx) {
-      let sig = '', sl = null;
+      let sig = '', sndSig = '', sl = null;
+      // le son de Discord a sa propre partie : son arrivée ne reconstruit pas le panneau (rien ne saute)
+      const drawSound = () => {
+        const box = p.querySelector('.dc-snd');
+        if (!box) return;
+        if (sndSig !== String(!!aud)) {
+          sndSig = String(!!aud); sl = null;
+          box.innerHTML = aud ? AY.sliderHtml('dc-sl', volIcon(aud, 17), 'Discord') + '<p class="dc-voice"></p>'
+            : '<p class="dc-empty">Apparaît dès que Discord joue un son (appel, notification).</p>';
+          if (aud) sl = AY.slider(box.querySelector('.dc-sl'), { get: () => aud.vol, onSet: (v) => setAudio({ vol: v }), onMute: () => setAudio({ mute: !aud.mute }) });
+        }
+        if (!sl || !aud) return;
+        sl.sync(aud.vol);
+        sl.classList.toggle('muted', !!aud.mute);
+        sl.querySelector('.sl-ico').innerHTML = volIcon(aud, 17);
+        box.querySelector('.dc-voice').textContent = inVoice() ? `Son continu depuis ${Math.max(1, Math.round((Date.now() - loudSince) / 60e3))} min : appel probable.`
+          : aud.mute ? 'Son de Discord coupé.' : '';
+      };
       const draw = () => {
         const u = unread();
-        const s = [installed(), !!aud, voice.configured].join('|');
+        const s = [installed(), voice.configured].join('|');
         if (s !== sig) {
-          sig = s; sl = null;
+          sig = s; sndSig = '';
           p.innerHTML = ctx.ui.head(logo(22), 'Discord', '', '')
             + (!installed()
               ? `<div class="dc-help"><b>Discord n'est pas installé</b><p>${AY.win ? 'AyBar ne trouve pas Discord sur ce PC.' : 'AyBar ne trouve pas Discord (commande <code>discord</code> ou flatpak).'} Installe l'app officielle : elle apparaîtra ici toute seule.</p>
-                  <button class="btn small" data-act="install">${Icons.get('external', 12)} Installer Discord</button></div>`
-              : `<div class="dc-state"></div>
-                <div class="sy-actions"><button class="btn small" data-act="show">${Icons.get('discord', 13)} <span class="dc-open"></span></button></div>`
+                  <button class="btn small primary" data-act="install">${Icons.get('external', 12)} Installer Discord</button></div>`
+              : `<div class="dc-top"><span class="dc-dot"></span><span class="dc-st ellipsis"></span><b class="dc-n"></b>
+                  <button class="btn small primary" data-act="show"><span class="dc-open"></span></button></div>`
                 + ctx.ui.sec('Vocal', '<div class="dc-vox"></div>')
-                + `<div class="dc-share" hidden>${ctx.ui.sec('Partage d\'écran', `<div class="dc-sh">
-                    <button class="btn small" data-act="share">${Icons.get('screenshare', 13)} Partager mon écran</button>
-                    <p class="muted small">Discord ne laisse aucune autre app lancer ni voir un partage d'écran. Ce bouton affiche Discord : clique ensuite sur l'icône d'écran, en bas à gauche.</p></div>`)}</div>`
-                + ctx.ui.sec('Son de Discord', `<div class="dc-snd">${aud ? AY.sliderHtml('dc-sl', volIcon(aud, 17), 'Discord') + '<div class="dc-voice muted small"></div>'
-                  : '<p class="empty dc-empty">Discord n\'a pas encore joué de son. Son réglage apparaît ici dès qu\'il en joue (appel, notification).</p>'}</div>`))
-            + (voice.configured ? `<div class="dc-outw">${OUT}</div>` : '')
-            + `<div class="sy-actions"><button class="btn small" data-url="https://discord.com/app">${Icons.get('globe', 12)} Dans le navigateur</button><button class="btn small" data-url="https://discordstatus.com">${Icons.get('activity', 12)} État de Discord</button></div>`
-            + ctx.ui.foot(voice.configured ? 'Vocal : connexion officielle de Discord, avec ton app.' : 'Sans connexion à ton compte : AyBar lit seulement la fenêtre et le son de Discord.');
+                + ctx.ui.sec('Son', '<div class="dc-snd"></div>'))
+            + `<div class="dc-links"><button class="dc-link" data-url="https://discord.com/app">Ouvrir dans le navigateur</button><button class="dc-link" data-url="https://discordstatus.com">État des serveurs</button>${
+              voice.configured ? '<span class="dc-outw"><button class="dc-link" data-v="logout">Déconnecter AyBar</button></span>' : ''}</div>`;
           const q = (x) => p.querySelector(x);
           p.querySelectorAll('[data-url]').forEach((b) => (b.onclick = () => { window.ay.open(b.dataset.url); ctx.closePanel(); }));
           if (q('[data-act=install]')) q('[data-act=install]').onclick = () => { window.ay.open(INSTALL); ctx.closePanel(); };
-          p.querySelectorAll('[data-act=show], [data-act=share]').forEach((b) => (b.onclick = () => { show(); ctx.closePanel(); }));
+          if (q('[data-act=show]')) q('[data-act=show]').onclick = () => { show(); ctx.closePanel(); };
           if (q('.dc-outw')) q('.dc-outw').onclick = (e) => {
             const v = e.target.closest('[data-v]') && e.target.closest('[data-v]').dataset.v;
-            if (v === 'logout') q('.dc-out').outerHTML = OUT_ASK;
-            else if (v === 'logout-no') q('.dc-out').outerHTML = OUT;
+            if (v === 'logout') q('.dc-outw').innerHTML = OUT_ASK;
+            else if (v === 'logout-no') q('.dc-outw').innerHTML = OUT;
             else if (v === 'logout-yes') window.ay.discordVoiceLogout();
           };
-          if (q('.dc-sl')) sl = AY.slider(q('.dc-sl'), { get: () => aud.vol, onSet: (v) => setAudio({ vol: v }), onMute: () => setAudio({ mute: !aud.mute }) });
         }
         if (!installed()) return;
         drawVoice(p.querySelector('.dc-vox'), ctx);
-        p.querySelector('.dc-share').hidden = !call();
-        p.querySelector('.dc-state').innerHTML = `<span class="dc-dot ${wins.length ? 'on' : ''}"></span><span class="ellipsis">${wins.length ? 'Fenêtre ouverte' : 'Fermé ou réduit dans la zone de notification'}</span>`
-          + (u ? `<b class="dc-n">${u.n ? `${u.n} non lu${u.n > 1 ? 's' : ''}` : 'Nouveaux messages'}</b>` : '');
-        p.querySelector('.dc-open').textContent = showLabel();
-        if (sl && aud) {
-          sl.sync(aud.vol);
-          sl.classList.toggle('muted', !!aud.mute);
-          sl.querySelector('.sl-ico').innerHTML = volIcon(aud, 17);
-          p.querySelector('.dc-voice').textContent = inVoice() ? `Son continu depuis ${Math.max(1, Math.round((Date.now() - loudSince) / 60e3))} min : appel vocal probable.`
-            : aud.mute ? 'Son de Discord coupé.' : '';
-        }
+        p.querySelector('.dc-dot').classList.toggle('on', wins.length > 0);
+        p.querySelector('.dc-st').textContent = wins.length ? 'Ouvert' : 'Fermé';
+        p.querySelector('.dc-n').textContent = u ? (u.n ? `${u.n} non lu${u.n > 1 ? 's' : ''}` : 'Nouveaux messages') : '';
+        p.querySelector('.dc-open').textContent = wins.length ? 'Afficher' : 'Lancer';
+        p.querySelector('[data-act=show]').title = showLabel();
+        drawSound();
       };
       draw();
       loadAudio();
@@ -285,43 +297,49 @@
     .dc-badge { position: absolute; top: -4px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: #f23f43; color: #fff;
       font: 700 10px/16px system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 2px var(--panel, #000); }
     .dc-badge.dot { min-width: 9px; width: 9px; height: 9px; padding: 0; top: -2px; right: -3px; background: var(--fg); }
-    .dc-state { display: flex; align-items: center; gap: 8px; margin: 0 12px 4px; padding: 10px 12px; border-radius: 12px; background: var(--row); font-size: 12px; }
-    .dc-state .ellipsis { flex: 1; min-width: 0; }
+    .dc-top { display: flex; align-items: center; gap: 8px; margin: 0 12px 10px; padding: 8px 8px 8px 12px; border-radius: var(--r-ctl); background: var(--row); font-size: 12.5px; }
+    .dc-st { flex: 1; min-width: 0; color: var(--fg2); }
     .dc-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--fg3); }
     .dc-dot.on { background: var(--good); }
-    .dc-n { color: #f23f43; font-size: 11.5px; }
+    .dc-n { color: #f23f43; font-size: 12px; white-space: nowrap; } .dc-n:empty { display: none; }
+    .dc-top .btn { flex: none; min-width: 72px; justify-content: center; }
     .dc-snd { padding: 0 12px; }
-    .dc-voice { padding: 6px 2px 0; } .dc-voice:empty { display: none; }
-    .dc-empty { font-size: 11.5px; }
-    .dc-help { margin: 0 12px 12px; padding: 12px; border-radius: 14px; background: var(--row); font-size: 12px; line-height: 1.45; }
+    .dc-voice { margin: 6px 0 0; font-size: 11.5px; color: var(--fg2); } .dc-voice:empty { display: none; }
+    .dc-empty { margin: 0; font-size: 12px; color: var(--fg3); }
+    .dc-help { margin: 0 12px 12px; padding: 12px; border-radius: var(--r-ctl); background: var(--row); font-size: 12px; line-height: 1.45; }
     .dc-help p { margin: 6px 0 10px; color: var(--fg2); }
     .dc-vc { position: absolute; left: -3px; bottom: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 2px var(--panel, #000); }
     .dc-vc.off { background: #f23f43; }
     .dc-vc.off::after { content: ''; position: absolute; left: 4px; top: -1px; width: 1.5px; height: 11px; background: #fff; transform: rotate(45deg); }
     .dc-setup { padding: 0 12px; font-size: 12px; line-height: 1.45; }
-    .dc-setup p, .dc-setup ol { margin: 0 0 8px; color: var(--fg2); }
-    .dc-setup ol { padding-left: 18px; }
-    .dc-setup li { margin-bottom: 3px; }
+    .dc-setup.short { display: flex; align-items: center; gap: 10px; }
+    .dc-setup.short p { flex: 1; margin: 0; color: var(--fg2); }
+    .dc-setup.short .btn { flex: none; }
+    .dc-setup ol { margin: 0 0 10px; padding-left: 18px; color: var(--fg2); }
+    .dc-setup li { margin-bottom: 4px; }
     .dc-setup a { color: var(--accent); }
     .dc-setup .input { display: block; width: 100%; box-sizing: border-box; margin-bottom: 6px; }
-    .dc-err { color: var(--bad) !important; } .dc-err:empty { display: none; }
+    .dc-row { display: flex; gap: 6px; }
+    .dc-note { margin: 8px 0 0; font-size: 11px; color: var(--fg3); }
+    .dc-err { margin: 0 0 6px; color: var(--bad); } .dc-err:empty { display: none; }
     .dc-msg { margin: 0 12px 8px; font-size: 12px; color: var(--fg2); } .dc-msg.bad { color: var(--bad); }
     .dc-vox > .btn { margin: 0 12px 8px; }
-    .dc-ch { display: flex; align-items: center; gap: 6px; margin: 0 12px 8px; font-size: 12.5px; }
-    .dc-chn { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.3; }
-    .dc-ib { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 10px; cursor: pointer;
-      background: var(--row); color: var(--fg); transition: background .08s, color .08s; }
-    .dc-ib:hover { filter: brightness(1.15); }
-    .dc-ib:active { transform: scale(.94); }
-    .dc-ib.on { background: rgba(242,63,67,.18); color: #f23f43; box-shadow: inset 0 0 0 1.5px #f23f43; }
+    .dc-call { margin: 0 12px; }
+    .dc-ch { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .dc-chn { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.3; font-size: 13px; }
+    .dc-chn span { font-size: 11.5px; color: var(--fg2); }
+    .dc-ctl { display: flex; gap: 4px; flex: none; }
+    .dc-ib { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--r-ctl); cursor: pointer;
+      background: var(--row); color: var(--fg); transition: background var(--t-fast), color var(--t-fast); }
+    .dc-ib:hover { box-shadow: inset 0 0 0 1.5px var(--fg3); }
+    .dc-ib:active { transform: translateY(1px); }
+    .dc-ib.on { background: rgba(242,63,67,.16); color: #f23f43; box-shadow: inset 0 0 0 1.5px #f23f43; }
     .dc-ib.dc-hang { background: #da373c; color: #fff; }
     .dc-hang svg { transform: rotate(135deg); }
-    .dc-sh { padding: 0 12px; }
-    .dc-sh p { margin: 6px 0 0; line-height: 1.4; }
-    .dc-ms { display: flex; flex-direction: column; gap: 2px; margin: 0 8px; }
-    .dc-m { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px; border-radius: 9px; font-size: 12px; }
+    .dc-ms { display: flex; flex-direction: column; gap: 2px; margin: 0 -6px; }
+    .dc-m { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px; border-radius: var(--r-sm); font-size: 12px; }
     .dc-m:hover { background: var(--row); }
-    .dc-av { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; overflow: hidden; background: ${COLOR}; color: #fff; font-weight: 700; font-size: 11px; box-shadow: 0 0 0 2px transparent; transition: box-shadow .12s; }
+    .dc-av { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; overflow: hidden; background: ${COLOR}; color: #fff; font-weight: 700; font-size: 11px; box-shadow: 0 0 0 2px transparent; transition: box-shadow var(--t-fast); }
     .dc-av img { width: 100%; height: 100%; }
     .dc-m.talk .dc-av { box-shadow: 0 0 0 2px #23a55a; }
     .dc-m.silent .dc-mn { color: var(--fg2); }
@@ -329,10 +347,12 @@
     .dc-mi { display: flex; color: #f23f43; }
     .dc-mv { display: none; width: 90px; flex: none; }
     .dc-m:hover .dc-mv, .dc-mv:focus { display: block; }
-    .dc-out { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 0 12px 4px; font-size: 11.5px; color: var(--fg2); }
-    .dc-out.ask span { flex: 1; }
-    .dc-link { padding: 2px 0; border: 0; background: none; color: var(--fg3); font: inherit; text-decoration: underline; cursor: pointer; }
-    .dc-link:hover { color: var(--fg2); }
+    .dc-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 12px 12px 4px; padding-top: 10px; border-top: 1px solid var(--line, rgba(127,127,127,.2)); font-size: 11.5px; }
+    .dc-outw { margin-left: auto; }
+    .dc-ask { color: var(--fg2); }
+    .dc-link { padding: 0; border: 0; background: none; color: var(--fg2); font: inherit; cursor: pointer; }
+    .dc-link:hover { color: var(--fg); text-decoration: underline; }
+    .dc-link.bad { color: var(--bad); }
   `;
   document.head.appendChild(css);
 })();

@@ -1,5 +1,5 @@
 // Autres IA, une tuile par IA : limites de ChatGPT (via Codex CLI) et de Cursor ; Gemini = barre de recherche Google IA
-// (quota du jour via Gemini CLI dans son panneau)
+// (quota du jour via Gemini CLI sous la recherche, seulement quand il est lu : comptes Workspace)
 (() => {
   const { fmt, esc } = AY;
   Icons.add({
@@ -99,7 +99,7 @@
     return () => { off(); release(); };
   }
 
-  // Panneau Gemini : grand champ, cible, dernières recherches ; renvoie la zone où s'affiche la partie Gemini CLI
+  // Panneau Gemini : grand champ, cible, dernières recherches ; renvoie la zone du quota Gemini CLI (vide sans relevé)
   function searchPanel(p, ctx, ai) {
     let t = ctx.store.get('gemini.target', 'ai');
     p.innerHTML = ctx.ui.head(logo(ai, 22), 'Gemini', '', '')
@@ -165,6 +165,8 @@
         const root = ai.id === 'gemini' ? searchPanel(p, ctx, ai) : p;
         const draw = () => {
           const a = get(), l = (a && a.limits) || [], t = tools[ai.src] || {}, j = jobs[ai.src];
+          // Gemini : le quota ne s'affiche que s'il est vraiment lu (compte Workspace) ; sinon rien, la recherche prend toute la place
+          if (root !== p && !l.length) { root.innerHTML = ''; return; }
           const busy = j && !j.done, installed = (a && a.installed) || t.installed;
           // installation / connexion : étape en cours, résultat, boutons
           const job = !j ? '' : busy
@@ -194,7 +196,7 @@
         };
         draw();
         load();
-        loadTool(ai.src);
+        if (root === p) loadTool(ai.src);
         return ctx.bus.on('ailimits', draw);
       },
     });
@@ -249,6 +251,7 @@
     .gs-h .icon-btn { opacity: 0; }
     .gs-h:hover .icon-btn, .gs-h .icon-btn:focus-visible { opacity: 1; }
     .gs-cli { margin-top: 4px; border-top: 1px solid var(--border); opacity: .92; }
+    .gs-cli:empty { display: none; }
     .gs-cli-h { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 6px 14px; font-size: 11px; font-weight: 650; color: var(--fg3); text-transform: uppercase; letter-spacing: .4px; }
   `;
   document.head.appendChild(css);
