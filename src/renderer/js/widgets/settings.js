@@ -189,8 +189,8 @@
           ui.sec('Calendriers', (c.calendars || []).map((cal, i) => `<div class="li"><i class="cal-dot" style="background:${cal.color}"></i>
               <span class="li-l" style="flex:1"><span>${esc(cal.name)}</span><small class="ellipsis">${esc(cal.url.replace(/^(https?|webcal):\/\//, '').slice(0, 40))}</small></span>
               <button class="icon-btn" data-rmcal="${i}" title="Retirer">${Icons.get('trash', 13)}</button></div>`).join('') +
-            `<form class="li cal-add"><input class="input" name="name" placeholder="Nom" style="width:84px" maxlength="40"><input class="input" name="url" placeholder="Lien iCal secret (.ics)">
-              <button class="icon-btn" title="Connecter" style="color:var(--accent)">${Icons.get('plus', 16)}</button></form><small class="cal-err"></small>`, 'Google · Outlook · iCloud') +
+            `<div class="li click" tabindex="0" role="button" data-act="cals"><span class="li-l" style="color:var(--accent)">${Icons.get('plus', 14, 'style="display:inline;vertical-align:-2px"')} Connecter Google, iCloud ou Outlook…</span>
+              <small class="muted" style="font-size:11px">assistant en 3 étapes</small></div><small class="cal-err"></small>`, 'Google · Outlook · iCloud') +
           ui.sec('Widgets', `<div class="li click" tabindex="0" role="button" data-act="edit"><span class="li-l" style="color:var(--accent)">${Icons.get('grid', 14, 'style="display:inline;vertical-align:-2px"')} Personnaliser le dock…</span>
               <small class="muted" style="font-size:11px">${active.length} widget${active.length > 1 ? 's' : ''}</small></div>` +
             ui.row('Déplacer, ajouter, retirer', '', 'Glisse les widgets directement dans le dock · Alt + glisser à tout moment · clic droit sur le dock')) +
@@ -234,13 +234,7 @@
         p.querySelectorAll('[data-login]').forEach((b) => (b.onclick = () => window.ay.claudeLogin(b.dataset.login)));
         p.querySelectorAll('[data-rmacc]').forEach((b) => (b.onclick = async () => { await window.ay.claudeRemove(b.dataset.rmacc); }));
         p.querySelector('[data-act=addacc]').onclick = async () => { AY.notify('AyBar', 'Connecte le compte Claude dans le navigateur qui vient de s\'ouvrir.'); await window.ay.claudeAdd(); }; // l'échec est signalé une fois par onClaudeLogin (claude.js)
-        const calForm = p.querySelector('.cal-add');
-        calForm.onsubmit = (e) => {
-          e.preventDefault();
-          const r = AY.newCalendar(calForm.name.value, calForm.url.value, c.calendars || []);
-          if (r.error) { calForm.url.focus(); calForm.url.style.borderColor = 'var(--bad)'; p.querySelector('.cal-err').textContent = r.error; return; }
-          set({ calendars: [...(c.calendars || []), r.cal] });
-        };
+        p.querySelector('[data-act=cals]').onclick = () => { if (!AY.calendarOpen('cals')) p.querySelector('.cal-err').textContent = 'Ajoute d\'abord le widget Agenda ou Horloge au dock : l\'assistant s\'ouvre dans son panneau.'; };
         const city = p.querySelector('.city');
         const cst = p.querySelector('.city-st');
         city.onchange = async () => {
@@ -349,8 +343,6 @@
     .accents button:hover { transform: scale(1.15); }
     .accents button.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--fg); }
     .cal-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
-    .cal-add { gap: 6px; }
-    .cal-add .input { padding: 5px 8px; font-size: 12px; }
     .acc-name { background: none; border: 0; outline: none; font-weight: 500; padding: 0; width: 100%; border-radius: 4px; }
     .acc-name:focus { background: var(--hover); }
     .acc-name::placeholder { color: var(--fg); }
