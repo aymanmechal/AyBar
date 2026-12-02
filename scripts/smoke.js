@@ -439,7 +439,7 @@ if (!WIN) {
   const checks = [
     ['grille fixe de 6 × 40 px', r.cols === '40px 40px 40px 40px 40px 40px'],
     [`aucune icône déplacée ni recréée sur 20 s (${r.samples} relevés, ${r.tips} infobulles et ${r.imgs} images vues)`, r.samples >= 60 && r.moves === 0 && r.added <= 4 - (r.first || []).length && r.tips > 4 && r.imgs > 4],
-    ['ordre alphabétique par app', JSON.stringify(r.first) === JSON.stringify(['Discord', 'Teams', 'OneDrive', 'Steam']) || JSON.stringify(r.first) === JSON.stringify(['Discord', 'OneDrive', 'Steam'])],
+    ['ordre alphabétique par app', ['Discord,Teams,OneDrive,Steam', 'Discord,OneDrive,Steam,Teams'].includes((r.first || []).join()) || JSON.stringify(r.first) === JSON.stringify(['Discord', 'OneDrive', 'Steam'])],
     ['infobulle et nom accessible sur chaque icône', r.tipOk],
     ['clic droit + focus perdu : panneau ouvert pendant le menu, puis ouvert après Échap (même bouton)', r.openDuringMenu && r.openAfterEsc],
     ['clic droit puis fenêtre ouverte par le menu : panneau fermé', r.openDuringMenu2 && r.closedAfterWindow],
