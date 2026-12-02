@@ -45,7 +45,7 @@
       const say = (html, bad) => { msg.hidden = !html; msg.className = 'nt-msg' + (bad ? ' bad' : ''); msg.innerHTML = html || ''; };
       const showView = (on) => {
         p.querySelectorAll('.nt-mode button').forEach((b) => b.classList.toggle('on', (b.dataset.m === 'view') === on));
-        view.innerHTML = ta.value.trim() ? AY.md(ta.value) : '<span class="muted">Rien à afficher</span>';
+        view.innerHTML = ta.value.trim() ? AY.md(ta.value) : '<span class="muted">Note vide : repasse en édition pour écrire.</span>';
         view.hidden = !on || !!proposal; ta.hidden = on || !!proposal;
       };
       p.querySelectorAll('.nt-mode button').forEach((b) => { b.onclick = () => showView(b.dataset.m === 'view'); });

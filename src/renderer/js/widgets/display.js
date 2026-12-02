@@ -42,7 +42,7 @@
         ids = k;
         list.innerHTML = !screens ? '<p class="empty">Lecture…</p>'
           : l.length ? l.map((s, i) => `<div class="br-row"><span class="br-name ellipsis">${esc(label(s, i))}</span>${AY.sliderHtml('br-sl', Icons.get('sun', 16), null)}</div>`).join('')
-          : '<p class="empty br-empty">Aucun écran réglable.<br><small>Écran externe : active « DDC/CI » dans le menu de l\'écran.</small></p>';
+          : '<p class="empty br-empty">Windows ne donne la luminosité d\'aucun écran.<br><small>Écran de portable : mets à jour le pilote graphique. Écran externe : active « DDC/CI » dans son menu.</small></p>';
         sliders = [...list.querySelectorAll('.sl')].map((n, i) => {
           n.querySelector('[data-mute]').removeAttribute('title');
           return AY.slider(n, { get: () => screens[i].value / 100, onSet: (v) => setValue(screens[i], v * 100) });

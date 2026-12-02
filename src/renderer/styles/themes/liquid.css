@@ -1,6 +1,5 @@
 /* Liquid Glass (Apple, 2025) : verre très clair, peu flouté mais saturé, reflets sur les arêtes, formes en capsule */
 body[data-style="liquid"] {
-  --accent-fg: #17142b;   /* iris clair en sombre : texte foncé dessus (contraste AA) */
   --blur: blur(14px) saturate(2.2) brightness(.82);
   --panel-blur: blur(26px) saturate(2) brightness(.8);
   --dock-bg: rgba(30, 30, 36, .2);
@@ -12,6 +11,7 @@ body[data-style="liquid"] {
   --hover: rgba(255,255,255,.13); --ring-bg: rgba(255,255,255,.18); --border: rgba(255,255,255,.18);
   --shadow: 0 12px 34px rgba(0,0,0,.28);
   --radius: calc(var(--dock-h) / 2); --tile-r: calc(var(--item-h) / 2);
+  --r-panel: 16px; --r-ctl: 9px; --r-sm: 7px;   /* formes rondes propres à ce style (rayons vifs = identité AyBar) */
 }
 body[data-style="liquid"][data-scheme="light"] {
   --blur: blur(14px) saturate(2.2) brightness(1.12);

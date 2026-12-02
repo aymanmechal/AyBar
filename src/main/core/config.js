@@ -13,7 +13,7 @@ const DEFAULT_CONFIG = {
   position: 'bottom',          // 'bottom' | 'top'
   appLabels: false,            // titre de la fenêtre à côté de l'icône (Windows : « Ne jamais combiner »)
   layout: 'pill',              // 'pill' (centrée) | 'left' (pilule à gauche) | 'full'
-  style: 'glass',              // 'glass' | 'liquid' | 'solid' | 'midnight' | 'pop' | 'mocha' | 'terminal' | 'clay'
+  style: 'solid',              // 'glass' | 'liquid' | 'solid' | 'midnight' | 'pop' | 'mocha' | 'terminal' | 'clay'
   mode: 'auto',                // 'auto' (suit Windows) | 'light' | 'dark'
   size: 'medium',              // 'small' | 'medium' | 'large'
   accent: '',                  // couleur d'accent ('' = celle du style)
@@ -91,7 +91,7 @@ function migrate(saved) {
   if (!DOCK_H[config.size]) config.size = 'medium';
   // White / Black sont devenus le style « Solide » en clair / sombre
   if (config.style === 'white' || config.style === 'black') { config.mode = config.style === 'white' ? 'light' : 'dark'; config.style = 'solid'; }
-  if (!STYLES.includes(config.style)) config.style = 'glass';
+  if (!STYLES.includes(config.style)) config.style = 'solid';
   if (!['auto', 'light', 'dark'].includes(config.mode)) config.mode = 'auto';
   if (!['pill', 'left', 'full'].includes(config.layout)) config.layout = 'pill';
   // Nouveaux widgets : ajoutés une seule fois aux configs existantes (l'utilisateur peut ensuite les retirer)

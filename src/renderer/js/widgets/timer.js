@@ -202,7 +202,7 @@
             <div class="dial">${ctx.ring(t.total ? (1 - l / t.total) * 100 : 0, 168, 7, 'var(--accent)')}
               <div class="dial-in"><div class="big tm-big" style="font-size:40px">${ctx.fmt.clock(l)}</div><div class="muted small">sur ${ctx.fmt.clock(t.total)}</div></div></div>
             <div class="chips" style="justify-content:center">${PRESETS.map((m) => `<button class="chip ${t.total === m * 60 ? 'on' : ''}" data-min="${m}">${m < 60 ? m + ' min' : '1 h'}</button>`).join('')}</div>
-            <form class="row tm-custom"><input class="input" name="m" type="number" min="1" max="600" placeholder="Durée personnalisée (min)"><button class="btn">OK</button></form>
+            <form class="row tm-custom"><input class="input" name="m" type="number" min="1" max="600" placeholder="Durée personnalisée (min)"><button class="btn">Régler</button></form>
             <div class="row" style="justify-content:center;margin-top:14px">
               <button class="icon-btn" data-act="reset" title="Réinitialiser">${Icons.get('reset', 17)}</button>
               <button class="btn primary" data-act="toggle" style="min-width:120px">${t.running ? 'Pause' : l > 0 && l < t.total ? 'Reprendre' : 'Démarrer'}</button>

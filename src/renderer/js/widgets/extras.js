@@ -147,7 +147,7 @@
         every: 2500,
         empty: (err) => {
           if (err) console.error('procs', err);
-          return `<div class="muted small" style="padding:12px">${err ? 'Impossible de lire les processus pour l’instant · nouvel essai dans un instant' : 'Rien à afficher'}</div>`;
+          return `<div class="muted small" style="padding:12px">${err ? 'Impossible de lire les processus pour l’instant · nouvel essai dans 3 s' : 'Windows n’a renvoyé aucun processus · nouvel essai dans 3 s'}</div>`;
         },
       });
     },

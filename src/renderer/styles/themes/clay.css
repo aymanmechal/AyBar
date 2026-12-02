@@ -12,6 +12,7 @@ body[data-style="clay"] {
   --shadow: 0 16px 34px rgba(0,0,0,.45), 0 3px 8px rgba(0,0,0,.25);
   --accent: #ff8a6b; --accent-fg: #2a1a14; --good: #5fd39b; --warn: #ffb65c; --bad: #ff6b6b;
   --radius: 22px; --tile-r: 14px;
+  --r-panel: 16px; --r-ctl: 9px; --r-sm: 7px;   /* formes rondes propres à ce style (rayons vifs = identité AyBar) */
 }
 body[data-style="clay"][data-scheme="light"] {
   --dock-bg: #f4efe9;

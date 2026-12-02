@@ -55,7 +55,7 @@
           <div class="sec-h" style="padding-top:12px">Apps</div>
           <div class="x-pl stm-apps">${apps.map(([k, s]) => `<div class="x-pr" data-k="${esc(k)}"><span class="x-pi">${icons.get(k) ? `<img src="${icons.get(k)}">` : Icons.get('grid', 14)}</span>
               <span class="x-pn"><b class="ellipsis">${esc(appName(k))}</b><span class="x-pb"><i style="width:${(s / apps[0][1]) * 100}%"></i></span></span>
-              <span class="x-pv num"><b>${dur(s)}</b></span></div>`).join('') || '<p class="empty">La journée commence à peine</p>'}</div>
+              <span class="x-pv num"><b>${dur(s)}</b></span></div>`).join('') || '<p class="empty">Aucune app au premier plan depuis minuit. Le décompte démarre dès que tu en utilises une.</p>'}</div>
           <div class="sec-h" style="padding-top:10px">7 derniers jours</div>
           <div class="stm-week">${week.map((w, i) => `<div class="${i === 6 ? 'today' : ''}" title="${w.d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} · ${dur(w.t)}">
               <span class="stm-wb"><i style="height:${(w.t / maxW) * 100}%"></i></span><small>${w.d.toLocaleDateString('fr-FR', { weekday: 'narrow' })}</small></div>`).join('')}</div>`;

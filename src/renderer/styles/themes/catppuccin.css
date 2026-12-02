@@ -10,6 +10,7 @@ body[data-style="mocha"] {
   --shadow: 0 10px 30px rgba(17,17,27,.55);
   --accent: #cba6f7; --accent-fg: #1e1e2e; --good: #a6e3a1; --warn: #fab387; --bad: #f38ba8; --claude: #fab387;
   --radius: 14px; --tile-r: 9px;
+  --r-panel: 16px; --r-ctl: 9px; --r-sm: 7px;   /* formes rondes propres à ce style (rayons vifs = identité AyBar) */
 }
 body[data-style="mocha"][data-scheme="light"] {
   --dock-bg: rgba(239, 241, 245, .96);

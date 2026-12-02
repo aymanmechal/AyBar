@@ -14,7 +14,7 @@
   });
 
   const ERR = { nocreds: 'Pas connecté', expired: 'Connexion expirée', network: 'Hors ligne', ratelimit: 'En attente' };
-  const errText = (a) => (a.error === 'ratelimit' && a.retryAt ? `Réessai à ${fmt.time(a.retryAt)}` : ERR[a.error] || 'Erreur');
+  const errText = (a) => (a.error === 'ratelimit' && a.retryAt ? `Réessai à ${fmt.time(a.retryAt)}` : ERR[a.error] || 'Limites illisibles');
   const color = (p) => (p >= 90 ? 'var(--bad)' : p >= 70 ? 'var(--warn)' : 'var(--good)');
   const all = () => (data && data.accounts) || [];
   const okAccounts = () => all().filter((a) => a.session);

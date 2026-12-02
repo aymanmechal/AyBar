@@ -1,22 +1,24 @@
 /* Variables communes (tailles, couleurs d'état, polices, rayons, mouvement). Les styles (themes/) redéfinissent les couleurs.
-   Couleur signature AyBar : Iris, le dégradé violet → bleu du logo, accent par défaut. Charte : docs/BRAND.md */
+   Identité AyBar : encre, papier et un seul accent plat, le jaune de la barre du logo. Charte : docs/BRAND.md */
 /* ================= Thèmes ================= */
 :root {
   --dock-h: 46px;          /* doit suivre DOCK_H de main.js */
   --item-h: 36px;
   --u: 1px;                /* unité de largeur des tuiles (varie avec la taille) */
   --gap: 6px;              /* doit suivre GAP de main.js */
-  --radius: 15px;
-  --tile-r: 10px;
-  --r-panel: 16px;         /* panneaux */
-  --r-ctl: 9px;            /* boutons, champs, segments */
-  --r-sm: 7px;             /* petits éléments (infobulle, pastilles) */
-  --brand-1: #cf75ff;      /* haut du logo */
-  --brand-2: #5976ff;      /* bas du logo */
-  --brand: #9486ff;        /* iris AyBar (sombre, lisible en texte sur fond sombre) */
-  --brand-light: #5e4cf0;  /* iris AyBar (clair, contraste sur fond blanc) */
+  /* Rayons : petits et nets pour ce qui contient (dock, panneaux, tuiles, boutons) ; seuls les interrupteurs,
+     les pastilles et les boutons de lecture sont ronds */
+  --radius: 6px;
+  --tile-r: 4px;
+  --r-panel: 4px;          /* panneaux */
+  --r-ctl: 3px;            /* boutons, champs, segments */
+  --r-sm: 2px;             /* petits éléments (infobulle, pastilles) */
+  --ink: #141414;          /* carré du logo, texte sur l'accent */
+  --paper: #f2f0ea;        /* « A » du logo, fond clair du style Solide */
+  --brand: #ffcc00;        /* jaune AyBar : la barre du logo (accent sur fond sombre) */
+  --brand-light: #6b5000;  /* le même jaune assombri : texte et accent sur fond clair (contraste AA) */
   --accent: var(--brand);
-  --accent-fg: #fff;
+  --accent-fg: var(--ink);
   --good: #30d158;
   --warn: #ff9f0a;
   --bad: #ff453a;
@@ -26,21 +28,18 @@
   --net-tx: #bf5af2;       /* débit montant (réseau) */
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-num: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  /* Mouvement AyBar : une courbe signature qui part vite et se pose en douceur, un ressort pour les petits rebonds,
-     trois durées. Tout ce qui apparaît (panneaux, accueil, barre du widget ouvert) les utilise. */
+  /* Mouvement AyBar : peu et court. Les panneaux glissent de 4 px en --t-fast, la barre du widget ouvert apparaît
+     sans transition, le ressort est réservé aux confirmations (case cochée, interrupteur). */
   --ease: cubic-bezier(.22, 1, .36, 1);
   --spring: cubic-bezier(.3, 1.4, .5, 1);
   --t-fast: .12s;          /* survol, fondu de sortie */
   --t-base: .2s;           /* changement d'état */
   --t-slow: .32s;          /* entrée d'un panneau */
-  --accent-mark: linear-gradient(90deg, var(--brand-1), var(--brand-2)); /* barre du logo, sous le widget ouvert */
   --icon-filter: invert(1);
 }
-body[data-size="small"] { --dock-h: 40px; --item-h: 31px; --u: .9px; --radius: 13px; --tile-r: 9px; }
-body[data-size="large"] { --dock-h: 54px; --item-h: 44px; --u: 1.14px; --radius: 18px; --tile-r: 12px; }
+body[data-size="small"] { --dock-h: 40px; --item-h: 31px; --u: .9px; --radius: 5px; --tile-r: 3px; }
+body[data-size="large"] { --dock-h: 54px; --item-h: 44px; --u: 1.14px; --radius: 7px; --tile-r: 5px; }
 body[data-scheme="light"] { --wx-rain: #0a84ff; --net-rx: #0a84ff; }
-/* styles qui ont leur propre accent : la barre du widget ouvert le reprend (accent choisi : voir core/app.js) */
-body:is([data-style="midnight"], [data-style="pop"], [data-style="mocha"], [data-style="terminal"], [data-style="clay"]) { --accent-mark: linear-gradient(var(--accent), var(--accent)); }
 
 /* ================= Styles × mode (clair / sombre) =================
    body[data-style] choisit la famille, body[data-scheme] la variante. Sombre = règle de base, clair = surcharge. */
