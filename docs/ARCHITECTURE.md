@@ -159,3 +159,4 @@ Pas de framework ni de bundler : des scripts classiques chargés **dans l'ordre*
 - Les appels natifs de plus de 1,5 s sont notés « appel lent » avec le temps d'attente et le temps de
   traitement.
 - `AYBAR_TEST_SCREEN=1366x768` simule un petit écran.
+- `AYBAR_FAKE_SCREENS=fichier.json` (hors Windows) ajoute des écrans simulés à échelles différentes, branchés / débranchés en modifiant le fichier (voir `platform/fake-shim.js`).

@@ -640,6 +640,84 @@ if (!WIN) {
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 800));
 }
+// Écrans à échelles différentes (hors Windows : écrans simulés par fake-shim.js, avec le modèle du déplacement d'Electron
+// sous Windows) : principal 100 %, écran 2 à gauche 125 %, écran 3 en dessous 150 %. Plein écran puis réveil sur l'écran 3,
+// écran 2 débranché puis rebranché, puis tailles S, L, M : chaque dock garde la hauteur du principal (px logiques),
+// collé au bas de son écran, et la bande réservée a la même hauteur logique sur chaque écran.
+async function scaledScreensTest() {
+  const { WIN_HEIGHT, GAP, DOCK_H } = require('../src/main/core/constants');
+  const dir = path.join(OUT, 'echelles');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true, reserveSpace: true, widgets: ['start', 'apps', 'clock', 'settings'] }));
+  const screensFile = path.join(dir, 'screens.json');
+  const s2 = { id: 901, at: 'left', w: 1600, h: 1200, s: 1.25 }, s3 = { id: 902, at: 'below', w: 2880, h: 1620, s: 1.5 };
+  const setScreens = (screens, fullscreen = '') => fs.writeFileSync(screensFile, JSON.stringify({ screens, fullscreen }));
+  setScreens([s2, s3]);
+  const MEASURE = `(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms));
+    const m = () => { const r = document.querySelector('#dock').getBoundingClientRect();
+      return { size: document.body.dataset.size, y: screenY, outerH: outerHeight, innerH: innerHeight, dockH: Math.round(r.height), gap: Math.round(innerHeight - r.bottom) }; };
+    const out = { key: new URLSearchParams(location.search).get('key') || '', m: [m()] }; // avant tout changement de taille
+    for (const s of ['small', 'large', 'medium']) { await window.ay.setConfig({ size: s }); await w(900); out.m.push(m()); }
+    return out;
+  })()`;
+  const log = () => { try { return fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8'); } catch { return ''; } };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const waitLog = async (re, n = 1) => { for (let i = 0; i < 80; i++) { if ((log().match(re) || []).length >= n) return true; await sleep(250); } return false; };
+  const t = Date.now();
+  const p = require('child_process').spawn(electron, [...ARGS, '--user-data-dir=' + dir], { cwd: ROOT, stdio: 'ignore',
+    env: { ...process.env, AYBAR_FAKE: '1', AYBAR_FAKE_SCREENS: screensFile, AYBAR_SNAPSHOT: path.join(OUT, 'echelles.png'), AYBAR_SNAPSHOT_DELAY: '12000',
+      AYBAR_SNAPSHOT_JS: `(async () => console.warn('PRINCIPAL-M ' + JSON.stringify(await ${MEASURE})))()`, AYBAR_SNAPSHOT_SEC_JS: MEASURE } });
+  const exited = new Promise((r) => { const k = setTimeout(() => p.kill('SIGKILL'), 90e3); p.on('exit', () => { clearTimeout(k); r(); }); });
+  const steps = { docks: await waitLog(/dock secondaire \d+/g, 2) };
+  await sleep(1000);
+  setScreens([s2, s3], (/dock secondaire 902 (\S+)/.exec(log()) || [])[1]); // jeu plein écran sur l'écran 3
+  steps.away = await waitLog(/dock secondaire masqué/g);
+  await sleep(800);
+  setScreens([s2, s3]);
+  steps.wake = await waitLog(/dock secondaire affiché/g);
+  setScreens([s3]);
+  steps.unplug = await waitLog(/dock secondaire retiré 901/g);
+  setScreens([s2, s3]);
+  steps.replug = await waitLog(/dock secondaire 901/g, 2);
+  steps.early = !/PRINCIPAL-M/.test(log()); // toutes les étapes faites avant les mesures
+  await exited;
+  const L = log();
+  const prim = JSON.parse((/PRINCIPAL-M (\{.*\})/.exec(L) || [, '{} '])[1].replace(/ \S+:\d+$/, ''));
+  const secs = [...L.matchAll(/snapshot écran \S+ (\{.*\})$/gm)].map((m) => JSON.parse(m[1]));
+  // chaque placement du journal (démarrage, réveil, rebranchement, tailles) ; le dernier par écran sert aux mesures du rendu
+  const placements = [...L.matchAll(/dock placé (principal|écran \S+) (\{[^}]*\}) écran (\{[^}]*\}) ×([\d.]+)/g)]
+    .map((m) => ({ key: m[1] === 'principal' ? '' : m[1].slice(6), got: JSON.parse(m[2]), disp: JSON.parse(m[3]), s: +m[4] }));
+  const placed = Object.fromEntries(placements.map((q) => [q.key, q]));
+  const band = {};
+  for (const m of L.matchAll(/espace réservé (?:écran (\S+) )?\[([-\d,]+)\]/g)) band[m[1] || ''] = m[2].split(',').map(Number);
+  const all = [prim, ...secs];
+  const bottom = (b) => b.y + b.height;
+  const band0 = DOCK_H.medium + GAP * 2; // taille finale : moyenne
+  const P = (placed[''] || {}).disp || {};
+  const physBottom = { '': bottom(P), [`${P.x - s2.w},${P.y}`]: P.y + s2.h, [`${P.x},${bottom(P)}`]: bottom(P) + s3.h };
+  const checks = [
+    ['étapes : plein écran puis réveil (écran 3), écran 2 débranché puis rebranché, avant les mesures', Object.values(steps).every(Boolean)],
+    ['3 docks mesurés après les étapes, puis en S, L, M', secs.length === 2 && all.every((r) => r.m && r.m.length === 4)],
+    ['même hauteur de dock et de fenêtre que le principal, à chaque taille', secs.every((r) => r.m.every((m, i) => ['size', 'dockH', 'gap', 'outerH', 'innerH'].every((k) => m[k] === prim.m[i][k])))
+      && (prim.m || []).map((m) => m.dockH).join() === [DOCK_H.medium, DOCK_H.small, DOCK_H.large, DOCK_H.medium].join()],
+    ['chaque fenêtre collée au bas de son écran, à chaque placement (processus principal) et mesurée par le rendu', placements.length >= 3
+      && placements.every((q) => bottom(q.got) === bottom(q.disp) && q.got.x === q.disp.x && q.got.width === q.disp.width)
+      && all.every((r) => placed[r.key] && r.m.every((m) => m.y + m.outerH === bottom(placed[r.key].disp)))],
+    ['réveil sur l\'écran 150 % : place corrigée au 2e essai, aucune place refusée', /dock placé écran \S+ .*×1\.5 \(2e essai\)/.test(L) && !/⚠ place refusée/.test(L)],
+    ['bande réservée : même hauteur logique sur chaque écran, collée au bord', all.every((r) => { const b = band[r.key], q = placed[r.key]; return b && q && b[3] === physBottom[r.key] && Math.abs((b[3] - b[1]) / q.s - band0) <= 0.5; })],
+    ['écran principal inchangé : fenêtre au bas de l\'écran, bande du dock moyen', JSON.stringify((placed[''] || {}).got) === JSON.stringify({ x: P.x, y: bottom(P) - WIN_HEIGHT, width: P.width, height: WIN_HEIGHT })
+      && String(band['']) === String([P.x, bottom(P) - band0, P.x + P.width, bottom(P)])],
+    ['journal sans erreur', !L.split('\n').some((l) => BAD.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  console.log(`${bad.length ? '✗' : '✓'} écrans à échelles différentes (100 / 125 / 150 %) : docks de même hauteur, collés au bord (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    ' + JSON.stringify({ steps, all, placed, band }).slice(0, 1500));
+  for (const l of L.split('\n').filter((x) => BAD.test(x)).slice(0, 8)) console.log('    ' + l.slice(0, 300));
+  return bad.length ? 1 : 0;
+}
 // Notes (hors Windows ; sous Windows : robust-test.py) : la note survit à AyBar tué 1 s après la frappe, la copie
 // notes.md existe ; « Mettre au clair » avec un faux Claude Code (dans le PATH) propose, remplace, puis Annuler la remet.
 async function notesTest() {
@@ -871,6 +949,7 @@ async function discordVoiceTest() {
 }
 
 (async () => {
+  if (!WIN) failed += await scaledScreensTest();
   if (!WIN) failed += await notesTest();
   if (!WIN) failed += await discordVoiceTest();
   console.log(failed ? `${failed} échec(s)` : `Tout est bon. Captures dans ${OUT}`);

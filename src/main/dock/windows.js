@@ -22,17 +22,31 @@ function placeWindow() {
   // AYBAR_TEST_SCREEN=1366x768 : simule un écran plus petit (tests d'affichage)
   const t = /^(\d+)x(\d+)$/.exec(process.env.AYBAR_TEST_SCREEN || '');
   if (t) bounds = { x: bounds.x, y: bounds.y + bounds.height - +t[2], width: +t[1], height: +t[2] };
-  const hh = winH(bounds);
-  const y = config.position === 'top' ? bounds.y : bounds.y + bounds.height - hh;
-  S.win.setBounds({ x: bounds.x, y, width: bounds.width, height: hh });
+  setDockBounds(S.win, homeOf(bounds, config.position === 'top'), 'principal');
   appbar.appbarApply();
 }
 // Hauteur de la fenêtre : jamais plus haute que l'écran (petits écrans, zoom 150 %+) : les panneaux restent entiers
 const winH = (b) => Math.max(200, Math.min(WIN_HEIGHT, b.height));
+// Place d'un dock sur son écran (px logiques) : toute la largeur, collé au bord haut ou bas
+const homeOf = (b, top) => ({ x: b.x, y: top ? b.y : b.y + b.height - winH(b), width: b.width, height: winH(b) });
+// Écrans à échelles différentes (100 % / 125 % / 150 %) : Windows convertit la place demandée avec l'échelle de l'écran
+// où la fenêtre se trouve encore, puis la redimensionne en arrivant sur l'autre écran ; la fenêtre finit trop petite ou
+// trop grande et le dock décolle du bord. Une fois la fenêtre sur le bon écran, la même demande tombe juste.
+const lastPlaced = new Map();
+function setDockBounds(w, r, name) {
+  w.setBounds(r);
+  const same = (b) => ['x', 'y', 'width', 'height'].every((k) => Math.abs(b[k] - r[k]) <= 1); // arrondi des échelles 125 %, 175 %
+  let got = w.getBounds(), again = false;
+  if (!same(got)) { again = true; w.setBounds(r); got = w.getBounds(); }
+  const disp = screen.getDisplayMatching(r);
+  const line = `${JSON.stringify(got)} écran ${JSON.stringify(disp.bounds)} ×${disp.scaleFactor}${same(got) ? '' : ' ⚠ place refusée, demandée ' + JSON.stringify(r)}`;
+  if (again || lastPlaced.get(w) !== line) { lastPlaced.set(w, line); log('dock placé', name, line, again ? '(2e essai)' : ''); }
+}
 
-function newDockWindow(query) {
+// Fenêtre créée directement à sa place : elle naît sur son écran, à son échelle, avant le chargement du rendu
+function newDockWindow(query, bounds) {
   const w = new BrowserWindow({
-    width: 800, height: WIN_HEIGHT,
+    ...bounds,
     frame: false, transparent: true, resizable: false, movable: false,
     minimizable: false, maximizable: false, fullscreenable: false,
     skipTaskbar: true, alwaysOnTop: true, hasShadow: false,
@@ -70,7 +84,7 @@ function newDockWindow(query) {
 }
 
 function createWindow() {
-  ({ w: S.win, h: S.hwnd } = newDockWindow(null));
+  ({ w: S.win, h: S.hwnd } = newDockWindow(null, homeOf(screen.getPrimaryDisplay().bounds, config.position === 'top')));
   placeWindow();
   if (process.env.AYBAR_SNAPSHOT) {
     // Mode test : capture du rendu du dock dans un fichier PNG, puis fermeture propre
@@ -151,7 +165,7 @@ function syncDocks() {
     const query = { screen: id, key, ...(disp.fake ? { pos: 'top' } : {}) };
     if (d && d.key !== key) { d.key = key; d.win.loadFile(paths.RENDERER_INDEX, { query }); } // écran déplacé : il prend la barre de sa nouvelle place
     if (!d) {
-      const { w, h } = newDockWindow(query);
+      const { w, h } = newDockWindow(query, secHome(disp));
       d = { win: w, hwnd: h, display: disp, key, appbar: false, away: false, fsSignal: false, votes: 0, timer: null };
       S.secondary.set(id, d);
       w.hookWindowMessage(WM_APPBAR_MSG, (wp, lp) => {
@@ -159,16 +173,15 @@ function syncDocks() {
         if (code === 1) appbar.secAppbarApply(d);
         if (code === 2) { d.fsSignal = Number(lp.readBigUInt64LE(0)) !== 0; away.checkFullscreen(); }
       });
-      log('dock secondaire', id, key, JSON.stringify(disp.bounds));
+      log('dock secondaire', id, key, JSON.stringify(disp.bounds), '×' + disp.scaleFactor);
     }
     d.display = disp;
-    const b = disp.bounds;
-    const top = disp.fake || config.position === 'top';
-    const home = { x: b.x, y: top ? b.y : b.y + b.height - winH(b), width: b.width, height: winH(b) };
-    if (d.away) d.home = home; else d.win.setBounds(home); // rangé (plein écran) : il revient à la bonne place
+    if (!d.away) placeSecondary(d); // rangé (plein écran) : replacé d'après son écran à son retour (voir setSecAway)
     appbar.secAppbarApply(d);
   }
 }
+const secHome = (disp) => homeOf(disp.bounds, disp.fake || config.position === 'top');
+function placeSecondary(d) { setDockBounds(d.win, secHome(d.display), 'écran ' + d.key); }
 
 // Écrans branchés, pour « Copier la barre de… » (mode personnalisation) : nom, repère par rapport à l'écran principal, définition.
 // Écran 2, 3… de gauche à droite. key '' = écran principal (liste `widgets`), sinon clé de la liste dans `widgetsScreens`.
@@ -191,4 +204,4 @@ cfg.events.on('change', (p, prev) => {
   if ((p.position && p.position !== prev.position) || (p.size && p.size !== prev.size) || 'reserveSpace' in p || 'multiDock' in p) syncDocks();
 });
 
-Object.assign(module.exports, { placeWindow, createWindow, send, sendPrimary, senderWin, syncDocks, monKey });
+Object.assign(module.exports, { placeWindow, placeSecondary, createWindow, send, sendPrimary, senderWin, syncDocks, monKey });

@@ -8,6 +8,13 @@ const { GAP, DOCK_H, WM_APPBAR_MSG } = require('../core/constants');
 const native = require('../platform/native');
 const bus = require('../core/bus');
 
+// Bande réservée d'un écran, en pixels physiques : la hauteur du dock à l'échelle de cet écran, comptée depuis son bord
+// (même hauteur logique sur chaque écran, sans pixel d'arrondi qui déborde de l'écran)
+function bandOf(disp) {
+  const r = screen.dipToScreenRect(null, disp.bounds), hh = Math.round(((DOCK_H[config.size] || 46) + GAP * 2) * disp.scaleFactor);
+  const top = config.position === 'top';
+  return { edge: top ? 1 : 3, l: r.x, t: top ? r.y : r.y + r.height - hh, r: r.x + r.width, b: top ? r.y + hh : r.y + r.height };
+}
 function secAppbarApply(d) { clearTimeout(d.timer); d.timer = setTimeout(() => secAppbar(d), 200); }
 async function secAppbar(d) {
   if (d.display.fake || d.win.isDestroyed()) return;
@@ -18,11 +25,8 @@ async function secAppbar(d) {
     }
     if (!d.appbar) d.appbar = (await native.call('appbar-new', { hwnd: d.hwnd, msg: WM_APPBAR_MSG })) === true;
     if (!d.appbar) return; // Explorer pas prêt : réessayé au prochain changement
-    const b = d.display.bounds;
-    const hh = (DOCK_H[config.size] || 46) + GAP * 2;
-    const top = config.position === 'top';
-    const r = screen.dipToScreenRect(null, { x: b.x, y: top ? b.y : b.y + b.height - hh, width: b.width, height: hh });
-    await native.call('appbar-setpos', { hwnd: d.hwnd, edge: top ? 1 : 3, l: r.x, t: r.y, r: r.x + r.width, b: r.y + r.height });
+    const got = JSON.stringify(await native.call('appbar-setpos', { hwnd: d.hwnd, ...bandOf(d.display) }));
+    if (got !== d.appbarLast) { d.appbarLast = got; log('espace réservé écran', d.key, got); }
   } catch (e) { log('appbar écran 2', e.message); }
 }
 // ---------------- AppBar : réserve la bande du dock ----------------
@@ -38,12 +42,7 @@ async function appbarDo() {
     if (!want) { if (appbarOn) { appbarOn = false; appbarLast = ''; await native.call('appbar-remove', { hwnd: S.hwnd }); } return; }
     if (!appbarOn) appbarOn = (await native.call('appbar-new', { hwnd: S.hwnd, msg: 0x0400 + 0x0ab })) === true;
     if (!appbarOn) { log('espace réservé refusé, nouvel essai dans 5 s'); clearTimeout(appbarTimer); appbarTimer = setTimeout(appbarDo, 5000); return; }
-    const { bounds } = screen.getPrimaryDisplay();
-    const h = (DOCK_H[config.size] || 46) + GAP * 2;
-    const top = config.position === 'top';
-    const dip = { x: bounds.x, y: top ? bounds.y : bounds.y + bounds.height - h, width: bounds.width, height: h };
-    const r = screen.dipToScreenRect(null, dip);
-    const got = JSON.stringify(await native.call('appbar-setpos', { hwnd: S.hwnd, edge: top ? 1 : 3, l: r.x, t: r.y, r: r.x + r.width, b: r.y + r.height }));
+    const got = JSON.stringify(await native.call('appbar-setpos', { hwnd: S.hwnd, ...bandOf(screen.getPrimaryDisplay()) }));
     if (got !== appbarLast) { appbarLast = got; log('espace réservé', got); }
   } catch (e) { log('appbar', e.message); }
 }
