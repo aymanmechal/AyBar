@@ -3,11 +3,16 @@
 // AYBAR_FAKE=1. Même protocole (une ligne JSON par requête / réponse sur stdin / stdout), données inventées
 // mais au bon format. Sert à développer et tester l'interface sans Windows : rien n'est réellement modifié.
 // Lancé par native.js avec le Node d'Electron (ELECTRON_RUN_AS_NODE=1) : `fake-helper.js helper|system`.
+const fs = require('fs');
 const readline = require('readline');
 
 const mode = process.argv[2] === 'system' ? 'system' : 'helper';
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
 const MON = '0,0';
+const fsMon = () => {
+  if (process.env.AYBAR_FAKE_FULLSCREEN) return MON;
+  try { return JSON.parse(fs.readFileSync(process.env.AYBAR_FAKE_SCREENS, 'utf8')).fullscreen || ''; } catch { return ''; }
+};
 
 // ---------- État simulé ----------
 const wins = [
@@ -100,9 +105,10 @@ const helper = {
   'taskbar-guard': () => null,
   windows: () => list(),
   foreground: () => { const w = win(fg); return w && !w.minimized ? { path: w.path, aumid: w.aumid, title: w.title } : null; },
-  // AYBAR_FAKE_FULLSCREEN=1 (tests) : un jeu sans cadre couvre l'écran principal
-  fullscreen: () => (process.env.AYBAR_FAKE_FULLSCREEN ? '* Jeu simulé' : ''),
-  'fullscreen-mon': () => (process.env.AYBAR_FAKE_FULLSCREEN ? '* ' + MON : ''),
+  // AYBAR_FAKE_FULLSCREEN=1 (tests) : un jeu sans cadre couvre l'écran principal ; « fullscreen » du fichier
+  // AYBAR_FAKE_SCREENS (clé d'écran, voir fake-shim.js) : un jeu couvre cet écran, tant que le fichier le dit
+  fullscreen: () => (fsMon() === MON ? '* Jeu simulé' : ''),
+  'fullscreen-mon': () => (fsMon() ? '* ' + fsMon() : ''),
   'covered-mons': () => [],
   zoomed: () => [...new Set(wins.filter((w) => w.maximized && !w.minimized).map((w) => w.mon))],
   assoc: (a) => Object.fromEntries((a.exts || []).map((e) => [e, 'C:\\Windows\\System32\\notepad.exe'])),

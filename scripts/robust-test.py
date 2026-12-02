@@ -2,7 +2,8 @@
 
 Chaque scénario lance AyBar, provoque un incident réel et vérifie l'état de Windows :
   1. « Barre Windows : visible » ne touche pas au masquage automatique choisi dans Windows ;
-  2. Explorer redémarré : l'espace réservé et la barre cachée reviennent ;
+  2. dock principal collé au bas de l'écran avec sa bande réservée (la CI n'a qu'un écran) ; Explorer redémarré :
+     l'espace réservé et la barre cachée reviennent ;
   3. processus de rendu tué : le dock se recharge ;
   4. fin de session Windows (WM_ENDSESSION) : la barre Windows est rendue tout de suite ;
   5. « Lancer avec Windows » en version de dev : l'entrée Run lance bien AyBar (dossier de l'app en argument) ;
@@ -202,6 +203,15 @@ def scenarios():
     set_cfg(taskbarMode='hide', reserveSpace=True)
     start({'AYBAR_PROFILE': '1'})   # diagnostic : boucle bloquée et appels lents dans le journal (scénario 3 instable)
     before = workarea_bottom()
+    # Écran principal (la CI n'a qu'un écran ; écrans à échelles différentes : smoke.js, en simulé) : fenêtre du dock
+    # collée au bas de l'écran, 680 px logiques, placée sans refus ; bande réservée = hauteur du dock + marges, à l'échelle
+    m = re.findall(r'dock placé principal (\{.*?\}) écran (\{.*?\}) ×([\d.]+)(.*)', log_text())
+    if m:
+        got, disp, s = json.loads(m[-1][0]), json.loads(m[-1][1]), float(m[-1][2])
+        band = round(({'small': 40, 'medium': 46, 'large': 54}.get(json.load(open(CFG, encoding='utf8')).get('size'), 46) + 12) * s)
+    expect('écran principal : dock collé au bas, 680 px, bande réservée du dock', bool(m) and got['y'] + got['height'] == disp['y'] + disp['height']
+           and got['height'] == 680 and '⚠' not in m[-1][3] and before == round((disp['y'] + disp['height']) * s) - band,
+           f'{m[-1] if m else "aucun placement dans le journal"}, bas de la zone de travail {before}')
     subprocess.run('taskkill /f /im explorer.exe', shell=True, capture_output=True)
     time.sleep(3)
     if not u.FindWindowW('Shell_TrayWnd', None): subprocess.Popen('explorer.exe')
