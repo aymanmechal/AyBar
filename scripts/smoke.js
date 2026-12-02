@@ -1002,7 +1002,7 @@ async function agendaTest() {
   const cfg = fs.readFileSync(path.join(dir, 'config.json'), 'utf8');
   const bin = path.join(dir, 'icloud-caldav.bin');
   const leaks = [];
-  (function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (fs.readFileSync(p).includes(srv.PASS)) leaks.push(path.relative(dir, p)); } })(dir);
+  (function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); const s = fs.lstatSync(p); if (s.isDirectory()) walk(p); else if (s.isFile() && fs.readFileSync(p).includes(srv.PASS)) leaks.push(path.relative(dir, p)); } })(dir);
   const checks = [
     ['lien vérifié : nom X-WR-CALNAME, événements comptés', r1.check && r1.check.name === 'Perso (test)' && r1.check.count >= 3 && r1.check.upcoming >= 2],
     ['erreurs claires (lien introuvable, page web)', /introuvable/.test(r1.missing) && /ne donne pas un calendrier/.test(r1.notCal)],
