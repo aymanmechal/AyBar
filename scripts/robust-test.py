@@ -496,15 +496,15 @@ def scenarios():
     # 27. Icônes cachées : une vraie icône de la zone de notification (NotifyIcon .NET avec un menu) ; clic droit depuis le panneau :
     #     le menu de l'app s'ouvre, le panneau reste ouvert ; Échap ferme le menu sans rien ouvrir : le panneau est toujours là
     ps = ("Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $n = New-Object System.Windows.Forms.NotifyIcon; "
-          "$n.Icon = [System.Drawing.SystemIcons]::Information; $n.Text = 'AyBar test tray'; $m = New-Object System.Windows.Forms.ContextMenuStrip; "
+          "$n.Icon = [System.Drawing.SystemIcons]::Information; $n.Text = 'Icone de test CI'; $m = New-Object System.Windows.Forms.ContextMenuStrip; "
           "[void]$m.Items.Add('Entree de test'); $n.ContextMenuStrip = $m; $n.Visible = $true; [System.Windows.Forms.Application]::Run()")
     ni = subprocess.Popen(['powershell', '-NoProfile', '-STA', '-Command', ps])
     time.sleep(4)
     tray_js = ("(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); let t = null;"
-               " for (let i = 0; i < 20 && !t; i++) { t = (await window.ay.trayList()).find((x) => x.tip === 'AyBar test tray'); if (!t) await w(500); }"
+               " for (let i = 0; i < 20 && !t; i++) { t = (await window.ay.trayList()).find((x) => x.tip === 'Icone de test CI'); if (!t) await w(500); }"
                " const a = document.querySelector('.w-tray') || document.querySelector('#dock [data-seg=tray]'); AY.togglePanel('tray', a, true); await w(1000);"
-               " const b = [...document.querySelectorAll('#panel .tr-ic')].find((x) => x.title === 'AyBar test tray');"
-               " console.warn('TRAYTEST found ' + !!t + ' ' + !!b); if (!b) return;"
+               " const b = [...document.querySelectorAll('#panel .tr-ic')].find((x) => x.title === 'Icone de test CI');"
+               " console.warn('TRAYTEST found ' + !!t + ' ' + !!b); if (!b) { console.warn('TRAYTEST list ' + JSON.stringify((await window.ay.trayList()).map((x) => x.tip))); return; }"
                " b.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await w(2500);"
                " console.warn('TRAYTEST menu ' + AY.openPanelOpen); await w(5000); console.warn('TRAYTEST after ' + AY.openPanelOpen); })(); 0")
     start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-tray.png'), 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_JS': tray_js}, wait=5)
