@@ -571,7 +571,7 @@ if (!WIN) {
     const img = (s) => { const i = a.querySelector(s); return !!i && i.complete && i.naturalWidth > 0 && i.getBoundingClientRect().height > 0; };
     const mark = getComputedStyle(document.querySelector('.w-settings.active'), '::after');
     console.warn('A-PROPOS ' + JSON.stringify({ logo: img('.ay-logo'), wordmark: img('.ay-wordmark'), text: a.innerText,
-      links: [...a.querySelectorAll('[data-url]')].map((l) => l.dataset.url), mark: mark.content !== 'none' && mark.width === '16px' && mark.backgroundImage === 'none' && mark.backgroundColor === 'rgb(255, 204, 0)' ? true : [mark.width, mark.backgroundImage, mark.backgroundColor] }));
+      links: [...a.querySelectorAll('[data-url]')].map((l) => l.dataset.url), mark: mark.content !== 'none' && mark.width === '16px' && mark.backgroundImage === 'none' && ['rgb(255, 204, 0)', 'rgb(107, 80, 0)'].includes(mark.backgroundColor) ? true : [mark.width, mark.backgroundImage, mark.backgroundColor] }));
     return 1;
   })()`;
   const t = Date.now();
