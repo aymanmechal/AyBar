@@ -1,137 +1,78 @@
-<p align="center">
-  <img src="assets/logo.svg" width="96" alt="">
-  <br><br>
-  <img src="assets/wordmark.svg" height="44" alt="AyBar">
-</p>
+<img src="assets/logo.svg" width="64" alt="">&nbsp;&nbsp;<picture><source media="(prefers-color-scheme: dark)" srcset="assets/wordmark-on-dark.svg"><img src="assets/wordmark.svg" height="40" alt="AyBar"></picture>
 
-<p align="center"><b>Your whole desktop, in one calm bar.</b><br>
-A light dock for Windows: your apps, your widgets and your AI tools one click away, and almost nothing on the CPU.</p>
+AyBar replaces the Windows taskbar with a dock: pinned apps and open windows on the left, 40 widgets to pick from
+(clock, sound, network, Bluetooth, todos, notes, media, Discord voice, Claude / ChatGPT / Gemini / Cursor usage limits…),
+and a panel behind each one. Made by Ayman.
 
-<p align="center"><a href="#install">Install</a> · <a href="#what-you-get">Features</a> · <a href="#privacy">Privacy</a> · <a href="#faq">FAQ</a> · <a href="#en-bref">En bref</a></p>
+[Install](#install) · [What it costs](#what-it-costs) · [Privacy](#privacy) · [FAQ](#faq) · [En bref](#en-bref)
 
-<p align="center"><img src="docs/img/hero.png" width="900" alt="The AyBar dock with the Now playing panel open"></p>
+<img src="docs/img/hero.png" width="900" alt="The AyBar dock, Now playing panel open, yellow bar under the Now playing tile">
+
+<sub>Every screenshot on this page is a capture of the app in simulated mode (Linux, fake data), taken 2026-12-02 by `scripts/smoke.js`, not a mock-up.</sub>
+
+## What it costs
+
+| Measure | Value | Where and when |
+|---|---|---|
+| Idle, bar visible | ~0.6–1 % CPU, ~85 MB | Windows 11, private memory as in Task Manager |
+| Eco mode (auto on ≤ 8 GB PCs or on battery) | ~0.2 % CPU, ~70 MB | Windows 11 |
+| Fullscreen game, bar hidden or session locked | ~0.1 % CPU, memory trimmed | Windows 11 |
+| Click on a tile → its panel is on screen | 51 ms at worst over 30 panels | Linux simulated mode, Xvfb, software rendering, 2026-12-02 |
+| Memory, all Electron processes | ~210 MB (PSS, 7 processes) | same Linux run, 40 s after start, 2026-12-01 |
+
+The Linux figures are slower and heavier than on Windows (no GPU); they only compare one version with the next.
+When the bar is hidden or the session is locked, widget timers stop, processes drop to below-normal priority and
+unused memory goes back to Windows. Alarms (timer, Pomodoro, reminders) keep running.
 
 ## What you get
 
-<table>
-<tr>
-<td width="50%" valign="top">
+| | |
+|---|---|
+| <img src="docs/img/settings.png" width="380" alt="Settings: modes, styles, accent"> | **Modes.** Global, Dev and Jeu each keep their own widgets and power settings. Switch from Settings, a right-click on the dock or the tray icon.<br><br>**Boost.** High-performance power plan, Game Mode, and the background apps you picked closed. Stop it and everything is put back. Automatic in Jeu mode, no admin rights. |
+| <img src="docs/img/claude.png" width="380" alt="Claude panel: session and weekly usage limits"> | **AI usage limits.** Claude (several accounts), ChatGPT, Gemini and Cursor, one tile each, plus a Claude chat from the dock. A missing tool (Claude Code, Gemini CLI, Codex CLI, Cursor) installs in one click, without admin rights. |
+| <img src="docs/img/media.png" width="380" alt="Now playing panel"> | **Media and Discord voice.** Artwork, seek bar and controls for whatever plays. In a Discord call: who talks, mute, deafen, per-person volume, leave. |
+| <img src="docs/img/notes.png" width="380" alt="Notes panel"> | **Notes.** Saved on every keystroke, with a plain `notes.md` copy on disk. The smoke test kills AyBar mid-note and checks nothing is lost. |
+| <img src="docs/img/network.png" width="380" alt="Network panel: live rates, Wi-Fi, Bluetooth and airplane toggles"> | **System corner.** Mixer per app, network with live rates, Bluetooth devices with battery, Wi-Fi and airplane toggles, hidden tray icons, keyboard language, notifications. Extra screens get a compact dock with their own windows. |
 
-### Three modes, one click
-**Global**, **Dev** and **Jeu** (game). Each mode keeps its own bar, its own widgets and its own power settings.
-Switch from Settings, from a right-click on the dock or from the tray icon.
-
-### Boost
-High-performance power plan, Windows Game Mode, and the background apps you chose closed.
-Stop it and everything goes back exactly as it was. Automatic in Jeu mode, no admin rights.
-
-</td>
-<td width="50%" valign="top"><img src="docs/img/settings.png" alt="Settings: modes, styles, accent"></td>
-</tr>
-<tr>
-<td valign="top"><img src="docs/img/gemini.png" alt="Gemini tile, tool not installed yet"></td>
-<td valign="top">
-
-### AI tools, built in
-Usage limits of **Claude** (several accounts), **ChatGPT**, **Gemini** and **Cursor**, each on its own tile,
-and a quick Claude chat right from the dock.
-Missing a tool? **Install it in one click** (Claude Code, Gemini CLI, Codex CLI, Cursor), no admin rights.
-
-</td>
-</tr>
-<tr>
-<td valign="top">
-
-### Media and Discord voice
-**Now playing** with artwork, seek bar and controls for whatever plays on the PC.
-**Discord voice**: who is in the channel, who is talking, mute, deafen, per-person volume, leave, without opening Discord.
-
-### Notes that never get lost
-Saved as you type, with a plain `notes.md` copy on disk. They survive a crash or a forced shutdown.
-
-</td>
-<td valign="top"><img src="docs/img/media.png" alt="Now playing panel"></td>
-</tr>
-<tr>
-<td valign="top"><img src="docs/img/bluetooth.png" alt="Bluetooth devices with their battery level"></td>
-<td valign="top">
-
-### Everything from the system corner
-Sound mixer per app, network with live rates, **Bluetooth** devices (connect, battery level), Wi-Fi and airplane
-toggles, hidden tray icons, keyboard language, notifications.
-
-### Several screens
-A compact dock on every extra screen, with the windows of that screen and its own widget list.
-
-</td>
-</tr>
-<tr>
-<td valign="top">
-
-### Yours, in a few seconds
-Right-click the dock → **Customize**: drag widgets in, out and around. 8 styles in light and dark, 3 sizes,
-bottom or top, pill or full width. The signature colour is **Iris**, the violet-to-blue of the logo.
-
-</td>
-<td valign="top"><img src="docs/img/notes.png" alt="Notes panel"></td>
-</tr>
-</table>
-
-## Calm by design
-
-AyBar is built to stay out of the way. Measured on Windows 11 (private memory, like Task Manager; CPU as a share of
-the whole processor):
-
-| State | CPU | RAM |
-|---|---|---|
-| Idle, bar visible | ~0.6–1 % | ~85 MB |
-| Eco mode (auto on ≤ 8 GB PCs or on battery) | ~0.2 % | ~70 MB |
-| Fullscreen game / bar hidden / session locked | ~0.1 % | trimmed |
-
-When the bar is hidden (fullscreen app, auto-hide) or the session is locked, AyBar sleeps: widget timers and
-animations pause, processes drop to below-normal priority, and unused memory is handed back to Windows.
-Alarms (timer, Pomodoro, reminders) keep running. Nothing animates in a loop while you are not using it.
-
-Simulated mode on Linux (Xvfb, software rendering, 30 s idle, all Electron processes, one core = 100 %), measured
-2026-11-29: bar visible ~2.5–5 %, bar hidden ~1.2 %. These figures only compare versions.
+Default look: the **Solide** style, ink and off-white with one flat yellow. Seven other styles (Glass, Liquid Glass,
+Midnight, Pop, Catppuccin, Terminal, Clay), light and dark, 3 sizes, bottom or top. Right-click the dock → **Customize**
+to drag widgets in and out.
 
 ## Install
 
 1. Download `AyBar-Setup-<version>.exe` from the [latest release](https://github.com/aymanmechal/AyBar/releases/latest).
-2. Run it. One click, per user, **no admin rights**. AyBar starts and greets you with three short steps.
-3. That's it. Updates download quietly in the background and install when you are away (never during a game).
+2. Run it: per user, **no admin rights**. AyBar starts and asks three things (hide the Windows taskbar, which widgets, start with Windows).
+3. Updates download in the background and install when you are away, never during a game.
 
-To quit: **Settings → Quit AyBar**, or the AyBar icon in the system tray. The Windows taskbar comes back exactly as it was.
+To quit: **Settings → Quit AyBar**, or the AyBar icon in the system tray. The Windows taskbar comes back as it was.
 Not code-signed yet: Windows SmartScreen may warn on first run (More info → Run anyway).
 
 ## Privacy
 
-- **Everything stays on your PC**: settings, todos, notes, events and screen time live in `%APPDATA%\aybar`. No account, no analytics.
-- **Secrets are encrypted** with your Windows user key (Discord voice tokens). AI logins are read from the tools' own
+- Settings, todos, notes, events and screen time live in `%APPDATA%\aybar`. No account, no analytics.
+- Discord voice tokens are encrypted with your Windows user key. AI logins are read from the tools' own
   files, never copied or modified.
-- The only network calls are the ones a feature needs: weather (Open-Meteo), your iCal links, AI usage limits from each
-  provider, and update checks on GitHub.
+- Network calls, all of them: weather (Open-Meteo), your iCal links, AI usage limits from each provider, update checks on GitHub.
 
 ## FAQ
 
 **Does it replace the Windows taskbar?** Yes. It hides it while AyBar runs (or leaves it visible or auto-hidden, your choice)
 and gives it back when AyBar quits, even after a crash (`npm run restore-taskbar` if needed).
 
-**Will it slow down my games?** No. In full screen AyBar sleeps at about 0.1 % CPU, and Boost can free up more power.
+**Will it slow down my games?** In full screen AyBar sleeps at about 0.1 % CPU, and Boost can free up more power.
 
-**Do I need to install anything else?** No. No runtime, no driver, nothing to compile.
+**Do I need to install anything else?** No runtime, no driver, nothing to compile.
 
 **Can I go back?** Uninstall from Windows Settings like any app. Your taskbar is restored and the startup entry removed.
 
 <a id="en-bref"></a>
 
-> **En bref** : AyBar, c'est tout ton bureau dans une barre calme. Elle remplace la barre des tâches Windows par un dock
-> léger et soigné : trois modes (Global, Dev, Jeu), un Boost réversible pour les jeux, les limites de Claude, ChatGPT,
-> Gemini et Cursor (outils installables en un clic), la musique en cours, le vocal Discord, des notes qui ne se perdent
-> jamais, le Bluetooth, plusieurs écrans. Tout reste sur ton PC, les secrets sont chiffrés, et elle dort quand tu joues.
-> Installation en un clic, sans droits administrateur.
+> **En bref** : AyBar remplace la barre des tâches de Windows par un dock : tes apps à gauche, 40 widgets au choix,
+> un panneau derrière chacun. Trois modes (Global, Dev, Jeu), un Boost qu'on peut annuler, les limites de Claude, ChatGPT,
+> Gemini et Cursor, la musique, le vocal Discord, des notes enregistrées à chaque touche, le Bluetooth, plusieurs écrans.
+> Tout reste sur ton PC. Installation sans droits administrateur.
 
-<p align="center"><img src="docs/img/about.png" width="300" alt="About AyBar, at the bottom of Settings"></p>
+<img src="docs/img/about.png" width="380" alt="About AyBar, at the bottom of Settings">
 
 ---
 
@@ -139,7 +80,7 @@ and gives it back when AyBar quits, even after a crash (`npm run restore-taskbar
 
 - Dock with compact tiles of fixed width (nothing shifts when values change),
   8 styles (Glass, Liquid Glass, Solid, Midnight, Pop, Catppuccin, Terminal, Clay), each in light and dark,
-  Auto / Light / Dark mode (Auto follows the Windows system theme live), accent colour (Iris or the style's own), 3 sizes, bottom or top, pill or full width
+  Auto / Light / Dark mode (Auto follows the Windows system theme live), accent colour (the style's own, Iris or 9 others), 3 sizes, bottom or top, pill or full width
 - **Reserved space** (Windows AppBar): maximized windows stop above the dock
 - **Expands with a maximized window**: the pill becomes a full-width bar (Windows apps on the left, system items on the right, other widgets centered on screen), and shrinks back when nothing is maximized (option)
 - **Auto-hide**: click the bottom-right corner (like "Show desktop"), press Ctrl+Alt+B or use the right-click menu. Maximized apps get the whole screen; touch the bottom edge to reveal the dock, click the corner again to pin it.
@@ -323,5 +264,5 @@ Config: `%APPDATA%\aybar\config.json` · Log: `%APPDATA%\aybar\aybar.log`
 
 ### Brand
 
-Name, voice, colours, motion and logo rules: [docs/BRAND.md](docs/BRAND.md). Logo files are generated by
-`scripts/brand-assets.py`.
+Direction, voice, colours (with contrast ratios), motion and logo rules: [docs/BRAND.md](docs/BRAND.md).
+Logo files are drawn in `scripts/brand-assets.py`, which writes them.

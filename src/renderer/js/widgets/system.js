@@ -71,7 +71,7 @@
     const off = ctx.bus.on('stats', draw);
     const list = p.querySelector('.sy-pl');
     list.innerHTML = '<div class="muted small" style="padding:10px">Mesure en cours…</div>';
-    const stop = AY.procList(list, { by: o.by, max: 5, every: 3000, empty: () => '<div class="muted small" style="padding:10px">Rien à afficher</div>' });
+    const stop = AY.procList(list, { by: o.by, max: 5, every: 3000, empty: () => '<div class="muted small" style="padding:10px">Windows n’a renvoyé aucun processus · nouvel essai dans 3 s</div>' });
     return () => { off(); stop(); };
   }
 

@@ -12,6 +12,7 @@ body[data-style="pop"] {
   --shadow: 4px 4px 0 var(--line);
   --accent: #2f5bff; --accent-fg: #fff; --good: #0f9d58; --warn: #e07b00; --bad: #e5372b; --claude: #e8663f;
   --icon-filter: none; --radius: 14px; --tile-r: 9px;
+  --r-panel: 16px; --r-ctl: 9px; --r-sm: 7px;   /* formes rondes propres à ce style (rayons vifs = identité AyBar) */
 }
 body[data-style="pop"] ::-webkit-scrollbar-thumb { background: var(--line); border-width: 3.5px; }
 body[data-style="pop"] input[type=date], body[data-style="pop"] input[type=time] { color-scheme: light; }

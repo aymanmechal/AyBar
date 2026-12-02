@@ -1,47 +1,42 @@
-# Logo AyBar : écrit assets/logo.svg et assets/wordmark.svg, puis en tire icon.png, icon.ico et tray.png.
+# Logo AyBar : écrit assets/logo.svg et les deux mots-symboles, puis en tire icon.png, icon.ico et tray.png.
 # Outil de marque, hors dépendances du projet. Lancement (Linux) :
 #   uv venv /tmp/venv-marque && VIRTUAL_ENV=/tmp/venv-marque uv pip install cairosvg pillow
 #   cd / && /tmp/venv-marque/bin/python <dépôt>/scripts/brand-assets.py
+# Charte : docs/BRAND.md. Couleurs plates, aucun dégradé, angles vifs.
 import io
 import os
+import re
 
 import cairosvg
 from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 ASSETS = os.path.join(ROOT, 'assets')
-IRIS_1, IRIS_2 = '#cf75ff', '#5976ff'  # --brand-1 / --brand-2 de tokens.css
+INK, PAPER, SIGNAL = '#141414', '#f2f0ea', '#ffcc00'  # --ink / --paper / --brand de tokens.css
 
 
 def mark(small=False):
-    """Le signe : un « A » (chevron) posé sur la barre, blancs sur le carré Iris.
-    small : traits plus épais et marges réduites, pour rester net en 16-32 px."""
+    """Le signe : un « A » sans barre transversale (papier, pieds coupés à l'horizontale) au-dessus de la barre jaune,
+    sur un carré encre. small : calé sur la grille de 16 px (1 px = 16 unités), jambages plus épais, pour 16-32 px."""
     if small:
-        sq, rx, stroke, chev, bar = 0, 64, 40, (74, 144, 128, 62, 182), (54, 176, 148, 32)
+        top, base, xl, foot, bar = 32, 176, 40, 56, (16, 192, 224, 48)
     else:
-        sq, rx, stroke, chev, bar = 8, 60, 30, (80, 144, 128, 66, 176), (64, 176, 128, 28)
-    x1, yb, xa, ya, x2 = chev
+        top, base, xl, foot, bar = 52, 172, 62, 42, (48, 192, 160, 28)
+    xr = 256 - xl
+    inner = base - (base - top) * foot / (128 - xl)  # sommet intérieur : côtés intérieurs parallèles aux côtés extérieurs
+    pts = [(xl, base), (128, top), (xr, base), (xr - foot, base), (128, inner), (xl + foot, base)]
     bx, by, bw, bh = bar
-    side = 256 - 2 * sq
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <defs>
-    <linearGradient id="iris" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="{IRIS_1}"/><stop offset="1" stop-color="{IRIS_2}"/>
-    </linearGradient>
-    <radialGradient id="sheen" cx=".28" cy="0" r=".95">
-      <stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect x="{sq}" y="{sq}" width="{side}" height="{side}" rx="{rx}" fill="url(#iris)"/>
-  <rect x="{sq}" y="{sq}" width="{side}" height="{side}" rx="{rx}" fill="url(#sheen)"/>
-  <path d="M{x1} {yb} L{xa} {ya} L{x2} {yb}" fill="none" stroke="#fff" stroke-width="{stroke}" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="{bx}" y="{by}" width="{bw}" height="{bh}" rx="{bh / 2}" fill="#fff"/>
+  <rect width="256" height="256" fill="{INK}"/>
+  <path d="M{' L'.join(f'{x:g} {y:g}' for x, y in pts)} Z" fill="{PAPER}"/>
+  <rect x="{bx}" y="{by}" width="{bw}" height="{bh}" fill="{SIGNAL}"/>
 </svg>
 """
 
 
-# Mot-symbole : lettres d'un seul trait (rond), dessinées ici, sans police. Ligne de base 30, capitales 6, bas de casse 14.
-SW = 4.6
+# Mot-symbole : lettres d'un seul trait, dessinées ici, sans police. Ligne de base 30, capitales 6, bas de casse 14.
+# Bouts droits et angles vifs ; la barre jaune souligne « Bar », comme dans le signe.
+SW = 4.4
 LETTERS = [  # (tracé avec x relatif à 0, largeur du dessin)
     ('M0 30 L9 6 L18 30 M3.4 21 H14.6', 18),                                   # A
     ('M0 14 L7 30 M13 14 L4 38', 13),                                            # y
@@ -52,34 +47,28 @@ LETTERS = [  # (tracé avec x relatif à 0, largeur du dessin)
 GAPS = [4.2, 5.2, 5.6, 5.4]  # approches (espace entre deux dessins), réglées à l'œil
 
 
-def wordmark():
-    import re
-    x, parts = SW / 2 + 1, []
-    for i, (d, w) in enumerate(LETTERS):
-        shifted = re.sub(r'([MLHA])([^MLHAV]*)', lambda m: m.group(1) + shift(m.group(1), m.group(2), x), d)
-        parts.append(shifted)
-        x += w + (GAPS[i] + SW if i < len(GAPS) else 0)
-    width = round(x + SW / 2 + 1, 2)
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} 42" width="{round(width * 3)}" height="126">
-  <defs>
-    <linearGradient id="iris" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="{IRIS_1}"/><stop offset="1" stop-color="{IRIS_2}"/>
-    </linearGradient>
-  </defs>
-  <path d="{' '.join(parts)}" fill="none" stroke="url(#iris)" stroke-width="{SW}" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
-"""
-
-
 def shift(cmd, args, dx):
     n = [float(v) for v in args.split()]
-    if cmd in 'ML':
-        n[0] += dx
-    elif cmd == 'H':
+    if cmd in 'MLH':
         n[0] += dx
     elif cmd == 'A':
         n[5] += dx
     return ' '.join(f'{v:g}' for v in n) + ' '
+
+
+def wordmark(color):
+    x, parts, starts = SW / 2 + 1, [], []
+    for i, (d, w) in enumerate(LETTERS):
+        starts.append(x)
+        parts.append(re.sub(r'([MLHA])([^MLHAV]*)', lambda m: m.group(1) + shift(m.group(1), m.group(2), x), d))
+        x += w + (GAPS[i] + SW if i < len(GAPS) else 0)
+    width = round(x + SW / 2 + 1, 2)
+    bar_x = starts[2] - SW / 2
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} 42" width="{round(width * 3)}" height="126">
+  <path d="{' '.join(parts)}" fill="none" stroke="{color}" stroke-width="{SW}" stroke-linecap="square" stroke-linejoin="miter"/>
+  <rect x="{bar_x:g}" y="35" width="{round(width - 1 - bar_x, 2):g}" height="4" fill="{SIGNAL}"/>
+</svg>
+"""
 
 
 def png(svg, size):
@@ -88,10 +77,10 @@ def png(svg, size):
 
 def main():
     big, small = mark(), mark(small=True)
-    with open(os.path.join(ASSETS, 'logo.svg'), 'w', encoding='utf8') as f:
-        f.write(big)
-    with open(os.path.join(ASSETS, 'wordmark.svg'), 'w', encoding='utf8') as f:
-        f.write(wordmark())
+    files = {'logo.svg': big, 'wordmark.svg': wordmark(INK), 'wordmark-on-dark.svg': wordmark(PAPER)}
+    for name, svg in files.items():
+        with open(os.path.join(ASSETS, name), 'w', encoding='utf8') as f:
+            f.write(svg)
     png(big, 1024).save(os.path.join(ASSETS, 'icon.png'), optimize=True)
     png(small, 32).save(os.path.join(ASSETS, 'tray.png'), optimize=True)
     sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256]

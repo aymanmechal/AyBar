@@ -26,37 +26,33 @@
     if (!m) return;
     welcome = true;
     AY.togglePanel('settings', m, true);
-    // vu = resté ouvert 6 s (ou « C'est parti ») ; fermé tout de suite par un clic ailleurs : il revient au prochain lancement
+    // vu = resté ouvert 6 s (ou « Fermer l'accueil ») ; fermé tout de suite par un clic ailleurs : il revient au prochain lancement
     setTimeout(() => { if (AY.openPanelId === 'settings') window.ay.setConfig({ welcomed: true }); }, 6000);
   };
   window.ay.getUpdate().then((u) => setTimeout(() => { if (u.packaged && !AY.secondary && AY.config && !AY.config.welcomed) AY.welcome(); }, 2500)).catch(() => {}); // un seul accueil, sur l'écran principal
-  // Accueil : salutation, trois étapes, raccourcis en une ligne. Animé pendant la première seconde seulement
-  // (le panneau se redessine juste après l'ouverture, puis à chaque réglage)
-  let helloUntil = 0;
+  // Accueil : une ligne de bienvenue, deux ou trois réglages à décider tout de suite, les raccourcis en une ligne
   const step = (n, label, sub, ctl = '') => `<div class="li ay-step"><i class="ay-n">${n}</i><span class="li-l">${label}<small>${sub}</small></span>${ctl ? `<span class="li-r">${ctl}</span>` : ''}</div>`;
   const welcomeSection = (ui, c) => {
-    if (!helloUntil) helloUntil = Date.now() + 1000;
-    const anim = Date.now() < helloUntil;
     // hors Windows : pas de barre Windows à masquer, les raccourcis Win+… n'existent pas
     const hide = AY.win && c.taskbarMode === 'hide';
     const keys = hide ? 'Win+T ou Ctrl+Alt+Espace' : 'Ctrl+Alt+Espace';
     const n0 = AY.win ? 1 : 0;
-    return `<div class="ay-hello ${anim ? 'anim' : ''}">${Icons.aybar(44)}<b>${AY.fmt.greet()}, bienvenue dans AyBar</b><span>${PROMISE} ${AY.win ? 'Trois' : 'Deux'} choses à savoir :</span></div>` +
+    return `<div class="ay-hello">${Icons.aybar(32)}<span><b>${AY.fmt.greet()}, AyBar est prêt.</b><small>${AY.win ? 'Trois choses' : 'Deux choses'} à régler maintenant, le reste peut attendre.</small></span></div>` +
       ui.sec('', (!AY.win ? '' : c.taskbarMode === 'off'
         ? step(1, 'La barre Windows reste visible', 'AyBar s\'installe à côté', '<button class="btn small" data-k="taskbarMode" data-v="hide">La masquer</button>')
         : step(1, 'La barre Windows est masquée', 'Elle revient dès que tu quittes AyBar', '<button class="btn small" data-k="taskbarMode" data-v="off">La garder</button>')) +
-        step(n0 + 1, 'À ton goût', 'Clic droit sur le dock : widgets et modes Global, Dev, Jeu · Alt + glisser pour déplacer') +
+        step(n0 + 1, 'Choisir les widgets', 'Clic droit sur le dock : widgets et modes Global, Dev, Jeu · Alt + glisser pour déplacer') +
         step(n0 + 2, AY.win ? 'Démarrer avec Windows' : 'Démarrer avec la session', 'Ton dock est là dès l\'ouverture de session', `<button class="switch ${c.launchAtLogin ? 'on' : ''}" data-sw="launchAtLogin" role="switch" aria-checked="${!!c.launchAtLogin}" aria-label="${AY.win ? 'Démarrer avec Windows' : 'Démarrer avec la session'}"></button>`)) +
       `<div class="pad ay-hello-f"><small class="muted">${keys} : le dock au clavier · Ctrl+Alt+B : le masquer${hide ? ' · Win+B : icônes cachées' : ''}</small>
-        <button class="btn small primary" style="width:100%" data-act="welcome-ok">C'est parti</button></div>`;
+        <button class="btn small primary" data-act="welcome-ok">Fermer l'accueil</button></div>`;
   };
-  // Promesse de la marque (docs/BRAND.md)
-  const PROMISE = 'Tout ton bureau, dans une barre calme.';
-  // À propos : logo, mot-symbole, promesse, version et liens du projet
+  const ABOUT = 'Une barre des tâches pour Windows, faite par Ayman.';
+  // À propos : logo, mot-symbole, ce que fait AyBar, version, nombre de widgets, liens du projet
   const about = () => {
     const links = upd.home ? [['Site', upd.home], ['Nouveautés', upd.home + '/releases'], ['Signaler un souci', upd.home + '/issues']] : [];
-    return `<div class="ay-about">${Icons.aybar(52)}${Icons.wordmark(22)}<span>${PROMISE}</span><small>Version ${esc0(upd.current)}${upd.packaged ? '' : ' · développement'}</small>` +
-      (links.length ? `<nav>${links.map(([l, u]) => `<a href="#" data-url="${esc0(u)}">${l}</a>`).join('')}</nav>` : '') + '</div>';
+    return `<div class="ay-about">${Icons.aybar(40)}<div class="ay-about-t">${Icons.wordmark(18)}<span>${ABOUT}</span>` +
+      `<small>Version ${esc0(upd.current)}${upd.packaged ? '' : ' (développement)'} · ${AY.registry.size} widgets · données sur ce PC, sans compte</small>` +
+      (links.length ? `<nav>${links.map(([l, u]) => `<a href="#" data-url="${esc0(u)}">${l}</a>`).join('')}</nav>` : '') + '</div></div>';
   };
   // Lignes « mises à jour » : dans À propos, ou en tête des Réglages quand une version est prête
   const updRows = (ui) => {
@@ -72,7 +68,7 @@
       : s === 'downloading' ? `Téléchargement de la ${esc0(upd.version || '')}… ${upd.progress || 0}\u202f%`
       : s === 'checking' ? 'Recherche…'
       : s === 'latest' ? 'Tu as la dernière version'
-      : s === 'error' ? esc0(upd.error || 'Erreur')
+      : s === 'error' ? esc0(upd.error || 'Vérification impossible, nouvel essai au prochain lancement')
       : 'Vérification automatique toutes les 4 h';
     const btn = s === 'ready' ? '<button class="btn small primary" data-act="upd-install">Mettre à jour</button>'
       : `<button class="btn small" data-act="upd-check" ${s === 'checking' || s === 'downloading' ? 'disabled' : ''}>Vérifier</button>`;
@@ -136,7 +132,7 @@
           ui.sec('Apparence',
             `<div class="li"><div class="styles">${STYLES.map(([v, l]) => `<button class="style-pick ${c.style === v ? 'on' : ''}" data-k="style" data-v="${v}"><i class="sw-${v}"></i>${l}</button>`).join('')}</div></div>` +
             ui.row('Clair / sombre', seg('mode', [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']]), c.mode === 'auto' || !c.mode ? `Suit ${AY.win ? 'Windows' : 'le système'} · ${AY.scheme === 'light' ? 'clair' : 'sombre'} en ce moment` : '') +
-            ui.row('Accent', `<div class="accents">${ACCENTS.map((a) => `<button data-accent="${a}" class="${(c.accent || '') === a ? 'on' : ''}" style="--a:${a || 'conic-gradient(#0a84ff,#bf5af2,#ff453a,#ffd60a,#30d158,#0a84ff)'}" title="${a === '#8470ff' ? 'Iris AyBar' : a || 'Selon le style'}"></button>`).join('')}</div>`) +
+            ui.row('Accent', `<div class="accents">${ACCENTS.map((a) => `<button data-accent="${a}" class="${(c.accent || '') === a ? 'on' : ''}" style="--a:${a || 'linear-gradient(135deg, var(--brand) 0 50%, var(--fg3) 50%)'}" title="${a === '#8470ff' ? 'Iris' : a || 'Selon le style (jaune AyBar pour Solide, Glass et Liquid Glass)'}"></button>`).join('')}</div>`) +
             ui.row('Taille', seg('size', [['small', 'S'], ['medium', 'M'], ['large', 'L']])) +
             ui.row('Position', seg('position', [['bottom', 'Bas'], ['top', 'Haut']])) +
             ui.row('Forme', seg('layout', AY.LAYOUTS)) +
@@ -320,27 +316,26 @@
     .sw-terminal::after { content: '>_'; font: 700 10px Consolas, monospace; color: #3dff8a; }
     .sw-clay { background: linear-gradient(135deg, #f4efe9 0 50%, #2a2731 50%); box-shadow: inset 0 2px 1px rgba(255,255,255,.7), inset 0 -2px 3px rgba(0,0,0,.2); border-radius: 9px !important; }
     .sw-pop { background: linear-gradient(90deg, #ffd447 0 25%, #ff8a65 25% 50%, #7cc6fe 50% 75%, #ffa8d5 75%); border: 2px solid #141414 !important; box-shadow: 2px 2px 0 #141414; }
-    .ay-hello { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 18px 14px; text-align: center; }
-    .ay-hello .ay-logo { margin-bottom: 6px; filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--brand) 45%, transparent)); }
+    .ay-hello { display: flex; align-items: center; gap: 12px; padding: 6px 14px 14px; }
+    .ay-hello > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
     .ay-hello b { font-family: var(--font-num); font-size: 16px; font-weight: 650; letter-spacing: -.2px; }
-    .ay-hello span { color: var(--fg2); font-size: 12px; }
-    .ay-hello.anim .ay-logo { animation: ay-hello-in .6s var(--spring); }
-    .ay-hello.anim b, .ay-hello.anim span { animation: ay-fade-up .45s var(--ease) .08s backwards; }
-    @keyframes ay-hello-in { from { opacity: 0; transform: scale(.7) translateY(6px); } }
+    .ay-hello small { color: var(--fg2); font-size: 12px; }
     .ay-step { justify-content: flex-start; }
     .ay-step .li-l { flex: 1; }
-    .ay-n { width: 20px; height: 20px; border-radius: 50%; flex: none; display: grid; place-items: center; font: 650 11px var(--font-num); font-style: normal; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
-    .ay-hello-f { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; }
-    .ay-hello-f small { font-size: 11px; text-align: center; }
-    .ay-about { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 14px 14px; background: var(--row); text-align: center; }
-    .ay-about .ay-logo { margin-bottom: 4px; filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--brand) 40%, transparent)); }
-    .ay-about span { color: var(--fg2); font-size: 12px; }
-    .ay-about small { color: var(--fg3); font-size: 11px; font-variant-numeric: tabular-nums; }
+    .ay-n { width: 14px; flex: none; font: 700 15px/1 var(--font-num); font-style: normal; font-variant-numeric: tabular-nums; color: var(--accent); }
+    .ay-hello-f { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 10px; }
+    .ay-hello-f small { font-size: 11px; }
+    .ay-hello-f .btn { flex: none; }
+    .ay-about { display: flex; align-items: flex-start; gap: 14px; padding: 14px; background: var(--row); }
+    .ay-about-t { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+    .ay-about-t .ay-wordmark { margin: 2px 0 4px; }
+    .ay-about span { color: var(--fg); font-size: 12.5px; }
+    .ay-about small { color: var(--fg2); font-size: 11px; font-variant-numeric: tabular-nums; }
     .ay-about nav { display: flex; gap: 14px; margin-top: 4px; font-size: 12px; }
     .ay-about + .li { border-top: 1px solid var(--sep); }
     .accents { display: flex; gap: 6px; }
-    .accents button { width: 17px; height: 17px; border-radius: 50%; background: var(--a); transition: transform .2s var(--spring); }
-    .accents button:hover { transform: scale(1.15); }
+    .accents button { width: 17px; height: 17px; border-radius: 50%; background: var(--a); }
+    .accents button:hover { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--fg3); }
     .accents button.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--fg); }
     .cal-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
     .acc-name { background: none; border: 0; outline: none; font-weight: 500; padding: 0; width: 100%; border-radius: 4px; }

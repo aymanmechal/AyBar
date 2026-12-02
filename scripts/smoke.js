@@ -571,7 +571,7 @@ if (!WIN) {
     const img = (s) => { const i = a.querySelector(s); return !!i && i.complete && i.naturalWidth > 0 && i.getBoundingClientRect().height > 0; };
     const mark = getComputedStyle(document.querySelector('.w-settings.active'), '::after');
     console.warn('A-PROPOS ' + JSON.stringify({ logo: img('.ay-logo'), wordmark: img('.ay-wordmark'), text: a.innerText,
-      links: [...a.querySelectorAll('[data-url]')].map((l) => l.dataset.url), mark: mark.content !== 'none' && mark.width === '14px' }));
+      links: [...a.querySelectorAll('[data-url]')].map((l) => l.dataset.url), mark: mark.content !== 'none' && mark.width === '16px' && mark.backgroundImage === 'none' && mark.backgroundColor === 'rgb(255, 204, 0)' ? true : [mark.width, mark.backgroundImage, mark.backgroundColor] }));
     return 1;
   })()`;
   const t = Date.now();
@@ -585,9 +585,9 @@ if (!WIN) {
   const { version, homepage } = require('../package.json');
   const checks = [
     ['logo et mot-symbole affichés', r.logo === true && r.wordmark === true],
-    ['promesse et version', /Tout ton bureau, dans une barre calme\./.test(r.text) && String(r.text).includes('Version ' + version)],
+    ['texte, version et nombre de widgets', /faite par Ayman\./.test(r.text) && String(r.text).includes('Version ' + version) && / \d{2} widgets /.test(r.text)],
     ['liens Site, Nouveautés, Signaler un souci', JSON.stringify(r.links) === JSON.stringify([homepage, homepage + '/releases', homepage + '/issues'])],
-    ['barre de marque sous le widget ouvert', r.mark === true],
+    ['barre jaune plate sous le widget ouvert', r.mark === true],
     ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
   ];
   const bad = checks.filter(([, ok]) => !ok);

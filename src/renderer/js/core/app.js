@@ -135,11 +135,10 @@
     }
     if (c.accent) {
       b.style.setProperty('--accent', c.accent);
-      b.style.setProperty('--accent-mark', 'linear-gradient(var(--accent), var(--accent))');
       // texte sur l'accent : sombre si l'accent est clair
       const [r, g, bl] = [1, 3, 5].map((i) => parseInt(c.accent.slice(i, i + 2), 16) / 255);
       b.style.setProperty('--accent-fg', 0.2126 * r + 0.7152 * g + 0.0722 * bl > 0.6 ? '#111' : '#fff');
-    } else { for (const k of ['--accent', '--accent-fg', '--accent-mark']) b.style.removeProperty(k); }
+    } else { for (const k of ['--accent', '--accent-fg']) b.style.removeProperty(k); }
     if (prevWidgets !== widgetsOf(c).join(',')) {
       K.mountDock();
       if (K.editing) K.renderTray();

@@ -221,7 +221,7 @@
     .td .del:hover { color: var(--bad); }
     .td-edit { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 10px; background: var(--row); margin: 2px 0; }
     .td-edit .input { padding: 6px 8px; font-size: 12.5px; }
-    .td-empty { animation: ay-fade-up .35s var(--ease); display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--fg3); padding: 26px 0; }
+    .td-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--fg3); padding: 26px 0; }
   `;
   document.head.appendChild(css);
 })();
