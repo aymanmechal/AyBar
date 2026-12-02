@@ -119,7 +119,7 @@ public static class AyHost {
       case "tray-click": return AySys.TrayClick(S(a, "key"), S(a, "button"), I(a, "x"), I(a, "y"));
       case "tray-menu": return AySys.TrayMenu(U(a, "pid"), U(a, "excludePid"));
       case "media": return MediaGet();
-      case "media-cmd": MediaCmd(S(a, "cmd"), S(a, "id"), D(a, "pos")); return null;
+      case "media-cmd": MediaCmd(S(a, "cmd"), S(a, "id"), D(a, "pos"), S(a, "val")); return null;
       case "media-preview": return AySys.MediaPreview(L(a, "hwnd"), I(a, "x"), I(a, "y"), I(a, "w"), I(a, "h"), I(a, "r"));
       case "bt": return Bt();
       case "bt-radio": return BtRadio(Bo(a, "on"));
@@ -150,7 +150,7 @@ public static class AyHost {
   // ---------- Média en cours (contrôles de lecture de Windows) ----------
 #if NOMEDIA
   static string MediaGet() { return "null"; }
-  static void MediaCmd(string c, string id, double pos) { }
+  static void MediaCmd(string c, string id, double pos, string val) { }
   static string Bt() { return "null"; }
   static string BtRadio(bool on) { throw new Exception("Bluetooth indisponible"); }
   static string BtScan(bool on) { if (on) throw new Exception("Bluetooth indisponible"); return "null"; }
@@ -222,7 +222,9 @@ public static class AyHost {
           ",\"playing\":" + (info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing ? "true" : "false") +
           ",\"canNext\":" + (c != null && c.IsNextEnabled ? "true" : "false") + ",\"canPrev\":" + (c != null && c.IsPreviousEnabled ? "true" : "false") + ",\"canSeek\":" + (c != null && c.IsPlaybackPositionEnabled ? "true" : "false") +
           ",\"pos\":" + Math.Round(tl.Position.TotalSeconds, 1).ToString(Inv) + ",\"dur\":" + Math.Round(tl.EndTime.TotalSeconds, 1).ToString(Inv) +
-          ",\"at\":" + tl.LastUpdatedTime.ToUnixTimeMilliseconds().ToString(Inv) + ",\"art\":" + J(art) + "}");
+          ",\"at\":" + tl.LastUpdatedTime.ToUnixTimeMilliseconds().ToString(Inv) + ",\"art\":" + J(art) +
+          ",\"canShuffle\":" + (c != null && c.IsShuffleEnabled ? "true" : "false") + ",\"shuffle\":" + (info.IsShuffleActive.HasValue ? (info.IsShuffleActive.Value ? "true" : "false") : "null") +
+          ",\"canRepeat\":" + (c != null && c.IsRepeatEnabled ? "true" : "false") + ",\"repeat\":" + J(info.AutoRepeatMode.HasValue ? info.AutoRepeatMode.Value.ToString().ToLowerInvariant() : "") + "}");
       } catch { }
     }
     arts = keep;
@@ -230,8 +232,8 @@ public static class AyHost {
     if (cur != null && curId == "") foreach (var e in all) if (e.Value.SourceAppUserModelId == cur.SourceAppUserModelId) { curId = e.Key; break; }
     return "{\"current\":" + J(curId) + ",\"sessions\":[" + string.Join(",", parts) + "]}";
   }
-  // seek : position voulue en secondes (pas de 100 ns pour Windows)
-  static void MediaCmd(string c, string id, double pos) {
+  // seek : position voulue en secondes (pas de 100 ns pour Windows) ; val : aléatoire ("1" / "0") ou répétition ("none", "track", "list")
+  static void MediaCmd(string c, string id, double pos, string val) {
     GlobalSystemMediaTransportControlsSession s = null;
     if (id == "") { if (mgr == null) mgr = Await(GlobalSystemMediaTransportControlsSessionManager.RequestAsync()); s = mgr.GetCurrentSession(); }
     else foreach (var e in Sessions()) if (e.Key == id) { s = e.Value; break; }
@@ -240,6 +242,9 @@ public static class AyHost {
     else if (c == "next") Await(s.TrySkipNextAsync());
     else if (c == "prev") Await(s.TrySkipPreviousAsync());
     else if (c == "seek") Await(s.TryChangePlaybackPositionAsync((long)(Math.Max(0, pos) * 1e7)));
+    else if (c == "shuffle") Await(s.TryChangeShuffleActiveAsync(val == "1"));
+    else if (c == "repeat") Await(s.TryChangeAutoRepeatModeAsync(val == "track" ? Windows.Media.MediaPlaybackAutoRepeatMode.Track
+      : val == "list" ? Windows.Media.MediaPlaybackAutoRepeatMode.List : Windows.Media.MediaPlaybackAutoRepeatMode.None));
   }
 
   // ---------- Bluetooth : appareils appairés, recherche d'appareils à proximité, appairage ----------

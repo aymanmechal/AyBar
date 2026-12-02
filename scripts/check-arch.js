@@ -144,6 +144,7 @@ const SERVICES = {
   calendarItems: 'clock.js', newCalendar: 'clock.js',         // agenda (timeline, réglages)
   weatherNow: 'weather.js', weatherLocate: 'weather.js',      // météo (horloge, réglages)
   folderPanel: 'apps-folders.js',                             // panneau d'un dossier d'apps (Apps)
+  spotify: 'media-spotify.js', spotifyView: 'media-spotify.js', // mode Spotify du panneau Média (Média)
 };
 const widgets = rjs.filter((f) => rrel(f).startsWith('widgets/'));
 const coreFiles = rjs.filter((f) => !rrel(f).startsWith('widgets/'));

@@ -323,14 +323,18 @@ async function players() {
   const s = await run('busctl', ['--user', 'list', '--no-legend', '--no-pager'], 2000);
   return (s || '').split('\n').map((l) => l.split(/\s+/)[0]).filter((n) => n.startsWith('org.mpris.MediaPlayer2.'));
 }
+// Shuffle et LoopStatus sont facultatifs dans MPRIS : un lecteur qui ne les a pas est relu sans eux
+const PROPS = ['PlaybackStatus', 'Metadata', 'Position', 'CanGoNext', 'CanGoPrevious', 'CanSeek'];
 async function playerProps(name) {
-  const s = await run('busctl', ['--user', '--json=short', 'get-property', name, ...MPRIS, 'PlaybackStatus', 'Metadata', 'Position', 'CanGoNext', 'CanGoPrevious', 'CanSeek'], 2000);
+  const s = await run('busctl', ['--user', '--json=short', 'get-property', name, ...MPRIS, ...PROPS, 'Shuffle', 'LoopStatus'], 2000)
+    || await run('busctl', ['--user', '--json=short', 'get-property', name, ...MPRIS, ...PROPS], 2000);
   if (!s) return null;
   try {
-    const [st, meta, pos, next, prev, seek] = s.trim().split('\n').map((l) => JSON.parse(l).data);
-    return { name, st, meta: meta || {}, pos, next, prev, seek };
+    const [st, meta, pos, next, prev, seek, shuffle, loop] = s.trim().split('\n').map((l) => JSON.parse(l).data);
+    return { name, st, meta: meta || {}, pos, next, prev, seek, shuffle, loop };
   } catch { return null; }
 }
+const LOOPS = { None: 'none', Track: 'track', Playlist: 'list' };
 async function allPlayers() {
   return (await Promise.all((await players()).map(playerProps))).filter(Boolean);
 }
@@ -470,12 +474,20 @@ const system = {
         id: p.name, app: p.name.replace('org.mpris.MediaPlayer2.', '').split('.')[0], exe: '', title: m('xesam:title') || '', artist: Array.isArray(artist) ? artist.join(', ') : artist || '',
         album: m('xesam:album') || '', playing: p.st === 'Playing', canNext: !!p.next, canPrev: !!p.prev, canSeek: !!p.seek && !!m('mpris:trackid'),
         pos: (Number(p.pos) || 0) / 1e6, dur: (Number(m('mpris:length')) || 0) / 1e6, at: Date.now(), art: artOf(m('mpris:artUrl') || ''),
+        canShuffle: typeof p.shuffle === 'boolean', shuffle: typeof p.shuffle === 'boolean' ? p.shuffle : null, canRepeat: !!LOOPS[p.loop], repeat: LOOPS[p.loop] || '',
       };
     });
     const cur = sessions.find((s) => s.playing) || sessions[0];
     return { current: cur ? cur.id : '', sessions };
   },
   'media-cmd': async (a) => {
+    // open : adresse spotify: passée au lecteur (OpenUri lance aussi la lecture) ; vrai si le lecteur l'a prise
+    if (a.cmd === 'open') return (await run('busctl', ['--user', 'call', a.id, ...MPRIS, 'OpenUri', 's', String(a.val)], 3000)) != null;
+    if (a.cmd === 'shuffle' || a.cmd === 'repeat') {
+      const v = a.cmd === 'shuffle' ? ['Shuffle', 'b', a.val === '1' ? 'true' : 'false'] : ['LoopStatus', 's', Object.keys(LOOPS).find((k) => LOOPS[k] === a.val) || 'None'];
+      await run('busctl', ['--user', 'set-property', a.id, ...MPRIS, ...v], 3000);
+      return null;
+    }
     const method = { toggle: 'PlayPause', next: 'Next', prev: 'Previous', seek: 'SetPosition' }[a.cmd];
     if (!method) return null;
     const all = await allPlayers();

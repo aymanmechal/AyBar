@@ -38,6 +38,7 @@ const DEFAULT_CONFIG = {
   clockSeconds: false,         // horloge du dock avec les secondes
   clock12h: false,             // format 12 h (3:05 PM)
   mediaView: 'video',          // panneau Média : 'video' (aperçu en direct de la fenêtre qui joue) | 'image' (pochette ou image fixe)
+  spotifyPins: [],             // panneau Média, mode Spotify : liens épinglés { uri, type, name, art (petite pochette JPEG) }
   calendars: [],               // [{ name, url, color }] liens iCal secrets (Google, Outlook, iCloud)
   claudeAlert: 80,             // % d'utilisation Claude déclenchant une alerte (0 = jamais)
   claudeDirs: [],              // dossiers de config Claude Code ajoutés à la main

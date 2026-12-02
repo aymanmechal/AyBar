@@ -8,6 +8,7 @@ const S = require('../../core/state');
 const bus = require('../../core/bus');
 const pins = require('../apps/pins');
 const images = require('./images');
+require('./spotify');
 
 const sys = native.sys;
 
@@ -51,7 +52,8 @@ ipcMain.handle('media:get', async () => {
   images.keepFrames(r.sessions);
   return r;
 });
-ipcMain.handle('media:cmd', (_e, { cmd, id, pos }) => sys.call('media-cmd', { cmd, id: id || '', pos: Number(pos) || 0 }, 6000).catch(() => null));
+// val : aléatoire ('1' / '0') ou répétition ('none', 'track', 'list')
+ipcMain.handle('media:cmd', (_e, { cmd, id, pos, val }) => sys.call('media-cmd', { cmd, id: id || '', pos: Number(pos) || 0, val: String(val || '') }, 6000).catch(() => null));
 
 // Aperçu en direct (miniature DWM) posé sur la zone vidéo du panneau : rectangle en px CSS de la fenêtre du dock
 let previewOn = false;

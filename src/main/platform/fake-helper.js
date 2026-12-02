@@ -54,7 +54,8 @@ const screens = [{ id: 'wmi', kind: 'internal', name: '', value: 70 }, { id: 'dd
 // une vidéo locale sans image et un onglet Netflix à l'image illisible
 const svgArt = (w, h, a, b) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#g)"/></svg>`);
 const sessions = [
-  { id: 'Spotify.exe', app: 'Spotify.exe', exe: wins[3].path, title: 'Morceau simulé', artist: 'Artiste démo', album: 'Album démo', playing: false, canNext: true, canPrev: true, canSeek: true, pos: 42, dur: 215, art: svgArt(300, 300, '#1db954', '#123') },
+  { id: 'Spotify.exe', app: 'Spotify.exe', exe: wins[3].path, title: 'Morceau simulé', artist: 'Artiste démo', album: 'Album démo', playing: false, canNext: true, canPrev: true, canSeek: true, pos: 42, dur: 215, art: svgArt(300, 300, '#1db954', '#123'),
+    canShuffle: true, shuffle: false, canRepeat: true, repeat: 'none' },
   { id: 'Chrome', app: 'Chrome', exe: wins[2].path, title: 'Lofi Girl - radio en direct', artist: 'Lofi Girl', album: '', playing: true, canNext: false, canPrev: false, canSeek: false, pos: 0, dur: 0, art: svgArt(320, 180, '#f5a3c7', '#3a2a6b') },
   { id: 'MSEdge', app: 'MSEdge', exe: wins[5].path, title: 'Speedrun en direct', artist: 'Twitch', album: '', playing: false, canNext: false, canPrev: false, canSeek: false, pos: 0, dur: 0, art: svgArt(320, 180, '#9146ff', '#1f1033') },
   // sans image : vidéo locale (fenêtre réduite) et onglet Netflix dont la miniature est illisible
@@ -182,6 +183,8 @@ const system = {
     const s = media(a.id);
     if (a.cmd === 'toggle') { s.pos += s.playing ? (Date.now() - s.at) / 1000 : 0; s.at = Date.now(); s.playing = !s.playing; }
     if (a.cmd === 'seek' && s.canSeek) { s.pos = Math.max(0, Math.min(s.dur, Number(a.pos) || 0)); s.at = Date.now(); }
+    if (a.cmd === 'shuffle' && s.canShuffle) s.shuffle = a.val === '1';
+    if (a.cmd === 'repeat' && s.canRepeat) s.repeat = ['none', 'track', 'list'].includes(a.val) ? a.val : 'none';
     return null;
   },
   'media-preview': (a) => (Number(a.hwnd) ? { ok: true } : null),

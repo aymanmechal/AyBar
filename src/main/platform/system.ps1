@@ -874,6 +874,8 @@ try {
   $script:asTaskGen = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
   $script:mediaOk = $true
 } catch { }
+# répétition (MediaCmd 'repeat') : à part, pour ne jamais priver le reste du média
+try { $null = [Windows.Media.MediaPlaybackAutoRepeatMode, Windows.Media, ContentType = WindowsRuntime] } catch { }
 function Await($op, [Type]$t, [int]$ms = 2500) {
   $task = $script:asTaskGen.MakeGenericMethod($t).Invoke($null, @($op))
   if (-not $task.Wait($ms)) { throw 'timeout' }
@@ -934,6 +936,8 @@ function MediaGet {
         playing = ([string]$info.PlaybackStatus -eq 'Playing'); canNext = [bool]$info.Controls.IsNextEnabled; canPrev = [bool]$info.Controls.IsPreviousEnabled; canSeek = [bool]$info.Controls.IsPlaybackPositionEnabled
         pos = [math]::Round($tl.Position.TotalSeconds, 1); dur = [math]::Round($tl.EndTime.TotalSeconds, 1); at = [math]::Round(($tl.LastUpdatedTime.ToUnixTimeMilliseconds()), 0)
         art = MediaArt $x.id "$($p.Title)|$($p.Artist)" $p
+        canShuffle = [bool]$info.Controls.IsShuffleEnabled; shuffle = $info.IsShuffleActive
+        canRepeat = [bool]$info.Controls.IsRepeatEnabled; repeat = $(if ($null -ne $info.AutoRepeatMode) { ([string]$info.AutoRepeatMode).ToLower() } else { '' })
       })
     } catch { }
   }
@@ -942,8 +946,8 @@ function MediaGet {
   foreach ($k in @($script:arts.Keys)) { if (-not ($list | Where-Object { $_.id -eq $k })) { $script:arts.Remove($k) } }
   return (ConvertTo-Json -InputObject ([ordered]@{ current = $curId; sessions = @($list) }) -Compress -Depth 4)
 }
-# seek : position voulue en secondes (pas de 100 ns pour Windows)
-function MediaCmd($c, $id, [double]$pos) {
+# seek : position voulue en secondes (pas de 100 ns pour Windows) ; val : aléatoire ('1' / '0') ou répétition ('none', 'track', 'list')
+function MediaCmd($c, $id, [double]$pos, [string]$val) {
   $s = $null
   if ($id) { foreach ($x in @(MediaSessions)) { if ($x.id -eq $id) { $s = $x.s; break } } }
   else { $m = MediaMgr; if ($m) { $s = $m.GetCurrentSession() } }
@@ -953,6 +957,11 @@ function MediaCmd($c, $id, [double]$pos) {
     'next'   { $null = Await ($s.TrySkipNextAsync()) ([bool]) }
     'prev'   { $null = Await ($s.TrySkipPreviousAsync()) ([bool]) }
     'seek'   { $null = Await ($s.TryChangePlaybackPositionAsync([long]([math]::Max(0, $pos) * 1e7))) ([bool]) }
+    'shuffle' { $null = Await ($s.TryChangeShuffleActiveAsync($val -eq '1')) ([bool]) }
+    'repeat'  {
+      $mode = switch ($val) { 'track' { 'Track' } 'list' { 'List' } default { 'None' } }
+      $null = Await ($s.TryChangeAutoRepeatModeAsync([Windows.Media.MediaPlaybackAutoRepeatMode]$mode)) ([bool])
+    }
   }
 }
 
@@ -1105,7 +1114,7 @@ while ($true) {
       'tray-click'   { $res = [AySys]::TrayClick([string]$a.key, [string]$a.button, [int]$a.x, [int]$a.y) }
       'tray-menu'    { $res = [AySys]::TrayMenu([uint32]$a.pid, [uint32]$a.excludePid) }
       'media'        { $res = MediaGet }
-      'media-cmd'    { MediaCmd ([string]$a.cmd) ([string]$a.id) ([double]$a.pos) }
+      'media-cmd'    { MediaCmd ([string]$a.cmd) ([string]$a.id) ([double]$a.pos) ([string]$a.val) }
       'media-preview' { $res = [AySys]::MediaPreview([long]$a.hwnd, [int]$a.x, [int]$a.y, [int]$a.w, [int]$a.h, [int]$a.r) }
       'bt'           { $res = BtGet }
       'bt-radio'     { $res = BtRadio ([bool]$a.on) }
