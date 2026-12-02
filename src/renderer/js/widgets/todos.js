@@ -74,7 +74,11 @@
         chk.style.display = first ? '' : 'none';
         txt.textContent = first ? first.text : 'Tâches';
         el.classList.toggle('empty', !first);
-        el.dataset.tip = open.length ? `${open.length} à faire${late ? ` · ${late} en retard` : ''}` : 'Tâches';
+        // l'infobulle donne le nombre, jamais le texte des tâches (la tuile peut être en icône seule)
+        el.dataset.tip = open.length ? `${open.length} tâche${open.length > 1 ? 's' : ''} à faire${late ? ` · ${late} en retard` : ''}` : 'Aucune tâche à faire';
+        // pastille de l'icône seule : nombre de tâches ouvertes, rouge s'il y en a en retard ; rien à 0
+        if (open.length) el.dataset.count = open.length > 99 ? '99+' : open.length; else delete el.dataset.count;
+        el.classList.toggle('td-late', !!late);
       };
       draw();
       const t = setInterval(draw, 60e3);
@@ -192,6 +196,12 @@
     .w-todos.empty { width: auto; padding-right: 12px !important; }
     .w-todos.empty .td-text { color: var(--fg2); flex: none; overflow: visible; }
     .td-chk { width: 16px; height: 16px; }
+    /* icône seule : pastille au coin haut-droit, angles vifs comme le reste de la barre */
+    #dock > .w-todos.fold[data-count]::before {
+      content: attr(data-count); position: absolute; top: 3px; right: 1px; min-width: 15px; height: 15px; padding: 0 3px; box-sizing: border-box;
+      border-radius: 2px; background: var(--accent); color: var(--accent-fg); font: 700 10px/15px var(--font-num); text-align: center;
+    }
+    #dock > .w-todos.fold.td-late[data-count]::before { background: var(--bad); color: #fff; }
     .td-text { flex: 1; min-width: 0; font-weight: 600; font-size: 12px; }
     /* panneau todos */
     .td-add { display: flex; align-items: center; gap: 4px; margin: 0 18px 10px; padding: 4px 4px 4px 10px; border-radius: 11px; background: var(--row); border: 1px solid var(--border); transition: border-color .15s, box-shadow .15s; }
