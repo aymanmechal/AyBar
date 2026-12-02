@@ -403,6 +403,80 @@ if (!WIN) {
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 800));
 }
+// Spotify (mode simulé, hors Windows) : mode « voiture » du panneau Média quand la source suivie est Spotify (cibles ≥ 56 px),
+// aléatoire / répétition, épingler un lien (oEmbed simulé), clic sur une tuile => adresse spotify: ouverte (faux xdg-open
+// dans le PATH) avec un retour à l'écran en moins de 16 ms, recherche => spotify:search, derniers lancements, retrait + Annuler.
+if (!WIN) {
+  const dir = path.join(OUT, 'spotify'), bin = path.join(dir, 'bin'), opened = path.join(dir, 'ouvert.txt');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, 'xdg-open'), `#!/bin/sh\necho "$1" >> "${opened}"\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true }));
+  const JS2 = `(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms)), q = (s) => document.querySelector('#panel ' + s), r = {};
+    const big = (n) => !!n && n.getBoundingClientRect().width >= 56 && n.getBoundingClientRect().height >= 56;
+    r.otherSource = !q('.sp:not([hidden])') && !document.querySelector('#panel').classList.contains('sp-on');
+    q('.md-src[data-id="Spotify.exe"]').click(); await w(800);
+    r.on = document.querySelector('#panel').classList.contains('sp-on') && q('.sp-tab').getAttribute('aria-pressed') === 'true';
+    r.big = ['.sp-shuf', '[data-c=prev]', '.md-play', '[data-c=next]', '.sp-rep', '.sp-find input', '.sp-t', '.sp-plus'].filter((s) => !big(q(s)));
+    q('.sp-shuf').click(); r.shufNow = q('.sp-shuf').getAttribute('aria-pressed') === 'true';
+    q('.sp-rep').click(); r.repNow = q('.sp-rep').getAttribute('aria-pressed') === 'true';
+    await w(3200);
+    r.shufKept = q('.sp-shuf').getAttribute('aria-pressed') === 'true' && q('.sp-rep').title === 'Répéter la liste';
+    q('.sp-plus').click(); await w(100);
+    const link = q('.sp-link');
+    link.value = 'bonjour'; q('.sp-add').requestSubmit(); await w(500);
+    r.badLink = !q('.sp-err').hidden && /pas un lien Spotify/.test(q('.sp-err').textContent);
+    link.value = 'https://open.spotify.com/intl-fr/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc'; q('.sp-add').requestSubmit(); await w(800);
+    const pin = q('.sp-t[data-pin="0"]');
+    r.pinned = !!pin && /Playlist simulée 37i9/.test(pin.textContent) && q('.sp-add').hidden && !!pin.querySelector('img');
+    r.saved = ((await window.ay.getConfig()).spotifyPins || []).map((x) => x.uri);
+    const t0 = performance.now(); pin.click(); r.clickMs = performance.now() - t0;
+    r.feedback = pin.classList.contains('go') && /Ouverture de « Playlist simulée 37i9 »/.test(q('.sp-say').textContent);
+    await w(600);
+    r.after = q('.sp-say').textContent;
+    const qi = q('.sp-q'); qi.value = 'daft punk'; q('.sp-find').requestSubmit(); await w(500);
+    r.searchCleared = qi.value === '';
+    q('.sp-t[data-uri="spotify:collection:tracks"]').click(); await w(600);
+    r.recent = [...document.querySelectorAll('#panel .sp-r b')].map((b) => b.textContent);
+    q('.sp-t[data-pin="0"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await w(200);
+    r.removed = !q('.sp-t[data-pin]') && !!q('.undo-bar');
+    q('.undo-bar button').click(); await w(300);
+    r.undone = !!q('.sp-t[data-pin="0"]');
+    q('.sp-tab').click(); await w(100);
+    r.tabOff = !document.querySelector('#panel').classList.contains('sp-on') && q('.sp').hidden;
+    console.warn('SPOTIFY ' + JSON.stringify(r));
+    return 1;
+  })()`;
+  const t = Date.now();
+  spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+    cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+    env: { ...process.env, AYBAR_FAKE: '1', PATH: bin + path.delimiter + process.env.PATH, AYBAR_SNAPSHOT: path.join(OUT, 'spotify.png'), AYBAR_SNAPSHOT_PANEL: 'media', AYBAR_SNAPSHOT_JS2: JS2, AYBAR_SNAPSHOT_DELAY: '4000' },
+  });
+  const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+  let r = {};
+  try { r = JSON.parse(/SPOTIFY (\{.*\})/.exec(log)[1].replace(/ \S+:\d+$/, '')); } catch {}
+  const urls = fs.existsSync(opened) ? fs.readFileSync(opened, 'utf8').trim().split('\n') : [];
+  const checks = [
+    ['autre source suivie (Chrome) : panneau Média habituel', r.otherSource],
+    ['source Spotify : mode Spotify, cibles ≥ 56 px : ' + (JSON.stringify(r.big) || '?'), r.on && Array.isArray(r.big) && !r.big.length],
+    ['aléatoire et répétition : basculés au clic, gardés par la source', r.shufNow && r.repNow && r.shufKept],
+    ['lien refusé avec la marche à suivre', r.badLink],
+    ['lien épinglé : nom et pochette (oEmbed simulé), gardé dans la config', r.pinned && JSON.stringify(r.saved) === '["spotify:playlist:37i9dQZF1DXcBWIGoYBM5M"]'],
+    [`clic sur la tuile : retour à l'écran en ${r.clickMs != null ? r.clickMs.toFixed(1) : '?'} ms (< 16)`, r.feedback && r.clickMs < 16],
+    ['playlist, recherche, Titres likés ouverts dans Spotify', JSON.stringify(urls) === JSON.stringify(['spotify:playlist:37i9dQZF1DXcBWIGoYBM5M', 'spotify:search:daft%20punk', 'spotify:collection:tracks'])
+      && /est ouvert dans Spotify/.test(r.after) && r.searchCleared],
+    ['derniers lancements, le plus récent d\'abord', JSON.stringify(r.recent) === JSON.stringify(['Titres likés', 'daft punk', 'Playlist simulée 37i9'])],
+    ['clic droit : retirée, Annuler la remet', r.removed && r.undone],
+    ['bouton Spotify : retour au panneau habituel', r.tabOff],
+    ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} Spotify : mode voiture, épingler, ouvrir, rechercher (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    ' + JSON.stringify({ r, urls }).slice(0, 900));
+}
 // Icônes cachées (faux helper : ordre d'arrivée, images et infobulles qui changent à chaque relevé, Teams qui disparaît et revient) :
 // aucune icône ne bouge ni n'est recréée sur 20 s ; clic droit : le panneau reste ouvert pendant le menu de l'app (focus perdu),
 // puis se ferme si une fenêtre s'ouvre ; sans menu, perdre le focus le ferme toujours ; flèches entre les icônes

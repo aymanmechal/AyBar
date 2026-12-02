@@ -2,8 +2,7 @@
 // volume de l'app qui joue, choix de la source).
 (() => {
   const { clamp, slider, sliderHtml } = AY;
-  const sys = AY.sys;
-  const { volIcon, volStep, toggleMute } = sys;
+  const sys = AY.sys, { volIcon, volStep, toggleMute } = sys;
   // sources (voir « Sources » ci-dessous) ; S.mix : dernier état du mélangeur, pour le son de l'app qui joue
   const S = { media: null, mediaList: null, mix: null };
 
@@ -93,11 +92,11 @@
   }
   const useMedia = () => { if (!mediaUsers++) { pollMedia(); mediaT = setInterval(pollMedia, 2500); } return () => { if (!--mediaUsers) clearInterval(mediaT); }; };
   // commande sur une source (la suivie par défaut) ; lecture/pause et position appliquées tout de suite à l'écran
-  async function mediaDo(cmd, m = S.media, pos = 0) {
+  async function mediaDo(cmd, m = S.media, pos = 0, val = '') {
     if (!m) return;
     if (cmd === 'toggle') { m.pos = posOf(m); m.at = Date.now(); m.playing = !m.playing; if (m === S.media) mediaHold = { id: m.id, until: Date.now() + 60e3 }; AY.bus.emit('media', S.media); }
     if (cmd === 'seek') { pos = clamp(pos, 0, m.dur); m.pos = pos; m.at = Date.now(); seekHold = { id: m.id, pos, at: m.at }; AY.bus.emit('media', S.media); }
-    await window.ay.mediaCmd(cmd, m.id, pos);
+    await window.ay.mediaCmd(cmd, m.id, pos, val);
     setTimeout(pollMedia, 300);
   }
   function mediaFollow(id) { mediaPick = id; S.media = (S.mediaList || []).find((x) => x.id === id) || S.media; AY.bus.emit('media', S.media); }
@@ -148,7 +147,7 @@
   // l'aperçu du live Twitch, la pochette ou une image fixe de la fenêtre, sinon la grande icône de l'app sur un fond flou.
   // Fenêtre réduite (plus d'aperçu en direct possible) : la dernière image de la fenêtre, avec un badge pour la ramener.
   function mediaPanel(p, ctx) {
-    if (!S.media) { ctx.closePanel(); return null; }
+    if (!S.media && !AY.spotify.installed) { ctx.closePanel(); return null; } // Spotify installé : ses tuiles restent utiles
     const viewSeg = `<span class="md-view" role="group" aria-label="Affichage de la zone d'image">
       <button data-view="image" title="Image : pochette ou image fixe" aria-label="Image">${Icons.get('image', 14)}</button>
       <button data-view="video" title="Vidéo : aperçu en direct de la fenêtre" aria-label="Vidéo">${Icons.get('monitorPlay', 14)}</button></span>`;
@@ -382,6 +381,7 @@
       } else vol.querySelector('.sl-peak').style.width = '0';
       if (alive) setTimeout(peaks, 100);
     };
+    const spotOff = AY.spotifyView(p, ctx, () => S.media, mediaDo);
     draw(); audio(); takeTwitch(); takeShot(); peaks();
     // source, fenêtre réduite / restaurée ou mode changés : image fixe tout de suite
     const stateOf = () => { const m = S.media; return m ? [m.id, m.minimized, mediaView()].join('|') : ''; };
@@ -404,7 +404,7 @@
     ];
     return () => {
       alive = false;
-      [t, pv, ta, ts, tt].forEach(clearInterval); offs.forEach((f) => f());
+      [t, pv, ta, ts, tt].forEach(clearInterval); offs.forEach((f) => f()); spotOff();
       document.removeEventListener('keydown', onKey);
       p.removeEventListener('pointerdown', raise);
       if (pvKey) { pvKey = ''; window.ay.mediaPreview(null); }
@@ -451,14 +451,14 @@
       const draw = () => {
         const m = S.media;
         // plus rien ne joue, panneau ouvert : la tuile reste (le panneau y est accroché) et le dit
-        el.classList.toggle('none', !m && !ctx.panelOpen);
+        el.classList.toggle('none', !m && !ctx.panelOpen && !AY.spotify.installed);
         el.classList.toggle('idle', !m);
         ctx.mini(el, m && { icon: m.playing ? 'pauseFill' : 'playFill' });
         drawBar();
         pp.hidden = !m;
         if (!m) {
           ctx.set(el.querySelector('.me-img'), Icons.get('music', 15)); ctx.set(el.querySelector('.me-app'), '');
-          el.querySelector('.me-t b').textContent = 'Rien ne joue'; el.querySelector('.me-t span').textContent = '';
+          el.querySelector('.me-t b').textContent = 'Rien ne joue'; el.querySelector('.me-t span').textContent = AY.spotify.installed ? 'Spotify : playlists' : '';
           return;
         }
         el.classList.toggle('playing', !!m.playing);
