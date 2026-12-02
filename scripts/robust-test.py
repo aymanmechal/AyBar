@@ -22,6 +22,7 @@ Chaque scénario lance AyBar, provoque un incident réel et vérifie l'état de 
      d'adaptateur : « absent » attendu, et une erreur claire pour connecter / oublier un appareil inconnu.
  26. IA : installation réelle de Gemini CLI par le bouton (npm, Node portable si besoin), version lue, durée relevée.
  27. Icônes cachées : vraie icône (NotifyIcon .NET), clic droit relayé : menu ouvert, panneau gardé ouvert, Échap.
+ 28. Agenda : rappel manqué pendant qu'AyBar était fermé, vraie notification Windows au démarrage, une seule fois.
  13. coût de la barre Windows cachée : processeur d'Explorer et d'AyBar sur 30 s, barre affichée (relevé, jamais en échec).
 La config est sauvegardée puis restaurée. Code de sortie 1 en cas d'échec.
 """
@@ -713,6 +714,22 @@ def scenarios():
            f'{res} ; journal={[l for l in log_text()[skip:].splitlines() if "ai install" in l][-3:]}')
     quit_app()
     shutil.rmtree(tools, ignore_errors=True)
+
+    # 28. Agenda : rappel manqué pendant qu'AyBar était fermé => vraie notification Windows au démarrage, une seule fois
+    set_cfg(taskbarMode='off')
+    seed_js = ("(() => { const d = new Date(Date.now() - 20 * 60e3), p = (n) => String(n).padStart(2, '0');"
+               " AY.store.set('events', [...AY.store.get('events', []).filter((e) => e.id !== 'robuste'),"
+               " { id: 'robuste', title: 'Rappel robuste', date: AyCal.key(d), time: p(d.getHours()) + ':' + p(d.getMinutes()), kind: 'event', reminders: [0] }]);"
+               " AY.store.set('agenda.fired', AY.store.get('agenda.fired', []).filter((x) => !x.startsWith('robuste@')));"
+               " AY.store.set('agenda.checked', Date.now() - 36e5); setTimeout(() => location.reload(), 300); return 1; })()")
+    start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-agenda.png'), 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_JS': seed_js}, wait=0)
+    shown = wait_log('rappel : notification Windows affichée', 40)
+    expect('agenda : rappel manqué, notification Windows affichée', bool(shown), str([l for l in log_text().splitlines() if 'rappel' in l][-3:]))
+    quit_app()
+    clean_js = "AY.store.set('events', AY.store.get('events', []).filter((e) => e.id !== 'robuste')); 1"
+    start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-agenda2.png'), 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_JS': clean_js}, wait=12)
+    expect('agenda : pas de 2e rappel après redémarrage', 'rappel affiché' not in log_text(), str([l for l in log_text().splitlines() if 'rappel' in l][-3:]))
+    quit_app()
 
     # 13. Barre Windows cachée, AyBar affiché, sans rien toucher : processeur consommé sur 30 s (relevé seulement)
     def cpu_s(names):

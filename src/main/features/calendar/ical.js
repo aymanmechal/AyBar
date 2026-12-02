@@ -28,6 +28,9 @@ function expand(ev, from, to) {
   const count = r.COUNT ? +r.COUNT : Infinity;
   const until = r.UNTIL ? (parseDate(r.UNTIL, '') || {}).date : null;
   const byDay = r.BYDAY ? r.BYDAY.split(',').map((x) => DAYS[x.slice(-2)]).filter((x) => x != null) : null;
+  // mois : « le 2e mardi » (BYDAY=2TU), « le dernier vendredi » (-1FR), tous les mardis (TU), ou des jours (BYMONTHDAY)
+  const nth = r.BYDAY ? r.BYDAY.split(',').map((x) => ({ n: +(x.slice(0, -2) || 0), wd: DAYS[x.slice(-2)] })).filter((x) => x.wd != null) : [];
+  const monthDays = r.BYMONTHDAY ? r.BYMONTHDAY.split(',').map(Number) : nth.length ? [] : [ev.start.getDate()];
   const dur = (ev.end || ev.start) - ev.start;
   const exdates = new Set(ev.exdates.map((d) => d.getTime()));
   const out = [];
@@ -56,14 +59,37 @@ function expand(ev, from, to) {
       cur.setDate(cur.getDate() + 7 * interval);
       continue;
     }
+    if (r.FREQ === 'MONTHLY') {
+      const y = cur.getFullYear(), m = cur.getMonth(), last = new Date(y, m + 1, 0).getDate();
+      const days = monthDays.map((d) => (d < 0 ? last + 1 + d : d)).filter((d) => d >= 1 && d <= last); // le 31 : sauté les mois courts
+      for (const { n, wd } of nth) {
+        const first = 1 + ((wd - new Date(y, m, 1).getDay() + 7) % 7);
+        const all = []; for (let d = first; d <= last; d += 7) all.push(d);
+        if (!n) days.push(...all); else if (all[n > 0 ? n - 1 : all.length + n]) days.push(all[n > 0 ? n - 1 : all.length + n]);
+      }
+      let stop = false;
+      for (const d of [...new Set(days)].sort((a, b) => a - b)) {
+        const s = new Date(y, m, d, ev.start.getHours(), ev.start.getMinutes(), ev.start.getSeconds());
+        if (s < ev.start) continue;
+        if (!push(s)) { stop = true; break; }
+      }
+      if (stop) break;
+      cur.setDate(1); cur.setMonth(cur.getMonth() + interval);
+      continue;
+    }
     if (!push(new Date(cur))) break;
     if (r.FREQ === 'DAILY') cur.setDate(cur.getDate() + interval);
     else if (r.FREQ === 'WEEKLY') cur.setDate(cur.getDate() + 7 * interval);
-    else if (r.FREQ === 'MONTHLY') cur.setMonth(cur.getMonth() + interval);
     else if (r.FREQ === 'YEARLY') cur.setFullYear(cur.getFullYear() + interval);
     else break;
   }
   return out;
+}
+
+// Nom donné au calendrier par son service (Google, iCloud, Outlook : X-WR-CALNAME)
+function calName(text) {
+  const m = /^X-WR-CALNAME:(.*)$/m.exec(unfold(text).join('\n'));
+  return m ? unescape(m[1].trim()) : '';
 }
 
 function parse(text, from, to) {
@@ -73,6 +99,7 @@ function parse(text, from, to) {
     if (line === 'BEGIN:VEVENT') { ev = { exdates: [] }; continue; }
     if (line === 'END:VEVENT') {
       if (ev && ev.start && ev.status !== 'CANCELLED') {
+        if (!ev.end && ev.dur) ev.end = new Date(ev.start.getTime() + ev.dur);
         if (!ev.end) ev.end = ev.allDay ? new Date(ev.start.getTime() + 86400e3) : ev.start;
         events.push(...expand(ev, from, to));
       }
@@ -92,6 +119,7 @@ function parse(text, from, to) {
       case 'RRULE': ev.rrule = value; break;
       case 'DTSTART': { const d = parseDate(value, params); if (d) { ev.start = d.date; ev.allDay = d.allDay; } break; }
       case 'DTEND': { const d = parseDate(value, params); if (d) ev.end = d.date; break; }
+      case 'DURATION': { const m = /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(value.trim()); if (m) ev.dur = (((+(m[1] || 0) * 7 + +(m[2] || 0)) * 24 + +(m[3] || 0)) * 60 + +(m[4] || 0)) * 60e3 + +(m[5] || 0) * 1e3; break; }
       case 'EXDATE': value.split(',').forEach((v) => { const d = parseDate(v, params); if (d) ev.exdates.push(d.date); }); break;
     }
   }
@@ -101,4 +129,4 @@ function parse(text, from, to) {
   }));
 }
 
-module.exports = { parse };
+module.exports = { parse, calName };

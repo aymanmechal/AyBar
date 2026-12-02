@@ -27,6 +27,37 @@ const ROOT = path.join(__dirname, '..');
   assert.strictEqual(calc('20 °C en °F').text, '68 °F');
   assert.strictEqual(calc('1 Go en Mo').value, 1024);
   assert.ok(calc('5 kg en km').error && calc('1/0').error && calc('(1+2').error);
+  // moteur de l'agenda (rendu, sans DOM) : dates injectées
+  const cbox = { window: {} };
+  require('vm').runInNewContext(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'js', 'calendar-engine.js'), 'utf8'), cbox);
+  // J : tableaux du contexte vm comparés par valeur
+  const C = cbox.window.AyCal, J = (x) => JSON.parse(JSON.stringify(x)), at = (y, mo, d, h = 0, mi = 0) => new Date(y, mo - 1, d, h, mi).getTime();
+  // anniversaire annuel : prochaine date l'an prochain, âge, rappels le jour même à 9 h et la veille
+  const lea = { id: 'lea', title: 'Léa', date: '2001-03-14', time: '', kind: 'birthday', year: 2001 };
+  assert.strictEqual(C.next(lea, '2026-12-01'), '2027-03-14');
+  assert.strictEqual(C.birthdayLine(lea, '2027-03-14', '2027-03-14'), "Léa a 26 ans aujourd'hui");
+  assert.strictEqual(C.title(lea, true), 'Anniv. de Léa');
+  assert.deepStrictEqual(J(C.due([lea], at(2027, 3, 13, 8, 59), at(2027, 3, 13, 9, 0), 10).map((r) => r.id)), ['lea@2027-03-14#1440']);
+  assert.deepStrictEqual(J(C.due([lea], at(2027, 3, 14, 8, 59), at(2027, 3, 14, 9, 1), 10).map((r) => r.id)), ['lea@2027-03-14#0']);
+  assert.deepStrictEqual(J(C.occurrences({ id: 'i', title: 'Inès', date: '2000-02-29', kind: 'birthday' }, '2027-01-01', '2028-12-31')), ['2027-02-28', '2028-02-29']);
+  // « le 2e mardi » de chaque mois, export .ics relu par le lecteur iCal du processus principal
+  const club = { id: 'club', title: 'Club', date: '2026-12-08', time: '18:30', repeat: { freq: 'monthly', by: 'nth', n: 2 } };
+  assert.deepStrictEqual(J(C.occurrences(club, '2026-12-01', '2027-03-31')), ['2026-12-08', '2027-01-12', '2027-02-09', '2027-03-09']);
+  assert.strictEqual(C.repeatLabel(club), 'Chaque mois, le 2e mardi');
+  const ics = C.toICS([club, lea], at(2026, 12, 1));
+  assert.ok(/RRULE:FREQ=MONTHLY;BYDAY=2TU/.test(ics) && /RRULE:FREQ=YEARLY/.test(ics));
+  const back = require('../src/main/features/calendar/ical').parse(ics, new Date(2026, 11, 1), new Date(2027, 2, 31)).filter((e) => e.title === 'Club');
+  assert.deepStrictEqual(back.map((e) => new Date(e.start).getDate()), [8, 12, 9, 9]);
+  assert.deepStrictEqual(J(C.occurrences({ id: 'x', title: 'x', date: '2026-12-29', time: '', repeat: { freq: 'monthly', by: 'nth', n: -1 } }, '2027-01-01', '2027-03-31')), ['2027-01-26', '2027-02-23', '2027-03-30']);
+  // semaine (lundi et jeudi) jusqu'à une date, date retirée (« cette fois seulement »)
+  assert.deepStrictEqual(J(C.occurrences({ id: 's', title: 's', date: '2026-12-01', time: '19:00', repeat: { freq: 'weekly', days: [1, 4], until: '2026-12-14' }, skip: ['2026-12-07'] }, '2026-11-01', '2027-01-31')), ['2026-12-03', '2026-12-10', '2026-12-14']);
+  // rattrapage : un rappel passé pendant qu'AyBar était fermé ressort une fois (fenêtre depuis la dernière vérification)
+  const rdv = { id: 'rdv', title: 'Dentiste', date: '2026-12-02', time: '10:00', reminders: [10, 0] };
+  assert.deepStrictEqual(J(C.due([rdv], at(2026, 12, 2, 8), at(2026, 12, 2, 11), 10).map((r) => r.id)), ['rdv@2026-12-02#10', 'rdv@2026-12-02#0']);
+  assert.deepStrictEqual(J(C.due([rdv], at(2026, 12, 2, 11), at(2026, 12, 2, 12), 10)), []);
+  // contacts .vcf : anniversaires avec ou sans année (iCloud : X-APPLE-OMIT-YEAR)
+  assert.deepStrictEqual(J(C.parseVcf('BEGIN:VCARD\r\nFN:Léa Martin\r\nBDAY:2001-03-14\r\nEND:VCARD\r\nBEGIN:VCARD\r\nN:Durand;Paul;;;\r\nitem1.BDAY;X-APPLE-OMIT-YEAR=1604:1604-07-02\r\nEND:VCARD\r\nBEGIN:VCARD\r\nFN:Sans date\r\nEND:VCARD')),
+    [{ title: 'Léa Martin', date: '2001-03-14', year: 2001 }, { title: 'Paul Durand', date: '2000-07-02', year: null }]);
 }
 // Journal d'AyBar : %APPDATA%\aybar sous Windows, ~/.config/AyBar ailleurs (mode simulé, voir platform/fake-helper.js)
 const WIN = process.platform === 'win32';
@@ -870,7 +901,129 @@ async function discordVoiceTest() {
   return bad.length ? 1 : 0;
 }
 
+// Agenda (hors Windows) : faux calendrier Google (iCal) et faux iCloud CalDAV (scripts/fake-calendar.js), dossier de données à part.
+// 1er lancement : lien vérifié (nom, nombre d'événements, erreurs claires), ajout par l'assistant, événements affichés, iCloud
+// (mauvais puis bon mot de passe pour app, calendrier « Maison » choisi, événement créé dans iCloud), événements AyBar gardés.
+// 2e lancement (redémarrage) : rappel manqué montré une fois (bulle + notification), dock principal seulement ; « Rappeler dans 1 h ».
+// 3e lancement : rien de rappelé deux fois, événements et abonnement toujours là ; secret jamais en clair.
+async function agendaTest() {
+  const fakeCal = require('./fake-calendar');
+  const dir = path.join(OUT, 'agenda');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true, widgets: ['start', 'apps', 'agenda', 'clock', 'settings'] }));
+  const srv = await fakeCal.start();
+  const log = () => { try { return fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8'); } catch { return ''; } };
+  const result = (tag) => { const m = new RegExp(tag + ' (\\{.*\\})').exec(log()); return m ? JSON.parse(m[1].replace(/ \S+:\d+$/, '')) : {}; };
+  const launch = (png, env) => new Promise((done) => {
+    const p = require('child_process').spawn(electron, [...ARGS, '--user-data-dir=' + dir], { cwd: ROOT, stdio: 'ignore',
+      env: { ...process.env, AYBAR_FAKE: '1', AYBAR_CALDAV_URL: srv.caldavUrl, AYBAR_SNAPSHOT: path.join(OUT, png), AYBAR_SNAPSHOT_DELAY: '5000', ...env } });
+    const t = setTimeout(() => p.kill('SIGKILL'), 120e3);
+    p.on('exit', () => { clearTimeout(t); done(); });
+  });
+  const t0 = Date.now();
+  const JS1 = `(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms)), q = (x) => document.querySelector('#panel ' + x), r = {};
+    const until = async (f, s = 10) => { for (let i = 0; i < s * 10 && !f(); i++) await w(100); return !!f(); };
+    const titles = () => AY.calendarItems().map((e) => e.title);
+    r.missing = (await window.ay.calendarCheck('${srv.url}/absent.ics')).error;
+    r.notCal = (await window.ay.calendarCheck('${srv.url}/page.html')).error;
+    r.check = await window.ay.calendarCheck('${srv.icsUrl}');
+    // assistant : Google, lien collé, vérification, Ajouter
+    q('[data-mode="cals"]').click(); await w(300);
+    q('[data-prov="google"]').click(); await w(200);
+    r.steps = document.querySelectorAll('#panel .cals-steps li').length;
+    const url = q('[name=url]'); url.value = '${srv.icsUrl}'; url.dispatchEvent(new Event('input'));
+    await until(() => q('.cals-check.good'));
+    r.checkLine = q('.cals-check').textContent.trim();
+    r.nameGuess = q('[name=name]').value;
+    q('[data-add]').click();
+    r.shown = await until(() => titles().includes('Rendez-vous banque') && titles().includes('Club lecture'));
+    r.cancelledHidden = !titles().includes('Annulé');
+    r.status = (q('.cals-list .ag-sub') || {}).textContent;
+    // iCloud en écriture
+    const login = async (pass) => {
+      const f = q('.cals-icloud'); f.user.value = '${srv.USER}'; f.pass.value = pass; f.requestSubmit();
+      await until(() => !/Connexion/.test(q('.cals-msg').textContent));
+      return q('.cals-msg').textContent;
+    };
+    r.badLogin = await login('faux-mot-de-passe');
+    r.goodLogin = await login('${srv.PASS}');
+    r.icloudCals = [...document.querySelectorAll('#panel .cals-b [name=cal] option')].map((o) => o.textContent);
+    r.icloudRead = await until(() => titles().includes('Dîner chez Paul'));
+    q('[data-mode="cals"]').click(); await w(300);
+    q('.ag-add [name=title]').value = 'Pot de départ'; q('.ag-add [data-more]').click(); await w(500);
+    const f = q('.ed'); f.allday.checked = false; f.allday.dispatchEvent(new Event('change', { bubbles: true })); await w(100);
+    q('.ed [name=time]').value = '17:00'; q('.ed [name=dest]').value = 'icloud'; q('.ed [name=dest]').dispatchEvent(new Event('change', { bubbles: true })); await w(100);
+    q('[data-save]').click();
+    r.icloudWrite = await until(() => titles().includes('Pot de départ'));
+    r.localAfterIcloud = AY.store.get('events', []).some((e) => e.title === 'Pot de départ');
+    // événement AyBar par le formulaire rapide, puis un anniversaire par l'éditeur
+    q('.ag-add [name=title]').value = 'Appel maman'; q('.ag-add [name=time]').value = '21:00'; q('.ag-add').requestSubmit(); await w(200);
+    q('.ag-add [data-more]').click(); await w(500);
+    q('[data-kind="birthday"]').click(); await w(100);
+    q('.ed [name=title]').value = 'Léa'; q('.ed [name=year]').value = '2001'; q('[data-save]').click(); await w(300);
+    const ev = AY.store.get('events', []);
+    r.local = ev.map((e) => e.title + ':' + (e.kind || 'event') + ':' + (e.reminders || []).join('/'));
+    // rappel manqué : 30 min plus tôt, AyBar « fermé » depuis 2 h ; vérifié au prochain lancement (loin d'un passage de minute)
+    while (new Date().getSeconds() > 50) await w(500);
+    const d = new Date(Date.now() - 30 * 60e3), pad = (n) => String(n).padStart(2, '0');
+    AY.store.set('events', [...AY.store.get('events', []), { id: 'manque', title: 'Réunion manquée', date: AyCal.key(d), time: pad(d.getHours()) + ':' + pad(d.getMinutes()), kind: 'event', reminders: [0] }]);
+    AY.store.set('agenda.checked', Date.now() - 2 * 36e5);
+    console.warn('AGENDA-1', JSON.stringify(r));
+  })()`;
+  await launch('agenda-1.png', { AYBAR_SNAPSHOT_PANEL: 'agenda', AYBAR_SNAPSHOT_JS2: JS1 });
+  const r1 = result('AGENDA-1');
+  const JS2 = (tag) => `(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms)), r = {};
+    r.toasts = [...document.querySelectorAll('.ag-toast')].map((n) => n.querySelector('b').textContent + ' / ' + n.querySelector('.ag-body span').textContent);
+    r.fired = AY.store.get('agenda.fired', []).filter((x) => x.startsWith('manque@'));
+    r.events = AY.store.get('events', []).length;
+    r.remote = AY.calendarItems().some((e) => e.title === 'Rendez-vous banque');
+    const b = document.querySelector('.ag-toast [data-snooze="1h"]');
+    if (b) { b.click(); await w(200); }
+    r.snooze = AY.store.get('agenda.snooze', []).map((s) => Math.round((s.at - Date.now()) / 60e3));
+    r.toastsAfter = document.querySelectorAll('.ag-toast').length;
+    r.tile = (document.querySelector('.w-agenda') || {}).dataset;
+    r.tile = r.tile && r.tile.tip;
+    console.warn('${tag}', JSON.stringify(r));
+  })()`;
+  const SEC = `(() => ({ secondary: true, toasts: document.querySelectorAll('.ag-toast').length }))()`;
+  await launch('agenda-2.png', { AYBAR_SNAPSHOT_JS: JS2('AGENDA-2'), AYBAR_FAKE_SECONDARY: '1', AYBAR_SNAPSHOT_SEC_JS: SEC, AYBAR_SNAPSHOT_DELAY: '7000' });
+  const r2 = result('AGENDA-2'), reminders2 = (log().match(/rappel affiché/g) || []).length;
+  const sec = /snapshot écran \S+ (\{.*\})/.exec(log());
+  await launch('agenda-3.png', { AYBAR_SNAPSHOT_JS: JS2('AGENDA-3'), AYBAR_SNAPSHOT_DELAY: '7000' });
+  const r3 = result('AGENDA-3'), reminders3 = (log().match(/rappel affiché/g) || []).length;
+  srv.close();
+  const cfg = fs.readFileSync(path.join(dir, 'config.json'), 'utf8');
+  const bin = path.join(dir, 'icloud-caldav.bin');
+  const leaks = [];
+  (function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (fs.readFileSync(p).includes(srv.PASS)) leaks.push(path.relative(dir, p)); } })(dir);
+  const checks = [
+    ['lien vérifié : nom X-WR-CALNAME, événements comptés', r1.check && r1.check.name === 'Perso (test)' && r1.check.count >= 3 && r1.check.upcoming >= 2],
+    ['erreurs claires (lien introuvable, page web)', /introuvable/.test(r1.missing) && /ne donne pas un calendrier/.test(r1.notCal)],
+    ['assistant : 3 ��tapes, vérification, nom deviné', r1.steps === 3 && /Perso \(test\).*trouvés/.test(r1.checkLine) && r1.nameGuess === 'Perso (test)'],
+    ['abonnement ajouté : événements affichés (2e mardi compris), annulé masqué', r1.shown && r1.cancelledHidden && JSON.parse(cfg).calendars[0].name === 'Perso (test)'],
+    ['iCloud : mot de passe refusé expliqué, calendriers d\'événements seulement', /mot de passe pour app/.test(r1.badLogin) && JSON.stringify(r1.icloudCals) === '["Maison"]' && /1 calendrier iCloud trouvé/.test(r1.goodLogin)],
+    ['iCloud : lecture et écriture (PUT .ics)', r1.icloudRead && r1.icloudWrite && !r1.localAfterIcloud && srv.seen.some((s) => /^PUT \/123\/calendars\/home\/.+\.ics$/.test(s))],
+    ['événements AyBar : formulaire rapide et anniversaire (rappels 9 h et veille)', JSON.stringify(r1.local) === JSON.stringify(['Appel maman:event:10', 'Léa:birthday:0/1440'])],
+    ['redémarrage : rappel manqué montré une fois (bulle + notification)', r2.toasts && r2.toasts.length === 1 && /Réunion manquée \/ Manqué : (aujourd'hui|hier) à \d\d:\d\d/.test(r2.toasts[0]) && r2.fired.length === 1 && reminders2 === 1],
+    ['rappel sur le dock principal seulement', !!sec && JSON.parse(sec[1]).toasts === 0],
+    ['« Rappeler dans 1 h »', JSON.stringify(r2.snooze) === '[60]' && r2.toastsAfter === 0],
+    ['3e lancement : rien de rappelé deux fois, données gardées', r3.toasts && r3.toasts.length === 0 && reminders3 === 0 && r3.events === 3 && r3.remote],
+    ['tuile : prochain élément', /Anniv\. de Léa|Rendez-vous banque|Appel maman|Pot de départ|Dîner/.test(r3.tile || '')],
+    ['mot de passe iCloud chiffré, jamais en clair (config, journal, stockage)', fs.existsSync(bin) && !leaks.length && !cfg.includes('icloud.test')],
+    ['journal sans erreur', !log().split('\n').some((l) => BAD.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  console.log(`${bad.length ? '✗' : '✓'} agenda : faux Google (iCal) et iCloud (CalDAV), rappel manqué après redémarrage, persistance (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    ' + JSON.stringify({ r1, r2, r3, reminders2, reminders3, sec: sec && sec[1], leaks, seen: srv.seen.slice(-12) }).slice(0, 3000));
+  return bad.length ? 1 : 0;
+}
+
 (async () => {
+  if (!WIN) failed += await agendaTest();
   if (!WIN) failed += await notesTest();
   if (!WIN) failed += await discordVoiceTest();
   console.log(failed ? `${failed} échec(s)` : `Tout est bon. Captures dans ${OUT}`);
