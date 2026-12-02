@@ -108,7 +108,7 @@
       }
     };
 
-    // lancement : retour visuel immédiat, puis l'app (ouverte au besoin) ouvre la page et la joue (jusqu'à 4 s, 10 s si Spotify était fermé)
+    // lancement : retour visuel immédiat, puis l'app (ouverte au besoin) ouvre la page et la joue (jusqu'à 8 s, 12 s si Spotify était fermé)
     let last = 0; // dernier lancement : seul lui libère le message
     const launch = (it, el) => {
       const n = ++last;

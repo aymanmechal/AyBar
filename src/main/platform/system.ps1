@@ -18,6 +18,7 @@ using System.Globalization;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Net.NetworkInformation;
+using UIA = System.Windows.Automation;
 
 // ================= Core Audio =================
 [StructLayout(LayoutKind.Sequential)] public struct AyPKEY { public Guid fmtid; public int pid; }
@@ -762,44 +763,24 @@ public static class AySys {
     return path;
   }
 
-  // ---------- Spotify : bouton « Lire <nom> » de la page ouverte, trouvé par l'accessibilité de Chromium (MSAA) ----------
-  delegate bool ChildProc(IntPtr h, IntPtr l);
-  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, ChildProc cb, IntPtr l);
-  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
-  [DllImport("oleacc.dll")] static extern int AccessibleObjectFromWindow(IntPtr h, uint id, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out object acc);
-  [DllImport("oleacc.dll")] static extern int AccessibleChildren(Accessibility.IAccessible parent, int start, int count, [Out] object[] kids, out int got);
+  // ---------- Spotify : bouton « Lire <nom> » de la page ouverte, trouvé et actionné par UI Automation ----------
+  // Chromium (Spotify, Chrome) ne construit l'arbre de la page que pour un client UI Automation (MSAA seul ne le réveille
+  // plus) : le premier appel ne voit que le cadre de la fenêtre, l'appelant réessaie.
   // verbe du bouton de lecture selon la langue de Spotify (« Lire Titres likés », « Play Liked Songs »…)
   static readonly string[] PlayVerbs = { "lire ", "lecture ", "play ", "reproducir ", "riproduci ", "reproduzir ", "tocar ", "abspielen ", "wiedergeben " };
-  // Le premier appel réveille l'accessibilité de Chromium (arbre encore vide) : l'appelant réessaie.
   // Réponse : nom du bouton actionné, ou "" si la page ne le montre pas (encore).
   public static string SpotifyPlay(long hwnd, string[] names) {
-    IntPtr top = new IntPtr(hwnd), web = IntPtr.Zero;
-    EnumChildWindows(top, (c, l) => {
-      var sb = new StringBuilder(64); GetClassName(c, sb, 64);
-      if (sb.ToString() == "Chrome_RenderWidgetHostHWND") { web = c; return false; }
-      return true;
-    }, IntPtr.Zero);
-    Guid iid = new Guid("618736E0-3C3D-11CF-810C-00AA00389B71");
-    object root;
-    if (AccessibleObjectFromWindow(web != IntPtr.Zero ? web : top, 0xFFFFFFFC, ref iid, out root) != 0 || root == null) return J("");
-    var stack = new Stack<Accessibility.IAccessible>();
-    stack.Push((Accessibility.IAccessible)root);
-    for (int seen = 0; stack.Count > 0 && seen < 4000; seen++) {
-      var acc = stack.Pop();
-      try {
-        object role = acc.get_accRole(0);
-        if (role is int && (int)role == 0x2B) { // ROLE_SYSTEM_PUSHBUTTON
-          string n = acc.get_accName(0) ?? "";
-          if (IsPlayFor(n, names)) { acc.accDoDefaultAction(0); return J(n); }
-          continue;
-        }
-        int count = acc.accChildCount;
-        if (count <= 0) continue;
-        var kids = new object[count];
-        int got;
-        if (AccessibleChildren(acc, 0, count, kids, out got) != 0) continue;
-        for (int i = got - 1; i >= 0; i--) { var k = kids[i] as Accessibility.IAccessible; if (k != null) stack.Push(k); }
-      } catch { }
+    var cache = new UIA.CacheRequest();
+    cache.Add(UIA.AutomationElement.NameProperty);
+    UIA.AutomationElementCollection buttons;
+    using (cache.Activate())
+      buttons = UIA.AutomationElement.FromHandle(new IntPtr(hwnd)).FindAll(UIA.TreeScope.Descendants,
+        new UIA.PropertyCondition(UIA.AutomationElement.ControlTypeProperty, UIA.ControlType.Button));
+    foreach (UIA.AutomationElement b in buttons) {
+      string n = b.Cached.Name ?? "";
+      if (!IsPlayFor(n, names)) continue;
+      ((UIA.InvokePattern)b.GetCurrentPattern(UIA.InvokePattern.Pattern)).Invoke();
+      return J(n);
     }
     return J("");
   }
@@ -913,7 +894,7 @@ public static class AySys {
 }
 "@
 
-Add-Type -TypeDefinition $src -Language CSharp -ReferencedAssemblies System.Drawing, System.Management, Accessibility
+Add-Type -TypeDefinition $src -Language CSharp -ReferencedAssemblies System.Drawing, System.Management, UIAutomationClient, UIAutomationTypes
 
 # ================= Média en cours (WinRT, contrôles de lecture de Windows) =================
 $script:mediaOk = $false

@@ -406,7 +406,7 @@ if (!WIN) {
 // Spotify (mode simulé, hors Windows) : mode « voiture » du panneau Média quand la source suivie est Spotify (cibles ≥ 56 px),
 // aléatoire / répétition, épingler un lien (oEmbed simulé), clic sur une tuile => adresse spotify: ouverte (faux xdg-open
 // dans le PATH) avec un retour à l'écran en moins de 16 ms, puis bouton « Lire » de la page actionné (faux helper) et lecture
-// confirmée ; Spotify fermé => repli « Appuie sur Lecture » à 10 s ; recherche => spotify:search, derniers lancements, retrait + Annuler.
+// confirmée ; Spotify fermé => repli « Appuie sur Lecture » à 12 s ; recherche => spotify:search, derniers lancements, retrait + Annuler.
 if (!WIN) {
   const dir = path.join(OUT, 'spotify'), bin = path.join(dir, 'bin'), opened = path.join(dir, 'ouvert.txt');
   fs.rmSync(dir, { recursive: true, force: true });
@@ -439,11 +439,11 @@ if (!WIN) {
     r.playing = (await window.ay.media()).sessions.find((s) => s.id === 'Spotify.exe');
     const qi = q('.sp-q'); qi.value = 'daft punk'; q('.sp-find').requestSubmit(); await w(500);
     r.searchCleared = qi.value === '';
-    // Spotify fermé entre-temps : page jamais vue, message de repli au bout de 10 s
+    // Spotify fermé entre-temps : page jamais vue, message de repli au bout de 12 s
     await window.ay.closeWindow(1004); await w(1500);
     q('.sp-t[data-uri="spotify:collection:tracks"]').click(); await w(600);
     r.likedWait = q('.sp-say').textContent;
-    await w(10000);
+    await w(12000);
     r.liked = q('.sp-say').textContent;
     r.recent = [...document.querySelectorAll('#panel .sp-r b')].map((b) => b.textContent);
     q('.sp-t[data-pin="0"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await w(200);
@@ -478,8 +478,8 @@ if (!WIN) {
       && r.searchCleared],
     [`lecture : page ouverte, puis bouton « Lire » actionné (${btnMs} ms, 2e essai après le réveil de l'accessibilité), puis lecture vue par la session média (${playMs} ms)`,
       btnMs >= 800 && playMs > btnMs && playMs < 4000 && /joue dans Spotify/.test(r.after) && r.playing && r.playing.playing && r.playing.title === 'Premier titre de Playlist simulée 37i9'],
-    [`repli : Spotify sans page, « Appuie sur Lecture » au bout de ${failMs} ms (10 s, Spotify était fermé)`,
-      failMs >= 10000 && failMs < 11000 && /puis (lance la )?lecture…/.test(r.likedWait) && /Appuie sur Lecture dans Spotify/.test(r.liked)],
+    [`repli : Spotify sans page, « Appuie sur Lecture » au bout de ${failMs} ms (12 s, Spotify était fermé)`,
+      failMs >= 12000 && failMs < 13000 && /puis (lance la )?lecture…/.test(r.likedWait) && /Appuie sur Lecture dans Spotify/.test(r.liked)],
     ['derniers lancements, le plus récent d\'abord', JSON.stringify(r.recent) === JSON.stringify(['Titres likés', 'daft punk', 'Playlist simulée 37i9'])],
     ['clic droit : retirée, Annuler la remet', r.removed && r.undone],
     ['bouton Spotify : retour au panneau habituel', r.tabOff],

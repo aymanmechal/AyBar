@@ -24,7 +24,7 @@ Chaque scénario lance AyBar, provoque un incident réel et vérifie l'état de 
  26. IA : installation réelle de Gemini CLI par le bouton (npm, Node portable si besoin), version lue, durée relevée.
  27. Icônes cachées : vraie icône (NotifyIcon .NET), clic droit relayé : menu ouvert, panneau gardé ouvert, Échap.
  28. Agenda : rappel manqué pendant qu'AyBar était fermé, vraie notification Windows au démarrage, une seule fois.
- 29. Spotify : bouton « Lire <playlist> » d'une page Chromium trouvé et actionné par l'accessibilité (hôte natif et PowerShell).
+ 29. Spotify : bouton « Lire <playlist> » d'une page Chromium trouvé et actionné par UI Automation (hôte natif et PowerShell).
  13. coût de la barre Windows cachée : processeur d'Explorer et d'AyBar sur 30 s, barre affichée (relevé, jamais en échec).
 La config est sauvegardée puis restaurée. Code de sortie 1 en cas d'échec.
 """
@@ -726,7 +726,7 @@ def scenarios():
         finally:
             try: hp.stdin.close(); hp.wait(10)
             except Exception: hp.kill()
-    # 29. Spotify : bouton « Lire <playlist> » trouvé et actionné par l'accessibilité de Chromium (MSAA), comme dans l'app
+    # 29. Spotify : bouton « Lire <playlist> » trouvé et actionné par UI Automation, comme dans l'app
     #     Spotify (Chromium aussi) ; page de test dans un vrai navigateur, hôte natif et PowerShell. La vraie lecture
     #     Spotify n'est pas testable ici (pas de compte sur la CI).
     browser = next((b for b in (r'C:\Program Files\Google\Chrome\Application\chrome.exe', r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe') if os.path.exists(b)), None)
@@ -766,9 +766,9 @@ def scenarios():
                 if j.get('id') == n[0]: return j.get('result') if j.get('ok') else 'erreur : ' + str(j.get('error'))
         try:
             call('ping', {})
-            # comme AyBar : nouvel essai toutes les 400 ms (le 1er appel réveille l'accessibilité de Chromium)
+            # comme AyBar : nouvel essai toutes les 400 ms pendant 8 s (le 1er appel réveille l'accessibilité de Chromium)
             t0, got, tries = time.time(), '', 0
-            while not got and time.time() - t0 < 4:
+            while not got and time.time() - t0 < 8:
                 got = call('spotify-play', {'hwnd': sw, 'names': ['ma playlist robuste']}); tries += 1
                 if not got: time.sleep(0.4)
             dt = time.time() - t0

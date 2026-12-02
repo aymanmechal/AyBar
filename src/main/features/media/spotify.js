@@ -39,7 +39,8 @@ ipcMain.handle('spotify:info', () => ({ installed: installed(), running: running
 // Windows : rien ne lance une playlist sans l'API web (« :play » ne marche que pour un titre ou un album, et la touche
 // Lecture relance l'ancienne file). AyBar ouvre la page, puis actionne son bouton « Lire <nom> » par l'accessibilité
 // de Spotify (sans le passer au premier plan), et attend que sa session média joue un autre titre.
-const STEP = 400, WAIT = 4000, WAIT_COLD = 10000; // Spotify fermé : démarrage de l'app en plus
+// Chromium construit l'arbre d'accessibilité de la page environ 1 s après la première demande, puis la page se charge
+const STEP = 400, WAIT = 8000, WAIT_COLD = 12000; // Spotify fermé : démarrage de l'app en plus
 const ALIASES = { 'spotify:collection:tracks': ['Liked Songs'] }; // Spotify en anglais
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const spotSession = async () => {
@@ -56,7 +57,7 @@ async function playPage(uri, name, cold) {
     await sleep(STEP);
     if (!button) {
       const w = S.windows.find((x) => /(^|[\\/])spotify(\.exe)?$/i.test(x.path || ''));
-      if (w) button = await native.sys.call('spotify-play', { hwnd: w.hwnd, names }, 3000).catch(() => '') || '';
+      if (w) button = await native.sys.call('spotify-play', { hwnd: w.hwnd, names }, 5000).catch(() => '') || '';
       if (button) log('spotify', `bouton « ${button} » actionné à ${ms()} ms`);
       continue;
     }
