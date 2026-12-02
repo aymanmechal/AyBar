@@ -986,6 +986,10 @@ async function agendaTest() {
     r.toastsAfter = document.querySelectorAll('.ag-toast').length;
     r.tile = (document.querySelector('.w-agenda') || {}).dataset;
     r.tile = r.tile && r.tile.tip;
+    // Réglages → « Connecter Google, iCloud ou Outlook… » : ouvre l'assistant dans le panneau Agenda
+    const st = document.querySelector('.w-settings'); AY.togglePanel('settings', st, true); await w(600);
+    const go = document.querySelector('#panel [data-act=cals]'); if (go) { go.click(); await w(600); }
+    r.settingsWizard = !!go && !!document.querySelector('#panel .cals-prov');
     console.warn('${tag}', JSON.stringify(r));
   })()`;
   const SEC = `(() => ({ secondary: true, toasts: document.querySelectorAll('.ag-toast').length }))()`;
@@ -1011,6 +1015,7 @@ async function agendaTest() {
     ['rappel sur le dock principal seulement', !!sec && JSON.parse(sec[1]).toasts === 0],
     ['« Rappeler dans 1 h »', JSON.stringify(r2.snooze) === '[60]' && r2.toastsAfter === 0],
     ['3e lancement : rien de rappelé deux fois, données gardées', r3.toasts && r3.toasts.length === 0 && reminders3 === 0 && r3.events === 3 && r3.remote],
+    ['Réglages : bouton qui ouvre l\'assistant de connexion', r3.settingsWizard],
     ['tuile : prochain élément', /Anniv\. de Léa|Rendez-vous banque|Appel maman|Pot de départ|Dîner/.test(r3.tile || '')],
     ['mot de passe iCloud chiffré, jamais en clair (config, journal, stockage)', fs.existsSync(bin) && !leaks.length && !cfg.includes('icloud.test')],
     ['journal sans erreur', !log().split('\n').some((l) => BAD.test(l))],

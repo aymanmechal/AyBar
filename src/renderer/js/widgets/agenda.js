@@ -163,7 +163,16 @@
     setTimeout(tick, 60e3 - (Date.now() % 60e3) + 50);
   }
   setTimeout(() => loadRemote().then(tick), 2000);
-  window.ay.onCalendarShow(() => { const el = document.querySelector('.w-agenda') || document.querySelector('.w-clock'); if (el) AY.togglePanel(el.dataset.id, el, true); });
+  // Ouvre le panneau calendrier (tuile Agenda, sinon Horloge), éventuellement sur une vue (« cals » : assistant de connexion)
+  let openMode = null;
+  AY.calendarOpen = (m) => {
+    const el = document.querySelector('.w-agenda') || document.querySelector('.w-clock');
+    if (!el) return false;
+    openMode = m || null;
+    AY.togglePanel(el.dataset.id, el, true);
+    return true;
+  };
+  window.ay.onCalendarShow(() => AY.calendarOpen());
 
   // ---------- Prochain élément (tuile) ----------
   // Un événement avec heure dans les 12 h, sinon un anniversaire ou une journée aujourd'hui ou demain, sinon le prochain de la semaine
@@ -326,7 +335,7 @@
     }));
     p.querySelectorAll('.cal-tab').forEach((b) => (b.onclick = () => setMode(mode === b.dataset.mode ? 'day' : b.dataset.mode)));
 
-    index(); drawGrid(); setMode('day');
+    index(); drawGrid(); setMode(openMode || 'day'); openMode = null;
     const offs = ['calendar', 'store:events', 'store:todos', 'claude'].map((ev) => ctx.bus.on(ev, refresh));
     offs.push(ctx.bus.on('config', () => { if (mode === 'cals') cals.update(); }));
     return () => offs.forEach((o) => o());

@@ -141,8 +141,8 @@ for (const [f, t] of Object.entries(rsrc)) {
 const SERVICES = {
   Todos: 'todos.js',                                         // tâches (agenda)
   claude: 'claude.js', claudeLabel: 'claude.js',              // limites Claude (horloge, réglages)
-  calendarItems: 'agenda.js', newCalendar: 'agenda.js',       // agenda (timeline, réglages)
-  calendarPanel: 'agenda.js',                                 // panneau calendrier (horloge)
+  calendarItems: 'agenda.js', newCalendar: 'agenda.js',       // agenda (timeline, assistant)
+  calendarPanel: 'agenda.js', calendarOpen: 'agenda.js',                               // panneau calendrier (horloge)
   agendaEditor: 'agenda-edit.js', agendaCalendars: 'agenda-edit.js', agendaImportVcf: 'agenda-edit.js', // éditeur et vue Calendriers (agenda)
   weatherNow: 'weather.js', weatherLocate: 'weather.js',      // météo (horloge, réglages)
   folderPanel: 'apps-folders.js',                             // panneau d'un dossier d'apps (Apps)
