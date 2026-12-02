@@ -114,6 +114,14 @@
     panel(p, ctx) {
       const { ui, esc } = ctx;
       boostApps = null;
+      // Calendriers connectés, même forme pour tous : nom, service et accès, couleur (gérés dans la vue Calendriers de l'agenda)
+      let icloud = { configured: false };
+      window.ay.caldavState().then((s) => { icloud = s; if (p.isConnected && free()) draw(); }).catch(() => {});
+      const calendarRows = (c) => [
+        ...(c.calendars || []).map((cal) => ({ name: cal.name, color: cal.color, svc: AY.calendarService(cal.url), sub: `${AY.calendarService(cal.url)} · lecture seule${cal.off ? ' · décoché' : ''}` })),
+        ...(icloud.configured ? [{ name: icloud.user, color: (icloud.calendars.find((x) => x.on) || icloud.calendars[0]).color, svc: 'iCloud',
+          sub: `iCloud · lecture et écriture · cochés : ${icloud.calendars.filter((x) => x.on).length} sur ${icloud.calendars.length}` }] : []),
+      ].sort((a, b) => a.svc.localeCompare(b.svc));
       readLogin().then((changed) => changed && p.isConnected && draw()); // l'utilisateur a pu le changer dans Windows depuis la dernière fois
       const draw = () => {
         const c = ctx.config;
@@ -182,11 +190,10 @@
               <small class="muted" style="font-size:11px">connexion dans le navigateur</small></div>`) +
           ui.sec('Disques affichés', disks.map((d) => `<div class="li click" tabindex="0" role="button" data-disk="${d.letter}"><span class="li-l">${d.label ? esc(d.label) + ' ' : 'Disque '}(${AY.win ? d.letter + ':' : d.letter})<small>${ctx.fmt.bytes(d.free)} libres sur ${ctx.fmt.bytes(d.total)}</small></span>
               <span class="check ${!pickDisks.length ? (!d.removable ? 'on' : '') : pickDisks.includes(d.letter) ? 'on' : ''}">${(!pickDisks.length ? !d.removable : pickDisks.includes(d.letter)) ? Icons.get('check', 11) : ''}</span></div>`).join('') || ui.row('Chargement…'), 'max. 2 dans la tuile') +
-          ui.sec('Calendriers', (c.calendars || []).map((cal, i) => `<div class="li"><i class="cal-dot" style="background:${cal.color}"></i>
-              <span class="li-l" style="flex:1"><span>${esc(cal.name)}</span><small class="ellipsis">${esc(cal.url.replace(/^(https?|webcal):\/\//, '').slice(0, 40))}</small></span>
-              <button class="icon-btn" data-rmcal="${i}" title="Retirer">${Icons.get('trash', 13)}</button></div>`).join('') +
+          ui.sec('Calendriers', calendarRows(c).map((a) => `<div class="li click" tabindex="0" role="button" data-act="cals"><i class="cal-dot" style="background:${a.color}"></i>
+              <span class="li-l" style="flex:1"><span class="ellipsis">${esc(a.name)}</span><small class="ellipsis">${esc(a.sub)}</small></span></div>`).join('') +
             `<div class="li click" tabindex="0" role="button" data-act="cals"><span class="li-l" style="color:var(--accent)">${Icons.get('plus', 14, 'style="display:inline;vertical-align:-2px"')} Connecter Google, iCloud ou Outlook…</span>
-              <small class="muted" style="font-size:11px">assistant en 3 étapes</small></div><small class="cal-err"></small>`, 'Google · Outlook · iCloud') +
+              <small class="muted" style="font-size:11px">assistant en 3 étapes</small></div><small class="cal-err"></small>`, 'Google · iCloud · Outlook') +
           ui.sec('Widgets', `<div class="li click" tabindex="0" role="button" data-act="edit"><span class="li-l" style="color:var(--accent)">${Icons.get('grid', 14, 'style="display:inline;vertical-align:-2px"')} Personnaliser le dock…</span>
               <small class="muted" style="font-size:11px">${active.length} widget${active.length > 1 ? 's' : ''}</small></div>` +
             ui.row('Déplacer, ajouter, retirer', '', 'Glisse les widgets directement dans le dock · Alt + glisser à tout moment · clic droit sur le dock')) +
@@ -225,12 +232,11 @@
           const n = b.dataset.kill, kill = c.boostKill || [];
           set({ boostKill: kill.some((k) => k.toLowerCase() === n.toLowerCase()) ? kill.filter((k) => k.toLowerCase() !== n.toLowerCase()) : [...kill, n] });
         }));
-        p.querySelectorAll('[data-rmcal]').forEach((b) => (b.onclick = () => { const l = [...(c.calendars || [])]; l.splice(+b.dataset.rmcal, 1); set({ calendars: l }); }));
         p.querySelectorAll('.acc-name').forEach((inp) => (inp.onchange = async () => { await window.ay.claudeRename(inp.dataset.dir, inp.value.trim()); AY.bus.emit('claude', AY.claude); }));
         p.querySelectorAll('[data-login]').forEach((b) => (b.onclick = () => window.ay.claudeLogin(b.dataset.login)));
         p.querySelectorAll('[data-rmacc]').forEach((b) => (b.onclick = async () => { await window.ay.claudeRemove(b.dataset.rmacc); }));
         p.querySelector('[data-act=addacc]').onclick = async () => { AY.notify('AyBar', 'Connecte le compte Claude dans le navigateur qui vient de s\'ouvrir.'); await window.ay.claudeAdd(); }; // l'échec est signalé une fois par onClaudeLogin (claude.js)
-        p.querySelector('[data-act=cals]').onclick = () => { if (!AY.calendarOpen('cals')) p.querySelector('.cal-err').textContent = 'Ajoute d\'abord le widget Agenda ou Horloge au dock : l\'assistant s\'ouvre dans son panneau.'; };
+        p.querySelectorAll('[data-act=cals]').forEach((b) => (b.onclick = () => { if (!AY.calendarOpen('cals')) p.querySelector('.cal-err').textContent = 'Ajoute d\'abord le widget Agenda ou Horloge au dock : l\'assistant s\'ouvre dans son panneau.'; }));
         const city = p.querySelector('.city');
         const cst = p.querySelector('.city-st');
         city.onchange = async () => {
@@ -252,7 +258,7 @@
         const dataStatus = (text, bad) => { dataMsg = [text, bad]; const n = p.querySelector('.data-st'); if (n) { n.textContent = text; n.style.color = bad ? 'var(--bad)' : 'var(--good)'; } };
         p.querySelector('[data-act=export]').onclick = () => {
           const local = {};
-          for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('ay.') && !['ay.weather.loc', 'ay.pomo', 'ay.timer', 'ay.claude.alerts', 'ay.claude.chat', 'ay.claude.view'].includes(k)) local[k] = localStorage.getItem(k); }
+          for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('ay.') && !['ay.weather.loc', 'ay.pomo', 'ay.timer', 'ay.claude.alerts', 'ay.claude.chat', 'ay.claude.view', 'ay.agenda.snooze'].includes(k)) local[k] = localStorage.getItem(k); }
           window.ay.exportData(local).then((r) => r && dataStatus(r.error || '✓ Données exportées', !!r.error)).catch((e) => dataStatus(e.message, true));
         };
         p.querySelector('[data-act=import]').onclick = async () => {

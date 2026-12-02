@@ -58,7 +58,7 @@ contextBridge.exposeInMainWorld('ay', {
   onCalendarShow: (cb) => on('calendar:show', cb),
   caldavState: () => invoke('caldav:state'),
   caldavConnect: (user, pass) => invoke('caldav:connect', { user, pass }),
-  caldavPick: (url) => invoke('caldav:pick', url),
+  caldavSet: (patch) => invoke('caldav:set', patch),
   caldavLogout: () => invoke('caldav:logout'),
   caldavPut: (uid, ics) => invoke('caldav:put', { uid, ics }),
   caldavDelete: (href) => invoke('caldav:delete', href),

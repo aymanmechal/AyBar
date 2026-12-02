@@ -1,5 +1,5 @@
 'use strict';
-// Agenda : abonnements iCal (Google, Outlook, iCloud, lecture seule), iCloud en lecture et écriture (caldav.js),
+// Agenda : abonnements iCal (lecture seule), iCloud en lecture et écriture et anniversaires des contacts iCloud (module caldav),
 // rappels Windows, export .ics des événements AyBar et import des anniversaires (.vcf).
 const fs = require('fs');
 const path = require('path');
@@ -44,7 +44,7 @@ async function calendarEvents(force = false) {
   const { from, to } = range();
   const out = [], errors = [], status = [];
   await Promise.all((config.calendars || []).map(async (cal, i) => {
-    if (!cal.url) return;
+    if (!cal.url || cal.off) return;
     let entry = icalCache.get(cal.url);
     if (force || !entry || Date.now() - entry.at > 15 * 60e3) {
       const r = await download(cal.url);
@@ -62,7 +62,9 @@ async function calendarEvents(force = false) {
   const ic = await caldav.events(force, from, to);
   out.push(...ic.events);
   if (ic.error) errors.push({ name: 'iCloud', error: ic.error });
-  return { events: out, errors, status };
+  if (ic.contactsError) errors.push({ name: 'Contacts iCloud', error: ic.contactsError });
+  // vcf : fiches des contacts iCloud qui ont une date de naissance (anniversaires lus par le rendu, jamais enregistrés)
+  return { events: out, errors, status, vcf: ic.vcf || '', icloud: caldav.pub() };
 }
 ipcMain.handle('calendar:events', (_e, force) => calendarEvents(!!force));
 

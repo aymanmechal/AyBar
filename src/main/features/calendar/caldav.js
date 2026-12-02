@@ -1,8 +1,9 @@
 'use strict';
-// iCloud en lecture et écriture (CalDAV) avec un mot de passe pour app (appleid.apple.com → Connexion et sécurité).
-// Identifiant, mot de passe et calendrier choisi : chiffrés (safeStorage) dans <userData>/icloud-caldav.bin,
-// jamais dans config.json, jamais exportés, jamais écrits dans le journal.
-// Découverte : current-user-principal → calendar-home-set → calendriers qui acceptent des événements (VEVENT).
+// iCloud avec un mot de passe pour app (appleid.apple.com → Connexion et sécurité) : calendriers en lecture et écriture
+// (CalDAV) et anniversaires des contacts en lecture seule (CardDAV).
+// Identifiant, mot de passe et calendriers cochés : chiffrés (safeStorage) dans <userData>/icloud-caldav.bin,
+// jamais dans config.json, jamais exportés, jamais écrits dans le journal. Les contacts restent en mémoire.
+// Découverte : current-user-principal → calendar-home-set (addressbook-home-set) → calendriers (carnets d'adresses).
 const fs = require('fs');
 const path = require('path');
 const { app, ipcMain, net, safeStorage } = require('electron');
@@ -10,18 +11,31 @@ const { log } = require('../../core/log');
 const ical = require('./ical');
 
 const BASE = process.env.AYBAR_CALDAV_URL || 'https://caldav.icloud.com/';
+const CARD_BASE = process.env.AYBAR_CARDDAV_URL || 'https://contacts.icloud.com/';
 const COLOR = '#ff9f0a';
+const HOUR = 3600e3;
 const file = () => path.join(app.getPath('userData'), 'icloud-caldav.bin');
 
-let creds = null;   // { user, pass, home, cal: { url, name, color } }
-let cache = null;   // { at, events, error }
+// { user, pass, home, calendars: [{ url, name, color }], on: [url cochées], write: url, birthdays: bool }
+let creds = null;
+let cache = null;   // événements des calendriers cochés : { at, events, error, ok }
+let found = 0;      // dernière relecture de la liste des calendriers
+let cards = null;   // contacts : { at, byHref: Map(href → { etag, text }), error }
 
 async function save() { fs.writeFileSync(file(), await safeStorage.encryptStringAsync(JSON.stringify(creds)), { mode: 0o600 }); }
 const loaded = (async () => {
   await app.whenReady();
   if (!fs.existsSync(file())) return;
   try { creds = JSON.parse((await safeStorage.decryptStringAsync(fs.readFileSync(file()))).result); }
-  catch (e) { log('icloud : identifiants illisibles', e.message); }
+  catch (e) { log('icloud : identifiants illisibles', e.message); return; }
+  // ancien format : un seul calendrier choisi (cal) → seul calendrier coché, et celui qui reçoit les nouveaux événements
+  if (!creds.on) {
+    creds.on = creds.cal ? [creds.cal.url] : [];
+    creds.write = creds.on[0] || '';
+    creds.birthdays = true;
+    delete creds.cal;
+    await save();
+  }
 })();
 
 // Requête WebDAV authentifiée : { status, text } ; erreur réseau : exception
@@ -37,10 +51,23 @@ async function dav(method, url, { body, depth, type = 'application/xml; charset=
 const tag = (name) => new RegExp(`<(?:[\\w-]+:)?${name}\\b[^>]*?(?:/>|>([\\s\\S]*?)</(?:[\\w-]+:)?${name}>)`, 'i');
 const inner = (xml, name) => { const m = tag(name).exec(xml); return m ? (m[1] || '').trim() : null; };
 const xmlText = (s) => String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#13;/g, '\r').replace(/&amp;/g, '&');
+const xmlEsc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const responses = (xml) => xml.split(/<(?:[\w-]+:)?response\b[^>]*>/i).slice(1).map((r) => ({ href: xmlText(inner(r, 'href')), xml: r }));
 const hrefIn = (xml, name, base) => { const p = inner(xml, name); const h = p && inner(p, 'href'); return h ? new URL(xmlText(h), base).href : null; };
+const isA = (x, type) => new RegExp(`<(?:[\\w-]+:)?${type}\\b`, 'i').test(inner(x.xml, 'resourcetype') || '');
 
-const PROPFIND = (props) => `<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/"><d:prop>${props}</d:prop></d:propfind>`;
+const NS = 'xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:card="urn:ietf:params:xml:ns:carddav" xmlns:a="http://apple.com/ns/ical/"';
+// PROPFIND attendu en 207 ; sinon exception portant le code HTTP
+async function propfind(url, depth, props, auth = creds) {
+  const r = await dav('PROPFIND', url, { auth, depth, body: `<?xml version="1.0" encoding="utf-8"?><d:propfind ${NS}><d:prop>${props}</d:prop></d:propfind>` });
+  if (r.status !== 207) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
+  return r.text;
+}
+// Dossier d'un service (calendar-home-set ou addressbook-home-set) à partir de l'adresse de base
+async function homeOf(base, prop, auth = creds) {
+  const principal = hrefIn(await propfind(base, 0, '<d:current-user-principal/>', auth), 'current-user-principal', base);
+  return principal && hrefIn(await propfind(principal, 0, `<${prop}/>`, auth), prop.split(':')[1], principal);
+}
 
 function why(status, e) {
   if (status === 401 || status === 403) return 'Identifiant Apple ou mot de passe pour app refusé. Utilise un mot de passe pour app (appleid.apple.com), pas ton mot de passe Apple.';
@@ -48,75 +75,144 @@ function why(status, e) {
   return /TimeoutError|aborted/i.test(String(e && e.name) + String(e && e.message)) ? 'iCloud ne répond pas. Réessaie plus tard.' : 'Pas de connexion à iCloud (vérifie internet).';
 }
 
-// Découverte des calendriers d'un compte : { home, calendars: [{ url, name, color }] } ou { error }
+// Calendriers d'événements d'un compte : { home, calendars: [{ url, name, color }] } ou { error }
 async function discover(auth) {
   try {
-    let r = await dav('PROPFIND', BASE, { auth, depth: 0, body: PROPFIND('<d:current-user-principal/>') });
-    if (r.status !== 207) return { error: why(r.status) };
-    const principal = hrefIn(r.text, 'current-user-principal', BASE);
-    if (!principal) return { error: 'Compte iCloud introuvable sur ce serveur.' };
-    r = await dav('PROPFIND', principal, { auth, depth: 0, body: PROPFIND('<c:calendar-home-set/>') });
-    if (r.status !== 207) return { error: why(r.status) };
-    const home = hrefIn(r.text, 'calendar-home-set', principal);
-    if (!home) return { error: 'Calendriers iCloud introuvables.' };
-    r = await dav('PROPFIND', home, { auth, depth: 1, body: PROPFIND('<d:displayname/><d:resourcetype/><a:calendar-color/><c:supported-calendar-component-set/>') });
-    if (r.status !== 207) return { error: why(r.status) };
-    const calendars = responses(r.text).filter((x) => /<(?:[\w-]+:)?calendar\b/i.test(inner(x.xml, 'resourcetype') || '')
-      && (!inner(x.xml, 'supported-calendar-component-set') || /VEVENT/i.test(x.xml)))
+    const home = await homeOf(BASE, 'c:calendar-home-set', auth);
+    if (!home) return { error: 'Calendriers iCloud introuvables sur ce serveur.' };
+    const xml = await propfind(home, 1, '<d:displayname/><d:resourcetype/><a:calendar-color/><c:supported-calendar-component-set/>', auth);
+    const calendars = responses(xml).filter((x) => isA(x, 'calendar') && (!inner(x.xml, 'supported-calendar-component-set') || /VEVENT/i.test(x.xml)))
       .map((x) => ({ url: new URL(x.href, home).href, name: xmlText(inner(x.xml, 'displayname')) || 'Calendrier', color: (xmlText(inner(x.xml, 'calendar-color')) || '').slice(0, 7) || COLOR }));
     return calendars.length ? { home, calendars } : { error: 'Aucun calendrier iCloud ne peut recevoir d\'événements.' };
-  } catch (e) { return { error: why(0, e) }; }
+  } catch (e) { return { error: why(e.status, e) }; }
+}
+
+// Liste relue au plus une fois par heure : un calendrier apparu côté iCloud est proposé non coché, un disparu est retiré
+async function refreshList() {
+  found = Date.now();
+  const d = await discover(creds);
+  if (d.error) return;
+  const before = JSON.stringify(creds);
+  const urls = new Set(d.calendars.map((c) => c.url));
+  creds.calendars = d.calendars;
+  creds.on = creds.on.filter((u) => urls.has(u));
+  if (!creds.on.includes(creds.write)) creds.write = creds.on[0] || '';
+  if (JSON.stringify(creds) !== before) { await save(); cache = null; }
 }
 
 const ymd = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-// Événements du calendrier choisi (même forme que les abonnements iCal), gardés 15 min
-async function events(force, from, to) {
-  await loaded;
-  if (!creds) return { events: [] };
+// Événements des calendriers cochés (même forme que les abonnements iCal), gardés 15 min ;
+// un calendrier illisible garde ses événements de la dernière lecture
+async function calendarEvents(force, from, to) {
   if (!force && cache && Date.now() - cache.at < 15 * 60e3) return cache;
-  const body = `<?xml version="1.0" encoding="utf-8"?><c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><d:getetag/><c:calendar-data/></d:prop>
+  const body = `<?xml version="1.0" encoding="utf-8"?><c:calendar-query ${NS}><d:prop><d:getetag/><c:calendar-data/></d:prop>
     <c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"><c:time-range start="${ymd(from)}" end="${ymd(to)}"/></c:comp-filter></c:comp-filter></c:filter></c:calendar-query>`;
-  let error = '', out = [];
-  try {
-    const r = await dav('REPORT', creds.cal.url, { depth: 1, body });
-    if (r.status !== 207) error = why(r.status);
-    else for (const x of responses(r.text)) {
-      const data = xmlText(inner(x.xml, 'calendar-data'));
-      if (!data) continue;
-      const href = new URL(x.href, creds.cal.url).href;
-      for (const ev of ical.parse(data, from, to)) out.push({ ...ev, cal: 'iCloud · ' + creds.cal.name, color: creds.cal.color, href });
-    }
-  } catch (e) { error = why(0, e); }
+  const read = await Promise.all(creds.calendars.filter((c) => creds.on.includes(c.url)).map(async (cal) => {
+    try {
+      const r = await dav('REPORT', cal.url, { depth: 1, body });
+      if (r.status !== 207) return { cal, error: why(r.status) };
+      const events = [];
+      for (const x of responses(r.text)) {
+        const data = xmlText(inner(x.xml, 'calendar-data'));
+        if (!data) continue;
+        const href = new URL(x.href, cal.url).href;
+        for (const ev of ical.parse(data, from, to)) events.push({ ...ev, cal: cal.name, color: cal.color, href });
+      }
+      return { cal, events };
+    } catch (e) { return { cal, error: why(0, e) }; }
+  }));
+  const error = (read.find((x) => x.error) || {}).error || '';
   if (error && (!cache || cache.error !== error)) log('icloud', error); // une ligne quand l'erreur apparaît ou change
-  cache = { at: Date.now(), events: error && cache ? cache.events : out, error };
+  const events = read.flatMap((x) => x.events || (cache ? cache.events.filter((e) => e.href.startsWith(x.cal.url)) : []));
+  cache = { at: Date.now(), events, error, ok: error ? (cache && cache.ok) || 0 : Date.now() };
   return cache;
 }
 
-const pub = () => (creds ? { configured: true, user: creds.user, cal: creds.cal, calendars: creds.calendars || [] } : { configured: false });
+// Une fiche réduite à son nom et sa date de naissance (format .vcf, lu par le rendu) ; vide sans date de naissance
+function keep(vcard) {
+  const lines = vcard.replace(/\r\n/g, '\n').replace(/\n[ \t]/g, '').split('\n').filter((l) => /^(BEGIN|END|(item\d+\.)?(FN|N|BDAY))[;:]/i.test(l));
+  return lines.some((l) => /^(item\d+\.)?BDAY/i.test(l)) ? lines.join('\r\n') : '';
+}
+// Anniversaires des contacts : relus au plus une fois par heure (15 min après une erreur) ; seules les fiches
+// nouvelles ou modifiées (etag) sont téléchargées
+async function contacts() {
+  if (cards && Date.now() - cards.at < (cards.error ? 15 * 60e3 : HOUR)) return cards;
+  const prev = cards ? cards.byHref : new Map(), byHref = new Map();
+  let error = '';
+  try {
+    const home = await homeOf(CARD_BASE, 'card:addressbook-home-set');
+    if (!home) throw new Error('Contacts iCloud introuvables sur ce serveur.');
+    const books = responses(await propfind(home, 1, '<d:resourcetype/>')).filter((x) => isA(x, 'addressbook')).map((x) => new URL(x.href, home).href);
+    for (const book of books) {
+      const need = [];
+      for (const x of responses(await propfind(book, 1, '<d:getetag/><d:resourcetype/>'))) {
+        if (isA(x, 'collection')) continue;
+        const href = new URL(x.href, book).href, etag = xmlText(inner(x.xml, 'getetag')), old = prev.get(href);
+        if (old && etag && old.etag === etag) byHref.set(href, old); else need.push(x.href);
+      }
+      for (let i = 0; i < need.length; i += 200) {
+        const hrefs = need.slice(i, i + 200).map((h) => `<d:href>${xmlEsc(h)}</d:href>`).join('');
+        const r = await dav('REPORT', book, { depth: 1, body: `<?xml version="1.0" encoding="utf-8"?><card:addressbook-multiget ${NS}><d:prop><d:getetag/><card:address-data/></d:prop>${hrefs}</card:addressbook-multiget>` });
+        if (r.status !== 207) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
+        for (const x of responses(r.text)) {
+          const data = xmlText(inner(x.xml, 'address-data'));
+          if (data) byHref.set(new URL(x.href, book).href, { etag: xmlText(inner(x.xml, 'getetag')), text: keep(data) });
+        }
+      }
+    }
+  } catch (e) { error = e.status || !/introuvables/.test(e.message) ? why(e.status, e) : e.message; }
+  if (error && (!cards || cards.error !== error)) log('icloud contacts', error); // jamais de nom de contact
+  cards = { at: Date.now(), byHref: error ? prev : byHref, error };
+  return cards;
+}
+
+// Pour l'agenda : événements des calendriers cochés, fiches .vcf des contacts qui ont une date de naissance
+async function events(force, from, to) {
+  await loaded;
+  if (!creds) return { events: [], vcf: '' };
+  if (force || Date.now() - found > HOUR) await refreshList();
+  const [ev, ct] = await Promise.all([calendarEvents(force, from, to), creds.birthdays ? contacts() : null]);
+  return { events: ev.events, error: ev.error, vcf: ct ? [...ct.byHref.values()].map((c) => c.text).filter(Boolean).join('\r\n') : '', contactsError: ct ? ct.error : '' };
+}
+
+// État montré au rendu (sans le mot de passe)
+function pub() {
+  if (!creds) return { configured: false };
+  const st = cache && { ok: cache.ok, count: cache.events.length, error: cache.error };
+  const ct = creds.birthdays && cards && { count: [...cards.byHref.values()].filter((c) => c.text).length, error: cards.error, at: cards.at };
+  return { configured: true, user: creds.user, calendars: creds.calendars.map((c) => ({ ...c, on: creds.on.includes(c.url) })), write: creds.write, birthdays: creds.birthdays, status: st || null, contacts: ct || null };
+}
 ipcMain.handle('caldav:state', async () => { await loaded; return pub(); });
 ipcMain.handle('caldav:connect', async (_e, { user, pass }) => {
   user = String(user || '').trim(); pass = String(pass || '').replace(/\s+/g, '');
   if (!user || !pass) return { error: 'Entre ton identifiant Apple et un mot de passe pour app.' };
   const d = await discover({ user, pass });
   if (d.error) return d;
-  creds = { user, pass, home: d.home, cal: d.calendars[0], calendars: d.calendars };
-  await save(); cache = null;
+  // première connexion : tous les calendriers d'événements cochés
+  creds = { user, pass, home: d.home, calendars: d.calendars, on: d.calendars.map((c) => c.url), write: d.calendars[0].url, birthdays: true };
+  await save(); cache = null; cards = null; found = Date.now();
   log('icloud connecté', d.calendars.length + ' calendrier(s)');
   return pub();
 });
-ipcMain.handle('caldav:pick', async (_e, url) => {
-  const cal = creds && (creds.calendars || []).find((c) => c.url === url);
-  if (!cal) return pub();
-  creds.cal = cal; await save(); cache = null;
+// Cases cochées, calendrier des nouveaux événements, anniversaires des contacts
+ipcMain.handle('caldav:set', async (_e, p) => {
+  await loaded;
+  if (!creds) return pub();
+  if (Array.isArray(p.on)) { creds.on = creds.calendars.map((c) => c.url).filter((u) => p.on.includes(u)); cache = null; }
+  if (p.write && creds.on.includes(p.write)) creds.write = p.write;
+  if (!creds.on.includes(creds.write)) creds.write = creds.on[0] || '';
+  if (typeof p.birthdays === 'boolean' && p.birthdays !== creds.birthdays) { creds.birthdays = p.birthdays; cards = null; }
+  await save();
   return pub();
 });
-ipcMain.handle('caldav:logout', () => { creds = null; cache = null; fs.rmSync(file(), { force: true }); return pub(); });
-// Écriture : un événement = un fichier .ics nommé d'après son UID ; suppression par son adresse (href)
+ipcMain.handle('caldav:logout', () => { creds = null; cache = null; cards = null; fs.rmSync(file(), { force: true }); return pub(); });
+// Écriture : un événement = un fichier .ics nommé d'après son UID, dans le calendrier choisi ; suppression par son adresse (href)
 ipcMain.handle('caldav:put', async (_e, { uid, ics }) => {
   await loaded;
   if (!creds) return { error: 'iCloud n\'est pas connecté.' };
+  if (!creds.write) return { error: 'Coche au moins un calendrier iCloud (Calendriers).' };
   try {
-    const r = await dav('PUT', new URL(encodeURIComponent(uid) + '.ics', creds.cal.url).href, { body: ics, type: 'text/calendar; charset=utf-8', headers: { 'If-None-Match': '*' } });
+    const r = await dav('PUT', new URL(encodeURIComponent(uid) + '.ics', creds.write).href, { body: ics, type: 'text/calendar; charset=utf-8', headers: { 'If-None-Match': '*' } });
     if (r.status >= 300) return { error: why(r.status) };
   } catch (e) { return { error: why(0, e) }; }
   cache = null;
@@ -124,7 +220,7 @@ ipcMain.handle('caldav:put', async (_e, { uid, ics }) => {
 });
 ipcMain.handle('caldav:delete', async (_e, href) => {
   await loaded;
-  if (!creds || !String(href).startsWith(new URL('/', creds.cal.url).href)) return { error: 'Événement iCloud inconnu.' };
+  if (!creds || !creds.calendars.some((c) => String(href).startsWith(c.url))) return { error: 'Événement iCloud inconnu.' };
   try {
     const r = await dav('DELETE', href);
     if (r.status >= 300 && r.status !== 404) return { error: why(r.status) };
@@ -133,4 +229,4 @@ ipcMain.handle('caldav:delete', async (_e, href) => {
   return { ok: true };
 });
 
-module.exports = { events };
+Object.assign(module.exports, { events, pub });

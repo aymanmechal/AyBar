@@ -39,7 +39,7 @@ const DEFAULT_CONFIG = {
   clock12h: false,             // format 12 h (3:05 PM)
   mediaView: 'video',          // panneau Média : 'video' (aperçu en direct de la fenêtre qui joue) | 'image' (pochette ou image fixe)
   spotifyPins: [],             // panneau Média, mode Spotify : liens épinglés { uri, type, name, art (petite pochette JPEG) }
-  calendars: [],               // [{ name, url, color }] liens iCal secrets (Google, Outlook, iCloud)
+  calendars: [],               // [{ name, url, color, off }] liens iCal secrets (Google, Outlook, iCloud) ; off : décoché
   claudeAlert: 80,             // % d'utilisation Claude déclenchant une alerte (0 = jamais)
   claudeDirs: [],              // dossiers de config Claude Code ajoutés à la main
   claudeHidden: [],            // dossiers détectés mais masqués

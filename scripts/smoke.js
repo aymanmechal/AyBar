@@ -1058,11 +1058,15 @@ async function discordVoiceTest() {
   return bad.length ? 1 : 0;
 }
 
-// Agenda (hors Windows) : faux calendrier Google (iCal) et faux iCloud CalDAV (scripts/fake-calendar.js), dossier de données à part.
+// Agenda (hors Windows) : faux calendrier Google (iCal), faux iCloud CalDAV et CardDAV (scripts/fake-calendar.js), dossier à part.
 // 1er lancement : lien vérifié (nom, nombre d'événements, erreurs claires), ajout par l'assistant, événements affichés, iCloud
-// (mauvais puis bon mot de passe pour app, calendrier « Maison » choisi, événement créé dans iCloud), événements AyBar gardés.
-// 2e lancement (redémarrage) : rappel manqué montré une fois (bulle + notification), dock principal seulement ; « Rappeler dans 1 h ».
-// 3e lancement : rien de rappelé deux fois, événements et abonnement toujours là ; secret jamais en clair.
+// (mauvais puis bon mot de passe pour app, tous les calendriers cochés et lus, « Travail » décoché, événement créé dans iCloud),
+// anniversaires des contacts (avec et sans année, lecture seule, sans doublon avec « Léa » créée dans AyBar), événements AyBar gardés.
+// 2e lancement (redémarrage) : rappel manqué montré une fois (bulle + notification), dock principal seulement ; « Rappeler dans 1 h » ;
+// cases gardées, calendrier apparu côté iCloud proposé non coché.
+// 3e lancement : rien de rappelé deux fois, événements et abonnement toujours là ; anniversaires des contacts coupés.
+// 4e lancement (autre dossier) : ancien choix d'un seul calendrier iCloud repris comme seul coché.
+// Secret et noms des contacts jamais écrits sur le disque.
 async function agendaTest() {
   const fakeCal = require('./fake-calendar');
   const dir = path.join(OUT, 'agenda');
@@ -1072,9 +1076,9 @@ async function agendaTest() {
   const srv = await fakeCal.start();
   const log = () => { try { return fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8'); } catch { return ''; } };
   const result = (tag) => { const m = new RegExp(tag + ' (\\{.*\\})').exec(log()); return m ? JSON.parse(m[1].replace(/ \S+:\d+$/, '')) : {}; };
-  const launch = (png, env) => new Promise((done) => {
-    const p = require('child_process').spawn(electron, [...ARGS, '--user-data-dir=' + dir], { cwd: ROOT, stdio: 'ignore',
-      env: { ...process.env, AYBAR_FAKE: '1', AYBAR_CALDAV_URL: srv.caldavUrl, AYBAR_SNAPSHOT: path.join(OUT, png), AYBAR_SNAPSHOT_DELAY: '5000', ...env } });
+  const launch = (png, env, data = dir) => new Promise((done) => {
+    const p = require('child_process').spawn(electron, [...ARGS, '--user-data-dir=' + data], { cwd: ROOT, stdio: 'ignore',
+      env: { ...process.env, AYBAR_FAKE: '1', AYBAR_CALDAV_URL: srv.caldavUrl, AYBAR_CARDDAV_URL: srv.carddavUrl, AYBAR_SNAPSHOT: path.join(OUT, png), AYBAR_SNAPSHOT_DELAY: '5000', ...env } });
     const t = setTimeout(() => p.kill('SIGKILL'), 120e3);
     p.on('exit', () => { clearTimeout(t); done(); });
   });
@@ -1083,6 +1087,8 @@ async function agendaTest() {
     const w = (ms) => new Promise((r) => setTimeout(r, ms)), q = (x) => document.querySelector('#panel ' + x), r = {};
     const until = async (f, s = 10) => { for (let i = 0; i < s * 10 && !f(); i++) await w(100); return !!f(); };
     const titles = () => AY.calendarItems().map((e) => e.title);
+    const t0 = AyCal.key(new Date()), mine = () => AY.calendarItems(t0, AyCal.addDays(t0, 10)).filter((e) => e.ref && e.ref.contact);
+    const ical = (name) => [...document.querySelectorAll('#panel [data-ical]')].find((x) => x.closest('label').textContent.includes(name));
     r.missing = (await window.ay.calendarCheck('${srv.url}/absent.ics')).error;
     r.notCal = (await window.ay.calendarCheck('${srv.url}/page.html')).error;
     r.check = await window.ay.calendarCheck('${srv.icsUrl}');
@@ -1098,17 +1104,35 @@ async function agendaTest() {
     r.shown = await until(() => titles().includes('Rendez-vous banque') && titles().includes('Club lecture'));
     r.cancelledHidden = !titles().includes('Annulé');
     r.status = (q('.cals-list .ag-sub') || {}).textContent;
-    // iCloud en écriture
+    // les trois services présentés de la même façon (même taille, même structure)
+    r.provs = [...document.querySelectorAll('#panel [data-prov]')].map((b) => b.textContent + ':' + Math.round(b.getBoundingClientRect().width));
+    r.shapes = ['google', 'icloud', 'outlook'].map((k) => { q('[data-prov="' + k + '"]').click(); return [...document.querySelectorAll('#panel .cals-wiz > *')].map((n) => n.tagName).join(','); });
+    // iCloud en lecture et écriture : mot de passe refusé, puis tous les calendriers d'événements cochés et lus
     const login = async (pass) => {
       const f = q('.cals-icloud'); f.user.value = '${srv.USER}'; f.pass.value = pass; f.requestSubmit();
       await until(() => !/Connexion/.test(q('.cals-msg').textContent));
       return q('.cals-msg').textContent;
     };
+    q('[data-prov="icloud"]').click(); await w(100);
     r.badLogin = await login('faux-mot-de-passe');
     r.goodLogin = await login('${srv.PASS}');
-    r.icloudCals = [...document.querySelectorAll('#panel .cals-b [name=cal] option')].map((o) => o.textContent);
-    r.icloudRead = await until(() => titles().includes('Dîner chez Paul'));
+    r.icloudCals = [...document.querySelectorAll('#panel [data-ical]')].map((x) => x.closest('label').textContent.trim() + ':' + x.checked);
+    r.icloudRead = await until(() => titles().includes('Dîner chez Paul') && titles().includes('Revue de projet'));
+    // anniversaires des contacts (aucun nom dans ce résultat : il va dans le journal)
+    r.contactsShown = await until(() => mine().length === 4);
+    r.contactSubs = mine().map((e) => e.sub.replace(/[0-9]+ ans/, 'N ans')).sort();
+    r.contactRem = mine().every((e) => e.ref.reminders.join('/') === '0/1440' && e.kind === 'birthday');
+    r.contactLine = [...document.querySelectorAll('#panel .acc-row small')].map((n) => n.textContent).join(' | ');
+    // nouveaux événements dans « Travail », puis « Travail » décoché : plus lu, les nouveaux vont dans « Maison »
+    const sel = q('.acc [name=write]'); sel.value = sel.options[1].value; sel.dispatchEvent(new Event('change')); await w(300);
+    r.writeWork = (await window.ay.caldavState()).write.endsWith('/work/');
+    ical('Travail').click();
+    r.uncheckedGone = await until(() => !titles().includes('Revue de projet') && titles().includes('Dîner chez Paul'));
+    r.writeHome = (await window.ay.caldavState()).write.endsWith('/home/');
     q('[data-mode="cals"]').click(); await w(300);
+    // anniversaire d'un contact : lecture seule (pas d'éditeur)
+    const row = [...document.querySelectorAll('#panel .ag-ev')].find((b) => /Contacts iCloud/.test(b.textContent));
+    if (row) { row.click(); await w(400); r.contactView = !q('.ed [name=title]') && !q('[data-del]') && /Contacts iCloud/.test(q('.ed').textContent); q('[data-back]').click(); await w(200); }
     q('.ag-add [name=title]').value = 'Pot de départ'; q('.ag-add [data-more]').click(); await w(500);
     const f = q('.ed'); f.allday.checked = false; f.allday.dispatchEvent(new Event('change', { bubbles: true })); await w(100);
     q('.ed [name=time]').value = '17:00'; q('.ed [name=dest]').value = 'icloud'; q('.ed [name=dest]').dispatchEvent(new Event('change', { bubbles: true })); await w(100);
@@ -1122,6 +1146,7 @@ async function agendaTest() {
     q('.ed [name=title]').value = 'Léa'; q('.ed [name=year]').value = '2001'; q('[data-save]').click(); await w(300);
     const ev = AY.store.get('events', []);
     r.local = ev.map((e) => e.title + ':' + (e.kind || 'event') + ':' + (e.reminders || []).join('/'));
+    r.birthdaysToday = AY.calendarItems(t0, t0).filter((e) => e.kind === 'birthday').map((e) => (e.ref.contact ? 'contact' : 'aybar'));
     // rappel manqué : 30 min plus tôt, AyBar « fermé » depuis 2 h ; vérifié au prochain lancement (loin d'un passage de minute)
     while (new Date().getSeconds() > 50) await w(500);
     const d = new Date(Date.now() - 30 * 60e3), pad = (n) => String(n).padStart(2, '0');
@@ -1131,8 +1156,13 @@ async function agendaTest() {
   })()`;
   await launch('agenda-1.png', { AYBAR_SNAPSHOT_PANEL: 'agenda', AYBAR_SNAPSHOT_JS2: JS1 });
   const r1 = result('AGENDA-1');
+  srv.addCalendar();
   const JS2 = (tag) => `(async () => {
     const w = (ms) => new Promise((r) => setTimeout(r, ms)), r = {};
+    const t0 = AyCal.key(new Date()), mine = () => AY.calendarItems(t0, AyCal.addDays(t0, 10)).filter((e) => e.ref && e.ref.contact);
+    r.icloudOn = (await window.ay.caldavState()).calendars.map((c) => c.name + ':' + c.on);
+    r.workHidden = !AY.calendarItems().some((e) => e.title === 'Revue de projet' || e.title === 'Match de foot');
+    r.contacts = mine().length;
     r.toasts = [...document.querySelectorAll('.ag-toast')].map((n) => n.querySelector('b').textContent + ' / ' + n.querySelector('.ag-body span').textContent);
     r.fired = AY.store.get('agenda.fired', []).filter((x) => x.startsWith('manque@'));
     r.events = AY.store.get('events', []).length;
@@ -1145,8 +1175,15 @@ async function agendaTest() {
     r.tile = r.tile && r.tile.tip;
     // Réglages → « Connecter Google, iCloud ou Outlook… » : ouvre l'assistant dans le panneau Agenda
     const st = document.querySelector('.w-settings'); AY.togglePanel('settings', st, true); await w(600);
+    r.settingsRows = [...document.querySelectorAll('#panel [data-act=cals] small')].map((n) => n.textContent).slice(0, -1);
     const go = document.querySelector('#panel [data-act=cals]'); if (go) { go.click(); await w(600); }
     r.settingsWizard = !!go && !!document.querySelector('#panel .cals-prov');
+    // interrupteur « Anniversaires des contacts » coupé : ils disparaissent
+    if ('${tag}' === 'AGENDA-3') {
+      document.querySelector('#panel [data-bdays]').click();
+      for (let i = 0; i < 50 && mine().length; i++) await w(100);
+      r.contactsOff = mine().length === 0 && !(await window.ay.caldavState()).birthdays;
+    }
     console.warn('${tag}', JSON.stringify(r));
   })()`;
   const SEC = `(() => ({ secondary: true, toasts: document.querySelectorAll('.ag-toast').length }))()`;
@@ -1155,18 +1192,49 @@ async function agendaTest() {
   const sec = /snapshot écran \S+ (\{.*\})/.exec(log());
   await launch('agenda-3.png', { AYBAR_SNAPSHOT_JS: JS2('AGENDA-3'), AYBAR_SNAPSHOT_DELAY: '7000' });
   const r3 = result('AGENDA-3'), reminders3 = (log().match(/rappel affiché/g) || []).length;
+  // ancien format : un seul calendrier choisi (« Travail »), écrit chiffré comme le faisait la version précédente
+  const old = path.join(OUT, 'agenda-old');
+  fs.rmSync(old, { recursive: true, force: true });
+  fs.mkdirSync(old, { recursive: true });
+  fs.writeFileSync(path.join(old, 'config.json'), JSON.stringify({ welcomed: true, widgets: ['start', 'apps', 'agenda', 'clock', 'settings'] }));
+  const cal = (id, name, color) => ({ url: `${srv.url}/123/calendars/${id}/`, name, color });
+  fs.writeFileSync(path.join(OUT, 'agenda-old.js'), `const { app, safeStorage } = require('electron');
+    app.setPath('userData', process.env.OLD_DIR);
+    app.whenReady().then(async () => { require('fs').writeFileSync(process.env.OLD_DIR + '/icloud-caldav.bin', await safeStorage.encryptStringAsync(process.env.OLD_CREDS)); app.quit(); });`);
+  spawnSync(electron, [path.join(OUT, 'agenda-old.js'), ...ARGS.slice(1)], { timeout: 60e3, env: { ...process.env, OLD_DIR: old,
+    OLD_CREDS: JSON.stringify({ user: srv.USER, pass: srv.PASS, home: `${srv.url}/123/calendars/`, cal: cal('work', 'Travail', '#1badf8'), calendars: [cal('home', 'Maison', '#ff2968'), cal('work', 'Travail', '#1badf8')] }) } });
+  const JS4 = `(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms)), r = {}, titles = () => AY.calendarItems().map((e) => e.title);
+    for (let i = 0; i < 50 && !titles().includes('Revue de projet'); i++) await w(100);
+    const s = await window.ay.caldavState();
+    r.on = s.calendars.map((c) => c.name + ':' + c.on);
+    r.write = s.write.endsWith('/work/') && s.birthdays;
+    r.read = titles().includes('Revue de projet') && !titles().includes('Dîner chez Paul');
+    console.warn('AGENDA-4', JSON.stringify(r));
+  })()`;
+  await launch('agenda-4.png', { AYBAR_SNAPSHOT_JS: JS4, AYBAR_SNAPSHOT_DELAY: '6000' }, old);
+  const r4 = (() => { try { const m = /AGENDA-4 (\{.*\})/.exec(fs.readFileSync(path.join(old, 'aybar.log'), 'utf8')); return m ? JSON.parse(m[1].replace(/ \S+:\d+$/, '')) : {}; } catch { return {}; } })();
   srv.close();
   const cfg = fs.readFileSync(path.join(dir, 'config.json'), 'utf8');
   const bin = path.join(dir, 'icloud-caldav.bin');
-  const leaks = [];
-  (function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); const s = fs.lstatSync(p); if (s.isDirectory()) walk(p); else if (s.isFile() && fs.readFileSync(p).includes(srv.PASS)) leaks.push(path.relative(dir, p)); } })(dir);
+  const leaks = [], SECRETS = [srv.PASS, 'Marc Petit', 'Nina Roy', 'Paul Durand']; // mot de passe et noms de contacts (Léa est aussi dans AyBar)
+  (function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); const s = fs.lstatSync(p); if (s.isDirectory()) walk(p); else if (s.isFile()) { const b = fs.readFileSync(p); for (const x of SECRETS) if (b.includes(x)) leaks.push(path.relative(dir, p) + ' : ' + x.slice(0, 4)); } } })(dir);
   const checks = [
     ['lien vérifié : nom X-WR-CALNAME, événements comptés', r1.check && r1.check.name === 'Perso (test)' && r1.check.count >= 3 && r1.check.upcoming >= 2],
     ['erreurs claires (lien introuvable, page web)', /introuvable/.test(r1.missing) && /ne donne pas un calendrier/.test(r1.notCal)],
     ['assistant : 3 ��tapes, vérification, nom deviné', r1.steps === 3 && /Perso \(test\).*trouvés/.test(r1.checkLine) && r1.nameGuess === 'Perso (test)'],
     ['abonnement ajouté : événements affichés (2e mardi compris), annulé masqué', r1.shown && r1.cancelledHidden && JSON.parse(cfg).calendars[0].name === 'Perso (test)'],
-    ['iCloud : mot de passe refusé expliqué, calendriers d\'événements seulement', /mot de passe pour app/.test(r1.badLogin) && JSON.stringify(r1.icloudCals) === '["Maison"]' && /1 calendrier iCloud trouvé/.test(r1.goodLogin)],
-    ['iCloud : lecture et écriture (PUT .ics)', r1.icloudRead && r1.icloudWrite && !r1.localAfterIcloud && srv.seen.some((s) => /^PUT \/123\/calendars\/home\/.+\.ics$/.test(s))],
+    ['assistant : Google, iCloud et Outlook de même taille et de même structure', r1.provs && r1.provs.map((x) => x.split(':')[0]).join() === 'Google,iCloud,Outlook'
+      && new Set(r1.provs.map((x) => x.split(':')[1])).size === 1 && r1.shapes && r1.shapes.every((x) => x.startsWith('DIV,DIV,P,OL,BUTTON,'))],
+    ['iCloud : mot de passe refusé expliqué, calendriers d\'événements seulement, tous cochés à la 1re connexion', /mot de passe pour app/.test(r1.badLogin) && JSON.stringify(r1.icloudCals) === '["Maison:true","Travail:true"]' && /2 calendriers iCloud trouvés/.test(r1.goodLogin)],
+    ['iCloud : plusieurs calendriers cochés lus, décoché plus lu, écriture dans un coché (PUT .ics)', r1.icloudRead && r1.uncheckedGone && r1.writeWork && r1.writeHome && r1.icloudWrite && !r1.localAfterIcloud && srv.seen.some((s) => /^PUT \/123\/calendars\/home\/.+\.ics$/.test(s))],
+    ['contacts iCloud : anniversaires avec et sans année, rappels veille et jour même, lecture seule', r1.contactsShown && JSON.stringify(r1.contactSubs) === JSON.stringify(['Anniversaire · Contacts iCloud', 'Anniversaire · Contacts iCloud', 'N ans · Contacts iCloud', 'N ans · Contacts iCloud'])
+      && r1.contactRem && r1.contactView && /4 contacts avec une date de naissance/.test(r1.contactLine) && srv.seen.includes('multiget 5')],
+    ['contacts : pas de doublon avec l\'anniversaire créé dans AyBar (même nom, même date)', JSON.stringify(r1.birthdaysToday) === '["aybar"]' && r2.contacts === 3],
+    ['redémarrage : cases gardées, calendrier apparu côté iCloud proposé non coché', JSON.stringify(r2.icloudOn) === '["Maison:true","Travail:false","Sport:false"]' && r2.workHidden],
+    ['Réglages : une liste unique, même forme pour tous les comptes', JSON.stringify(r2.settingsRows) === JSON.stringify(['iCloud · lecture et écriture · cochés : 1 sur 3', 'Lien iCal · lecture seule'])],
+    ['interrupteur « Anniversaires des contacts » : coupé, plus aucun', r3.contactsOff],
+    ['migration : l\'ancien calendrier unique devient le seul coché', JSON.stringify(r4.on) === '["Maison:false","Travail:true","Sport:false"]' && r4.write && r4.read],
     ['événements AyBar : formulaire rapide et anniversaire (rappels 9 h et veille)', JSON.stringify(r1.local) === JSON.stringify(['Appel maman:event:10', 'Léa:birthday:0/1440'])],
     ['redémarrage : rappel manqué montré une fois (bulle + notification)', r2.toasts && r2.toasts.length === 1 && /Réunion manquée \/ Manqué : (aujourd'hui|hier) à \d\d:\d\d/.test(r2.toasts[0]) && r2.fired.length === 1 && reminders2 === 1],
     ['rappel sur le dock principal seulement', !!sec && JSON.parse(sec[1]).toasts === 0],
@@ -1174,13 +1242,13 @@ async function agendaTest() {
     ['3e lancement : rien de rappelé deux fois, données gardées', r3.toasts && r3.toasts.length === 0 && reminders3 === 0 && r3.events === 3 && r3.remote],
     ['Réglages : bouton qui ouvre l\'assistant de connexion', r3.settingsWizard],
     ['tuile : prochain élément', /Anniv\. de Léa|Rendez-vous banque|Appel maman|Pot de départ|Dîner/.test(r3.tile || '')],
-    ['mot de passe iCloud chiffré, jamais en clair (config, journal, stockage)', fs.existsSync(bin) && !leaks.length && !cfg.includes('icloud.test')],
+    ['mot de passe iCloud chiffré, noms des contacts jamais écrits (config, journal, stockage)', fs.existsSync(bin) && !leaks.length && !cfg.includes('icloud.test')],
     ['journal sans erreur', !log().split('\n').some((l) => BAD.test(l))],
   ];
   const bad = checks.filter(([, ok]) => !ok);
-  console.log(`${bad.length ? '✗' : '✓'} agenda : faux Google (iCal) et iCloud (CalDAV), rappel manqué après redémarrage, persistance (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+  console.log(`${bad.length ? '✗' : '✓'} agenda : faux Google (iCal), iCloud (CalDAV) et contacts (CardDAV), rappel manqué après redémarrage, persistance (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
   for (const [name] of bad) console.log('    échec : ' + name);
-  if (bad.length) console.log('    ' + JSON.stringify({ r1, r2, r3, reminders2, reminders3, sec: sec && sec[1], leaks, seen: srv.seen.slice(-12) }).slice(0, 3000));
+  if (bad.length) console.log('    ' + JSON.stringify({ r1, r2, r3, r4, reminders2, reminders3, sec: sec && sec[1], leaks, seen: srv.seen.slice(-12) }).slice(0, 4000));
   return bad.length ? 1 : 0;
 }
 

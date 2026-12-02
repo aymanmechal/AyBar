@@ -17,11 +17,20 @@
   const today = () => fmt.dayKey(Date.now());
 
   // ---------- Calendriers en ligne (iCal et iCloud), relus toutes les 15 min et par « Actualiser » ----------
-  let remote = { events: [], errors: [], status: [] };
+  let remote = { events: [], errors: [], status: [], vcf: '', icloud: { configured: false } };
   let loading = null;
+  // Anniversaires des contacts iCloud : en lecture seule, gardés en mémoire seulement ; id sans nom (marqueurs des rappels)
+  let contacts = [];
+  const bdKey = (b) => b.title.toLowerCase() + b.date.slice(4);
+  const hash = (s) => { let h = 5381; for (const ch of s) h = (h * 33 + ch.codePointAt(0)) >>> 0; return h.toString(36); };
+  function fromContacts(vcf) {
+    const seen = new Set();
+    return C.parseVcf(vcf).filter((b) => !seen.has(bdKey(b)) && seen.add(bdKey(b)))
+      .map((b) => ({ id: 'contact-' + hash(bdKey(b)), title: b.title, date: b.date, year: b.year, time: '', kind: 'birthday', repeat: null, reminders: [0, 1440], contact: true }));
+  }
   function loadRemote(force) {
     loading = (async () => {
-      try { remote = await window.ay.calendarEvents(force); } catch (e) { console.error('calendrier', e); }
+      try { remote = await window.ay.calendarEvents(force); contacts = fromContacts(remote.vcf); } catch (e) { console.error('calendrier', e); }
       loading = null;
       AY.bus.emit('calendar');
     })();
@@ -35,16 +44,21 @@
     all: () => AY.store.get('events', []),
     save: (l) => AY.store.set('events', l),
   };
+  // événements AyBar + anniversaires des contacts (sauf ceux déjà créés dans AyBar ou importés : même nom, même date)
+  function withContacts() {
+    const l = local.all(), have = new Set(l.filter((e) => e.kind === 'birthday').map(bdKey));
+    return [...l, ...contacts.filter((b) => !have.has(bdKey(b)))];
+  }
 
   // Entrées datées entre deux jours (clés incluses) : { key, start, allDay, title, color, kind, sub, ref, occ }
   function items(from, to) {
     const out = [];
-    for (const ev of local.all()) {
+    for (const ev of withContacts()) {
       const kind = ev.kind === 'birthday' ? 'birthday' : 'event';
       for (const k of C.occurrences(ev, from, to)) {
         const age = C.age(ev, k);
         out.push({ key: k, start: C.startOf(ev, k), allDay: !ev.time, title: C.title(ev), color: KIND[kind].color, kind, ref: ev, occ: k,
-          sub: kind === 'birthday' ? (age > 0 ? `${age} an${age > 1 ? 's' : ''}` : 'Anniversaire') : C.repeatLabel(ev) || 'AyBar' });
+          sub: kind === 'birthday' ? (age > 0 ? `${age} an${age > 1 ? 's' : ''}` : 'Anniversaire') + (ev.contact ? ' · Contacts iCloud' : '') : C.repeatLabel(ev) || 'AyBar' });
       }
     }
     for (const e of remote.events) {
@@ -70,14 +84,19 @@
   }
   AY.calendarItems = (from = C.addDays(today(), -31), to = C.addDays(today(), 62)) => items(from, to);
 
+  // Service d'un abonnement iCal, d'après son lien
+  AY.calendarService = (url) => {
+    const h = (/(google|outlook|live|office|icloud|apple)/i.exec(url) || [])[1];
+    return h ? { google: 'Google', icloud: 'iCloud', apple: 'iCloud' }[h.toLowerCase()] || 'Outlook' : 'Lien iCal';
+  };
   // Nouvel abonnement iCal : lien au bon format, pas déjà ajouté
   const CAL_COLORS = ['#7d7aff', '#30d158', '#ff9f0a', '#ff453a', '#64d2ff', '#ffd60a'];
   AY.newCalendar = (name, url, list, color) => {
     url = String(url || '').trim();
     if (!/^(https?|webcal):\/\/\S+$/i.test(url)) return { error: 'Le lien doit commencer par https:// ou webcal://' };
     if (list.some((c) => c.url === url)) return { error: 'Ce calendrier est déjà ajouté' };
-    const host = (/(google|outlook|live|icloud|apple)/i.exec(url) || [])[1];
-    const guess = host ? { google: 'Google', outlook: 'Outlook', live: 'Outlook', icloud: 'iCloud', apple: 'iCloud' }[host.toLowerCase()] : 'Calendrier ' + (list.length + 1);
+    const service = AY.calendarService(url);
+    const guess = service === 'Lien iCal' ? 'Calendrier ' + (list.length + 1) : service;
     return { cal: { name: String(name || '').trim() || guess, url, color: color || CAL_COLORS[list.length % CAL_COLORS.length] } };
   };
 
@@ -87,7 +106,7 @@
   const fired = new Set(AY.store.get('agenda.fired', []));
   function dueReminders(since, now) {
     const before = AY.config ? AY.config.eventReminder : 10;
-    const list = C.due(local.all(), since, now, before);
+    const list = C.due(withContacts(), since, now, before);
     // calendriers en ligne : le rappel des Réglages (« Rappel des événements »), avant chaque événement avec heure
     if (before) for (const e of remote.events) {
       const at = e.start - before * 60e3;
@@ -257,7 +276,8 @@
     function bindRows(list, arr) {
       list.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => {
         const e = arr[+b.dataset.i];
-        if (e.ref && (e.kind === 'event' || e.kind === 'birthday')) setMode('edit', { ev: e.ref, occ: e.occ });
+        if (e.ref && e.ref.contact) setMode('edit', { remote: e });
+        else if (e.ref && (e.kind === 'event' || e.kind === 'birthday')) setMode('edit', { ev: e.ref, occ: e.occ });
         else if (e.href) setMode('edit', { remote: e });
       }));
     }
@@ -294,7 +314,7 @@
       const t = today(), all = items(t, C.addDays(t, 6)).filter((e) => !e.done).sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : (b.allDay - a.allDay) || a.start - b.start));
       let html = '', last = '';
       all.forEach((e, i) => { if (e.key !== last) { html += `<div class="ag-day">${dayLabel(e.key)}</div>`; last = e.key; } html += row(e, i); });
-      const bdays = local.all().filter((e) => e.kind === 'birthday').map((ev) => ({ ev, k: C.next(ev, t) })).filter((x) => x.k).sort((a, b) => (a.k < b.k ? -1 : 1)).slice(0, 12);
+      const bdays = withContacts().filter((e) => e.kind === 'birthday').map((ev) => ({ ev, k: C.next(ev, t) })).filter((x) => x.k).sort((a, b) => (a.k < b.k ? -1 : 1)).slice(0, 12);
       right.innerHTML = `<div class="ag-head"><span class="ag-title">7 prochains jours</span></div>
         <div class="ag-list" data-keep-scroll>${html || `<div class="ag-empty">${Icons.get('calendar', 24)}<span>Rien de prévu cette semaine</span></div>`}
           <div class="ag-day">Anniversaires à venir</div>

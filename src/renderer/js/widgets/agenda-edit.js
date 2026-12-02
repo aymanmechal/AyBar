@@ -1,5 +1,5 @@
 // Agenda : éditeur d'événement (répétition, anniversaire, rappels, « cette fois / toutes ») et vue Calendriers
-// (assistant Google / iCloud / Outlook, iCloud en écriture, export .ics, import des anniversaires .vcf). Ouverts par agenda.js.
+// (calendriers connectés, assistant Google / iCloud / Outlook, export .ics, import des anniversaires .vcf). Ouverts par agenda.js.
 (() => {
   const { esc } = AY;
   const C = window.AyCal;
@@ -15,6 +15,7 @@
   AY.agendaEditor = async (right, ctx, { ev, occ, draft, remote, date, back, reload }) => {
     if (remote) return remoteView(right, remote, back, reload);
     const cd = await window.ay.caldavState();
+    const icloudCal = cd.configured && cd.calendars.find((c) => c.url === cd.write); // calendrier qui reçoit les nouveaux événements
     const src = ev ? JSON.parse(JSON.stringify(ev)) : null;
     const d = src ? { ...src, date: occ || C.next(src, today()) || src.date }
       : { id: AY.uid(), title: '', date, time: '', kind: 'event', repeat: null, year: null, ...draft };
@@ -62,8 +63,8 @@
           ${d.freq ? `<label class="ed-l">Fin (facultatif)</label><input class="input" type="date" name="until" min="${d.date}" value="${d.until}">` : ''}`}
           <label class="ed-l">Rappels</label>
           <div class="chips ed-rem">${rems.map(([m, l]) => `<button type="button" class="chip ${d.reminders.includes(m) ? 'on' : ''}" data-rem="${m}">${l}</button>`).join('')}</div>
-          ${!src && !bday && cd.configured ? `<label class="ed-l">Enregistrer dans</label><select class="input" name="dest"><option value="local">AyBar (ce PC)</option>
-            <option value="icloud" ${dest === 'icloud' ? 'selected' : ''}>iCloud · ${esc(cd.cal.name)}</option></select>` : ''}
+          ${!src && !bday && icloudCal ? `<label class="ed-l">Enregistrer dans</label><select class="input" name="dest"><option value="local">AyBar (ce PC)</option>
+            <option value="icloud" ${dest === 'icloud' ? 'selected' : ''}>iCloud · ${esc(icloudCal.name)}</option></select>` : ''}
           <small class="cal-err"></small>
         </form>
         <div class="ed-foot">
@@ -142,13 +143,16 @@
     draw();
   };
 
-  // Événement iCloud : lecture, suppression
+  // Événement iCloud (lecture, suppression) ou anniversaire d'un contact iCloud (lecture seule)
   function remoteView(right, e, back, reload) {
+    const contact = e.ref && e.ref.contact;
     right.innerHTML = `<div class="ag-head"><button class="icon-btn" data-back title="Retour">${Icons.get('chevL', 15)}</button><span class="ag-title">${esc(e.title)}</span></div>
-      <div class="ed"><p class="ed-hint">${esc(e.sub)}<br>${e.allDay ? 'Toute la journée' : new Date(e.start).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</p>
-        <p class="ed-hint">Pour le modifier, utilise Calendrier sur ton iPhone, ton Mac ou icloud.com. Supprimer retire aussi ses autres dates.</p><small class="cal-err"></small></div>
-      <div class="ed-foot"><button class="btn small danger" data-del>Supprimer de iCloud</button></div>`;
+      <div class="ed"><p class="ed-hint">${esc(e.sub)}<br>${contact ? C.birthdayLine(e.ref, e.key, today()) : e.allDay ? 'Toute la journée' : new Date(e.start).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</p>
+        <p class="ed-hint">${contact ? 'Lu dans tes contacts iCloud. Pour changer la date, modifie la fiche du contact (Contacts sur iPhone, Mac ou icloud.com) : AyBar la relit dans l\'heure.'
+          : 'Pour le modifier, utilise Calendrier sur ton iPhone, ton Mac ou icloud.com. Supprimer retire aussi ses autres dates.'}</p><small class="cal-err"></small></div>
+      ${contact ? '' : '<div class="ed-foot"><button class="btn small danger" data-del>Supprimer de iCloud</button></div>'}`;
     right.querySelector('[data-back]').onclick = back;
+    if (contact) return;
     right.querySelector('[data-del]').onclick = async () => {
       const r = await window.ay.caldavDelete(e.href);
       if (r.error) { right.querySelector('.cal-err').textContent = r.error; return; }
@@ -171,61 +175,127 @@
   };
 
   // ---------- Vue Calendriers ----------
+  // Les trois services sont présentés de la même façon : ce qu'ils permettent, trois étapes, un bouton, les champs.
   const PROV = {
-    google: { name: 'Google', url: 'https://calendar.google.com/calendar/r/settings', open: 'Ouvrir les paramètres Google Agenda', steps: [
+    google: { name: 'Google', access: 'lecture seule', need: 'adresse secrète iCal', can: 'Google : lecture seule, par l\'adresse secrète iCal de ton agenda.', url: 'https://calendar.google.com/calendar/r/settings', open: 'Ouvrir les paramètres Google Agenda', steps: [
       'Ouvre les paramètres de Google Agenda (bouton ci-dessous).',
       'À gauche, clique sur ton agenda, puis sur « Intégrer l\'agenda ».',
       'Copie l\'« Adresse secrète au format iCal » et colle-la ici.'] },
-    icloud: { name: 'iCloud', url: 'https://www.icloud.com/calendar/', open: 'Ouvrir Calendrier sur icloud.com', steps: [
-      'Ouvre Calendrier sur icloud.com (bouton ci-dessous).',
-      'À côté du calendrier, clique sur le bouton de partage et coche « Calendrier public ».',
-      'Copie le lien qui commence par webcal:// et colle-le ici.'] },
-    outlook: { name: 'Outlook', url: 'https://outlook.live.com/calendar/0/options/calendar/SharedCalendars', open: 'Ouvrir les calendriers partagés Outlook', steps: [
+    icloud: { name: 'iCloud', access: 'lecture et écriture', need: 'identifiant Apple et mot de passe pour app', can: 'iCloud : lecture et écriture, avec ton identifiant Apple et un mot de passe pour app.', url: 'https://appleid.apple.com/account/manage', open: 'Ouvrir appleid.apple.com', steps: [
+      'Ouvre appleid.apple.com (bouton ci-dessous) et connecte-toi.',
+      'Dans « Connexion et sécurité », ouvre « Mots de passe pour app » et crée-en un nommé « AyBar ».',
+      'Entre ici ton identifiant Apple et ce mot de passe.'] },
+    outlook: { name: 'Outlook', access: 'lecture seule', need: 'lien ICS publié', can: 'Outlook : lecture seule, par le lien ICS publié de ton calendrier.', url: 'https://outlook.live.com/calendar/0/options/calendar/SharedCalendars', open: 'Ouvrir les calendriers partagés Outlook', steps: [
       'Ouvre Paramètres → Calendrier → Calendriers partagés (bouton ci-dessous).',
       'Sous « Publier un calendrier », choisis le calendrier et « Peut afficher tous les détails », puis « Publier ».',
       'Copie le lien ICS et colle-le ici.'] },
   };
   const COLORS = ['#7d7aff', '#30d158', '#ff9f0a', '#ff453a', '#64d2ff', '#ffd60a'];
+  const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
   AY.agendaCalendars = (right, ctx, o) => {
-    let wiz = null, check = null, color = null, cd = { configured: false }, msg = '';
+    let wiz = null, check = null, color = null, msg = '';
+    let ic = o.remote().icloud || { configured: false };
     right.innerHTML = `<div class="ag-head"><button class="icon-btn" data-back title="Retour">${Icons.get('chevL', 15)}</button><span class="ag-title">Calendriers</span>
         <button class="btn small" data-reload>${Icons.get('refresh', 13)} Actualiser</button></div>
-      <div class="cals-cols" data-keep-scroll><div class="cals-a"><div class="cals-list"></div><div class="cals-wiz"></div></div><div class="cals-b"></div></div>`;
-    const listEl = right.querySelector('.cals-list'), wizEl = right.querySelector('.cals-wiz'), bEl = right.querySelector('.cals-b');
-    right.querySelector('[data-back]').onclick = o.back;
-    right.querySelector('[data-reload]').onclick = () => o.reload();
+      <div class="cals-cols" data-keep-scroll><div class="cals-a"><div class="cals-list"></div>
+        <div class="ag-day">Agenda AyBar</div>
+        <div class="cals-btns"><button class="btn small" data-export>Exporter (.ics)</button><button class="btn small" data-vcf>Importer des anniversaires (.vcf)</button></div>
+        <small class="ag-vcf ag-sub"></small></div>
+      <div class="cals-wiz"></div></div>`;
+    const listEl = right.querySelector('.cals-list'), wizEl = right.querySelector('.cals-wiz');
+    const q = (s) => right.querySelector(s);
+    q('[data-back]').onclick = o.back;
+    q('[data-reload]').onclick = () => o.reload();
+    q('[data-export]').onclick = async () => {
+      const r = await window.ay.calendarExport(C.toICS(events()));
+      if (r) q('.ag-vcf').textContent = r.error || 'Enregistré : ' + r.path;
+    };
+    q('[data-vcf]').onclick = () => AY.agendaImportVcf(q('.ag-vcf'));
+    const setIcloud = async (patch) => { ic = await window.ay.caldavSet(patch); drawList(); o.reload(); };
+
+    // Un compte : nom, service et accès, état, puis ses calendriers à cocher avec leur couleur
+    const account = (a) => `<section class="acc">
+        <div class="acc-h"><span class="acc-n ellipsis">${esc(a.name)}</span><span class="acc-svc">${a.service}</span>
+          <button class="icon-btn" ${a.rm} title="${a.rmTitle}">${Icons.get('trash', 13)}</button></div>
+        <p class="acc-st ${a.bad ? 'bad' : ''}">${a.state}</p>
+        ${a.cals.map((c) => `<label class="acc-cal"><input type="checkbox" ${c.on ? 'checked' : ''} ${c.attr}><i style="background:${c.color}"></i><span class="ellipsis">${esc(c.name)}</span></label>`).join('')}
+        ${a.extra || ''}</section>`;
+    const stateOf = (s, loading) => (!s ? (loading ? 'Lecture en cours…' : 'Pas encore lu')
+      : s.error ? esc(s.error) : `${plural(s.count, 'événement')} · lu à ${AY.fmt.time(s.ok)}`);
 
     function drawList() {
-      const cals = ctx.config.calendars || [], st = o.remote().status || [];
-      right.querySelector('[data-reload]').classList.toggle('spin', o.loading());
-      ctx.set(listEl, `<div class="ag-day">Abonnements · lecture seule</div>${cals.length ? cals.map((c, i) => {
-        const s = st.find((x) => x.url === c.url);
-        const line = !s ? (o.loading() ? 'Chargement…' : 'Pas encore lu')
-          : s.error ? `<span class="bad">${esc(s.error)}</span>` : `${s.count} événement${s.count > 1 ? 's' : ''} · à jour à ${AY.fmt.time(s.ok)}`;
-        return `<div class="cals-row"><i style="background:${c.color || COLORS[i % COLORS.length]}"></i>
-          <div class="ag-body"><span class="ag-name ellipsis">${esc(c.name || 'Calendrier')}</span><span class="ag-sub ${s && s.error ? 'wrap' : 'ellipsis'}">${line}</span></div>
-          <button class="icon-btn" data-rm="${i}" title="Retirer">${Icons.get('trash', 13)}</button></div>`;
-      }).join('') : '<p class="ag-sub" style="padding:2px 6px 6px">Aucun calendrier. Choisis ton service ci-dessous : AyBar montrera ses événements ici, à côté des tiens.</p>'}`);
+      const cals = ctx.config.calendars || [], st = o.remote().status || [], loading = o.loading();
+      q('[data-reload]').classList.toggle('spin', loading);
+      const accs = cals.map((c, i) => {
+        const s = !c.off && st.find((x) => x.url === c.url);
+        return { sortKey: AY.calendarService(c.url), name: c.name || 'Calendrier', service: AY.calendarService(c.url) + ' · lecture seule', rm: `data-rm="${i}"`, rmTitle: 'Retirer',
+          bad: s && s.error, state: c.off ? 'Décoché : AyBar ne le lit pas' : stateOf(s, loading),
+          cals: [{ on: !c.off, color: c.color || COLORS[i % COLORS.length], name: c.name || 'Calendrier', attr: `data-sub="${i}"` }] };
+      });
+      if (ic.configured) {
+        const on = ic.calendars.filter((c) => c.on), ct = ic.contacts;
+        accs.push({ sortKey: 'iCloud', name: ic.user, service: 'iCloud · lecture et écriture', rm: 'data-logout', rmTitle: 'Déconnecter iCloud',
+          bad: ic.status && ic.status.error, state: on.length ? stateOf(ic.status, loading) : 'Aucun calendrier coché : AyBar ne lit rien',
+          cals: ic.calendars.map((c) => ({ ...c, attr: `data-ical="${esc(c.url)}"` })),
+          extra: `${on.length ? `<label class="acc-row"><span>Ajouter les nouveaux événements dans</span><select class="input" name="write">${on.map((c) => `<option value="${esc(c.url)}" ${c.url === ic.write ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>` : ''}
+            <div class="acc-row"><span>Anniversaires des contacts<small class="${ct && ct.error ? 'bad' : ''}">${!ic.birthdays ? 'Coupé : les contacts ne sont pas lus'
+              : !ct ? 'Lecture des contacts…' : ct.error ? esc(ct.error) : `${plural(ct.count, 'contact')} avec une date de naissance · lecture seule`}</small></span>
+              <button class="switch ${ic.birthdays ? 'on' : ''}" data-bdays role="switch" aria-checked="${!!ic.birthdays}"></button></div>` });
+      }
+      accs.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+      ctx.set(listEl, `<div class="ag-day">Calendriers connectés</div>${accs.length ? accs.map(account).join('')
+        : '<p class="ag-sub cals-empty">Aucun calendrier connecté. Choisis un service à droite : ses événements s\'afficheront dans la grille, à côté de ceux d\'AyBar.</p>'}`);
       listEl.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => window.ay.setConfig({ calendars: cals.filter((_, i) => i !== +b.dataset.rm) })));
+      listEl.querySelectorAll('[data-sub]').forEach((b) => (b.onchange = () => window.ay.setConfig({ calendars: cals.map((c, i) => (i === +b.dataset.sub ? { ...c, off: !b.checked } : c)) })));
+      listEl.querySelectorAll('[data-ical]').forEach((b) => (b.onchange = () => setIcloud({ on: [...listEl.querySelectorAll('[data-ical]:checked')].map((x) => x.dataset.ical) })));
+      const w = listEl.querySelector('[name=write]'); if (w) w.onchange = () => setIcloud({ write: w.value });
+      const bd = listEl.querySelector('[data-bdays]'); if (bd) bd.onclick = () => setIcloud({ birthdays: !ic.birthdays });
+      const lo = listEl.querySelector('[data-logout]'); if (lo) lo.onclick = async () => { ic = await window.ay.caldavLogout(); msg = ''; drawList(); drawWiz(); o.reload(); };
     }
 
     function drawWiz() {
       const p = wiz && PROV[wiz];
       wizEl.innerHTML = `<div class="ag-day">Ajouter un calendrier</div>
         <div class="seg cals-prov">${Object.entries(PROV).map(([k, v]) => `<button data-prov="${k}" class="${wiz === k ? 'on' : ''}">${v.name}</button>`).join('')}</div>
-        ${p ? `<ol class="cals-steps">${p.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
+        ${!p ? `<table class="cals-cmp"><thead><tr><th>Service</th><th>Accès</th><th>Il faut</th></tr></thead><tbody>
+            ${Object.values(PROV).map((v) => `<tr><td>${v.name}</td><td>${v.access}</td><td>${v.need}</td></tr>`).join('')}</tbody></table>
+          <p class="ed-hint">Choisis le service de ton agenda ci-dessus. Tu peux en connecter plusieurs.</p>`
+        : `<p class="cals-can">${p.can}</p>
+          <ol class="cals-steps">${p.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
           <button class="btn small" data-open>${Icons.get('external', 12)} ${p.open}</button>
-          <input class="input" name="url" placeholder="Colle le lien ici (https://… ou webcal://…)" autocomplete="off" spellcheck="false">
+          ${wiz === 'icloud' ? (ic.configured ? `<p class="ag-sub">Connecté : ${esc(ic.user)}. Un seul compte iCloud à la fois : déconnecte-le à gauche pour en changer.</p>`
+            : `<form class="cals-icloud"><input class="input" name="user" placeholder="Identifiant Apple (e-mail)" autocomplete="off">
+              <input class="input" name="pass" type="password" placeholder="Mot de passe pour app (xxxx-xxxx-xxxx-xxxx)" autocomplete="off">
+              <button class="btn small primary">Connecter</button></form>`)
+            + `<p class="ag-sub cals-msg">${esc(msg)}</p>
+              <p class="ed-hint">Actualisé toutes les 15 min. Le mot de passe est chiffré sur ce PC et n'est jamais exporté.</p>`
+          : `<input class="input" name="url" placeholder="Colle le lien ici (https://… ou webcal://…)" autocomplete="off" spellcheck="false">
           <p class="cals-check ag-sub"></p>
           <div class="cals-name" hidden><input class="input" name="name" maxlength="40" placeholder="Nom">
             <span class="cals-colors">${COLORS.map((c) => `<button data-color="${c}" style="background:${c}" title="Couleur"></button>`).join('')}</span>
             <button class="btn small primary" data-add>Ajouter</button></div>
-          <p class="ed-hint">Lecture seule : AyBar affiche ces événements, actualisés toutes les 15 min, sans pouvoir les changer. Pour en ajouter, utilise ${p.name} ou l'agenda AyBar.</p>`
-        : '<p class="ag-sub" style="padding:6px 2px">Choisis le service de ton agenda. Trois étapes, sans mot de passe.</p>'}`;
-      wizEl.querySelectorAll('[data-prov]').forEach((b) => (b.onclick = () => { wiz = b.dataset.prov; check = null; drawWiz(); wizEl.querySelector('[name=url]').focus(); }));
+          <p class="ed-hint">Actualisé toutes les 15 min. AyBar affiche ces événements sans pouvoir les changer.</p>`}`}`;
+      wizEl.querySelectorAll('[data-prov]').forEach((b) => (b.onclick = () => {
+        wiz = wiz === b.dataset.prov ? null : b.dataset.prov; check = null; msg = ''; drawWiz();
+        const f = wizEl.querySelector('[name=url], [name=user]'); if (f) f.focus();
+      }));
       if (!p) return;
       wizEl.querySelector('[data-open]').onclick = () => window.ay.open(p.url);
+      if (wiz === 'icloud') {
+        const form = wizEl.querySelector('.cals-icloud');
+        if (form) form.onsubmit = async (e) => {
+          e.preventDefault();
+          const user = form.user.value;
+          msg = 'Connexion à iCloud…'; wizEl.querySelector('.cals-msg').textContent = msg;
+          const r = await window.ay.caldavConnect(user, form.pass.value);
+          msg = r.error || `${plural(r.calendars.length, 'calendrier')} iCloud trouvé${r.calendars.length > 1 ? 's' : ''}, tous cochés.`;
+          if (!r.error) { ic = r; drawList(); o.reload(); }
+          drawWiz();
+          if (r.error) wizEl.querySelector('[name=user]').value = user;
+        };
+        return;
+      }
       const url = wizEl.querySelector('[name=url]'), out = wizEl.querySelector('.cals-check'), nm = wizEl.querySelector('.cals-name');
       color = color || COLORS[(ctx.config.calendars || []).length % COLORS.length];
       const paint = () => wizEl.querySelectorAll('[data-color]').forEach((b) => b.classList.toggle('on', b.dataset.color === color));
@@ -259,46 +329,9 @@
       };
     }
 
-    // iCloud en écriture, export et import
-    function drawB() {
-      bEl.innerHTML = `<div class="ag-day">Ajouter dans iCloud depuis AyBar</div>
-        ${cd.configured ? `<p class="ag-sub">Connecté : ${esc(cd.user)}</p>
-          <select class="input" name="cal">${cd.calendars.map((c) => `<option value="${esc(c.url)}" ${c.url === cd.cal.url ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
-          <p class="ed-hint">Les nouveaux événements peuvent aller dans ce calendrier (« Enregistrer dans »).</p>
-          <button class="btn small" data-logout>Déconnecter iCloud</button>`
-        : `<p class="ed-hint">Facultatif. Sur appleid.apple.com : Connexion et sécurité → Mots de passe pour app → créer « AyBar ».</p>
-          <button class="btn small" data-apple>${Icons.get('external', 12)} Ouvrir appleid.apple.com</button>
-          <form class="cals-icloud"><input class="input" name="user" placeholder="Identifiant Apple (e-mail)" autocomplete="off">
-            <input class="input" name="pass" type="password" placeholder="Mot de passe pour app (xxxx-xxxx-xxxx-xxxx)" autocomplete="off">
-            <button class="btn small primary">Connecter</button></form>
-          <p class="ed-hint">Le mot de passe est chiffré sur ce PC. Il n'est jamais exporté.</p>`}
-        <p class="ag-sub cals-msg">${esc(msg)}</p>
-        <p class="ed-hint">Google et Outlook restent en lecture seule : y écrire demande une app validée par Google ou Microsoft.</p>
-        <div class="ag-day">Agenda AyBar</div>
-        <div class="cals-btns"><button class="btn small" data-export>Exporter (.ics)</button><button class="btn small" data-vcf>Importer des anniversaires (.vcf)</button></div>
-        <small class="ag-vcf ag-sub"></small>`;
-      const q = (s) => bEl.querySelector(s);
-      if (q('[data-apple]')) q('[data-apple]').onclick = () => window.ay.open('https://appleid.apple.com/account/manage');
-      if (q('.cals-icloud')) q('.cals-icloud').onsubmit = async (e) => {
-        e.preventDefault();
-        const f = e.target; msg = 'Connexion à iCloud…'; q('.cals-msg').textContent = msg;
-        const r = await window.ay.caldavConnect(f.user.value, f.pass.value);
-        msg = r.error || `${r.calendars.length} calendrier${r.calendars.length > 1 ? 's' : ''} iCloud trouvé${r.calendars.length > 1 ? 's' : ''}.`;
-        if (!r.error) { cd = r; o.reload(); }
-        drawB();
-        if (r.error) { bEl.querySelector('[name=user]').value = f.user.value; }
-      };
-      if (q('[name=cal]')) q('[name=cal]').onchange = async (e) => { cd = await window.ay.caldavPick(e.target.value); o.reload(); };
-      if (q('[data-logout]')) q('[data-logout]').onclick = async () => { cd = await window.ay.caldavLogout(); msg = ''; o.reload(); drawB(); };
-      q('[data-export]').onclick = async () => {
-        const r = await window.ay.calendarExport(C.toICS(events()));
-        if (r) q('.ag-vcf').textContent = r.error || 'Enregistré : ' + r.path;
-      };
-      q('[data-vcf]').onclick = () => AY.agendaImportVcf(q('.ag-vcf'));
-    }
-
-    drawList(); drawWiz(); drawB();
-    window.ay.caldavState().then((s) => { cd = s; drawB(); });
-    return { update: drawList };
+    drawList(); drawWiz();
+    if (!o.remote().icloud) window.ay.caldavState().then((s) => { ic = s; drawList(); });
+    // relecture terminée : l'état iCloud (cases, contacts, erreurs) vient avec les événements
+    return { update: () => { if (!o.loading() && o.remote().icloud) ic = o.remote().icloud; drawList(); } };
   };
 })();
