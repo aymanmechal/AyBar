@@ -63,6 +63,12 @@ contextBridge.exposeInMainWorld('ay', {
   caldavPut: (uid, ics) => invoke('caldav:put', { uid, ics }),
   caldavDelete: (href) => invoke('caldav:delete', href),
   notify: (title, body) => invoke('notify', { title, body }),
+  footState: () => invoke('foot:state'),
+  footRefresh: () => invoke('foot:refresh'),
+  footSearch: (q) => invoke('foot:search', q),
+  onFoot: (cb) => on('foot', cb),
+  onFootAlert: (cb) => on('foot:alert', cb),
+  onFootShow: (cb) => on('foot:show', cb),
 
   pinnedApps: () => invoke('apps:pinned'),
   launch: (p, admin) => invoke('apps:launch', p, admin),

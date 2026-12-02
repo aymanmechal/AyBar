@@ -1345,7 +1345,117 @@ async function agendaTest() {
   return bad.length ? 1 : 0;
 }
 
+// Foot (hors Windows) : faux ESPN (scripts/fake-foot.js, AYBAR_FOOT_URL), dossier à part.
+// 1er lancement : widget hors du dock par défaut ; recherche (équipes de foot seulement), « Suivre », tuile en direct,
+// « But ! » et score final (bulles + notifications), tuile du prochain match, rappel 30 min avant, matchs dans l'agenda
+// (couleur de l'équipe), deux équipes (onglets) puis une retirée.
+// 2e lancement (faux ESPN arrêté) : dernier état gardé et « hors ligne » ; retrait de la dernière équipe : tuile vide,
+// matchs sortis de l'agenda et du cache.
+async function footTest() {
+  const fakeFoot = require('./fake-foot');
+  const dir = path.join(OUT, 'foot');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  // ajouté depuis la galerie (pas dans le dock par défaut, ni ajouté aux configs existantes)
+  const notDefault = ![{}, { widgets: ['start', 'apps', 'clock'] }].some((c) => require('../src/main/core/config').migrate(c).config.widgets.includes('foot'));
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true, widgets: ['start', 'apps', 'foot', 'agenda', 'clock', 'settings'] }));
+  const srv = await fakeFoot.start();
+  const log = () => { try { return fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8'); } catch { return ''; } };
+  const result = (tag) => { const m = new RegExp(tag + ' (\\{.*\\})').exec(log()); return m ? JSON.parse(m[1].replace(/ \S+:\d+$/, '')) : {}; };
+  const launch = (png, env) => new Promise((done) => {
+    const p = require('child_process').spawn(electron, [...ARGS, '--user-data-dir=' + dir], { cwd: ROOT, stdio: 'ignore',
+      env: { ...process.env, AYBAR_FAKE: '1', AYBAR_FOOT_URL: srv.url, AYBAR_SNAPSHOT: path.join(OUT, png), AYBAR_SNAPSHOT_PANEL: 'foot', AYBAR_SNAPSHOT_DELAY: '4000', ...env } });
+    const t = setTimeout(() => p.kill('SIGKILL'), 150e3);
+    p.on('exit', () => { clearTimeout(t); done(); });
+  });
+  const t0 = Date.now();
+  const COMMON = `const w = (ms) => new Promise((r) => setTimeout(r, ms)), q = (x) => document.querySelector('#panel ' + x), r = {};
+    const until = async (f, s = 10) => { for (let i = 0; i < s * 10 && !f(); i++) await w(100); return !!f(); };
+    const tile = () => document.querySelector('.w-foot').innerText.replace(/\\s+/g, ' ').trim();
+    const toasts = () => [...document.querySelectorAll('.ag-toast')].map((n) => n.querySelector('b').textContent + ' / ' + n.querySelector('.ag-body span').textContent);
+    const games = () => AY.calendarItems().filter((e) => /Barcelona/.test(e.title));
+    const search = async (text) => { const f = q('.ft-search'); f.q.value = text; f.requestSubmit(); await until(() => q('.ft-found') || q('.ft-results .ft-note')); return [...document.querySelectorAll('#panel .ft-found .ft-what > span')].map((n) => n.textContent); };
+    const sw = async (opt, id) => { await until(() => q('[data-opt="' + opt + '"][data-team="' + id + '"]')); q('[data-opt="' + opt + '"][data-team="' + id + '"]').click(); await w(400); };`;
+  const JS1 = `(async () => { ${COMMON} try {
+    r.gallery = AY.registry.get('foot').category === 'Sport' && !AY.config.footTeams.length;
+    r.emptyTile = tile();
+    r.intro = !!q('.ft-intro');
+    r.found = await search('barc');
+    q('[data-add="83"]').click();
+    r.live = await until(() => /^1–0 50' · vs Atlético/.test(tile()), 15);
+    r.liveTile = tile();
+    r.livePanel = await until(() => q('.ft-live-s') && /Barcelona 1–0 Atlético Madrid/.test(q('.ft-live-s').innerText.replace(/\\s+/g, ' ')));
+    r.scorer = q('.ft-live-g') && q('.ft-live-g').textContent.trim();
+    q('[data-view]').click(); await w(300);
+    await sw('goals', '83'); await sw('final', '83'); await sw('agenda', '83');
+    for (let i = 0; i < 6 && !toasts().some((t) => /Score final/.test(t)); i++) { await window.ay.footRefresh(); await w(300); }
+    r.alerts = toasts();
+    r.nextTile = await until(() => /^vs Real Madrid auj\\. \\d\\d:\\d\\d/.test(tile()), 5) && tile();
+    // rappel 30 min avant le match contre le Real (25 s après le démarrage du faux ESPN)
+    const s = await window.ay.footState(), m = s.teams[0].fixtures.find((x) => x.id === '9002');
+    await until(() => Date.now() > m.start - 30 * 60e3 + 500, 40);
+    await window.ay.footRefresh();
+    r.remind = await until(() => toasts().some((t) => /Barcelona – Real Madrid dans 30 min \\/ Liga · \\d\\d:\\d\\d · Spotify Camp Nou/.test(t)), 5);
+    r.agenda = await until(() => games().some((e) => e.title === 'Barcelona – Real Madrid' && e.color === '#990000' && e.kind === 'ical' && /^Barcelona · Liga/.test(e.sub)), 10);
+    r.agendaCount = games().length;
+    r.copa = games().some((e) => / · Coupe du Roi/.test(e.sub));
+    // deuxième équipe : onglets, puis retirée
+    r.found2 = await search('Lens');
+    q('[data-add="175"]').click();
+    await until(() => document.querySelectorAll('#panel .ft-tabs button').length === 2, 10);
+    r.tabs = [...document.querySelectorAll('#panel .ft-tabs button')].map((b) => b.textContent.trim());
+    r.lensEmpty = await until(() => q('.ft-body') && /aucun match/.test(q('.ft-body').textContent), 10);
+    q('[data-view]').click(); await w(300);
+    q('[data-rm="175"]').click();
+    r.afterRm = await until(() => AY.config.footTeams.map((t) => t.id).join() === '83', 5);
+    q('[data-view]').click(); await w(300);
+    const p = document.querySelector('#panel'), dock = document.querySelector('#dock').getBoundingClientRect(), wt = document.querySelector('.w-foot').getBoundingClientRect();
+    r.fits = p.scrollWidth <= p.clientWidth + 1 && wt.right <= dock.right + 1 && q('.ft-body').scrollWidth <= q('.ft-body').clientWidth + 1;
+  } catch (e) { r.error = e.stack.slice(0, 300); }
+    console.warn('FOOT-1', JSON.stringify(r));
+  })()`;
+  await launch('foot-1.png', { AYBAR_SNAPSHOT_JS2: JS1 });
+  const r1 = result('FOOT-1'), alerts1 = (log().match(/foot : alerte/g) || []).length;
+  srv.close();
+  const JS2 = `(async () => { ${COMMON} try {
+    await window.ay.footRefresh();
+    r.offline = await until(() => /hors ligne/.test(tile()) && q('.ft-problem') && /^Hors ligne · données de \\d\\d:\\d\\d/.test(q('.ft-problem').textContent), 10);
+    r.kept = /Real Madrid/.test(tile()) && document.querySelectorAll('#panel .ft-row').length >= 5;
+    r.agendaKept = games().length > 0;
+    q('[data-view]').click(); await w(300);
+    q('[data-rm="83"]').click();
+    r.emptyAgain = await until(() => /Choisir une équipe/.test(tile()) && q('.ft-intro'), 5);
+    r.agendaGone = await until(() => games().length === 0, 10);
+  } catch (e) { r.error = e.stack.slice(0, 300); }
+    console.warn('FOOT-2', JSON.stringify(r));
+  })()`;
+  await launch('foot-2.png', { AYBAR_SNAPSHOT_JS2: JS2 });
+  const r2 = result('FOOT-2');
+  const cache = (() => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'foot-cache.json'), 'utf8')); } catch { return null; } })();
+  const checks = [
+    ['widget pas dans le dock par défaut (galerie « Sport »), tuile et panneau vides qui disent quoi faire', notDefault && r1.gallery && r1.emptyTile === 'Foot Choisir une équipe' && r1.intro],
+    ['recherche : équipes de foot seulement', JSON.stringify(r1.found) === '["Barcelona"]' && JSON.stringify(r1.found2) === '["RC Lens"]'],
+    ['suivre : tuile en direct (score et minute) et panneau (score, buteur)', r1.live && r1.livePanel && /Lamine Yamal 12'/.test(r1.scorer || '')],
+    ['« But ! » puis score final : bulles du dock + notifications', JSON.stringify((r1.alerts || []).slice(0, 2)) === JSON.stringify(["But ! Barcelona 2–0 Atlético Madrid / 52' · Robert Lewandowski", 'Score final : Barcelona 2–0 Atlético Madrid / Liga'])],
+    ['tuile : prochain match après le direct', !!r1.nextTile],
+    ['rappel 30 min avant le match', r1.remind && alerts1 === 3],
+    ['agenda : matchs (Liga, Coupe du Roi) à la couleur de l\'équipe, en lecture seule', r1.agenda && r1.copa && r1.agendaCount >= 5],
+    ['deux équipes : onglets ; retrait', JSON.stringify(r1.tabs) === '["Barcelona","RC Lens"]' && r1.lensEmpty && r1.afterRm],
+    ['panneau et tuile sans débordement', r1.fits],
+    ['hors ligne : dernier état gardé, « hors ligne » affiché', r2.offline && r2.kept && r2.agendaKept],
+    ['retrait de la dernière équipe : tuile vide, matchs sortis de l\'agenda et du cache', r2.emptyAgain && r2.agendaGone && cache && !Object.keys(cache.teams).length],
+    ['faux ESPN : calendrier, résultats, direct, classement, blason lus', ['/all/teams/83/schedule', '/esp.1/scoreboard', '/esp.1/standings', '/logo/83.svg'].every((x) => srv.seen.some((s) => s.endsWith(x)))],
+    ['journal sans erreur', !log().split('\n').some((l) => BAD.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  console.log(`${bad.length ? '✗' : '✓'} foot : faux ESPN, recherche, direct, alertes, rappel, agenda, hors ligne, retrait (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    ' + JSON.stringify({ r1, r2, alerts1, seen: srv.seen.slice(-12) }).slice(0, 4000));
+  return bad.length ? 1 : 0;
+}
+
 (async () => {
+  if (!WIN) failed += await footTest();
   if (!WIN) failed += await agendaTest();
   if (!WIN) failed += await scaledScreensTest();
   if (!WIN) failed += await notesTest();

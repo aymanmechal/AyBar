@@ -41,6 +41,7 @@ AyBar = un processus principal Electron (Node) + une fenêtre de rendu par écra
 | `media/` | sessions de lecture, commandes, aperçu en direct (`index`) ; images fixes et aperçu Twitch (`images`) |
 | `system/` | un fichier par sujet : `status` (son, clavier, réseau), `tray` (icônes cachées), `bluetooth`, `radios`, `stats`, `boost`, `brightness`, `awake`, `clip`, `shell` (touches Windows, ouvrir), `extras` (corbeille, thème, processus) |
 | `claude/`, `ai/`, `discord/`, `notes/`, `calendar/`, `screentime/` | une fonctionnalité chacun |
+| `foot/` | équipes suivies (widget Foot) : ESPN sans clé (`espn`), cache disque, direct, rappels ; ses matchs sont ajoutés à l'agenda par `calendar/` |
 
 ## Le rendu (src/renderer)
 

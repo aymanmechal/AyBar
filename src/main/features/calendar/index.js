@@ -1,5 +1,6 @@
 'use strict';
 // Agenda : abonnements iCal (lecture seule), iCloud en lecture et écriture et anniversaires des contacts iCloud (module caldav),
+// matchs des équipes suivies (features/foot, lecture seule),
 // rappels Windows, export .ics des événements AyBar et import des anniversaires (.vcf).
 const fs = require('fs');
 const path = require('path');
@@ -11,6 +12,7 @@ const paths = require('../../core/paths');
 const dock = require('../../dock/windows');
 const ical = require('./ical');
 const caldav = require('./caldav');
+const foot = require('../foot');
 
 const range = () => ({ from: new Date(Date.now() - 62 * 86400e3), to: new Date(Date.now() + 400 * 86400e3) });
 
@@ -60,7 +62,7 @@ async function calendarEvents(force = false) {
     for (const ev of entry.events) out.push({ ...ev, cal: name, color: cal.color || '' });
   }));
   const ic = await caldav.events(force, from, to);
-  out.push(...ic.events);
+  out.push(...ic.events, ...foot.agendaEvents());
   if (ic.error) errors.push({ name: 'iCloud', error: ic.error });
   if (ic.contactsError) errors.push({ name: 'Contacts iCloud', error: ic.contactsError });
   // vcf : fiches des contacts iCloud qui ont une date de naissance (anniversaires lus par le rendu, jamais enregistrés)

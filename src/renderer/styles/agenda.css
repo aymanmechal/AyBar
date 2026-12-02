@@ -158,6 +158,7 @@ body[data-position="top"] #ag-toasts { top: calc(var(--dock-h) + 2 * var(--gap) 
 .ag-toast { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; padding: 12px; border-radius: var(--r-panel); background: var(--panel);
   border: 1px solid var(--dock-border); box-shadow: var(--dock-hl), 0 18px 40px rgba(0,0,0,.35); backdrop-filter: var(--panel-blur, blur(44px) saturate(1.9)); animation: ay-fade-up var(--t-slow) var(--ease); }
 .ag-toast .k-tile { width: 30px; height: 30px; }
+.ag-toast img.k-tile { object-fit: contain; border-radius: 0; box-shadow: none; }
 .ag-toast b { font-size: 13px; font-weight: 650; }
 .ag-toast .ag-body span { font-size: 11.5px; color: var(--fg2); }
 .ag-tact { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 6px; }

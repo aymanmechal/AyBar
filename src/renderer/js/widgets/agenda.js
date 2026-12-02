@@ -39,6 +39,8 @@
   }
   setInterval(() => loadRemote(), 15 * 60e3);
   AY.bus.on('config', (() => { let prev = ''; return (c) => { const k = JSON.stringify(c.calendars || []); if (k !== prev) { if (prev) loadRemote(true); prev = k; } }; })());
+  // matchs des équipes de foot « dans l'agenda » (lus avec les calendriers) : relus quand ces équipes ou leurs matchs changent
+  window.ay.onFoot((() => { let prev = '[]'; return (s) => { const k = JSON.stringify(s.teams.filter((t) => t.agenda).map((t) => [t.id, t.at])); if (k !== prev) { prev = k; loadRemote(); } }; })());
 
   const local = {
     all: () => AY.store.get('events', []),
@@ -107,10 +109,11 @@
   function dueReminders(since, now) {
     const before = AY.config ? AY.config.eventReminder : 10;
     const list = C.due(withContacts(), since, now, before);
-    // calendriers en ligne : le rappel des Réglages (« Rappel des événements »), avant chaque événement avec heure
+    // calendriers en ligne : le rappel des Réglages (« Rappel des événements »), avant chaque événement avec heure ;
+    // les matchs de foot ont leur propre rappel (widget Foot)
     if (before) for (const e of remote.events) {
       const at = e.start - before * 60e3;
-      if (!e.allDay && at > since && at <= now) list.push({ id: `ical:${e.uid || e.title}@${e.start}#${before}`, remote: e, at, min: before });
+      if (!e.allDay && !e.foot && at > since && at <= now) list.push({ id: `ical:${e.uid || e.title}@${e.start}#${before}`, remote: e, at, min: before });
     }
     for (const s of AY.store.get('agenda.snooze', [])) if (s.at > since && s.at <= now) list.push({ ...s, snoozed: true });
     return list.sort((a, b) => a.at - b.at);
@@ -150,16 +153,17 @@
   }
 
   // Bulle de rappel au-dessus du dock : OK, « Rappeler dans 1 h » ou « Demain » (9 h). Reste jusqu'au clic.
+  // Autre source (look : { color, crest }, ex. widget Foot) : sa couleur ou son image, sans report.
   const box = document.createElement('div');
   box.id = 'ag-toasts';
   box.className = 'interactive';
   document.body.appendChild(box);
-  function toast(t, kind) {
+  function toast(t, kind, look) {
     const n = document.createElement('div');
     n.className = 'ag-toast';
-    n.innerHTML = `<span class="k-tile" style="background:${KIND[kind].color}">${Icons.get(KIND[kind].icon, 16)}</span>
+    n.innerHTML = `${look && look.crest ? `<img class="k-tile" src="${esc(look.crest)}" alt="">` : `<span class="k-tile" style="background:${(look && look.color) || KIND[kind].color}">${Icons.get(KIND[kind].icon, 16)}</span>`}
       <div class="ag-body"><b class="ellipsis">${esc(t.title)}</b><span class="ellipsis">${esc(t.body)}</span></div>
-      <div class="ag-tact"><button class="btn small" data-snooze="1h">Rappeler dans 1 h</button><button class="btn small" data-snooze="tomorrow">Demain</button><button class="btn small primary" data-ok>OK</button></div>`;
+      <div class="ag-tact">${look ? '<button class="btn small primary" data-ok>Fermer</button>' : '<button class="btn small" data-snooze="1h">Rappeler dans 1 h</button><button class="btn small" data-snooze="tomorrow">Demain</button><button class="btn small primary" data-ok>OK</button>'}</div>`;
     n.onclick = (e) => {
       const b = e.target.closest('button');
       if (!b) return;
@@ -173,6 +177,7 @@
     box.appendChild(n);
     while (box.children.length > 3) box.firstChild.remove();
   }
+  AY.agendaToast = (t, look) => toast(t, 'ical', look);
 
   // Une seule minuterie, calée sur la minute : rappels + tuile. Premier passage après la lecture des calendriers en ligne.
   function tick() {
