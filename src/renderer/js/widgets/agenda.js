@@ -201,6 +201,19 @@
     const day = all.filter((e) => e.allDay && e.key <= C.addDays(t, 1)).sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : (b.kind === 'birthday') - (a.kind === 'birthday')));
     return (timed[0] && timed[0].start - now < 12 * 36e5 && timed[0]) || day[0] || timed[0];
   }
+  // texte court du prochain élément : « demain », « 14:00 · dans 2 h »…
+  function describe(nx) {
+    const soon = nx.start - Date.now();
+    const when = nx.allDay ? (nx.key === today() ? "aujourd'hui" : nx.key === C.addDays(today(), 1) ? 'demain' : dayShort(nx.start).toLowerCase())
+      : soon <= 0 ? 'en cours' : `${nx.key === today() ? '' : dayShort(nx.start).toLowerCase() + ' '}${fmt.time(nx.start)}${soon < 12 * 36e5 ? ` · dans ${fmt.until(nx.start)}` : ''}`;
+    return { soon, when, title: nx.kind === 'birthday' ? C.title(nx.ref, true) : nx.title };
+  }
+  // pour la tuile Horloge : le prochain élément proche (dans les 12 h, ou une journée aujourd'hui / demain), sinon rien
+  AY.agendaNext = () => {
+    const nx = upcoming();
+    if (!nx || (!nx.allDay && nx.start - Date.now() > 12 * 36e5)) return null;
+    return { ...describe(nx), color: nx.color };
+  };
   const dayShort = (d) => new Date(d).toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '').toUpperCase();
   const kindTile = (e, size) => (e.kind === 'claude' ? Icons.claudeTile(size)
     : `<span class="k-tile" style="width:${size}px;height:${size}px;background:${e.color}">${Icons.get(KIND[e.kind].icon, Math.round(size * .6))}</span>`);
@@ -379,10 +392,7 @@
           return;
         }
         el.classList.remove('idle');
-        const soon = nx.start - Date.now();
-        const when = nx.allDay ? (nx.key === today() ? "aujourd'hui" : nx.key === C.addDays(today(), 1) ? 'demain' : dayShort(nx.start).toLowerCase())
-          : soon <= 0 ? 'en cours' : `${nx.key === today() ? '' : dayShort(nx.start).toLowerCase() + ' '}${fmt.time(nx.start)}${soon < 12 * 36e5 ? ` · dans ${fmt.until(nx.start)}` : ''}`;
-        const title = nx.kind === 'birthday' ? C.title(nx.ref, true) : nx.title;
+        const { soon, when, title } = describe(nx);
         ctx.set(info, `<span class="ag-tt ellipsis"><span class="ag-mini" style="background:${nx.color}">${Icons.get(KIND[nx.kind].icon, 10)}</span><span class="ellipsis">${esc(title)}</span></span>
           <span class="t-sub ${!nx.allDay && soon < 15 * 60e3 ? 'soon' : ''}">${when}</span>`);
         ctx.set(lead, kindTile(nx, 26));

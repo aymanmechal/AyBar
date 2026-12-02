@@ -959,10 +959,13 @@ async function discordVoiceTest() {
     let flicker = 0;
     for (let i = 0; i < 80; i++) { await w(10); if (!q('[data-v=mute]').classList.contains('on')) flicker++; }
     r.flicker = flicker;
-    r.muted = !!q('.w-discord .dc-vc.off') && q('[data-v=mute]').title === 'Rétablir le micro' && !!q('.dc-m[data-uid="100"] .dc-mi svg');
+    const red = (n) => !!n && getComputedStyle(n).backgroundColor === 'rgb(242, 63, 67)';
+    r.muted = red(q('.w-discord .dc-vc.off')) && !!q('.w-discord .dc-vc.off svg') && q('[data-v=mute]').title === 'Rétablir le micro' && !!q('.dc-m[data-uid="100"] .dc-mi svg');
     r.menu = menu().slice(0, 3);
     q('[data-v=deaf]').click();
     r.deafNow = q('[data-v=deaf]').classList.contains('on');
+    await w(50);
+    r.deafTile = red(q('.w-discord .dc-vc.off')) && !!q('.w-discord .dc-vc.off svg');
     await w(600);
     q('[data-v=mute]').click();
     r.micBack = !q('[data-v=mute]').classList.contains('on') && !q('[data-v=deaf]').classList.contains('on');
@@ -978,7 +981,7 @@ async function discordVoiceTest() {
     range.value = 150; range.dispatchEvent(new Event('input')); await w(300);
     r.selfNoVolume = !q('.dc-m[data-uid="100"] .dc-mv');
     const av = q('.dc-m .dc-av').getBoundingClientRect(), pr = q('#panel').getBoundingClientRect();
-    r.layout = av.width === 24 && av.height === 24 && [...document.querySelectorAll('.dc-m')].every((m) => m.getBoundingClientRect().height === 32) && pr.width === 320;
+    r.layout = av.width === 24 && av.height === 24 && [...document.querySelectorAll('.dc-m')].every((m) => m.getBoundingClientRect().height === 32) && pr.width === 352;
     K.closePanel(); await w(300);
     console.warn('DV-1', JSON.stringify(r));
     return 1; })()`;
@@ -1037,7 +1040,8 @@ async function discordVoiceTest() {
     ['point vert sur la tuile, infobulle « En vocal »', r1.dotOn && r1.dotInTile && /En vocal : Général/.test(r1.tip)],
     ['boutons icônes avec infobulle (micro, casque, quitter le salon)', JSON.stringify(r1.icons) === JSON.stringify(['Couper le micro', 'Sourdine (couper le son et le micro)', 'Quitter le salon'])],
     [`micro coupé dès le clic (${r1.latency} ms ; Discord répond en 250 ms), sans retour en arrière`, r1.latency >= 0 && r1.latency < 50 && r1.flicker === 0],
-    ['micro coupé : bouton, point rouge, sa ligne', r1.muted && seen1.includes('SET_VOICE_SETTINGS')],
+    ['micro coupé : bouton, icône micro rouge sur la tuile, sa ligne', r1.muted && seen1.includes('SET_VOICE_SETTINGS')],
+    ['casque coupé : icône casque rouge sur la tuile', r1.deafTile],
     ['sourdine puis micro : tout rétabli', r1.deafNow && r1.micBack && r1.micBackKept],
     ['clic droit : micro, sourdine, quitter le salon', JSON.stringify(r1.menu) === JSON.stringify(['Rétablir le micro', 'Sourdine', 'Quitter le salon'])],
     ['arrivée puis départ en direct, sans reconstruire la liste', r1.arrived && r1.gone && r1.sameNodes],
@@ -1089,6 +1093,7 @@ async function agendaTest() {
     const titles = () => AY.calendarItems().map((e) => e.title);
     const t0 = AyCal.key(new Date()), mine = () => AY.calendarItems(t0, AyCal.addDays(t0, 10)).filter((e) => e.ref && e.ref.contact);
     const ical = (name) => [...document.querySelectorAll('#panel [data-ical]')].find((x) => x.closest('label').textContent.includes(name));
+    r.clockNext = typeof AY.agendaNext === 'function' && !!document.querySelector('.w-clock .ck-nx') && document.querySelector('.w-clock .ck-nx').hidden;
     r.missing = (await window.ay.calendarCheck('${srv.url}/absent.ics')).error;
     r.notCal = (await window.ay.calendarCheck('${srv.url}/page.html')).error;
     r.check = await window.ay.calendarCheck('${srv.icsUrl}');
@@ -1147,6 +1152,11 @@ async function agendaTest() {
     const ev = AY.store.get('events', []);
     r.local = ev.map((e) => e.title + ':' + (e.kind || 'event') + ':' + (e.reminders || []).join('/'));
     r.birthdaysToday = AY.calendarItems(t0, t0).filter((e) => e.kind === 'birthday').map((e) => (e.ref.contact ? 'contact' : 'aybar'));
+    { const cfg = AY._.config, was = cfg.widgets; cfg.widgets = was.filter((x) => x !== 'agenda'); AY.bus.emit('calendar'); await w(50);
+      const nx = document.querySelector('.w-clock .ck-nx');
+      r.clockShows = !!nx && !nx.hidden && !!nx.querySelector('.ck-nt').textContent.trim() && /aujourd'hui|demain|dans|en cours/.test(nx.querySelector('.ck-nw').textContent)
+        && nx.getBoundingClientRect().right <= document.querySelector('.w-clock').getBoundingClientRect().right + 1;
+      cfg.widgets = was; AY.bus.emit('calendar'); }
     // rappel manqué : 30 min plus tôt, AyBar « fermé » depuis 2 h ; vérifié au prochain lancement (loin d'un passage de minute)
     while (new Date().getSeconds() > 50) await w(500);
     const d = new Date(Date.now() - 30 * 60e3), pad = (n) => String(n).padStart(2, '0');
@@ -1220,6 +1230,8 @@ async function agendaTest() {
   const leaks = [], SECRETS = [srv.PASS, 'Marc Petit', 'Nina Roy', 'Paul Durand']; // mot de passe et noms de contacts (Léa est aussi dans AyBar)
   (function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); const s = fs.lstatSync(p); if (s.isDirectory()) walk(p); else if (s.isFile()) { const b = fs.readFileSync(p); for (const x of SECRETS) if (b.includes(x)) leaks.push(path.relative(dir, p) + ' : ' + x.slice(0, 4)); } } })(dir);
   const checks = [
+    ['horloge : pas de rappel en double quand la tuile Agenda est là', r1.clockNext],
+    ['horloge sans tuile Agenda : rappel du prochain élément visible, dans la tuile', r1.clockShows],
     ['lien vérifié : nom X-WR-CALNAME, événements comptés', r1.check && r1.check.name === 'Perso (test)' && r1.check.count >= 3 && r1.check.upcoming >= 2],
     ['erreurs claires (lien introuvable, page web)', /introuvable/.test(r1.missing) && /ne donne pas un calendrier/.test(r1.notCal)],
     ['assistant : 3 ��tapes, vérification, nom deviné', r1.steps === 3 && /Perso \(test\).*trouvés/.test(r1.checkLine) && r1.nameGuess === 'Perso (test)'],

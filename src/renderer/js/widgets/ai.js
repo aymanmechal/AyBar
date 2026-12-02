@@ -208,7 +208,7 @@
     :is(.w-chatgpt, .w-gemini, .w-cursor) .ai-logo { width: calc(var(--item-h) - 6px) !important; height: calc(var(--item-h) - 6px) !important; border-radius: calc(var(--tile-r) - 2px); }
     .ai-logo { display: grid; place-items: center; flex: none; border-radius: 8px; color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.2); }
     .ai-who { padding: 0 14px 8px; }
-    .ai-help { margin: 0 12px 12px; padding: 12px; border-radius: 14px; background: var(--row); font-size: 12px; line-height: 1.45; }
+    .ai-help { margin: 0 18px 12px; padding: 12px; border-radius: 14px; background: var(--row); font-size: 12px; line-height: 1.45; }
     .ai-help p { margin: 6px 0 10px; color: var(--fg2); }
     .ai-job { display: grid; gap: 6px; margin: 0 0 10px; }
     .ai-job p { margin: 0; }
@@ -233,7 +233,7 @@
       color: var(--fg3); transition: color var(--t-fast), background var(--t-fast); }
     .gb-big:hover { color: var(--fg); background: var(--hover); }
     body[data-size="small"] .gb-in { font-size: 12px; }
-    .gs { display: grid; gap: 8px; padding: 0 12px 10px; }
+    .gs { display: grid; gap: 8px; padding: 0 18px 10px; }
     .gs-t { display: flex; }
     .gs-t button { flex: 1; }
     .gs-box { display: flex; align-items: flex-end; gap: 6px; padding: 6px 6px 6px 12px; border-radius: 14px; background: var(--row); border: 1px solid var(--border); transition: border-color .15s; }

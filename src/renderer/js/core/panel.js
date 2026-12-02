@@ -25,6 +25,8 @@
   }
 
   // Reconstruit le contenu du panneau ouvert sans animation, en gardant le défilement
+  // largeur du panneau : celle du widget, avec 10 % d'air en plus pour tout le monde
+  const panelW = (def) => Math.round((def.panelWidth || 320) * 1.1);
   function renderPanel() {
     const def = K.registry.get(K.openPanel.id);
     const p = $('#panel');
@@ -32,7 +34,7 @@
     const top = p.scrollTop;
     try { K.openPanel.cleanup && K.openPanel.cleanup(); } catch {}
     p.innerHTML = '';
-    p.style.width = (def.panelWidth || 320) + 'px';
+    p.style.width = panelW(def) + 'px';
     p.dataset.panel = K.openPanel.id;
     K.openPanel.cleanup = def.panel(p, K.ctxFor(K.openPanel.id));
     p.scrollTop = top;
@@ -109,7 +111,7 @@
     for (const def of K.registry.values()) {
       if (!def.prewarm || !def.panel) continue;
       const d = document.createElement('div');
-      d.className = 'panel'; d.style.cssText = `visibility:hidden;left:-9999px;width:${def.panelWidth || 320}px`;
+      d.className = 'panel'; d.style.cssText = `visibility:hidden;left:-9999px;width:${panelW(def)}px`;
       document.body.appendChild(d);
       try { const c = def.panel(d, K.ctxFor(def.id)); void d.offsetHeight; if (c) c(); } catch (e) { console.error('prewarm', def.id, e); }
       d.remove();

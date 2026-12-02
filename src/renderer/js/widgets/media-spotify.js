@@ -227,8 +227,8 @@
     .sp-wait .sp-cv { background: repeating-linear-gradient(-45deg, var(--row) 0 8px, var(--hover) 8px 16px); }
     .sp-wait .sp-n { color: var(--fg2); font-weight: 500; }
     .sp-add { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; }
-    .sp-add input { min-width: 0; height: 56px; padding: 0 12px; border-radius: var(--r-ctl); border: 2px solid var(--fg); background: var(--row); color: var(--fg); font: 13px var(--font); outline: none; }
-    .sp-add button { height: 56px; padding: 0 12px; border-radius: var(--r-ctl); font-weight: 650; background: var(--hover); }
+    .sp-add input { min-width: 0; height: 56px; padding: 0 18px; border-radius: var(--r-ctl); border: 2px solid var(--fg); background: var(--row); color: var(--fg); font: 13px var(--font); outline: none; }
+    .sp-add button { height: 56px; padding: 0 18px; border-radius: var(--r-ctl); font-weight: 650; background: var(--hover); }
     .sp-err { grid-column: 1 / -1; font-size: 11.5px; color: var(--bad); line-height: 1.35; }
     .sp-rec .sec-h { padding: 4px 0 6px; }
     .sp-recl { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }

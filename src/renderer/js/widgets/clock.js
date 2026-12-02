@@ -6,8 +6,8 @@
   AY.register({
     id: 'clock', icon: 'clock', name: 'Horloge', category: 'Météo & heure', panelWidth: 720, tile: true,
     render(el, ctx) {
-      el.innerHTML = `<div class="ck-l"><span class="ck-dow"></span><span class="ck-date"></span></div><div class="ck-r"><span class="ck-time num"></span><span class="ck-wx"></span></div>`;
-      const dow = el.querySelector('.ck-dow'), date = el.querySelector('.ck-date'), time = el.querySelector('.ck-time'), wx = el.querySelector('.ck-wx');
+      el.innerHTML = `<div class="ck-l"><span class="ck-dow"></span><span class="ck-date"></span></div><div class="ck-r"><span class="ck-time num"></span><span class="ck-wx"></span></div><div class="ck-nx" hidden></div>`;
+      const dow = el.querySelector('.ck-dow'), date = el.querySelector('.ck-date'), time = el.querySelector('.ck-time'), wx = el.querySelector('.ck-wx'), nxEl = el.querySelector('.ck-nx');
       const draw = () => {
         const d = new Date();
         dow.textContent = d.toLocaleDateString('fr-FR', { weekday: 'long' }).toUpperCase();
@@ -16,7 +16,11 @@
         el.classList.toggle('ck-sec', !!ctx.config.clockSeconds); el.classList.toggle('ck-12', !!ctx.config.clock12h);
         const w = AY.weatherNow && AY.weatherNow(11);
         ctx.set(wx, w ? `${w.icon}<span class="num">${w.temp}°</span>` : '');
-        el.dataset.tip = `${fmt.greet(d)} · ${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · semaine ${fmt.week(d)}`;
+        // prochain élément de l'agenda, en petit (sauf si la tuile Agenda est déjà dans la barre)
+        const nx = !(ctx.config.widgets || []).includes('agenda') && AY.agendaNext && AY.agendaNext();
+        nxEl.hidden = !nx;
+        ctx.set(nxEl, nx ? `<i style="background:${nx.color}"></i><span class="ck-nt ellipsis">${AY.esc(nx.title)}</span><span class="ck-nw ellipsis${nx.soon < 15 * 60e3 && nx.soon > -36e5 ? ' soon' : ''}">${nx.when}</span>` : '');
+        el.dataset.tip = `${nx ? `${nx.title} · ${nx.when} · ` : ''}${fmt.greet(d)} · ${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · semaine ${fmt.week(d)}`;
       };
       draw();
       // à la minute pile (ou chaque seconde si les secondes sont affichées)
@@ -25,10 +29,11 @@
       const tick = () => { draw(); iv = setTimeout(tick, step() - (Date.now() % step()) + 20); };
       const to = setTimeout(tick, step() - (Date.now() % step()) + 20);
       const off = ctx.bus.on('weather', draw);
+      const offA = ['calendar', 'store:events', 'agenda:tick'].map((ev) => ctx.bus.on(ev, draw));
       const now = () => { clearTimeout(to); clearTimeout(iv); tick(); };
       const offC = ctx.bus.on('config', now); // secondes ou 12 h changés : tout de suite
       const offS = ctx.bus.on('asleep', (v) => { if (!v) now(); }); // au réveil : l'heure juste sans attendre la minute
-      return () => { clearTimeout(to); clearTimeout(iv); off(); offC(); offS(); };
+      return () => { clearTimeout(to); clearTimeout(iv); off(); offC(); offS(); offA.forEach((o) => o()); };
     },
     panel: (p, ctx) => AY.calendarPanel(p, ctx), // agenda.js
   });
@@ -43,6 +48,14 @@
     .w-clock .ck-time { font-variant-numeric: tabular-nums; }
     .ck-l, .ck-r { display: flex; flex-direction: column; justify-content: center; line-height: 1.12; }
     .ck-r { align-items: flex-end; }
+    .ck-nx { display: grid; grid-template-columns: 3px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 7px; align-items: center; max-width: calc(130 * var(--u));
+      padding-left: 9px; border-left: 1px solid var(--sep); line-height: 1.15; }
+    .ck-nx i { grid-row: 1 / 3; align-self: stretch; border-radius: 2px; }
+    .ck-nt, .ck-nw { grid-column: 2; min-width: 0; }
+    .ck-nt { font-size: 11.5px; font-weight: 600; }
+    .ck-nw { font-size: 10.5px; color: var(--fg2); }
+    .ck-nw.soon { color: var(--bad); font-weight: 600; }
+    body[data-size="small"] .ck-nw { display: none; }
     .ck-dow { font-size: 9.5px; font-weight: 800; color: var(--bad); letter-spacing: .03em; }
     .ck-date { font-size: 13px; font-weight: 700; }
     .ck-time { font-size: 15px; font-weight: 700; letter-spacing: -.2px; }

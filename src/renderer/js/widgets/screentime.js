@@ -79,9 +79,9 @@
     .stm-hours { display: flex; align-items: flex-end; gap: 2px; height: 64px; margin: 2px 12px 0; padding: 6px 6px 0; border-radius: 12px 12px 0 0; background: var(--row); }
     .stm-hours i { flex: 1; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--accent) 55%, transparent); min-height: 2px; }
     .stm-hours i.now { background: var(--accent); }
-    .stm-axis { display: flex; justify-content: space-between; margin: 0 12px; padding: 3px 6px 5px; border-radius: 0 0 12px 12px; background: var(--row); font-size: 10px; color: var(--fg2); }
+    .stm-axis { display: flex; justify-content: space-between; margin: 0 18px; padding: 3px 6px 5px; border-radius: 0 0 12px 12px; background: var(--row); font-size: 10px; color: var(--fg2); }
     .stm-apps { margin: 0 6px; }
-    .stm-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 0 12px; }
+    .stm-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 0 18px; }
     .stm-week > div { display: flex; flex-direction: column; align-items: center; gap: 4px; }
     .stm-wb { width: 100%; height: 46px; border-radius: 8px; background: var(--row); display: flex; align-items: flex-end; overflow: hidden; }
     .stm-wb i { display: block; width: 100%; background: color-mix(in srgb, var(--accent) 55%, transparent); border-radius: 6px 6px 0 0; }

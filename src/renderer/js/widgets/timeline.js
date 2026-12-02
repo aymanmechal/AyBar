@@ -93,7 +93,7 @@
     .tl-ticks span { position: absolute; top: 3px; transform: translateX(-50%); white-space: nowrap; }
     .tl-ticks span:first-child { transform: none; } .tl-ticks span:last-child { transform: translateX(-100%); }
     .tl-sum { padding: 6px 14px 8px; color: var(--fg2); } .tl-sum b { color: var(--fg); }
-    .tl-all { padding: 0 12px 8px; } .tl-all .chip i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+    .tl-all { padding: 0 18px 8px; } .tl-all .chip i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
     .tl-list { display: flex; flex-direction: column; margin: 0 10px; max-height: 300px; overflow-y: auto; }
     .tl-row { position: relative; display: grid; grid-template-columns: 42px 14px 1fr; align-items: center; gap: 6px; padding: 6px 4px; border-radius: 10px; }
     .tl-row::before { content: ''; position: absolute; left: 58px; top: 0; bottom: 0; width: 2px; background: var(--sep); }

@@ -421,7 +421,7 @@
     body[data-size="small"] .cl-n, body[data-size="small"] .cl-row b { font-size: 10px; } body[data-size="small"] .cl-r { font-size: 9.5px; }
 
     /* Panneau */
-    .cl-tabs { display: flex; margin: 0 12px 10px; }
+    .cl-tabs { display: flex; margin: 0 18px 10px; }
     .cl-tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 10px; }
     .cl-body { padding: 0 10px; display: flex; flex-direction: column; gap: 8px; }
     .cl-body[data-view=limits] { max-height: 440px; overflow-y: auto; }

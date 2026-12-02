@@ -194,7 +194,7 @@
     .td-chk { width: 16px; height: 16px; }
     .td-text { flex: 1; min-width: 0; font-weight: 600; font-size: 12px; }
     /* panneau todos */
-    .td-add { display: flex; align-items: center; gap: 4px; margin: 0 12px 10px; padding: 4px 4px 4px 10px; border-radius: 11px; background: var(--row); border: 1px solid var(--border); transition: border-color .15s, box-shadow .15s; }
+    .td-add { display: flex; align-items: center; gap: 4px; margin: 0 18px 10px; padding: 4px 4px 4px 10px; border-radius: 11px; background: var(--row); border: 1px solid var(--border); transition: border-color .15s, box-shadow .15s; }
     .td-add:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
     .td-add input[name=text] { flex: 1; min-width: 0; background: none; border: 0; outline: none; padding: 5px 0; }
     .td-add input[name=text]::placeholder { color: var(--fg3); }
@@ -204,7 +204,7 @@
     .td-opt input { position: absolute; inset: 0; opacity: 0; pointer-events: none; width: 100%; }
     .td-plus { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; flex: none; transition: filter .15s, transform .15s; }
     .td-plus:hover { filter: brightness(1.1); } .td-plus:active { transform: scale(.92); }
-    .td-filters { display: flex; margin: 0 12px 6px; }
+    .td-filters { display: flex; margin: 0 18px 6px; }
     .td-filters button { flex: 1; }
     .td-list { max-height: 300px; overflow: auto; padding: 2px 6px; display: flex; flex-direction: column; }
     .td { display: flex; align-items: flex-start; gap: 10px; padding: 8px; border-radius: 10px; transition: background .12s, opacity .3s; }

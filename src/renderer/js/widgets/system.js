@@ -221,7 +221,7 @@
     .sy-big { font-size: 30px; font-weight: 700; letter-spacing: -.5px; font-family: var(--font-num); transition: color .3s; }
     .sy-big small { font-size: 16px; font-weight: 600; margin-left: 2px; opacity: .8; }
     .sy-sub { font-size: 12px; color: var(--fg2); margin-top: 4px; min-width: 0; display: flex; }
-    .sy-cw { margin: 0 12px; height: 92px; border-radius: 12px; background: var(--row); overflow: hidden; }
+    .sy-cw { margin: 0 18px; height: 92px; border-radius: 12px; background: var(--row); overflow: hidden; }
     .sy-chart { width: 100%; height: 100%; display: block; }
     .sy-chart line { stroke: var(--sep); stroke-width: 1; vector-effect: non-scaling-stroke; }
     .sy-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 12px 0; }

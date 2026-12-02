@@ -217,7 +217,7 @@
         const u = unread(), s = state();
         const c = call();
         ctx.set(el, `<span class="dc-ic">${logo(24)}${u ? `<i class="dc-badge ${u.n ? '' : 'dot'}">${u.n ? (u.n > 99 ? '99+' : u.n) : ''}</i>` : ''}${
-          c ? `<i class="dc-vc ${micOff() ? 'off' : ''}"></i>` : ''}</span>`);
+          c ? (voice.deaf ? `<i class="dc-vc off">${Icons.get('headoff', 11)}</i>` : micOff() ? `<i class="dc-vc off">${Icons.get('micoff', 11)}</i>` : '<i class="dc-vc"></i>') : ''}</span>`);
         el.dataset.tip = `Discord${s ? ' · ' + s : ''}${c ? ` · En vocal${voice.deaf ? ' (sourdine)' : voice.mute ? ' (micro coupé)' : ''} : ${c.name}` : ''}${aud ? ` · son ${aud.mute ? 'coupé' : Math.round(aud.vol * 100) + '\u202f%'}` : ''}`;
       };
       const off = ctx.bus.on('discord', draw);
@@ -297,21 +297,21 @@
     .dc-badge { position: absolute; top: -4px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: #f23f43; color: #fff;
       font: 700 10px/16px system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 2px var(--panel, #000); }
     .dc-badge.dot { min-width: 9px; width: 9px; height: 9px; padding: 0; top: -2px; right: -3px; background: var(--fg); }
-    .dc-top { display: flex; align-items: center; gap: 8px; margin: 0 12px 10px; padding: 8px 8px 8px 12px; border-radius: var(--r-ctl); background: var(--row); font-size: 12.5px; }
+    .dc-top { display: flex; align-items: center; gap: 8px; margin: 0 18px 10px; padding: 8px 8px 8px 12px; border-radius: var(--r-ctl); background: var(--row); font-size: 12.5px; }
     .dc-st { flex: 1; min-width: 0; color: var(--fg2); }
     .dc-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--fg3); }
     .dc-dot.on { background: var(--good); }
     .dc-n { color: #f23f43; font-size: 12px; white-space: nowrap; } .dc-n:empty { display: none; }
     .dc-top .btn { flex: none; min-width: 72px; justify-content: center; }
-    .dc-snd { padding: 0 12px; }
+    .dc-snd { padding: 0 18px; }
     .dc-voice { margin: 6px 0 0; font-size: 11.5px; color: var(--fg2); } .dc-voice:empty { display: none; }
     .dc-empty { margin: 0; font-size: 12px; color: var(--fg3); }
-    .dc-help { margin: 0 12px 12px; padding: 12px; border-radius: var(--r-ctl); background: var(--row); font-size: 12px; line-height: 1.45; }
+    .dc-help { margin: 0 18px 12px; padding: 12px; border-radius: var(--r-ctl); background: var(--row); font-size: 12px; line-height: 1.45; }
     .dc-help p { margin: 6px 0 10px; color: var(--fg2); }
     .dc-vc { position: absolute; left: -3px; bottom: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 2px var(--panel, #000); }
-    .dc-vc.off { background: #f23f43; }
-    .dc-vc.off::after { content: ''; position: absolute; left: 4px; top: -1px; width: 1.5px; height: 11px; background: #fff; transform: rotate(45deg); }
-    .dc-setup { padding: 0 12px; font-size: 12px; line-height: 1.45; }
+    /* micro ou casque coupé : la petite icône en rouge, bien visible */
+    .dc-vc.off { left: -5px; bottom: -5px; width: 16px; height: 16px; display: grid; place-items: center; background: #f23f43; color: #fff; }
+    .dc-setup { padding: 0 18px; font-size: 12px; line-height: 1.45; }
     .dc-setup.short { display: flex; align-items: center; gap: 10px; }
     .dc-setup.short p { flex: 1; margin: 0; color: var(--fg2); }
     .dc-setup.short .btn { flex: none; }
@@ -322,9 +322,9 @@
     .dc-row { display: flex; gap: 6px; }
     .dc-note { margin: 8px 0 0; font-size: 11px; color: var(--fg3); }
     .dc-err { margin: 0 0 6px; color: var(--bad); } .dc-err:empty { display: none; }
-    .dc-msg { margin: 0 12px 8px; font-size: 12px; color: var(--fg2); } .dc-msg.bad { color: var(--bad); }
-    .dc-vox > .btn { margin: 0 12px 8px; }
-    .dc-call { margin: 0 12px; }
+    .dc-msg { margin: 0 18px 8px; font-size: 12px; color: var(--fg2); } .dc-msg.bad { color: var(--bad); }
+    .dc-vox > .btn { margin: 0 18px 8px; }
+    .dc-call { margin: 0 18px; }
     .dc-ch { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
     .dc-chn { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.3; font-size: 13px; }
     .dc-chn span { font-size: 11.5px; color: var(--fg2); }
