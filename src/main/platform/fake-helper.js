@@ -68,6 +68,7 @@ const sessions = [
   { id: 'Firefox', app: '308046B0AF4A39CB', exe: wins[8].path, title: 'Stranger Things', artist: '', album: '', playing: false, canNext: false, canPrev: false, canSeek: true, pos: 300, dur: 3100, art: 'data:image/jpeg;base64,AAAA' },
 ].map((s) => ({ ...s, at: Date.now() }));
 const media = (id) => sessions.find((s) => s.id === id) || sessions[1];
+let spotAwake = 0;
 // Bluetooth : appareils appairés (classe Bluetooth pour les classiques, apparence pour les LE) et appareils trouvés
 // pendant une recherche, qui apparaissent peu à peu
 const bt = {
@@ -192,6 +193,13 @@ const system = {
     if (a.cmd === 'shuffle' && s.canShuffle) s.shuffle = a.val === '1';
     if (a.cmd === 'repeat' && s.canRepeat) s.repeat = ['none', 'track', 'list'].includes(a.val) ? a.val : 'none';
     return null;
+  },
+  // Spotify : le 1er appel réveille l'accessibilité (rien de trouvé), le suivant actionne « Lire <nom> » et la lecture part
+  'spotify-play': (a) => {
+    const s = media('Spotify.exe'), name = (a.names || [])[0];
+    if (Number(a.hwnd) !== wins[3].hwnd || !name || !spotAwake++) return '';
+    Object.assign(s, { playing: true, title: `Premier titre de ${name}`, pos: 0, at: Date.now() });
+    return `Lire ${name}`;
   },
   'media-preview': (a) => (Number(a.hwnd) ? { ok: true } : null),
   bt: () => ({ radio: bt.radio, devices: bt.devices.map((d) => ({ ...d, connected: bt.radio === 'On' && d.connected })) }),

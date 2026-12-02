@@ -39,7 +39,7 @@ async function buildNative(outDir, log = () => {}) {
     for (const [n, c] of Object.entries(files)) fs.writeFileSync(path.join(src, n), c);
     const tmp = exe + '.tmp';
     const base = ['/nologo', '/target:exe', '/optimize+', '/platform:anycpu', '/warn:0', `/out:${tmp}`,
-      '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', '/r:System.Core.dll', '/r:System.Management.dll'];
+      '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', '/r:System.Core.dll', '/r:System.Management.dll', '/r:Accessibility.dll'];
     // média en cours et Bluetooth (WinRT) : références Windows ; sans elles, version sans média ni Bluetooth
     const sys32 = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'WinMetadata');
     const winrt = [path.join(fw, 'System.Runtime.dll'),

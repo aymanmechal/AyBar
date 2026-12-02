@@ -120,6 +120,7 @@ public static class AyHost {
       case "tray-menu": return AySys.TrayMenu(U(a, "pid"), U(a, "excludePid"));
       case "media": return MediaGet();
       case "media-cmd": MediaCmd(S(a, "cmd"), S(a, "id"), D(a, "pos"), S(a, "val")); return null;
+      case "spotify-play": return AySys.SpotifyPlay(L(a, "hwnd"), Arr(a, "names").Select(x => Convert.ToString(x, Inv)).ToArray());
       case "media-preview": return AySys.MediaPreview(L(a, "hwnd"), I(a, "x"), I(a, "y"), I(a, "w"), I(a, "h"), I(a, "r"));
       case "bt": return Bt();
       case "bt-radio": return BtRadio(Bo(a, "on"));

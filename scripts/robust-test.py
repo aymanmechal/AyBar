@@ -24,6 +24,7 @@ Chaque scénario lance AyBar, provoque un incident réel et vérifie l'état de 
  26. IA : installation réelle de Gemini CLI par le bouton (npm, Node portable si besoin), version lue, durée relevée.
  27. Icônes cachées : vraie icône (NotifyIcon .NET), clic droit relayé : menu ouvert, panneau gardé ouvert, Échap.
  28. Agenda : rappel manqué pendant qu'AyBar était fermé, vraie notification Windows au démarrage, une seule fois.
+ 29. Spotify : bouton « Lire <playlist> » d'une page Chromium trouvé et actionné par l'accessibilité (hôte natif et PowerShell).
  13. coût de la barre Windows cachée : processeur d'Explorer et d'AyBar sur 30 s, barre affichée (relevé, jamais en échec).
 La config est sauvegardée puis restaurée. Code de sortie 1 en cas d'échec.
 """
@@ -725,6 +726,63 @@ def scenarios():
         finally:
             try: hp.stdin.close(); hp.wait(10)
             except Exception: hp.kill()
+    # 29. Spotify : bouton « Lire <playlist> » trouvé et actionné par l'accessibilité de Chromium (MSAA), comme dans l'app
+    #     Spotify (Chromium aussi) ; page de test dans un vrai navigateur, hôte natif et PowerShell. La vraie lecture
+    #     Spotify n'est pas testable ici (pas de compte sur la CI).
+    browser = next((b for b in (r'C:\Program Files\Google\Chrome\Application\chrome.exe', r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe') if os.path.exists(b)), None)
+    page = os.path.join(os.environ['TEMP'], 'aybar-spot.html')
+    open(page, 'w', encoding='utf8').write('<title>aybar-spot attente</title><body><script>let n = 0</script>'
+        '<button aria-label="Plus d&#39;options pour Ma playlist robuste">...</button><button aria-label="Lecture">&gt;</button>'
+        '<button aria-label="Lire Autre playlist">&gt;</button>'
+        '<button aria-label="Lire Ma playlist robuste" onclick="document.title = &#39;aybar-spot joue &#39; + (++n)">&gt;</button></body>')
+    br = subprocess.Popen([browser, '--no-first-run', '--no-default-browser-check', f'--user-data-dir={os.path.join(os.environ["TEMP"], "aybar-spot-prof")}', '--new-window', page]) if browser else None
+    def spot_win():
+        found = []
+        def cb(h, _):
+            t = ctypes.create_unicode_buffer(200); u.GetWindowTextW(h, t, 200)
+            if t.value.startswith('aybar-spot') and u.IsWindowVisible(h): found.append(h)
+            return True
+        u.EnumWindows(ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.wintypes.HWND, ctypes.wintypes.LPARAM)(cb), 0)
+        return found[0] if found else 0
+    sw = 0
+    for _ in range(30 if br else 0):
+        sw = spot_win()
+        if sw: break
+        time.sleep(1)
+    expect('spotify : page de test ouverte dans un navigateur', bool(sw), f'navigateur={browser}')
+    for k, (label, cmd) in enumerate((('hote natif', [EXE, 'system']),
+                       ('PowerShell', ['powershell', '-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', os.path.join(ROOT, 'src', 'main', 'platform', 'system.ps1')]))):
+        if not sw: break
+        hp = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding='utf8')
+        n = [0]
+        def call(c, a):
+            n[0] += 1
+            hp.stdin.write(json.dumps({'id': n[0], 'cmd': c, 'args': a}) + '\n'); hp.stdin.flush()
+            while True:
+                line = hp.stdout.readline()
+                if not line: return 'fin'
+                try: j = json.loads(line)
+                except ValueError: continue
+                if j.get('id') == n[0]: return j.get('result') if j.get('ok') else 'erreur : ' + str(j.get('error'))
+        try:
+            call('ping', {})
+            # comme AyBar : nouvel essai toutes les 400 ms (le 1er appel réveille l'accessibilité de Chromium)
+            t0, got, tries = time.time(), '', 0
+            while not got and time.time() - t0 < 4:
+                got = call('spotify-play', {'hwnd': sw, 'names': ['ma playlist robuste']}); tries += 1
+                if not got: time.sleep(0.4)
+            dt = time.time() - t0
+            time.sleep(0.5)
+            t = ctypes.create_unicode_buffer(200); u.GetWindowTextW(sw, t, 200)
+            print(f'RELEVE spotify ({label}) : {got!r} en {dt:.1f} s, {tries} essai(s), titre {t.value!r}', flush=True)
+            expect(f'spotify ({label}) : bouton « Lire Ma playlist robuste » actionné (pas « Plus d\'options », pas « Lecture » seul)',
+                   got == 'Lire Ma playlist robuste' and t.value.startswith(f'aybar-spot joue {k + 1}'), f'{got!r} en {dt:.1f} s, titre {t.value!r}')
+            got = call('spotify-play', {'hwnd': sw, 'names': ['Playlist absente']})
+            expect(f'spotify ({label}) : rien d\'actionné pour une autre playlist', got == '', repr(got))
+        finally:
+            try: hp.stdin.close(); hp.wait(10)
+            except Exception: hp.kill()
+    if br: br.kill()
     # 26. Installation en un clic de Gemini CLI (bouton « Installer » du panneau Gemini, par IPC) : npm avec le Node
     #     de la machine s'il est assez récent, sinon Node portable téléchargé ; l'outil trouvé par findCli donne sa version
     tools = os.path.join(APPDATA, 'aybar', 'outils')

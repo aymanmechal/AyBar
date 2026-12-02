@@ -1,5 +1,5 @@
 'use strict';
-// Spotify sans compte développeur : liens spotify: ouverts dans l'app (lecture directe quand le système le permet),
+// Spotify sans compte développeur : liens spotify: ouverts dans l'app puis lecture lancée (voir playPage),
 // nom et pochette d'une playlist épinglée lus par l'oEmbed public d'open.spotify.com (aucune connexion).
 const fs = require('fs');
 const os = require('os');
@@ -36,17 +36,51 @@ const running = () => S.windows.some((w) => /(^|[\\/])spotify(\.exe)?$/i.test(w.
 
 ipcMain.handle('spotify:info', () => ({ installed: installed(), running: running() }));
 
-// Ouvre une adresse spotify: dans l'app (la lance si besoin). Linux : OpenUri du lecteur MPRIS, qui lance aussi la lecture.
-// Windows n'offre rien d'équivalent sans l'API web : l'app s'ouvre sur la page, la lecture reste à lancer.
-ipcMain.handle('spotify:open', async (_e, uri) => {
+// Windows : rien ne lance une playlist sans l'API web (« :play » ne marche que pour un titre ou un album, et la touche
+// Lecture relance l'ancienne file). AyBar ouvre la page, puis actionne son bouton « Lire <nom> » par l'accessibilité
+// de Spotify (sans le passer au premier plan), et attend que sa session média joue un autre titre.
+const STEP = 400, WAIT = 4000, WAIT_COLD = 10000; // Spotify fermé : démarrage de l'app en plus
+const ALIASES = { 'spotify:collection:tracks': ['Liked Songs'] }; // Spotify en anglais
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const spotSession = async () => {
+  const r = await native.sys.call('media', {}, 6000).catch(() => null);
+  return (r && r.sessions || []).find((s) => /spotify/i.test(s.app)) || null;
+};
+async function playPage(uri, name, cold) {
+  const t0 = Date.now(), ms = () => Date.now() - t0;
+  const before = await spotSession();
+  await shell.openExternal(uri);
+  const names = [name, ...(ALIASES[uri] || [])].filter(Boolean);
+  let button = '';
+  while (ms() < (cold ? WAIT_COLD : WAIT)) {
+    await sleep(STEP);
+    if (!button) {
+      const w = S.windows.find((x) => /(^|[\\/])spotify(\.exe)?$/i.test(x.path || ''));
+      if (w) button = await native.sys.call('spotify-play', { hwnd: w.hwnd, names }, 3000).catch(() => '') || '';
+      if (button) log('spotify', `bouton « ${button} » actionné à ${ms()} ms`);
+      continue;
+    }
+    const s = await spotSession();
+    if (s && s.playing && (!before || !before.playing || s.title !== before.title)) { log('spotify', `lecture confirmée à ${ms()} ms`); return true; }
+  }
+  log('spotify', button ? `lecture non confirmée après ${ms()} ms` : `aucun bouton de lecture trouvé en ${ms()} ms`);
+  return false;
+}
+
+// Ouvre une adresse spotify: dans l'app (la lance si besoin) et lance la lecture (sauf une recherche).
+// Linux : OpenUri du lecteur MPRIS, qui lance aussi la lecture.
+ipcMain.handle('spotify:open', async (_e, uri, name) => {
   if (!/^spotify:[a-z]+:\S+$/.test(String(uri))) return { ok: false };
   if (!installed()) return { ok: false, absent: true };
-  if (native.Native.linux && running() && !uri.startsWith('spotify:search:')) {
+  const search = uri.startsWith('spotify:search:');
+  if (native.Native.linux && running() && !search) {
     const played = await native.sys.call('media-cmd', { cmd: 'open', id: 'org.mpris.MediaPlayer2.spotify', val: uri }, 4000).catch(() => false);
     if (played) return { ok: true, played: true };
   }
-  try { await shell.openExternal(uri); } catch (e) { log('spotify', e.message); return { ok: false }; }
-  return { ok: true, played: false };
+  try {
+    if (native.Native.linux || search) { await shell.openExternal(uri); return { ok: true, played: false }; }
+    return { ok: true, played: await playPage(uri, String(name || ''), !running()) };
+  } catch (e) { log('spotify', e.message); return { ok: false }; }
 });
 
 // Mode simulé : réponse locale (aucun réseau), pochette dessinée

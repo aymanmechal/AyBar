@@ -108,22 +108,29 @@
       }
     };
 
-    // lancement : retour visuel immédiat, puis l'app (ouverte au besoin) affiche ou joue l'élément
+    // lancement : retour visuel immédiat, puis l'app (ouverte au besoin) ouvre la page et la joue (jusqu'à 4 s, 10 s si Spotify était fermé)
+    let last = 0; // dernier lancement : seul lui libère le message
     const launch = (it, el) => {
+      const n = ++last;
       grid.querySelectorAll('.go').forEach((n) => n.classList.remove('go'));
       if (el) el.classList.add('go');
       say.dataset.hold = '1';
-      tell(info.running ? `Ouverture de « ${it.name} » dans Spotify…` : `Spotify démarre, puis ouvre « ${it.name} »…`);
+      tell(it.type === 'search' ? `Ouverture de « ${it.name} » dans Spotify…` : info.running ? `Ouverture de « ${it.name} » dans Spotify, puis lecture…`
+        : `Spotify démarre, ouvre « ${it.name} », puis lance la lecture…`);
       remember({ uri: it.uri, type: it.type, name: it.name, art: it.art || '' });
       drawRecents();
-      window.ay.spotifyOpen(it.uri).then((r) => {
+      if (el) el.setAttribute('aria-busy', 'true');
+      window.ay.spotifyOpen(it.uri, it.name).then((r) => {
+        if (el) el.removeAttribute('aria-busy');
         const ok = !!(r && r.ok);
         if (r && r.absent) info.installed = false;
         if (ok) info.running = true;
+        const missed = ok && !r.played && it.type !== 'search';
+        if (n !== last) return;
         tell(!ok ? 'Spotify n\'a pas pu s\'ouvrir. Lance-le une fois toi-même, puis réessaie.'
-          : r.played ? `« ${it.name} » démarre.` : it.type === 'search' ? `Recherche « ${it.name} » ouverte dans Spotify.`
-            : `« ${it.name} » est ouvert dans Spotify. Si rien ne démarre, appuie sur Lecture là-bas.`);
-        setTimeout(() => { delete say.dataset.hold; if (el) el.classList.remove('go'); draw(); }, 6000);
+          : r.played ? `« ${it.name} » joue dans Spotify.` : it.type === 'search' ? `Recherche « ${it.name} » ouverte dans Spotify.`
+            : `« ${it.name} » est ouvert, mais la lecture n'a pas démarré. Appuie sur Lecture dans Spotify (le bouton vert de la page).`);
+        setTimeout(() => { if (n !== last) return; delete say.dataset.hold; if (el) el.classList.remove('go'); draw(); }, missed ? 15000 : 6000);
         draw();
       });
     };

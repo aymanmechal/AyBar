@@ -113,7 +113,7 @@ contextBridge.exposeInMainWorld('ay', {
   mediaShot: (hwnd, w) => invoke('media:shot', { hwnd, w }),
   mediaTwitch: (login) => invoke('media:twitch', login),
   spotifyInfo: () => invoke('spotify:info'),
-  spotifyOpen: (uri) => invoke('spotify:open', uri),
+  spotifyOpen: (uri, name) => invoke('spotify:open', uri, name),
   spotifyPin: (link) => invoke('spotify:pin', link),
   notifications: () => invoke('sys:notifications'),
   quickSettings: () => invoke('sys:quicksettings'),

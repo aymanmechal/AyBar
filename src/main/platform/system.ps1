@@ -762,6 +762,56 @@ public static class AySys {
     return path;
   }
 
+  // ---------- Spotify : bouton « Lire <nom> » de la page ouverte, trouvé par l'accessibilité de Chromium (MSAA) ----------
+  delegate bool ChildProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, ChildProc cb, IntPtr l);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("oleacc.dll")] static extern int AccessibleObjectFromWindow(IntPtr h, uint id, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out object acc);
+  [DllImport("oleacc.dll")] static extern int AccessibleChildren(Accessibility.IAccessible parent, int start, int count, [Out] object[] kids, out int got);
+  // verbe du bouton de lecture selon la langue de Spotify (« Lire Titres likés », « Play Liked Songs »…)
+  static readonly string[] PlayVerbs = { "lire ", "lecture ", "play ", "reproducir ", "riproduci ", "reproduzir ", "tocar ", "abspielen ", "wiedergeben " };
+  // Le premier appel réveille l'accessibilité de Chromium (arbre encore vide) : l'appelant réessaie.
+  // Réponse : nom du bouton actionné, ou "" si la page ne le montre pas (encore).
+  public static string SpotifyPlay(long hwnd, string[] names) {
+    IntPtr top = new IntPtr(hwnd), web = IntPtr.Zero;
+    EnumChildWindows(top, (c, l) => {
+      var sb = new StringBuilder(64); GetClassName(c, sb, 64);
+      if (sb.ToString() == "Chrome_RenderWidgetHostHWND") { web = c; return false; }
+      return true;
+    }, IntPtr.Zero);
+    Guid iid = new Guid("618736E0-3C3D-11CF-810C-00AA00389B71");
+    object root;
+    if (AccessibleObjectFromWindow(web != IntPtr.Zero ? web : top, 0xFFFFFFFC, ref iid, out root) != 0 || root == null) return J("");
+    var stack = new Stack<Accessibility.IAccessible>();
+    stack.Push((Accessibility.IAccessible)root);
+    for (int seen = 0; stack.Count > 0 && seen < 4000; seen++) {
+      var acc = stack.Pop();
+      try {
+        object role = acc.get_accRole(0);
+        if (role is int && (int)role == 0x2B) { // ROLE_SYSTEM_PUSHBUTTON
+          string n = acc.get_accName(0) ?? "";
+          if (IsPlayFor(n, names)) { acc.accDoDefaultAction(0); return J(n); }
+          continue;
+        }
+        int count = acc.accChildCount;
+        if (count <= 0) continue;
+        var kids = new object[count];
+        int got;
+        if (AccessibleChildren(acc, 0, count, kids, out got) != 0) continue;
+        for (int i = got - 1; i >= 0; i--) { var k = kids[i] as Accessibility.IAccessible; if (k != null) stack.Push(k); }
+      } catch { }
+    }
+    return J("");
+  }
+  static bool IsPlayFor(string label, string[] names) {
+    string l = label.ToLowerInvariant();
+    bool verb = false;
+    foreach (string v in PlayVerbs) if (l.StartsWith(v)) { verb = true; break; }
+    if (!verb) return false;
+    foreach (string n in names) if (n.Length > 0 && l.Contains(n.ToLowerInvariant())) return true;
+    return false;
+  }
+
   // ---------- Média : aperçu en direct de la fenêtre qui joue (miniature DWM) ----------
   // DWM n'affiche une miniature que dans une fenêtre du processus qui l'enregistre : petite fenêtre à nous, posée
   // au-dessus de la zone vidéo du panneau du dock (coordonnées écran en pixels physiques). Son fil est « DPI par
@@ -863,7 +913,7 @@ public static class AySys {
 }
 "@
 
-Add-Type -TypeDefinition $src -Language CSharp -ReferencedAssemblies System.Drawing, System.Management
+Add-Type -TypeDefinition $src -Language CSharp -ReferencedAssemblies System.Drawing, System.Management, Accessibility
 
 # ================= Média en cours (WinRT, contrôles de lecture de Windows) =================
 $script:mediaOk = $false
@@ -1115,6 +1165,7 @@ while ($true) {
       'tray-menu'    { $res = [AySys]::TrayMenu([uint32]$a.pid, [uint32]$a.excludePid) }
       'media'        { $res = MediaGet }
       'media-cmd'    { MediaCmd ([string]$a.cmd) ([string]$a.id) ([double]$a.pos) ([string]$a.val) }
+      'spotify-play' { $res = [AySys]::SpotifyPlay([long]$a.hwnd, [string[]]@($a.names)) }
       'media-preview' { $res = [AySys]::MediaPreview([long]$a.hwnd, [int]$a.x, [int]$a.y, [int]$a.w, [int]$a.h, [int]$a.r) }
       'bt'           { $res = BtGet }
       'bt-radio'     { $res = BtRadio ([bool]$a.on) }
