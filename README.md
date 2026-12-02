@@ -1,6 +1,6 @@
 <img src="assets/logo.svg" width="64" alt="">&nbsp;&nbsp;<picture><source media="(prefers-color-scheme: dark)" srcset="assets/wordmark-on-dark.svg"><img src="assets/wordmark.svg" height="40" alt="AyBar"></picture>
 
-AyBar replaces the Windows taskbar with a dock: pinned apps and open windows on the left, 43 widgets to pick from
+AyBar replaces the Windows taskbar with a dock: pinned apps and open windows on the left, 40 widgets to pick from
 (clock, sound, network, Bluetooth, todos, notes, media, Discord voice, Claude / ChatGPT / Gemini / Cursor usage limits…),
 and a panel behind each one. Made by Ayman.
 
@@ -8,7 +8,7 @@ and a panel behind each one. Made by Ayman.
 
 <img src="docs/img/hero.png" width="900" alt="The AyBar dock, Now playing panel open, yellow bar under the Now playing tile">
 
-<sub>Every screenshot on this page is a capture of the app in simulated mode (Linux, fake data), taken 2026-12-02, not a mock-up.</sub>
+<sub>Every screenshot on this page is a capture of the app in simulated mode (Linux, fake data), taken 2026-12-02 by `scripts/smoke.js`, not a mock-up.</sub>
 
 ## What it costs
 
@@ -17,7 +17,7 @@ and a panel behind each one. Made by Ayman.
 | Idle, bar visible | ~0.6–1 % CPU, ~85 MB | Windows 11, private memory as in Task Manager |
 | Eco mode (auto on ≤ 8 GB PCs or on battery) | ~0.2 % CPU, ~70 MB | Windows 11 |
 | Fullscreen game, bar hidden or session locked | ~0.1 % CPU, memory trimmed | Windows 11 |
-| Click on a tile → its panel is on screen | 50 ms at worst over 30 panels | Linux simulated mode, Xvfb, software rendering, 2026-12-01 |
+| Click on a tile → its panel is on screen | 51 ms at worst over 30 panels | Linux simulated mode, Xvfb, software rendering, 2026-12-02 |
 | Memory, all Electron processes | ~210 MB (PSS, 7 processes) | same Linux run, 40 s after start, 2026-12-01 |
 
 The Linux figures are slower and heavier than on Windows (no GPU); they only compare one version with the next.
@@ -29,10 +29,10 @@ unused memory goes back to Windows. Alarms (timer, Pomodoro, reminders) keep run
 | | |
 |---|---|
 | <img src="docs/img/settings.png" width="380" alt="Settings: modes, styles, accent"> | **Modes.** Global, Dev and Jeu each keep their own widgets and power settings. Switch from Settings, a right-click on the dock or the tray icon.<br><br>**Boost.** High-performance power plan, Game Mode, and the background apps you picked closed. Stop it and everything is put back. Automatic in Jeu mode, no admin rights. |
-| <img src="docs/img/gemini.png" width="380" alt="Gemini tile, tool not installed yet"> | **AI usage limits.** Claude (several accounts), ChatGPT, Gemini and Cursor, one tile each, plus a Claude chat from the dock. A missing tool (Claude Code, Gemini CLI, Codex CLI, Cursor) installs in one click, without admin rights. |
+| <img src="docs/img/claude.png" width="380" alt="Claude panel: session and weekly usage limits"> | **AI usage limits.** Claude (several accounts), ChatGPT, Gemini and Cursor, one tile each, plus a Claude chat from the dock. A missing tool (Claude Code, Gemini CLI, Codex CLI, Cursor) installs in one click, without admin rights. |
 | <img src="docs/img/media.png" width="380" alt="Now playing panel"> | **Media and Discord voice.** Artwork, seek bar and controls for whatever plays. In a Discord call: who talks, mute, deafen, per-person volume, leave. |
 | <img src="docs/img/notes.png" width="380" alt="Notes panel"> | **Notes.** Saved on every keystroke, with a plain `notes.md` copy on disk. The smoke test kills AyBar mid-note and checks nothing is lost. |
-| <img src="docs/img/bluetooth.png" width="380" alt="Bluetooth devices with their battery level"> | **System corner.** Mixer per app, network with live rates, Bluetooth devices with battery, Wi-Fi and airplane toggles, hidden tray icons, keyboard language, notifications. Extra screens get a compact dock with their own windows. |
+| <img src="docs/img/network.png" width="380" alt="Network panel: live rates, Wi-Fi, Bluetooth and airplane toggles"> | **System corner.** Mixer per app, network with live rates, Bluetooth devices with battery, Wi-Fi and airplane toggles, hidden tray icons, keyboard language, notifications. Extra screens get a compact dock with their own windows. |
 
 Default look: the **Solide** style, ink and off-white with one flat yellow. Seven other styles (Glass, Liquid Glass,
 Midnight, Pop, Catppuccin, Terminal, Clay), light and dark, 3 sizes, bottom or top. Right-click the dock → **Customize**
@@ -67,7 +67,7 @@ and gives it back when AyBar quits, even after a crash (`npm run restore-taskbar
 
 <a id="en-bref"></a>
 
-> **En bref** : AyBar remplace la barre des tâches de Windows par un dock : tes apps à gauche, 43 widgets au choix,
+> **En bref** : AyBar remplace la barre des tâches de Windows par un dock : tes apps à gauche, 40 widgets au choix,
 > un panneau derrière chacun. Trois modes (Global, Dev, Jeu), un Boost qu'on peut annuler, les limites de Claude, ChatGPT,
 > Gemini et Cursor, la musique, le vocal Discord, des notes enregistrées à chaque touche, le Bluetooth, plusieurs écrans.
 > Tout reste sur ton PC. Installation sans droits administrateur.
