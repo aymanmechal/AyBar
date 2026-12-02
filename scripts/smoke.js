@@ -701,6 +701,73 @@ if (!WIN) {
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    ' + JSON.stringify({ r, urls }).slice(0, 800));
 }
+
+// Tâches en icône seule : pastille avec le nombre de tâches ouvertes (rien à 0, rouge si retard), infobulle sans le texte
+// des tâches ; la tuile normale garde l'anneau et la prochaine tâche.
+if (!WIN) {
+  const dir = path.join(OUT, 'todos-icone');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true, widgets: ['start', 'apps', 'todos', 'clock', 'settings'] }));
+  const JS2 = `(async () => {
+  const w = (ms) => new Promise((r) => setTimeout(r, ms)), q = (x) => document.querySelector(x), r = {}, K = AY._;
+  const tile = q('.w-todos'), badge = () => getComputedStyle(tile, '::before');
+  const color = (v) => { const s = document.createElement('i'); s.style.color = v; tile.append(s); const c = getComputedStyle(s).color; s.remove(); return c; };
+  const day = (d) => AY.fmt.dayKey(Date.now() + d * 86400e3);
+  AY.Todos.save([]); await w(200);
+  r.normalEmpty = !tile.classList.contains('fold') && tile.querySelector('.td-text').textContent === 'Tâches' && tile.dataset.tip === 'Aucune tâche à faire';
+  await window.ay.setConfig({ iconWidgets: ['todos'] }); await w(900);
+  r.fold = tile.classList.contains('fold') && tile.getBoundingClientRect().width < 50 && tile.querySelector('.td-text').offsetParent === null;
+  r.emptyBadge = badge().content;
+  r.emptyTip = tile.dataset.tip;
+  AY.Todos.add({ text: 'Acheter du pain' }); AY.Todos.add({ text: 'Rappeler le garage', due: day(2) }); AY.Todos.add({ text: 'Payer la cantine', due: day(1), time: '18:00' });
+  AY.Todos.add({ text: 'Déjà fait', done: true, doneAt: Date.now() });
+  await w(300);
+  r.count = badge().content; r.bg = badge().backgroundColor === color('var(--accent)');
+  r.tip = tile.dataset.tip;
+  r.noText = !/pain|garage|cantine/.test(tile.dataset.tip + tile.title + (tile.getAttribute('aria-label') || ''));
+  const b = badge(), tr = tile.getBoundingClientRect();
+  r.corner = parseFloat(b.top) < tr.height / 2 && parseFloat(b.right) < tr.width / 2;
+  tile.click(); await w(600);
+  r.panel = K.openPanel && K.openPanel.id === 'todos'; K.closePanel(); await w(300);
+  const l = AY.Todos.all(); l.find((t) => t.text === 'Acheter du pain').due = day(-1); AY.Todos.save(l); await w(300);
+  r.lateBg = badge().backgroundColor === color('var(--bad)'); r.lateTip = tile.dataset.tip;
+  AY.Todos.save(AY.Todos.all().map((t) => ({ ...t, done: true, doneAt: Date.now() }))); await w(300);
+  r.allDone = badge().content;
+  await window.ay.setConfig({ iconWidgets: [] }); await w(900);
+  AY.Todos.add({ text: 'Arroser les plantes' }); await w(300);
+  r.back = !tile.classList.contains('fold') && tile.querySelector('.td-text').textContent === 'Arroser les plantes' && tile.querySelector('.td-n').textContent === '1'
+    && badge().content === 'none';
+  AY.Todos.add({ text: 'Payer la cantine', due: day(-1) }); AY.Todos.add({ text: 'Rappeler le garage' });
+  await window.ay.setConfig({ iconWidgets: ['todos'] }); await w(900);
+  r.final = badge().content;
+  console.warn('TODOICO ' + JSON.stringify(r));
+  return 1; })()`;
+  const t = Date.now();
+  spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+    cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+    env: { ...process.env, AYBAR_FAKE: '1', AYBAR_SNAPSHOT: path.join(OUT, 'todos-icone.png'), AYBAR_SNAPSHOT_JS2: JS2, AYBAR_SNAPSHOT_DELAY: '4000' },
+  });
+  const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+  let r = {};
+  try { r = JSON.parse(/TODOICO (\{.*\})/.exec(log)[1].replace(/ \S+:\d+$/, '')); } catch {}
+  const checks = [
+    ['tuile normale sans tâche : « Tâches », infobulle « Aucune tâche à faire »', r.normalEmpty],
+    ['icône seule : tuile étroite, texte masqué, clic = panneau', r.fold && r.panel],
+    ['0 tâche : pas de pastille', r.emptyBadge === 'none' && r.emptyTip === 'Aucune tâche à faire'],
+    ['3 tâches ouvertes : pastille « 3 » couleur d\'accent, coin haut-droit', r.count === '"3"' && r.bg && r.corner],
+    ['infobulle « 3 tâches à faire », sans le texte des tâches', r.tip === '3 tâches à faire' && r.noText],
+    ['tâche en retard : pastille rouge', r.lateBg && r.lateTip === '3 tâches à faire · 1 en retard'],
+    ['tout coché : la pastille disparaît', r.allDone === 'none'],
+    ['retour à la tuile normale : prochaine tâche et anneau, sans pastille', r.back && r.final === '"3"'],
+    ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} Tâches : pastille du nombre en icône seule (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    ' + JSON.stringify(r).slice(0, 800));
+}
 // Dossier d'apps (mode simulé) : une app ouverte se ferme depuis le panneau du dossier, par la croix ou le clic droit ;
 // elle quitte tout de suite l'état « ouverte », et la fenêtre est vraiment fermée (relevé suivant du faux helper).
 if (!WIN) {
@@ -1154,7 +1221,7 @@ async function agendaTest() {
     if (row) { row.click(); await w(400); r.contactView = !q('.ed [name=title]') && !q('[data-del]') && /Contacts iCloud/.test(q('.ed').textContent); q('[data-back]').click(); await w(200); }
     q('.ag-add [name=title]').value = 'Pot de départ'; q('.ag-add [data-more]').click(); await w(500);
     const f = q('.ed'); f.allday.checked = false; f.allday.dispatchEvent(new Event('change', { bubbles: true })); await w(100);
-    q('.ed [name=time]').value = '17:00'; q('.ed [name=dest]').value = 'icloud'; q('.ed [name=dest]').dispatchEvent(new Event('change', { bubbles: true })); await w(100);
+    q('.ed [name=date]').value = AY.fmt.dayKey(Date.now() + 86400e3); q('.ed [name=time]').value = '17:00'; q('.ed [name=dest]').value = 'icloud'; q('.ed [name=dest]').dispatchEvent(new Event('change', { bubbles: true })); await w(100);
     q('[data-save]').click();
     r.icloudWrite = await until(() => titles().includes('Pot de départ'));
     r.localAfterIcloud = AY.store.get('events', []).some((e) => e.title === 'Pot de départ');
