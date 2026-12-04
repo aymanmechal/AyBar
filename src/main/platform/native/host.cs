@@ -112,6 +112,8 @@ public static class AyHost {
       case "brightness": return AySys.Brightness();
       case "recycle": return AySys.Recycle();
       case "top-procs": return AySys.TopProcs(S(a, "by") == "mem");
+      case "startup": return AySys.Startup(Strs(a, "svcs"));
+      case "startup-set": return AySys.StartupSet(S(a, "id"), Bo(a, "on"), S(a, "mode"));
       case "recycle-empty": AySys.RecycleEmpty(); return null;
       case "brightness-set": AySys.SetBrightness(S(a, "id"), I(a, "value")); return null;
       case "tray-start": return AySys.TrayStart();
@@ -375,6 +377,11 @@ public static class AyHost {
     if (v is string) return new[] { v };
     var e = v as IEnumerable;
     return e != null ? e.Cast<object>() : new[] { v };
+  }
+  static string[] Strs(Dictionary<string, object> a, string k) {
+    var l = new List<string>();
+    foreach (object x in Arr(a, k)) l.Add(Convert.ToString(x, Inv));
+    return l.ToArray();
   }
   static string Num(object id) { try { return Convert.ToInt64(id, Inv).ToString(Inv); } catch { return "0"; } }
 

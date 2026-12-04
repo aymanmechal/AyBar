@@ -25,6 +25,7 @@ Chaque scénario lance AyBar, provoque un incident réel et vérifie l'état de 
  27. Icônes cachées : vraie icône (NotifyIcon .NET), clic droit relayé : menu ouvert, panneau gardé ouvert, Échap.
  28. Agenda : rappel manqué pendant qu'AyBar était fermé, vraie notification Windows au démarrage, une seule fois.
  29. Spotify : bouton « Lire <playlist> » d'une page Chromium trouvé et actionné par UI Automation (hôte natif et PowerShell).
+ 30. Apps au démarrage : Run utilisateur et machine, tâche à l'ouverture de session, service tiers : vus, désactivés, réactivés, nettoyés.
  13. coût de la barre Windows cachée : processeur d'Explorer et d'AyBar sur 30 s, barre affichée (relevé, jamais en échec).
 La config est sauvegardée puis restaurée. Code de sortie 1 en cas d'échec.
 """
@@ -819,6 +820,88 @@ def scenarios():
     start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-agenda2.png'), 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_JS': clean_js}, wait=12)
     expect('agenda : pas de 2e rappel après redémarrage', 'rappel affiché' not in log_text(), str([l for l in log_text().splitlines() if 'rappel' in l][-3:]))
     quit_app()
+
+    # 30. Apps au démarrage : entrées de test (Run utilisateur et machine, tâche à l'ouverture de session, service tiers
+    #     en automatique différé) vues par la commande « startup » de l'hôte natif et de system.ps1, désactivées puis
+    #     réactivées (état relu dans Windows lui-même), puis nettoyées. La CI tourne en administrateur : la voie UAC
+    #     (réponse {"admin": …} relancée par le processus principal) n'y est pas parcourue.
+    NAME, NOTEPAD = 'ZzTestDemarrage', r'C:\Windows\System32\notepad.exe'
+    RUN = r'Software\Microsoft\Windows\CurrentVersion\Run'
+    APPROVED = r'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+    HIVES = {'user': winreg.HKEY_CURRENT_USER, 'machine': winreg.HKEY_LOCAL_MACHINE}
+    def approved(hive):
+        try:
+            with winreg.OpenKey(hive, APPROVED, 0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as k: return winreg.QueryValueEx(k, NAME)[0][0]
+        except OSError: return None
+    def task_state():
+        return subprocess.run(['powershell', '-NoProfile', '-Command', f"(Get-ScheduledTask -TaskName '{NAME}').State"], capture_output=True, text=True).stdout.strip()
+    def svc_start():
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, rf'SYSTEM\CurrentControlSet\Services\{NAME}') as k:
+                return winreg.QueryValueEx(k, 'Start')[0], winreg.QueryValueEx(k, 'DelayedAutostart')[0]
+        except OSError: return None
+    def startup_clean():
+        for h in HIVES.values():
+            for sub in (RUN, APPROVED):
+                try:
+                    with winreg.OpenKey(h, sub, 0, winreg.KEY_SET_VALUE | winreg.KEY_WOW64_64KEY) as k: winreg.DeleteValue(k, NAME)
+                except OSError: pass
+        subprocess.run(['schtasks', '/Delete', '/F', '/TN', NAME], capture_output=True)
+        subprocess.run(['sc.exe', 'delete', NAME], capture_output=True)
+    startup_clean()
+    for h in HIVES.values():
+        with winreg.CreateKeyEx(h, RUN, 0, winreg.KEY_SET_VALUE | winreg.KEY_WOW64_64KEY) as k: winreg.SetValueEx(k, NAME, 0, winreg.REG_SZ, f'"{NOTEPAD}" /robuste')
+    made = subprocess.run(['schtasks', '/Create', '/F', '/TN', NAME, '/SC', 'ONLOGON', '/TR', f'"{NOTEPAD}" /robuste'], capture_output=True, text=True)
+    made_svc = subprocess.run(['sc.exe', 'create', NAME, 'binPath=', f'"{ELECTRON}" --robuste', 'start=', 'delayed-auto'], capture_output=True, text=True)
+    expect('démarrage : tâche et service de test créés', made.returncode == 0 and made_svc.returncode == 0, (made.stdout + made.stderr + made_svc.stdout)[-300:])
+    ids = {'run:user:' + NAME: NOTEPAD, 'run:machine:' + NAME: NOTEPAD, 'task:\\' + NAME: NOTEPAD, 'svc:' + NAME: ELECTRON}
+    try:
+        for label, cmd in (('hote natif', [EXE, 'system']),
+                           ('PowerShell', ['powershell', '-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', os.path.join(ROOT, 'src', 'main', 'platform', 'system.ps1')])):
+            hp = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding='utf8')
+            n = [0]
+            def scall(c, a):
+                n[0] += 1
+                t = time.time()
+                hp.stdin.write(json.dumps({'id': n[0], 'cmd': c, 'args': a}) + '\n'); hp.stdin.flush()
+                while True:
+                    line = hp.stdout.readline()
+                    if not line: return 'fin', time.time() - t
+                    try: j = json.loads(line)
+                    except ValueError: continue
+                    if j.get('id') == n[0]: return (j.get('result') if j.get('ok') else 'erreur : ' + str(j.get('error'))), time.time() - t
+            def items():
+                r, dt = scall('startup', {'svcs': [NAME]})
+                return ({x['id']: x for x in r['items']} if isinstance(r, dict) else {}), r, dt
+            try:
+                scall('ping', {})
+                got, r, dt = items()
+                print(f'RELEVE démarrage ({label}) : {len(got)} entrées, {len(r.get("procs", [])) if isinstance(r, dict) else 0} processus, en {dt:.1f} s', flush=True)
+                expect(f'démarrage ({label}) : les 4 entrées de test vues, actives, avec leur exécutable',
+                       all(i in got and got[i]['on'] and got[i]['path'].lower() == p.lower() for i, p in ids.items()) and dt < 15,
+                       f'{[(i, got.get(i, {}).get("on"), got.get(i, {}).get("path")) for i in ids]} en {dt:.1f} s ; {str(r)[:200]}')
+                expect(f'démarrage ({label}) : service tiers en automatique différé, éditeur lu', got.get('svc:' + NAME, {}).get('start') == 'delayed' and 'Electron' in got.get('svc:' + NAME, {}).get('company', '') + got.get('svc:' + NAME, {}).get('desc', ''),
+                       str(got.get('svc:' + NAME))[:300])
+                res = [scall('startup-set', {'id': i, 'on': False})[0] for i in ids]
+                got, _, _ = items()
+                expect(f'démarrage ({label}) : désactivées (StartupApproved 03, tâche Disabled, service Manuel)',
+                       res == [None] * 4 and approved(HIVES['user']) == 3 and approved(HIVES['machine']) == 3 and task_state() == 'Disabled'
+                       and (svc_start() or [0])[0] == 3 and all(i in got and not got[i]['on'] for i in ids),
+                       f'réponses={res}, user={approved(HIVES["user"])}, machine={approved(HIVES["machine"])}, tâche={task_state()}, service={svc_start()}, relu={[got.get(i, {}).get("on") for i in ids]}')
+                res = [scall('startup-set', {'id': i, 'on': True, 'mode': 'delayed'})[0] for i in ids]
+                got, _, _ = items()
+                expect(f'démarrage ({label}) : réactivées (02, tâche Ready, service automatique différé)',
+                       res == [None] * 4 and approved(HIVES['user']) == 2 and approved(HIVES['machine']) == 2 and task_state() == 'Ready'
+                       and svc_start() == (2, 1) and all(got.get(i, {}).get('on') for i in ids),
+                       f'réponses={res}, user={approved(HIVES["user"])}, machine={approved(HIVES["machine"])}, tâche={task_state()}, service={svc_start()}')
+                r, dt = scall('startup-set', {'id': 'inconnu:' + NAME, 'on': False})
+                expect(f'démarrage ({label}) : entrée inconnue, erreur claire, helper toujours là', isinstance(r, str) and r.startswith('erreur') and scall('ping', {})[0] == 'pong', f'{r}')
+            finally:
+                try: hp.stdin.close(); hp.wait(10)
+                except Exception: hp.kill()
+    finally:
+        startup_clean()
+    expect('démarrage : entrées de test nettoyées', approved(HIVES['user']) is None and svc_start() is None and task_state() == '', f'{approved(HIVES["user"])}, {svc_start()}, {task_state()!r}')
 
     # 13. Barre Windows cachée, AyBar affiché, sans rien toucher : processeur consommé sur 30 s (relevé seulement)
     def cpu_s(names):

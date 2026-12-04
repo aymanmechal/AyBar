@@ -92,6 +92,40 @@ const bt = {
 const btDev = (id) => bt.devices.find((d) => d.id === id);
 const mediaNow = (s) => ({ ...s, pos: s.playing ? s.pos + (Date.now() - s.at) / 1000 : s.pos, at: Date.now() });
 
+// Apps au démarrage : un peu de tout (registre utilisateur et machine, dossier Démarrage, tâches, services), dont des
+// entrées que les règles protègent (Windows, pilote, antivirus, anti-triche, AyBar) et deux déjà coupées
+const U = 'C:\\Users\\demo\\AppData';
+const boot = [
+  ['run:user:Steam', 'Steam', '"C:\\Program Files (x86)\\Steam\\steam.exe" -silent', 'C:\\Program Files (x86)\\Steam\\steam.exe', 'run', 'user', true, 'Valve Corporation', 'Steam'],
+  ['run:user:Discord', 'Discord', `${U}\\Local\\Discord\\Update.exe --processStart Discord.exe`, `${U}\\Local\\Discord\\Update.exe`, 'run', 'user', true, 'Discord Inc.', 'Update'],
+  ['run:user:Spotify', 'Spotify', `"${U}\\Roaming\\Spotify\\Spotify.exe" --autostart --minimized`, `${U}\\Roaming\\Spotify\\Spotify.exe`, 'run', 'user', true, 'Spotify Ltd', 'Spotify'],
+  ['run:user:OneDrive', 'OneDrive', '"C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe" /background', 'C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe', 'run', 'user', true, 'Microsoft Corporation', 'Microsoft OneDrive'],
+  ['run:user:EpicGamesLauncher', 'EpicGamesLauncher', '"C:\\Program Files (x86)\\Epic Games\\Launcher\\Portal\\Binaries\\Win32\\EpicGamesLauncher.exe" -silent', 'C:\\Program Files (x86)\\Epic Games\\Launcher\\Portal\\Binaries\\Win32\\EpicGamesLauncher.exe', 'run', 'user', false, 'Epic Games, Inc.', 'Epic Games Launcher'],
+  ['run:user:com.squirrel.Teams.Teams', 'com.squirrel.Teams.Teams', `${U}\\Local\\Microsoft\\Teams\\Update.exe --processStart "Teams.exe" --process-start-args "--system-initiated"`, `${U}\\Local\\Microsoft\\Teams\\Update.exe`, 'run', 'user', false, 'Microsoft Corporation', 'Microsoft Teams'],
+  ['run:user:electron.app.AyBar', 'electron.app.AyBar', `"${U}\\Local\\Programs\\AyBar\\AyBar.exe"`, `${U}\\Local\\Programs\\AyBar\\AyBar.exe`, 'run', 'user', true, 'Ayman', 'AyBar'],
+  ['run:machine:SecurityHealth', 'SecurityHealth', '%windir%\\system32\\SecurityHealthSystray.exe', 'C:\\Windows\\system32\\SecurityHealthSystray.exe', 'run', 'machine', true, 'Microsoft Corporation', 'Windows Security notification icon'],
+  ['run:machine:RtkAudUService', 'RtkAudUService', '"C:\\Windows\\System32\\DriverStore\\FileRepository\\realtekservice.inf_amd64_1\\RtkAudUService64.exe" -background', 'C:\\Windows\\System32\\DriverStore\\FileRepository\\realtekservice.inf_amd64_1\\RtkAudUService64.exe', 'run', 'machine', true, 'Realtek Semiconductor', 'Realtek HD Audio Universal Service'],
+  ['run:machine:LGHUB', 'LGHUB', '"C:\\Program Files\\LGHUB\\lghub.exe" --background', 'C:\\Program Files\\LGHUB\\lghub.exe', 'run', 'machine', true, 'Logitech', 'LGHUB'],
+  ['run:machine32:SynTPEnh', 'SynTPEnh', '"C:\\Program Files\\Synaptics\\SynTP\\SynTPEnh.exe"', 'C:\\Program Files\\Synaptics\\SynTP\\SynTPEnh.exe', 'run', 'machine', true, 'Synaptics Incorporated', 'Synaptics TouchPad Enhancements'],
+  ['folder:user:Rainmeter.lnk', 'Rainmeter', '"C:\\Program Files\\Rainmeter\\Rainmeter.exe"', 'C:\\Program Files\\Rainmeter\\Rainmeter.exe', 'folder', 'user', true, 'Rainmeter', 'Rainmeter desktop customization tool'],
+  ['task:\\GoogleUpdateTaskMachineUA{4C2E1A9B}', 'GoogleUpdateTaskMachineUA{4C2E1A9B}', '"C:\\Program Files (x86)\\Google\\Update\\GoogleUpdate.exe" /ua /installsource scheduler', 'C:\\Program Files (x86)\\Google\\Update\\GoogleUpdate.exe', 'task', '', true, 'Google LLC', 'Google Installer'],
+  ['task:\\Adobe Acrobat Update Task', 'Adobe Acrobat Update Task', '"C:\\Program Files (x86)\\Common Files\\Adobe\\ARM\\1.0\\AdobeARM.exe"', 'C:\\Program Files (x86)\\Common Files\\Adobe\\ARM\\1.0\\AdobeARM.exe', 'task', '', true, 'Adobe Inc.', 'Adobe Reader and Acrobat Manager'],
+  ['svc:AdobeARMservice', 'Adobe Acrobat Update Service', '"C:\\Program Files (x86)\\Common Files\\Adobe\\ARM\\1.0\\armsvc.exe"', 'C:\\Program Files (x86)\\Common Files\\Adobe\\ARM\\1.0\\armsvc.exe', 'service', 'machine', true, 'Adobe Inc.', 'Adobe Acrobat Update Service', 'auto'],
+  ['svc:NVDisplay.ContainerLocalSystem', 'NVIDIA Display Container LS', '"C:\\Program Files\\NVIDIA Corporation\\Display.NvContainer\\NVDisplay.Container.exe" -s NVDisplay.ContainerLocalSystem', 'C:\\Program Files\\NVIDIA Corporation\\Display.NvContainer\\NVDisplay.Container.exe', 'service', 'machine', true, 'NVIDIA Corporation', 'NVIDIA Container', 'auto'],
+  ['svc:AvastSvc', 'Avast Antivirus', '"C:\\Program Files\\Avast Software\\Avast\\AvastSvc.exe"', 'C:\\Program Files\\Avast Software\\Avast\\AvastSvc.exe', 'service', 'machine', true, 'Avast Software s.r.o.', 'Avast Service', 'auto'],
+  ['svc:vgc', 'Vanguard', '"C:\\Program Files\\Riot Vanguard\\vgc.exe"', 'C:\\Program Files\\Riot Vanguard\\vgc.exe', 'service', 'machine', true, 'Riot Games, Inc.', 'Vanguard user-mode service.', 'delayed'],
+].map(([id, name, cmd, path, source, scope, on, company, desc, start]) => ({ id, name, cmd, path, source, scope, on, company, desc, ...(start ? { start } : {}) }));
+// processus en cours : chemin, mémoire, secondes de processeur depuis leur lancement
+const bootProcs = [
+  ['C:\\Program Files (x86)\\Steam\\steam.exe', 182, 95], ['C:\\Program Files (x86)\\Steam\\bin\\cef\\cef.win7x64\\steamwebhelper.exe', 240, 41],
+  [wins[6].path, 310, 120], [wins[3].path, 205, 33], ['C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe', 64, 6],
+  [`${U}\\Local\\Programs\\AyBar\\AyBar.exe`, 120, 30], ['C:\\Windows\\system32\\SecurityHealthSystray.exe', 9, 0.4],
+  ['C:\\Windows\\System32\\DriverStore\\FileRepository\\realtekservice.inf_amd64_1\\RtkAudUService64.exe', 7, 1], ['C:\\Program Files\\LGHUB\\lghub.exe', 96, 22],
+  ['C:\\Program Files\\Synaptics\\SynTP\\SynTPEnh.exe', 12, 2], ['C:\\Program Files\\Rainmeter\\Rainmeter.exe', 28, 14],
+  ['C:\\Program Files (x86)\\Common Files\\Adobe\\ARM\\1.0\\armsvc.exe', 3, 0.1], ['C:\\Program Files\\NVIDIA Corporation\\Display.NvContainer\\NVDisplay.Container.exe', 40, 9],
+  ['C:\\Program Files\\Avast Software\\Avast\\AvastSvc.exe', 150, 70], ['C:\\Program Files\\Riot Vanguard\\vgc.exe', 18, 3],
+].map(([path, mb, cpu]) => ({ path, mem: mb * 1048576, cpu }));
+
 const list = () => wins.map((w) => ({ hwnd: w.hwnd, pid: w.pid, mon: w.mon, title: w.title, cls: w.cls, path: w.path, aumid: w.aumid, active: w.hwnd === fg && !w.minimized, minimized: w.minimized }));
 const win = (h) => wins.find((w) => w.hwnd === Number(h));
 const kbd = () => {
@@ -174,6 +208,15 @@ const system = {
     return l.sort((x, y) => (a && a.by === 'mem' ? y.mem - x.mem : y.cpu - x.cpu));
   },
   recycle: () => ({ ...bin }),
+  startup: () => ({ items: boot.map((x) => ({ ...x })), procs: bootProcs }),
+  // service coupé : Manuel ; réactivé : le mode demandé (automatique ou différé)
+  'startup-set': (a) => {
+    const x = boot.find((b) => b.id === a.id);
+    if (!x) throw new Error('Entrée inconnue : ' + a.id);
+    x.on = !!a.on;
+    if (x.source === 'service') x.start = a.on ? (a.mode === 'delayed' ? 'delayed' : 'auto') : 'manual';
+    return null;
+  },
   'recycle-empty': () => { bin = { count: 0, size: 0 }; return null; },
   'tray-start': () => true,
   'game-pause': () => null,
