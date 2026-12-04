@@ -323,6 +323,24 @@ def scenarios():
            f'dialogue rempli={filled}, confirmation vue={confirmed}, ville={json.load(open(CFG, encoding="utf8")).get("city")}, journal={[l for l in t.splitlines() if "IMPORT" in l or "importées" in l][-2:]}')
     quit_app()
 
+    # 8 bis. Barre enregistrée : exportée en .aybar puis relue (vraies boîtes de dialogue Windows)
+    bf = os.path.join(os.environ['TEMP'], 'aybar-barre-jeu.aybar')
+    if os.path.exists(bf): os.remove(bf)
+    js = ("window.ay.exportBar('Jeu', AY._.barFile({ title: 'Jeu', created: Date.now(), widgets: ['start', 'apps', 'cpu', 'settings'], iconWidgets: ['cpu'], deckBar: 1 }))"
+          ".then((r) => console.warn('BAR-EXPORT', JSON.stringify(r))); 0")
+    start({'AYBAR_SNAPSHOT': shot, 'AYBAR_SNAPSHOT_JS': js, 'AYBAR_SNAPSHOT_QUIT': '0'}, wait=3)
+    filled = fill_dialog('Exporter une barre AyBar', bf); time.sleep(2)
+    saved = open(bf, encoding='utf8').read() if os.path.exists(bf) else ''
+    expect('barre : fichier .aybar écrit', filled and '"aybar": "barre"' in saved and '"Jeu"' in saved, f'dialogue rempli={filled}, {len(saved)} octets')
+    quit_app()
+    js = ("window.ay.importBar().then((r) => console.warn('BAR-IMPORT', JSON.stringify(r && (r.error || AY._.parseBarFile(r.text).bar)))); 0")
+    start({'AYBAR_SNAPSHOT': shot, 'AYBAR_SNAPSHOT_JS': js, 'AYBAR_SNAPSHOT_QUIT': '0'}, wait=3)
+    filled = fill_dialog('Importer une barre AyBar', bf); time.sleep(2)
+    got = [l for l in log_text().splitlines() if 'BAR-IMPORT' in l]
+    expect('barre : fichier .aybar relu', filled and any('"title":"Jeu"' in l and '"deckBar":1' in l for l in got), f'dialogue rempli={filled}, {got[-1:]}')
+    quit_app()
+
+
     # 9. Exécuter en tant qu'administrateur (Ctrl+Maj+clic) : l'app part bien par Start-Process -Verb RunAs
     # (la CI tourne déjà en administrateur sans UAC : l'élévation est affichée, pas prouvée)
     subprocess.run('taskkill /f /im notepad.exe', shell=True, capture_output=True)
