@@ -68,6 +68,7 @@ require('./features/system/radios');
 require('./features/system/stats');
 require('./features/system/speedtest');
 require('./features/system/extras');
+require('./features/system/startup');
 require('./features/system/shell');
 require('./features/system/brightness');
 require('./features/system/awake');

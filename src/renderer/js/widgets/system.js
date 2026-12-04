@@ -54,7 +54,7 @@
       `<div class="sy-hero"><b class="num sy-big"></b><span class="sy-sub"></span></div>
        <div class="sy-cw"></div><div class="sy-stats"></div>
        <div class="sec-h" style="padding-top:12px">${o.listTitle}</div><div class="x-pl sy-pl"></div>
-       <div style="height:10px"></div>`;
+       <button class="su-more sy-boot" data-boot>Apps lancées au démarrage</button>`;
     p.querySelector('[data-act=tm]').onclick = () => { window.ay.open('taskmgr.exe'); ctx.closePanel(); };
     const draw = (s) => {
       if (!s) return;
@@ -72,7 +72,15 @@
     const list = p.querySelector('.sy-pl');
     list.innerHTML = '<div class="muted small" style="padding:10px">Mesure en cours…</div>';
     const stop = AY.procList(list, { by: o.by, max: 5, every: 3000, empty: () => '<div class="muted small" style="padding:10px">Windows n’a renvoyé aucun processus · nouvel essai dans 3 s</div>' });
-    return () => { off(); stop(); };
+    // apps au démarrage dans le même panneau (le widget Démarrage n'est pas forcément dans le dock) ; Retour : le moniteur
+    let stopBoot = null;
+    p.querySelector('[data-boot]').onclick = () => {
+      off(); stop();
+      p.innerHTML = ui.head(Icons.get('power', 16), 'Au démarrage', '', `<button class="icon-btn" data-back title="Retour au moniteur">${Icons.get('chevL', 15)}</button>`) + '<div class="su"></div>';
+      p.querySelector('[data-back]').onclick = () => ctx.refreshPanel();
+      stopBoot = AY.startupView(p.querySelector('.su'));
+    };
+    return () => { off(); stop(); if (stopBoot) stopBoot(); };
   }
 
   AY.register({

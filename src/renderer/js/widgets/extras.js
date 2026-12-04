@@ -135,21 +135,45 @@
     },
   });
 
-  // ---------- Processus actifs (les plus gourmands) ----------
+  // ---------- Processus actifs (les plus gourmands) et apps au démarrage ----------
+  let procTab = 'now'; // onglet gardé d'une ouverture à l'autre
   AY.register({
-    id: 'procs', icon: 'gauge', name: 'Processus actifs', category: 'Système', tip: 'Processus les plus gourmands', panelWidth: 340,
+    id: 'procs', icon: 'gauge', name: 'Processus actifs', category: 'Système', tip: 'Processus les plus gourmands', panelWidth: 360,
     render(el) { el.innerHTML = Icons.get('activity', 17); },
     panel(p, ctx) {
       p.innerHTML = ctx.ui.head(Icons.get('activity', 16), 'Processus actifs', '', `<button class="icon-btn" data-tm data-win title="Gestionnaire des tâches">${Icons.get('external', 15)}</button>`)
-        + '<div class="x-pl"><div class="muted small" style="padding:12px">Mesure en cours…</div></div>';
+        + `<div class="x-tabs"><div class="seg" role="tablist"><button data-tab="now" role="tab">En cours</button><button data-tab="boot" role="tab">Au démarrage</button></div></div><div class="x-tab"></div>`;
       p.querySelector('[data-tm]').onclick = () => { window.ay.open('ms-taskmanager:'); ctx.closePanel(); };
-      return AY.procList(p.querySelector('.x-pl'), {
-        every: 2500,
-        empty: (err) => {
-          if (err) console.error('procs', err);
-          return `<div class="muted small" style="padding:12px">${err ? 'Impossible de lire les processus pour l’instant · nouvel essai dans 3 s' : 'Windows n’a renvoyé aucun processus · nouvel essai dans 3 s'}</div>`;
-        },
-      });
+      let stop = null;
+      const show = (tab) => {
+        procTab = tab;
+        if (stop) stop();
+        p.querySelectorAll('[data-tab]').forEach((b) => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); });
+        const box = p.querySelector('.x-tab');
+        if (tab === 'boot') { box.className = 'x-tab su'; stop = AY.startupView(box); return; }
+        box.className = 'x-tab x-pl';
+        box.innerHTML = '<div class="muted small" style="padding:12px">Mesure en cours…</div>';
+        stop = AY.procList(box, {
+          every: 2500,
+          empty: (err) => {
+            if (err) console.error('procs', err);
+            return `<div class="muted small" style="padding:12px">${err ? 'Impossible de lire les processus pour l’instant · nouvel essai dans 3 s' : 'Windows n’a renvoyé aucun processus · nouvel essai dans 3 s'}</div>`;
+          },
+        });
+      };
+      p.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => show(b.dataset.tab)));
+      show(procTab);
+      return () => stop && stop();
+    },
+  });
+  AY.register({
+    id: 'startup', icon: 'power', name: 'Démarrage', category: 'Système', tip: 'Apps lancées au démarrage', panelWidth: 360,
+    render(el) { el.innerHTML = Icons.get('power', 17); },
+    panel(p, ctx) {
+      p.innerHTML = ctx.ui.head(Icons.get('power', 16), 'Au démarrage', '', `<button class="icon-btn" data-reload title="Relire">${Icons.get('refresh', 15)}</button>`) + '<div class="su"></div>';
+      let stop = AY.startupView(p.querySelector('.su'));
+      p.querySelector('[data-reload]').onclick = () => { stop(); stop = AY.startupView(p.querySelector('.su')); };
+      return () => stop();
     },
   });
 

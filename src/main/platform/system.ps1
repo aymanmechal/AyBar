@@ -18,6 +18,7 @@ using System.Globalization;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Net.NetworkInformation;
+using Microsoft.Win32;
 using UIA = System.Windows.Automation;
 
 // ================= Core Audio =================
@@ -411,6 +412,280 @@ public static class AySys {
       sb.Append("]}");
     }
     return sb.Append(']').ToString();
+  }
+
+  // ================= Apps au démarrage =================
+  // Tout ce qui se lance avec la session : clés Run (utilisateur, machine, machine 32 bits), dossiers Démarrage
+  // (utilisateur, commun), tâches planifiées à l'ouverture de session ou au démarrage (hors dossier \Microsoft\),
+  // services en démarrage automatique hors Windows (exe hors du dossier Windows) et hors pilotes. Le classement
+  // (Windows, pilote, sécurité…) est fait par features/system/startup-rules.js.
+  // Activer / désactiver comme le Gestionnaire des tâches : valeur StartupApproved (premier octet impair = désactivée).
+  // Tâche : désactivée (pas supprimée). Service : Manuel, puis remis en Automatique (différé ou non).
+  // Sans les droits (clé machine, service, tâche système) : la réponse {"admin":{exe,args}} donne la commande à relancer
+  // en administrateur (fenêtre UAC ouverte par le processus principal, seulement pour ce changement).
+  const string RunSub = @"Software\Microsoft\Windows\CurrentVersion\Run";
+  const string ApprovedSub = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\";
+  static readonly string WinDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+  static Dictionary<string, string[]> verInfo = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+  static object wsh;
+
+  public static string Startup(string[] svcs) {
+    var l = new List<string>();
+    RunList(l, false, RegistryView.Registry64, "user", "Run");
+    RunList(l, true, RegistryView.Registry64, "machine", "Run");
+    if (Environment.Is64BitOperatingSystem) RunList(l, true, RegistryView.Registry32, "machine32", "Run32");
+    StartFolder(l, false);
+    StartFolder(l, true);
+    StartTasks(l);
+    var mine = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+    if (svcs != null) foreach (string s in svcs) if (!string.IsNullOrEmpty(s)) mine[s] = true;
+    StartServices(l, mine);
+    return "{\"items\":[" + string.Join(",", l) + "],\"procs\":" + StartProcs() + "}";
+  }
+
+  static RegistryKey Hive(bool machine, RegistryView view) { return RegistryKey.OpenBaseKey(machine ? RegistryHive.LocalMachine : RegistryHive.CurrentUser, view); }
+  static bool Approved(bool machine, string list, string name) {
+    using (var h = Hive(machine, RegistryView.Registry64))
+    using (var k = h.OpenSubKey(ApprovedSub + list)) {
+      var b = k == null ? null : k.GetValue(name) as byte[];
+      return b == null || b.Length == 0 || (b[0] & 1) == 0;
+    }
+  }
+  static string[] VerInfo(string path) {
+    string[] v;
+    if (verInfo.TryGetValue(path, out v)) return v;
+    v = new string[] { "", "" };
+    try {
+      if (path != "" && File.Exists(path)) { var f = FileVersionInfo.GetVersionInfo(path); v[0] = (f.CompanyName ?? "").Trim(); v[1] = (f.FileDescription ?? "").Trim(); }
+    } catch { }
+    verInfo[path] = v;
+    return v;
+  }
+  static string StartRow(string id, string name, string cmd, string path, string source, string scope, bool on, string extra) {
+    string[] v = VerInfo(path);
+    return "{\"id\":" + J(id) + ",\"name\":" + J(name) + ",\"cmd\":" + J(cmd) + ",\"path\":" + J(path) + ",\"source\":" + J(source) + ",\"scope\":" + J(scope) +
+      ",\"on\":" + (on ? "true" : "false") + ",\"company\":" + J(v[0]) + ",\"desc\":" + J(v[1]) + extra + "}";
+  }
+
+  // Exécutable d'une ligne de commande : guillemets, variables (%ProgramFiles%), chemin sans guillemets avec espaces,
+  // nom seul (cherché dans System32 puis Windows) ; rundll32 : la DLL lancée, qui dit à qui appartient l'entrée
+  static string ExeOf(string cmd) {
+    try {
+      string c = Environment.ExpandEnvironmentVariables(cmd ?? "").Trim();
+      if (c.StartsWith(@"\??\")) c = c.Substring(4);
+      string exe, rest;
+      if (c.StartsWith("\"")) {
+        int e = c.IndexOf('"', 1);
+        exe = e > 0 ? c.Substring(1, e - 1) : c.Substring(1);
+        rest = e > 0 ? c.Substring(e + 1) : "";
+      } else {
+        int i = c.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
+        int cut = i > 0 ? i + 4 : c.IndexOf(' ');
+        if (cut <= 0) cut = c.Length;
+        exe = c.Substring(0, cut); rest = c.Substring(cut);
+      }
+      exe = exe.Trim();
+      if (exe != "" && !Path.IsPathRooted(exe)) {
+        foreach (string d in new[] { Path.Combine(WinDir, "System32"), WinDir }) {
+          string p = Path.Combine(d, exe);
+          if (File.Exists(p)) { exe = p; break; }
+          if (File.Exists(p + ".exe")) { exe = p + ".exe"; break; }
+        }
+      }
+      if (Path.GetFileName(exe).Equals("rundll32.exe", StringComparison.OrdinalIgnoreCase)) {
+        string r = rest.Trim().Trim('"');
+        int comma = r.IndexOf(',');
+        if (comma > 0) r = r.Substring(0, comma).Trim().Trim('"');
+        if (r != "" && Path.IsPathRooted(r)) exe = r;
+      }
+      return exe;
+    } catch { return ""; }
+  }
+
+  static void RunList(List<string> l, bool machine, RegistryView view, string where, string list) {
+    using (var h = Hive(machine, view))
+    using (var k = h.OpenSubKey(RunSub)) {
+      if (k == null) return;
+      foreach (string n in k.GetValueNames()) {
+        string cmd = Convert.ToString(k.GetValue(n, ""));
+        if (n == "" || cmd == "") continue;
+        l.Add(StartRow("run:" + where + ":" + n, n, cmd, ExeOf(cmd), "run", machine ? "machine" : "user", Approved(machine, list, n), ""));
+      }
+    }
+  }
+
+  static void StartFolder(List<string> l, bool machine) {
+    string dir = Environment.GetFolderPath(machine ? Environment.SpecialFolder.CommonStartup : Environment.SpecialFolder.Startup);
+    if (dir == "" || !Directory.Exists(dir)) return;
+    foreach (string f in Directory.GetFiles(dir)) {
+      string n = Path.GetFileName(f);
+      if (n.Equals("desktop.ini", StringComparison.OrdinalIgnoreCase)) continue;
+      string cmd = "\"" + f + "\"", target = f;
+      if (n.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)) {
+        string[] t = Shortcut(f);
+        if (t[0] != "") { target = t[0]; cmd = "\"" + t[0] + "\"" + (t[1] != "" ? " " + t[1] : ""); }
+      }
+      l.Add(StartRow("folder:" + (machine ? "machine" : "user") + ":" + n, Path.GetFileNameWithoutExtension(n), cmd, ExeOf(cmd), "folder", machine ? "machine" : "user", Approved(machine, "StartupFolder", n), ""));
+    }
+  }
+  static string[] Shortcut(string f) {
+    try {
+      if (wsh == null) wsh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+      object s = ComCall(wsh, "CreateShortcut", f);
+      return new[] { Convert.ToString(ComGet(s, "TargetPath")), Convert.ToString(ComGet(s, "Arguments")) };
+    } catch { return new[] { "", "" }; }
+  }
+  // COM en liaison tardive (planificateur de tâches, raccourcis) : pas de référence à ajouter
+  static object ComCall(object o, string m, params object[] a) { return o.GetType().InvokeMember(m, System.Reflection.BindingFlags.InvokeMethod, null, o, a); }
+  static object ComGet(object o, string p, params object[] a) { return o.GetType().InvokeMember(p, System.Reflection.BindingFlags.GetProperty, null, o, a); }
+  static object TaskService() { object s = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service")); ComCall(s, "Connect"); return s; }
+
+  static void StartTasks(List<string> l) {
+    object svc;
+    try { svc = TaskService(); } catch { return; }
+    var todo = new List<object>();
+    todo.Add(ComCall(svc, "GetFolder", "\\"));
+    while (todo.Count > 0) {
+      object f = todo[todo.Count - 1];
+      todo.RemoveAt(todo.Count - 1);
+      string fp = Convert.ToString(ComGet(f, "Path"));
+      if (fp.Equals("\\Microsoft", StringComparison.OrdinalIgnoreCase) || fp.StartsWith("\\Microsoft\\", StringComparison.OrdinalIgnoreCase)) continue;
+      try {
+        object sub = ComCall(f, "GetFolders", 0);
+        int n = Convert.ToInt32(ComGet(sub, "Count"));
+        for (int i = 1; i <= n; i++) todo.Add(ComGet(sub, "Item", i));
+      } catch { }
+      try {
+        object ts = ComCall(f, "GetTasks", 1); // TASK_ENUM_HIDDEN : tâches masquées comprises
+        int n = Convert.ToInt32(ComGet(ts, "Count"));
+        for (int i = 1; i <= n; i++) { try { string s = TaskRow(ComGet(ts, "Item", i)); if (s != null) l.Add(s); } catch { } }
+      } catch { }
+    }
+  }
+  static string TaskRow(object t) {
+    object def = ComGet(t, "Definition");
+    object trs = ComGet(def, "Triggers");
+    bool logon = false, boot = false;
+    int n = Convert.ToInt32(ComGet(trs, "Count"));
+    for (int i = 1; i <= n; i++) {
+      int ty = Convert.ToInt32(ComGet(ComGet(trs, "Item", i), "Type"));
+      if (ty == 9) logon = true; // TASK_TRIGGER_LOGON
+      if (ty == 8) boot = true;  // TASK_TRIGGER_BOOT
+    }
+    if (!logon && !boot) return null;
+    object acts = ComGet(def, "Actions");
+    string exe = "", args = "";
+    int na = Convert.ToInt32(ComGet(acts, "Count"));
+    for (int i = 1; i <= na; i++) {
+      object a = ComGet(acts, "Item", i);
+      if (Convert.ToInt32(ComGet(a, "Type")) != 0) continue; // TASK_ACTION_EXEC
+      exe = Convert.ToString(ComGet(a, "Path")).Trim(); args = Convert.ToString(ComGet(a, "Arguments"));
+      break;
+    }
+    if (exe == "") return null;
+    string cmd = (exe.StartsWith("\"") ? exe : "\"" + exe + "\"") + (string.IsNullOrEmpty(args) ? "" : " " + args);
+    return StartRow("task:" + Convert.ToString(ComGet(t, "Path")), Convert.ToString(ComGet(t, "Name")), cmd, ExeOf(cmd), "task", "", Convert.ToBoolean(ComGet(t, "Enabled")),
+      ",\"when\":" + J(boot ? "boot" : "logon"));
+  }
+
+  // mine : services passés en Manuel par AyBar (toujours listés, pour pouvoir les réactiver)
+  static void StartServices(List<string> l, Dictionary<string, bool> mine) {
+    using (var h = Hive(true, RegistryView.Registry64))
+    using (var root = h.OpenSubKey(@"SYSTEM\CurrentControlSet\Services")) {
+      if (root == null) return;
+      foreach (string name in root.GetSubKeyNames()) {
+        try {
+          using (var k = root.OpenSubKey(name)) {
+            if (k == null) continue;
+            int type = Convert.ToInt32(k.GetValue("Type", 0)), start = Convert.ToInt32(k.GetValue("Start", 4));
+            if ((type & 0x30) == 0) continue; // pilotes
+            bool auto = start == 2;
+            if (!auto && !(start == 3 && mine.ContainsKey(name))) continue;
+            string img = Convert.ToString(k.GetValue("ImagePath", "")), exe = ExeOf(img);
+            if (exe == "" || exe.StartsWith(WinDir + "\\", StringComparison.OrdinalIgnoreCase)) continue; // services de Windows
+            bool delayed = Convert.ToInt32(k.GetValue("DelayedAutostart", 0)) == 1;
+            l.Add(StartRow("svc:" + name, SvcName(name, Convert.ToString(k.GetValue("DisplayName", ""))), img, exe, "service", "machine", auto,
+              ",\"start\":" + J(!auto ? "manual" : delayed ? "delayed" : "auto")));
+          }
+        } catch { }
+      }
+    }
+  }
+  [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)] static extern int SHLoadIndirectString(string src, StringBuilder outp, int n, IntPtr r);
+  static string SvcName(string name, string display) {
+    if (!display.StartsWith("@")) return display != "" ? display : name;
+    var sb = new StringBuilder(512);
+    return SHLoadIndirectString(display, sb, sb.Capacity, IntPtr.Zero) == 0 && sb.Length > 0 ? sb.ToString() : name;
+  }
+
+  // Processus en cours (chemin, mémoire, secondes de processeur depuis leur lancement) : l'impact mesuré de chaque entrée
+  static string StartProcs() {
+    var sb = new StringBuilder("[");
+    foreach (var p in Process.GetProcesses()) {
+      try {
+        if (p.Id <= 4) continue;
+        string path = ProcPath((uint)p.Id);
+        if (path == "") continue;
+        long t = CpuTime(p.Id);
+        if (sb.Length > 1) sb.Append(',');
+        sb.Append("{\"path\":").Append(J(path)).Append(",\"mem\":").Append(p.WorkingSet64).Append(",\"cpu\":").Append(F(t > 0 ? t / 1e7 : 0)).Append('}');
+      } catch { } finally { p.Dispose(); }
+    }
+    return sb.Append(']').ToString();
+  }
+
+  public static string StartupSet(string id, bool on, string mode) {
+    int c = id.IndexOf(':');
+    string kind = c > 0 ? id.Substring(0, c) : id, rest = c > 0 ? id.Substring(c + 1) : "";
+    if (kind == "run" || kind == "folder") {
+      int d = rest.IndexOf(':');
+      if (d <= 0) throw new Exception("Entr\u00e9e inconnue : " + id);
+      string where = rest.Substring(0, d), name = rest.Substring(d + 1);
+      bool machine = where != "user";
+      string list = kind == "folder" ? "StartupFolder" : where == "machine32" ? "Run32" : "Run";
+      // comme le Gestionnaire des tâches : 02 = activée ; 03 + date de désactivation (FILETIME)
+      var v = new byte[12];
+      v[0] = (byte)(on ? 2 : 3);
+      if (!on) Array.Copy(BitConverter.GetBytes(DateTime.UtcNow.ToFileTimeUtc()), 0, v, 4, 8);
+      try {
+        using (var h = Hive(machine, RegistryView.Registry64))
+        using (var k = h.CreateSubKey(ApprovedSub + list)) k.SetValue(name, v, RegistryValueKind.Binary);
+        return "null";
+      } catch (Exception e) {
+        if (!machine || !(e is UnauthorizedAccessException || e is System.Security.SecurityException)) throw;
+        return Admin("reg.exe", "add " + Arg("HKLM\\" + ApprovedSub + list) + " /v " + Arg(name) + " /t REG_BINARY /d " + BitConverter.ToString(v).Replace("-", "") + " /f /reg:64");
+      }
+    }
+    if (kind == "task") {
+      try {
+        object t = ComCall(ComCall(TaskService(), "GetFolder", "\\"), "GetTask", rest);
+        t.GetType().InvokeMember("Enabled", System.Reflection.BindingFlags.SetProperty, null, t, new object[] { on });
+        return "null";
+      } catch (Exception e) {
+        var ie = e is System.Reflection.TargetInvocationException && e.InnerException != null ? e.InnerException : e;
+        if (!(ie is UnauthorizedAccessException)) throw ie;
+        return Admin("schtasks.exe", "/Change /TN " + Arg(rest) + (on ? " /ENABLE" : " /DISABLE"));
+      }
+    }
+    if (kind == "svc") {
+      string args = "config " + Arg(rest) + " start= " + (!on ? "demand" : mode == "delayed" ? "delayed-auto" : "auto");
+      int code = Tool("sc.exe", args);
+      if (code == 0) return "null";
+      if (code == 5) return Admin("sc.exe", args); // accès refusé
+      throw new Exception("sc.exe a r\u00e9pondu " + code);
+    }
+    throw new Exception("Entr\u00e9e inconnue : " + id);
+  }
+  static string Arg(string s) { return "\"" + s.Replace("\"", "\\\"") + "\""; }
+  static string Admin(string exe, string args) { return "{\"admin\":{\"exe\":" + J(exe) + ",\"args\":" + J(args) + "}}"; }
+  static int Tool(string exe, string args) {
+    var si = new ProcessStartInfo(Path.Combine(Path.Combine(WinDir, "System32"), exe), args);
+    si.UseShellExecute = false; si.CreateNoWindow = true; si.RedirectStandardOutput = true;
+    using (var p = Process.Start(si)) {
+      p.StandardOutput.ReadToEnd();
+      p.WaitForExit(15000);
+      return p.ExitCode;
+    }
   }
 
   // ================= Langue du clavier =================
@@ -1138,6 +1413,8 @@ while ($true) {
       'brightness'   { $res = [AySys]::Brightness() }
       'recycle'      { $res = [AySys]::Recycle() }
       'top-procs'    { $res = [AySys]::TopProcs([string]$a.by -eq 'mem') }
+      'startup'      { $res = [AySys]::Startup([string[]]@($a.svcs)) }
+      'startup-set'  { $res = [AySys]::StartupSet([string]$a.id, [bool]$a.on, [string]$a.mode) }
       'recycle-empty' { [AySys]::RecycleEmpty() }
       'brightness-set' { [AySys]::SetBrightness([string]$a.id, [int]$a.value) }
       'tray-start'   { $res = [AySys]::TrayStart() }

@@ -34,6 +34,30 @@ const ROOT = path.join(__dirname, '..');
   assert.strictEqual(calc('20 °C en °F').text, '68 °F');
   assert.strictEqual(calc('1 Go en Mo').value, 1024);
   assert.ok(calc('5 kg en km').error && calc('1/0').error && calc('(1+2').error);
+  // apps au démarrage : ce qui est protégé (Windows, pilote, sécurité, anti-triche, AyBar), impact mesuré, nom affiché
+  const SR = require('../src/main/features/system/startup-rules');
+  const senv = { windir: 'C:\\Windows', self: 'C:\\Apps\\AyBar\\AyBar.exe' };
+  const sit = (o) => ({ id: 'run:user:' + o.name, source: 'run', scope: 'user', cmd: '', company: '', desc: '', on: true, ...o });
+  const prot = (o) => SR.protectOf(sit(o), senv);
+  assert.strictEqual(prot({ name: 'Steam', path: 'C:\\Program Files (x86)\\Steam\\steam.exe', company: 'Valve Corporation' }), '');
+  assert.strictEqual(prot({ name: 'OneDrive', path: 'C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe', company: 'Microsoft Corporation' }), '');
+  assert.strictEqual(prot({ name: 'BigData', path: 'C:\\Apps\\bd\\bd.exe', company: 'Big Data Corp', desc: 'IntelliJ reset tool' }), '');
+  assert.strictEqual(prot({ name: 'ctfmon', path: 'C:\\WINDOWS\\system32\\ctfmon.exe' }), 'windows');
+  assert.strictEqual(prot({ name: 'Office', source: 'service', path: 'C:\\Program Files\\Common Files\\microsoft shared\\ClickToRun\\OfficeClickToRun.exe', company: 'Microsoft Corporation' }), 'windows');
+  assert.strictEqual(prot({ name: 'RtkAudUService', path: 'C:\\Windows\\System32\\DriverStore\\FileRepository\\r\\RtkAudUService64.exe', company: 'Realtek Semiconductor' }), 'driver');
+  assert.strictEqual(prot({ name: 'SynTPEnh', path: 'C:\\Program Files\\Synaptics\\SynTP\\SynTPEnh.exe' }), 'driver');
+  assert.strictEqual(prot({ name: 'MBAMService', source: 'service', path: 'C:\\Program Files\\Malwarebytes\\Anti-Malware\\MBAMService.exe', company: 'Malwarebytes' }), 'security');
+  assert.strictEqual(prot({ name: 'EasyAntiCheat', path: 'C:\\Program Files (x86)\\EasyAntiCheat\\EasyAntiCheat.exe' }), 'anticheat');
+  assert.strictEqual(prot({ name: 'electron.app.Electron', path: 'C:\\Apps\\AyBar\\AyBar.exe' }), 'aybar');
+  assert.strictEqual(SR.protectOf(sit({ id: 'xdg:nm-applet.desktop', source: 'xdg', name: 'Network', path: '/usr/bin/nm-applet' }), senv), 'session');
+  // impact : processus du dossier propre à l'app (Discord lancé par Update.exe), jamais tout un dossier partagé
+  const sprocs = [{ path: 'C:\\Users\\d\\AppData\\Local\\Discord\\app-1.0\\Discord.exe', mem: 300 * 1048576, cpu: 12 }, { path: 'C:\\Program Files\\Other\\o.exe', mem: 2e9, cpu: 999 },
+    { path: '/usr/bin/other', mem: 2e9, cpu: 999 }, { path: '/usr/bin/tool', mem: 20 * 1048576, cpu: 2 }];
+  assert.deepStrictEqual(SR.impactOf(sit({ name: 'Discord', path: 'C:\\Users\\d\\AppData\\Local\\Discord\\Update.exe' }), sprocs, senv), { level: 3, mem: 300 * 1048576, cpu: 12, n: 1 });
+  assert.deepStrictEqual(SR.impactOf(sit({ name: 'Tool', path: 'C:\\Program Files\\tool.exe' }), sprocs, senv), { level: 0, mem: 0, cpu: 0, n: 0 });
+  assert.deepStrictEqual(SR.impactOf(sit({ name: 'tool', path: '/usr/bin/tool' }), sprocs, senv), { level: 1, mem: 20 * 1048576, cpu: 2, n: 1 });
+  const sb = SR.build({ items: [sit({ name: 'com.squirrel.Teams.Teams', desc: 'Microsoft Teams', path: 'C:\\T\\Update.exe' }), sit({ name: 'Discord', desc: 'Update', path: 'C:\\Users\\d\\AppData\\Local\\Discord\\Update.exe' })], procs: sprocs }, senv);
+  assert.deepStrictEqual(sb.items.map((x) => [x.title, x.impact.level]), [['Discord', 3], ['Microsoft Teams', 0]]);
   // moteur de l'agenda (rendu, sans DOM) : dates injectées
   const cbox = { window: {} };
   require('vm').runInNewContext(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'js', 'calendar-engine.js'), 'utf8'), cbox);
@@ -771,6 +795,81 @@ if (!WIN) {
   const bad = checks.filter(([, ok]) => !ok);
   if (bad.length) failed++;
   console.log(`${bad.length ? '✗' : '✓'} à propos : logo, mot-symbole, version, liens (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 600));
+}
+// Apps au démarrage (simulé) : une app désactivée passe dans « Désactivées » puis revient ; un service différé est remis en
+// différé ; les nécessaires sont cachés et sans interrupteur, refusés par le processus principal hors mode expert ;
+// en mode expert, deux clics. Accès direct depuis Processus actifs (onglet) et depuis le panneau Processeur.
+if (!WIN) {
+  const dir = path.join(OUT, 'demarrage');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true, widgets: ['start', 'apps', 'cpu', 'procs', 'startup', 'clock', 'settings'] }));
+  const JS2 = `(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms)), r = {};
+    const p = () => document.querySelector('#panel');
+    const rowOf = (id) => [...p().querySelectorAll('.su-r')].find((x) => x.dataset.id === id);
+    const section = (id) => {
+      const x = rowOf(id);
+      if (!x) return 'absent';
+      if (x.closest('.su-need')) return 'need';
+      let n = x.previousElementSibling;
+      while (n && !n.classList.contains('su-h')) n = n.previousElementSibling;
+      return n ? n.firstChild.textContent.trim() : '?';
+    };
+    await w(800);
+    r.first = section('run:user:Steam');
+    rowOf('run:user:Steam').querySelector('.switch').click(); await w(900);
+    r.off = section('run:user:Steam');
+    rowOf('run:user:Steam').querySelector('[data-set]').click(); await w(900);
+    r.on = section('run:user:Steam');
+    rowOf('svc:AdobeARMservice').querySelector('.switch').click(); await w(900);
+    r.svcOff = section('svc:AdobeARMservice');
+    r.needHidden = p().querySelector('.su-need').hidden;
+    r.needSwitches = p().querySelectorAll('.su-need .switch').length;
+    r.needCount = p().querySelectorAll('.su-need .su-r').length;
+    try { await window.ay.startupSet('svc:vgc', false, false); r.guard = 'pas bloqué'; } catch (e) { r.guard = /nécessaire/.test(e.message); }
+    p().querySelector('[data-expert]').click(); await w(300);
+    r.expertSwitches = p().querySelectorAll('.su-need .switch').length;
+    rowOf('svc:vgc').querySelector('.switch').click(); await w(300);
+    r.sure = rowOf('svc:vgc').querySelector('small').textContent;
+    rowOf('svc:vgc').querySelector('.switch').click(); await w(900);
+    r.vgcOff = section('svc:vgc');
+    rowOf('svc:vgc').querySelector('[data-set]').click(); await w(900);
+    const l = await window.ay.startupList();
+    r.vgcStart = l.items.find((x) => x.id === 'svc:vgc').start;
+    r.cfg = AY.config.startupOff;
+    AY.togglePanel('procs', document.querySelector('.w-procs'), true); await w(600);
+    p().querySelector('[data-tab=boot]').click(); await w(800);
+    r.procsTab = p().querySelectorAll('.su-r').length;
+    AY.togglePanel('cpu', document.querySelector('.w-cpu'), true); await w(600);
+    p().querySelector('[data-boot]').click(); await w(800);
+    r.cpuLink = p().querySelectorAll('.su-r').length;
+    console.warn('DEMARRAGE ' + JSON.stringify(r));
+    return 1;
+  })()`;
+  const t = Date.now();
+  spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+    cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+    env: { ...process.env, AYBAR_FAKE: '1', AYBAR_TEST_SCREEN: '1366x768', AYBAR_SNAPSHOT: path.join(OUT, 'demarrage.png'), AYBAR_SNAPSHOT_PANEL: 'startup', AYBAR_SNAPSHOT_JS2: JS2, AYBAR_SNAPSHOT_DELAY: '3000' },
+  });
+  const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+  let r = {};
+  try { r = JSON.parse(/DEMARRAGE (\{.*\})/.exec(log)[1]); } catch {}
+  const checks = [
+    ['Steam désactivée puis réactivée', r.first === 'Se lancent' && r.off === 'Désactivées' && r.on === 'Se lancent'],
+    ['service coupé gardé dans « Désactivées », mode d\'origine noté', r.svcOff === 'Désactivées' && r.cfg && r.cfg['svc:AdobeARMservice'] === 'auto'],
+    ['nécessaires cachés et sans interrupteur', r.needHidden === true && r.needSwitches === 0 && r.needCount === 7],
+    ['refus du processus principal hors mode expert', r.guard === true],
+    ['mode expert : confirmation en deux clics', r.expertSwitches === 7 && /Clique encore/.test(r.sure) && r.vgcOff === 'Désactivées'],
+    ['service différé remis en différé', r.vgcStart === 'delayed'],
+    ['accès direct : Processus actifs et Processeur', r.procsTab === 18 && r.cpuLink === 18],
+    ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l) && !/nécessaire \(Anti-triche\)/.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} apps au démarrage : désactiver, réactiver, nécessaires protégés, mode expert (${((Date.now() - t) / 1000).toFixed(1)} s)`);
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 600));
 }

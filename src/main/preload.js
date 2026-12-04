@@ -140,6 +140,8 @@ contextBridge.exposeInMainWorld('ay', {
   setTheme: (light) => invoke('extra:setTheme', light),
   topProcs: (by) => invoke('extra:top', by),
   killProcs: (ids) => invoke('extra:kill', ids),
+  startupList: () => invoke('startup:list'),
+  startupSet: (id, on, expert) => invoke('startup:set', { id, on, expert }),
   clipboard: () => invoke('extra:clipboard'),
   brightness: () => invoke('bright:get'),
   setBrightness: (id, value) => invoke('bright:set', id, value),

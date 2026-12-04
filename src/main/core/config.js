@@ -31,6 +31,8 @@ const DEFAULT_CONFIG = {
   boostGameMode: true,         // Boost : mode Jeu Windows activé s'il était coupé (remis comme avant à l'arrêt)
   boostApps: true,             // Boost : ferme les apps de boostKill
   boostKill: [],               // apps de fond fermées par le Boost (noms d'exécutables, ex. 'OneDrive.exe')
+  startupOff: {},              // services passés en Manuel par AyBar ('svc:<nom>' -> 'auto' | 'delayed', mode à remettre)
+  startupExpert: false,        // Apps au démarrage : Windows, pilotes et sécurité peuvent aussi être coupés (avec confirmation)
   city: '',                    // vide = localisation automatique (IP)
   cornerAction: 'lock',        // coin droit du dock : 'lock' (verrou) | 'desktop' (afficher le bureau)
   eventReminder: 10,           // rappel des événements : minutes avant (0 = pas de rappel)
