@@ -450,6 +450,73 @@ for (const panel of panels) {
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    résultats ' + JSON.stringify(res).slice(0, 800));
 }
+// Nouveautés après une mise à jour (version installée simulée : AYBAR_TEST_NEWS) : une bulle sur l'écran principal, une seule
+// fois ; « Voir les nouveautés » ouvre la liste (version installée dépliée, les autres repliées) dans la fenêtre, sans
+// débordement, texte sélectionnable ; le point de l'engrenage s'éteint ; relancé, AyBar ne remontre rien.
+{
+  const dir = path.join(OUT, 'nouveautes');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true, seenVersion: '1.0.0' }));
+  const version = require('../package.json').version;
+  const FIRST = `(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms)), K = AY._, out = {};
+    for (let i = 0; i < 40 && !document.querySelector('.ay-news-toast'); i++) await w(250);
+    const t = document.querySelector('.ay-news-toast'), dot = () => document.querySelector('.w-settings').classList.contains('has-update');
+    out.toasts = document.querySelectorAll('.ay-news-toast').length; out.dot = dot();
+    if (t) {
+      const r = t.getBoundingClientRect();
+      out.title = t.querySelector('b').textContent;
+      out.buttons = [...t.querySelectorAll('button')].map((b) => b.textContent);
+      out.toastInside = r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+      [...t.querySelectorAll('button')].find((b) => b.textContent === 'Voir les nouveautés').click();
+      await w(1200);
+    }
+    const p = document.querySelector('#panel'), pr = p.getBoundingClientRect(), rels = [...p.querySelectorAll('.ay-rel')];
+    out.open = !!(K.openPanel && K.openPanel.id === 'settings');
+    out.rels = rels.map((d) => [d.querySelector('summary b').textContent, d.open]);
+    out.select = rels.length ? getComputedStyle(rels[0].querySelector('li')).userSelect : '';
+    out.inside = pr.left >= 0 && pr.top >= 0 && pr.right <= innerWidth && pr.bottom <= innerHeight && p.scrollWidth <= p.clientWidth + 1;
+    out.over = [...p.querySelectorAll('*')].filter((n) => n.clientWidth > 0 && n.scrollWidth > n.clientWidth + 2 && getComputedStyle(n).overflowX === 'visible').length;
+    p.querySelector('[data-act=news-back]').click(); await w(300);
+    out.back = !!p.querySelector('[data-act=news]') && !p.querySelector('.ay-rel');
+    K.closePanel(); await w(600);
+    out.dotAfter = dot(); out.toastsAfter = document.querySelectorAll('.ay-news-toast').length;
+    console.warn('NEWS-1 ' + JSON.stringify(out));
+  })()`;
+  const AGAIN = `(async () => {
+    await new Promise((r) => setTimeout(r, 7000));
+    console.warn('NEWS-2 ' + JSON.stringify({ toasts: document.querySelectorAll('.ay-news-toast').length, dot: document.querySelector('.w-settings').classList.contains('has-update') }));
+  })()`;
+  const t = Date.now();
+  const logs = [FIRST, AGAIN].map((js, i) => {
+    spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+      cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+      env: { ...process.env, ...(WIN ? {} : { AYBAR_FAKE: '1' }), AYBAR_TEST_NEWS: '1', AYBAR_SNAPSHOT: path.join(OUT, `nouveautes-${i + 1}.png`), AYBAR_SNAPSHOT_JS2: js, AYBAR_SNAPSHOT_DELAY: '3000' },
+    });
+    return fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+  });
+  const res = (re, log) => { try { return JSON.parse(re.exec(log)[1].replace(/ \S+:\d+$/, '')); } catch { return {}; } };
+  const a = res(/NEWS-1 (\{.*\})/, logs[0]), b = res(/NEWS-2 (\{.*\})/, logs[1]);
+  let cfgAfter = {};
+  try { cfgAfter = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8')); } catch {}
+  const rels = a.rels || [];
+  const checks = [
+    ['une bulle « AyBar X installée » + point sur l\'engrenage', a.toasts === 1 && a.title === `AyBar ${version} installée` && a.dot === true && a.toastInside === true],
+    ['boutons de la bulle : Fermer, Voir les nouveautés', JSON.stringify(a.buttons) === '["Fermer","Voir les nouveautés"]'],
+    ['liste ouverte : version installée dépliée en tête, les autres repliées', a.open === true && rels.length >= 2 && rels[0][0] === version && rels[0][1] === true && rels.slice(1).every(([, o]) => !o)],
+    ['liste dans la fenêtre, sans débordement, texte sélectionnable', a.inside === true && a.over === 0 && a.select === 'text'],
+    ['retour aux Réglages', a.back === true],
+    ['lue : point éteint, bulle partie, config à jour', a.dotAfter === false && a.toastsAfter === 0 && cfgAfter.seenVersion === version && cfgAfter.newsRead === version],
+    ['relancé : ni bulle ni point', b.toasts === 0 && b.dot === false],
+    ['journal sans erreur', !logs.some((l) => l.split('\n').some((x) => BAD.test(x)))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} nouveautés après une mise à jour (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    résultats ' + JSON.stringify({ a, b }).slice(0, 800));
+}
 // Plein écran sur l'écran principal (simulé, hors Windows) : son dock est rangé et dort, mais le minuteur lancé depuis
 // l'écran 2 avance sur les docks des écrans 2 et 3 ; la fin du minuteur est notifiée une seule fois et s'affiche partout.
 if (!WIN) {
@@ -814,7 +881,7 @@ if (!WIN) {
   if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 600));
 }
 
-// À propos (Réglages) : logo et mot-symbole chargés depuis assets/, promesse, version, liens ; barre de marque sous le widget ouvert
+// À propos (Réglages) : logo et mot-symbole chargés depuis assets/, promesse, version, liens, ligne Nouveautés ; barre de marque sous le widget ouvert
 {
   const dir = path.join(OUT, 'a-propos');
   fs.rmSync(dir, { recursive: true, force: true });
@@ -826,7 +893,7 @@ if (!WIN) {
     const img = (s) => { const i = a.querySelector(s); return !!i && i.complete && i.naturalWidth > 0 && i.getBoundingClientRect().height > 0; };
     const mark = getComputedStyle(document.querySelector('.w-settings.active'), '::after');
     console.warn('A-PROPOS ' + JSON.stringify({ logo: img('.ay-logo'), wordmark: img('.ay-wordmark'), text: a.innerText,
-      links: [...a.querySelectorAll('[data-url]')].map((l) => l.dataset.url), mark: mark.content !== 'none' && mark.width === '16px' && mark.backgroundImage === 'none' && ['rgb(255, 204, 0)', 'rgb(107, 80, 0)'].includes(mark.backgroundColor) ? true : [mark.width, mark.backgroundImage, mark.backgroundColor] }));
+      links: [...a.querySelectorAll('[data-url]')].map((l) => l.dataset.url), news: !!document.querySelector('#panel [data-act=news]'), mark: mark.content !== 'none' && mark.width === '16px' && mark.backgroundImage === 'none' && ['rgb(255, 204, 0)', 'rgb(107, 80, 0)'].includes(mark.backgroundColor) ? true : [mark.width, mark.backgroundImage, mark.backgroundColor] }));
     return 1;
   })()`;
   const t = Date.now();
@@ -841,7 +908,7 @@ if (!WIN) {
   const checks = [
     ['logo et mot-symbole affichés', r.logo === true && r.wordmark === true],
     ['texte, version et nombre de widgets', /faite par Ayman\./.test(r.text) && String(r.text).includes('Version ' + version) && / \d{2} widgets /.test(r.text)],
-    ['liens Site, Nouveautés, Signaler un souci', JSON.stringify(r.links) === JSON.stringify([homepage, homepage + '/releases', homepage + '/issues'])],
+    ['liens Site, Signaler un souci ; ligne Nouveautés', JSON.stringify(r.links) === JSON.stringify([homepage, homepage + '/issues']) && r.news === true],
     ['barre jaune plate sous le widget ouvert', r.mark === true],
     ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
   ];

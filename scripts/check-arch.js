@@ -10,7 +10,8 @@
 //  9. le rendu passe toujours par window.ay (preload.js), et chaque window.ay.x existe ;
 // 10. un widget n'utilise ni AY._ ni ce qu'un autre widget publie (sauf les services listés) ;
 // 11. une icône ajoutée par un fichier n'est utilisée que par lui (sinon : js/icons.js) ;
-// 12. chaque feuille de styles/ est chargée par index.html.
+// 12. chaque feuille de styles/ est chargée par index.html ;
+// 13. la version de package.json a ses nouveautés, datées, dans js/changelog.js (Réglages → À propos, release GitHub).
 // Usage : node scripts/check-arch.js   (code de sortie 1 en cas de problème)
 'use strict';
 const fs = require('fs');
@@ -200,6 +201,13 @@ for (const [n, owner] of Object.entries(iconOwner)) {
     else if (f.endsWith('.css') && !html.includes(path.relative(RENDER, p).replace(/\\/g, '/'))) problems.push(`Styles : ${path.relative(RENDER, p)} n'est pas chargé dans index.html`);
   }
 })(path.join(RENDER, 'styles'));
+
+// 13. Nouveautés : pas de version publiée sans sa note
+{
+  const version = require(path.join(ROOT, 'package.json')).version;
+  const why = require('./release-notes').missing(version);
+  if (why) problems.push(`Nouveautés : ${why} (version ${version} de package.json)`);
+}
 
 if (problems.length) { console.log(problems.map((p) => '✗ ' + p).join('\n')); process.exit(1); }
 console.log(`✓ architecture OK : ${files.length} fichiers, ${handled.size} canaux IPC, ${Object.keys(exportsOf).length} modules vérifiés`);

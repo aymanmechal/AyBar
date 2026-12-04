@@ -47,7 +47,9 @@ AyBar = un processus principal Electron (Node) + une fenêtre de rendu par écra
 ## Le rendu (src/renderer)
 
 Pas de framework ni de bundler : des scripts classiques chargés **dans l'ordre** par `index.html`
-(`icons.js`, `calc-engine.js`, le noyau, les widgets, puis `boot.js`).
+(`icons.js`, `calc-engine.js`, `changelog.js`, le noyau, les widgets, puis `boot.js`).
+`changelog.js` est la seule liste des nouveautés : lue par Réglages → À propos et par `scripts/release-notes.js`
+(texte de la release GitHub).
 
 | Fichier `js/core/` | Rôle |
 |---|---|
@@ -135,7 +137,8 @@ Pas de framework ni de bundler : des scripts classiques chargés **dans l'ordre*
   - les widgets n'utilisent ni `AY._` ni ce qu'un autre widget publie (hors `SERVICES`) ;
   - une icône ajoutée par un fichier n'est utilisée que par lui ;
   - chaque `K.x` du rendu est fourni par un module, et chaque fichier de `js/core/`, `widgets/` et `styles/`
-    est chargé par `index.html`.
+    est chargé par `index.html` ;
+  - la version de `package.json` a ses nouveautés, datées, dans `js/changelog.js`.
 - **`scripts/smoke.js`** :
   - lance l'app ;
   - capture le dock et les panneaux agenda, claude, status, network, settings, timer, todos, brightness, screentime,

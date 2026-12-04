@@ -39,6 +39,8 @@ const DEFAULT_CONFIG = {
   nextEvent: 72,               // prochain événement sous l'heure et dans la tuile Agenda : jusqu'à N heures (0 = jamais)
   quietCals: [],               // calendriers « pas mis en avant » (adresse iCal ou iCloud, 'icloud-contacts') : jamais dans le prochain événement
   welcomed: false,             // écran d'accueil déjà montré (version installée)
+  seenVersion: '',             // dernière version dont la bulle « AyBar X installée » a été montrée (nouveautés)
+  newsRead: '',                // dernière version dont les nouveautés ont été ouvertes (point sur Réglages d'ici là)
   clockSeconds: false,         // horloge du dock avec les secondes
   clock12h: false,             // format 12 h (3:05 PM)
   mediaView: 'video',          // panneau Média : 'video' (aperçu en direct de la fenêtre qui joue) | 'image' (pochette ou image fixe)

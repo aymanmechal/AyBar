@@ -30,6 +30,49 @@
     setTimeout(() => { if (AY.openPanelId === 'settings') window.ay.setConfig({ welcomed: true }); }, 6000);
   };
   window.ay.getUpdate().then((u) => setTimeout(() => { if (u.packaged && !AY.secondary && AY.config && !AY.config.welcomed) AY.welcome(); }, 2500)).catch(() => {}); // un seul accueil, sur l'écran principal
+  // ---------- Nouveautés (js/changelog.js) ----------
+  // Après une mise à jour : une bulle sobre, une seule fois, sur l'écran principal ; le point reste sur l'engrenage
+  // jusqu'à l'ouverture de la liste. Installation neuve : l'accueil suffit, la version est seulement retenue.
+  const CHANGES = window.AyChangelog || [];
+  const vnum = (v) => String(v).split('.').map(Number);
+  const older = (a, b) => { const x = vnum(a), y = vnum(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i]; return false; };
+  const dayFr = (d) => { const [y, m, j] = d.split('-').map(Number); return new Date(y, m - 1, j).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); };
+  const changes = (n) => `${n} changement${n > 1 ? 's' : ''}`;
+  const entryOf = (v) => CHANGES.find((e) => e.version === v);
+  const newsUnread = () => !!(upd.news && AY.config && AY.config.seenVersion === upd.current && AY.config.newsRead !== upd.current);
+  let newsReq = false;
+  AY.showNews = () => {
+    const m = document.querySelector('.w-settings');
+    if (!m) return;
+    newsReq = true;
+    AY.togglePanel('settings', m, true);
+  };
+  function newsToast(u) {
+    const c = AY.config;
+    if (!u.news || AY.secondary || !c || c.seenVersion === u.current) return;
+    if (!c.welcomed) { window.ay.setConfig({ seenVersion: u.current, newsRead: u.current }); return; }
+    // dock rangé (jeu ou vidéo en plein écran) ou session verrouillée : la bulle attend le retour
+    if (AY.asleep) { const off = AY.bus.on('asleep', (v) => { if (!v) { off(); setTimeout(() => newsToast(u), 3000); } }); return; }
+    window.ay.setConfig({ seenVersion: u.current });
+    const e = entryOf(u.current);
+    const n = AY.agendaToast({ title: `AyBar ${u.current} installée`, body: e ? e.items[0] : 'Ce qui a changé : Réglages → À propos' },
+      { crest: '../../assets/logo.svg', action: { label: 'Voir les nouveautés', run: AY.showNews } });
+    n.classList.add('ay-news-toast');
+    setTimeout(() => n.remove(), 45e3); // le point sur l'engrenage prend le relais
+  }
+  window.ay.getUpdate().then((u) => setTimeout(() => newsToast(u), 4000)).catch(() => {});
+  // Liste : version installée dépliée en tête, les précédentes repliées ; texte sélectionnable
+  const newsView = (ui) => {
+    const list = CHANGES.filter((e) => !older(upd.current, e.version));
+    const back = `<button class="icon-btn" data-act="news-back" title="Retour aux Réglages" aria-label="Retour aux Réglages">${Icons.get('chevL', 15)}</button>`;
+    const rel = (e, i) => `<details class="ay-rel"${i === 0 ? ' open' : ''}><summary><b>${esc0(e.version)}</b>${e.version === upd.current ? '<i class="ay-cur">installée</i>' : ''}
+        <span>${changes(e.items.length)}${e.date ? ' · ' + dayFr(e.date) : ''}</span></summary>
+        <ul>${e.items.map((t) => `<li>${esc0(t)}</li>`).join('')}</ul></details>`;
+    const gh = upd.home ? `<a href="#" data-url="${esc0(upd.home + '/releases')}">Toutes les versions sur GitHub</a>` : '';
+    return ui.head(back, 'Nouveautés', 'AyBar ' + esc0(upd.current)) +
+      (list.length && list[0].version === upd.current ? '' : `<p class="ay-news-none">Pas de note pour la version ${esc0(upd.current)}.${list.length ? ' Voici celles des versions précédentes.' : ''}</p>`) +
+      `<div class="ay-news">${list.map(rel).join('')}</div>` + (gh ? `<div class="ay-news-f">${gh}</div>` : '');
+  };
   // Accueil : une ligne de bienvenue, deux ou trois réglages à décider tout de suite, les raccourcis en une ligne
   const step = (n, label, sub, ctl = '') => `<div class="li ay-step"><i class="ay-n">${n}</i><span class="li-l">${label}<small>${sub}</small></span>${ctl ? `<span class="li-r">${ctl}</span>` : ''}</div>`;
   const welcomeSection = (ui, c) => {
@@ -49,10 +92,15 @@
   const ABOUT = 'Une barre des tâches pour Windows, faite par Ayman.';
   // À propos : logo, mot-symbole, ce que fait AyBar, version, nombre de widgets, liens du projet
   const about = () => {
-    const links = upd.home ? [['Site', upd.home], ['Nouveautés', upd.home + '/releases'], ['Signaler un souci', upd.home + '/issues']] : [];
+    const links = upd.home ? [['Site', upd.home], ['Signaler un souci', upd.home + '/issues']] : [];
     return `<div class="ay-about">${Icons.aybar(40)}<div class="ay-about-t">${Icons.wordmark(18)}<span>${ABOUT}</span>` +
       `<small>Version ${esc0(upd.current)}${upd.packaged ? '' : ' (développement)'} · ${AY.registry.size} widgets · données sur ce PC, sans compte</small>` +
       (links.length ? `<nav>${links.map(([l, u]) => `<a href="#" data-url="${esc0(u)}">${l}</a>`).join('')}</nav>` : '') + '</div></div>';
+  };
+  const newsRow = (ui) => {
+    const e = entryOf(upd.current);
+    return ui.row('Nouveautés', `<button class="btn small" data-act="news">Voir les nouveautés</button>`,
+      e ? `Version ${esc0(e.version)} · ${changes(e.items.length)}${e.date ? ' · ' + dayFr(e.date) : ''}` : 'Ce qui a changé, version par version');
   };
   // Lignes « mises à jour » : dans À propos, ou en tête des Réglages quand une version est prête
   const updRows = (ui) => {
@@ -114,18 +162,21 @@
     render(el) {
       el.innerHTML = Icons.get('settings', 17) + '<i class="upd-dot"></i><i class="boost-mark">' + Icons.get('bolt', 9) + '</i>';
       const draw = () => {
-        el.classList.toggle('has-update', upd.status === 'ready');
+        el.classList.toggle('has-update', upd.status === 'ready' || newsUnread());
         el.classList.toggle('boosted', boost);
-        el.dataset.tip = upd.status === 'ready' ? `AyBar ${upd.version} est prête · clic pour mettre à jour` : boost ? 'Réglages AyBar · Boost actif' : 'Réglages AyBar';
+        el.dataset.tip = upd.status === 'ready' ? `AyBar ${upd.version} est prête · clic pour mettre à jour`
+          : newsUnread() ? `AyBar ${upd.current} installée · nouveautés dans les Réglages` : boost ? 'Réglages AyBar · Boost actif' : 'Réglages AyBar';
       };
       draw();
       if (dataMsg && !AY.secondary) setTimeout(() => el.click(), 1200); // import terminé : on le montre
-      const offs = [AY.bus.on('update', draw), AY.bus.on('boost', draw)];
+      const offs = [AY.bus.on('update', draw), AY.bus.on('boost', draw), AY.bus.on('config', draw)];
       return () => offs.forEach((f) => f());
     },
     panel(p, ctx) {
       const { ui, esc } = ctx;
       boostApps = null;
+      let news = newsReq;
+      newsReq = false;
       // Calendriers connectés, même forme pour tous : nom, service et accès, couleur (gérés dans la vue Calendriers de l'agenda)
       let icloud = { configured: false };
       window.ay.caldavState().then((s) => { icloud = s; if (p.isConnected && free()) draw(); }).catch(() => {});
@@ -143,10 +194,19 @@
         const accounts = (AY.claude && AY.claude.accounts) || [];
         const disks = (ctx.stats && ctx.stats.disks) || [];
         const pickDisks = c.disks || [];
+        if (news) {
+          p.innerHTML = newsView(ui);
+          p.querySelector('[data-act=news-back]').onclick = () => { news = false; draw(); };
+          p.querySelectorAll('[data-url]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); window.ay.open(a.dataset.url); }));
+          if (upd.news && c.newsRead !== upd.current) window.ay.setConfig({ newsRead: upd.current });
+          return;
+        }
 
         p.innerHTML = ui.head(Icons.get('settings', 17), 'Réglages', 'AyBar ' + esc(upd.current || '')) +
           (welcome ? welcomeSection(ui, c) : '') +
           (upd.status === 'ready' ? ui.sec('Mise à jour prête', updRows(ui)) : '') +
+          (newsUnread() && !welcome ? ui.sec('Nouvelle version', ui.row(`AyBar ${esc(upd.current)} installée`, '<button class="btn small primary" data-act="news">Voir les nouveautés</button>',
+            entryOf(upd.current) ? changes(entryOf(upd.current).items.length) : '')) : '') +
           ui.sec('Mode de la barre',
             ui.row('Mode', seg('profile', [['global', 'Global'], ['dev', 'Dev'], ['jeu', 'Jeu']]), 'Chaque mode garde ses propres widgets et son économie d\'énergie (aussi au clic droit sur le dock)')) +
           ui.sec('Apparence',
@@ -215,7 +275,7 @@
               <button class="btn small" style="flex:1" data-act="import">Importer…</button></div>
               <div class="pad" style="padding-top:0"><small class="data-st" style="color:${dataMsg && dataMsg[1] ? 'var(--bad)' : 'var(--good)'}">${dataMsg ? esc(dataMsg[0]) : ''}</small></div>`, 'réglages, tâches, notes, événements') +
           ui.sec('Dépannage', fixRows(ui, c)) +
-          ui.sec('À propos', about() + (upd.status !== 'ready' ? updRows(ui) : '')) +
+          ui.sec('À propos', about() + newsRow(ui) + (upd.status !== 'ready' ? updRows(ui) : '')) +
           `<div class="pad row" style="gap:8px;padding-top:12px">
             <button class="btn small danger" style="flex:1" data-act="quit">Quitter AyBar</button>
           </div>`;
@@ -268,6 +328,7 @@
           }
         };
         p.querySelector('[data-act=edit]').onclick = () => AY.editDock(true);
+        p.querySelectorAll('[data-act=news]').forEach((b) => (b.onclick = () => { news = true; draw(); p.scrollTop = 0; }));
         const wok = p.querySelector('[data-act=welcome-ok]'); if (wok) wok.onclick = () => { welcome = false; window.ay.setConfig({ welcomed: true }); draw(); };
         const sa = p.querySelector('[data-act=startup-apps]'); if (sa) sa.onclick = (e) => { e.preventDefault(); window.ay.open('ms-settings:startupapps'); };
         const dataStatus = (text, bad) => { dataMsg = [text, bad]; const n = p.querySelector('.data-st'); if (n) { n.textContent = text; n.style.color = bad ? 'var(--bad)' : 'var(--good)'; } };
@@ -377,6 +438,25 @@
     .acc-name { background: none; border: 0; outline: none; font-weight: 500; padding: 0; width: 100%; border-radius: 4px; }
     .acc-name:focus { background: var(--hover); }
     .acc-name::placeholder { color: var(--fg); }
+    .ay-news { padding: 0 14px; user-select: text; cursor: auto; }
+    .ay-rel + .ay-rel { border-top: 1px solid var(--sep); }
+    .ay-rel summary { display: flex; align-items: baseline; gap: 8px; padding: 11px 0; list-style: none; cursor: pointer; user-select: none; }
+    .ay-rel summary::-webkit-details-marker { display: none; }
+    .ay-rel summary::after { content: '+'; width: 10px; text-align: right; color: var(--fg3); font: 500 14px/1 var(--font-num); }
+    .ay-rel[open] summary::after { content: '−'; }
+    .ay-rel summary:hover::after, .ay-rel summary:focus-visible::after { color: var(--fg); }
+    .ay-rel summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .ay-rel summary b { font: 650 15px var(--font-num); font-variant-numeric: tabular-nums; }
+    .ay-rel summary span { margin-left: auto; color: var(--fg2); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+    .ay-cur { align-self: center; padding: 1px 5px; border-radius: 2px; background: var(--brand); color: var(--ink); font: 650 10px var(--font); font-style: normal; letter-spacing: .4px; text-transform: uppercase; }
+    .ay-rel ul { margin: 0; padding: 0 0 12px; list-style: none; }
+    .ay-rel li { position: relative; padding: 4px 0 4px 14px; font-size: 12.5px; line-height: 1.45; color: var(--fg); }
+    .ay-rel li::before { content: ''; position: absolute; left: 0; top: 12px; width: 6px; height: 2px; background: var(--fg3); }
+    .ay-news-none { margin: 0; padding: 2px 14px 10px; color: var(--fg2); font-size: 12px; }
+    .ay-news-f { padding: 8px 14px 14px; border-top: 1px solid var(--sep); font-size: 12px; }
+    .ay-news-f a { color: var(--accent); text-decoration: none; }
+    .ay-news-f a:hover { text-decoration: underline; }
+    .ay-news-toast .ag-body span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
     .li a { color: var(--accent); text-decoration: none; }
     .li a:hover { text-decoration: underline; }
   `;

@@ -1,0 +1,105 @@
+// Nouveautés de chaque version : seule source des notes, lue par Réglages → À propos (rendu) et par
+// scripts/release-notes.js (texte de la release GitHub). La version de package.json doit y avoir son entrée
+// (vérifié par scripts/check-arch.js). Phrases courtes, en français simple, ce que l'utilisateur voit.
+// { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
+window.AyChangelog = [
+  {
+    version: '1.0.24', date: '',
+    items: [
+      'Nouveautés dans AyBar : après une mise à jour, une petite bulle te dit ce qui a changé. La liste reste dans Réglages → À propos → Nouveautés.',
+    ],
+  },
+  {
+    version: '1.0.23', date: '2026-12-04',
+    items: [
+      'Nouveau widget Raccourcis, façon Stream Deck : des boutons qui lancent une app, un lien, un raccourci clavier ou un texte tout prêt.',
+      'Temps d\'écran plus complet : moyenne par jour, comparaison avec la semaine d\'avant, catégories (Jeux, Réseaux sociaux…) et limites douces.',
+      'Temps d\'écran : « Ma journée se termine à » pour que tes soirées après minuit comptent pour la veille.',
+      'Notes : choisis le dossier où elles sont enregistrées, le titre devient le nom du fichier, et un onglet Dessin.',
+      'Apps lancées au démarrage du PC : tu vois ce qui ralentit le démarrage et tu peux le couper, puis le remettre.',
+      'Icône seule réglable barre par barre quand tu as plusieurs écrans.',
+      'La barre se recolle toute seule au bord de l\'écran si Windows la déplace au démarrage.',
+      'Réglages → Dépannage : Redémarrer AyBar, Replacer la barre, ouvrir le journal et copier les infos à envoyer en cas de souci.',
+    ],
+  },
+  {
+    version: '1.0.22', date: '2026-12-04',
+    items: [
+      'Réseau : test de débit en 10 secondes, lancé seulement quand tu cliques.',
+      'Réseau : tes adresses IP sont masquées par défaut, pratique en stream ou en partage d\'écran.',
+      'Prochain événement sous l\'heure : Non, 12 h, 3 jours ou 7 jours, et tu peux en cacher certains.',
+      'Foot : mode anti-spoil, aucun score tant que tu n\'as pas cliqué sur « Voir le score ».',
+      'Réglettes de volume plus faciles : tu peux continuer à glisser même en sortant de la barre.',
+      'Horloge : les secondes, si tu les affiches, sont plus petites et plus discrètes.',
+      'Panneau Discord plus aéré, et Spotify n\'affiche plus que la pochette.',
+    ],
+  },
+  {
+    version: '1.0.21', date: '2026-12-02',
+    items: [
+      'Nouveau widget Foot : tes équipes, le match en direct, les rappels avant le coup d\'envoi et les matchs dans l\'agenda.',
+      'Tâches en icône seule : une pastille montre combien il en reste, en rouge s\'il y en a en retard.',
+      'Spotify : un clic sur une playlist lance vraiment la lecture.',
+    ],
+  },
+  {
+    version: '1.0.20', date: '2026-12-02',
+    items: [
+      'Panneaux plus aérés : plus de marge, lignes et boutons plus grands, panneaux 10 % plus larges.',
+      'Horloge : le prochain événement de ton agenda s\'affiche sous l\'heure.',
+      'Discord : la tuile montre un micro ou un casque rouge quand tu es coupé en vocal.',
+    ],
+  },
+  {
+    version: '1.0.19', date: '2026-12-02',
+    items: [
+      'Agenda : les anniversaires de tes contacts iCloud arrivent tout seuls.',
+      'Agenda : plusieurs calendriers iCloud à la fois, chacun avec sa couleur.',
+      'Spotify est reconnu même installé depuis le Microsoft Store.',
+      'Panneau Discord refait, plus simple.',
+    ],
+  },
+  {
+    version: '1.0.18', date: '2026-12-02',
+    items: [
+      'Agenda : connecte Google, iCloud ou Outlook en 3 étapes, avec événements répétés, anniversaires et rappels.',
+      'Média : mode Spotify avec de grosses commandes, faciles à viser.',
+      'Dossiers d\'apps : ferme une app ouverte directement depuis le dossier.',
+      'Panneaux plus rapides à l\'ouverture, et un panneau où tu écris ne se ferme plus quand tu vas copier quelque chose ailleurs.',
+      'Gemini : une barre de recherche directement dans le dock.',
+      'Plusieurs écrans avec des échelles différentes : les barres ont enfin toutes la bonne hauteur.',
+      'Nouvelle identité : logo encre et jaune, style Solide par défaut.',
+    ],
+  },
+  {
+    version: '1.0.17', date: '2026-12-01',
+    items: [
+      'Nouveau logo et Réglages → À propos.',
+      'Les 31 panneaux relus un par un : textes coupés, marges et contrastes corrigés.',
+      'Notes : un lien vers le fichier juste après « Enregistrer sous ».',
+    ],
+  },
+  {
+    version: '1.0.16', date: '2026-11-30',
+    items: [
+      'Rangement du code d\'AyBar pour les prochaines nouveautés, rien ne change pour toi.',
+      'Widget Son : plus d\'erreur sur un PC sans carte son.',
+    ],
+  },
+  {
+    version: '1.0.15', date: '2026-11-30',
+    items: [
+      'IA en un clic : Gemini, ChatGPT (Codex), Claude et Cursor avec leurs limites d\'utilisation.',
+      'Recherche avec le mode IA de Google.',
+      'Le minuteur reste à jour sur tes autres écrans pendant un jeu en plein écran.',
+    ],
+  },
+  {
+    version: '1.0.14', date: '2026-11-30',
+    items: [
+      'Notes : copie de secours, « Enregistrer sous » et « Mettre au clair ».',
+      'Bluetooth dans le panneau Réseau.',
+      'Nouveau widget Discord, avec le vocal.',
+    ],
+  },
+];

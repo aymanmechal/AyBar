@@ -153,7 +153,8 @@
   }
 
   // Bulle de rappel au-dessus du dock : OK, « Rappeler dans 1 h » ou « Demain » (9 h). Reste jusqu'au clic.
-  // Autre source (look : { color, crest }, ex. widget Foot) : sa couleur ou son image, sans report.
+  // Autre source (look : { color, crest, action }, ex. widget Foot, nouveautés) : sa couleur ou son image, sans report ;
+  // action { label, run } : bouton principal à côté de « Fermer ». Renvoie la bulle.
   const box = document.createElement('div');
   box.id = 'ag-toasts';
   box.className = 'interactive';
@@ -163,7 +164,7 @@
     n.className = 'ag-toast';
     n.innerHTML = `${look && look.crest ? `<img class="k-tile" src="${esc(look.crest)}" alt="">` : `<span class="k-tile" style="background:${(look && look.color) || KIND[kind].color}">${Icons.get(KIND[kind].icon, 16)}</span>`}
       <div class="ag-body"><b class="ellipsis">${esc(t.title)}</b><span class="ellipsis">${esc(t.body)}</span></div>
-      <div class="ag-tact">${look ? '<button class="btn small primary" data-ok>Fermer</button>' : '<button class="btn small" data-snooze="1h">Rappeler dans 1 h</button><button class="btn small" data-snooze="tomorrow">Demain</button><button class="btn small primary" data-ok>OK</button>'}</div>`;
+      <div class="ag-tact">${look ? (look.action ? `<button class="btn small" data-ok>Fermer</button><button class="btn small primary" data-go>${esc(look.action.label)}</button>` : '<button class="btn small primary" data-ok>Fermer</button>') : '<button class="btn small" data-snooze="1h">Rappeler dans 1 h</button><button class="btn small" data-snooze="tomorrow">Demain</button><button class="btn small primary" data-ok>OK</button>'}</div>`;
     n.onclick = (e) => {
       const b = e.target.closest('button');
       if (!b) return;
@@ -173,9 +174,11 @@
         AY.store.set('agenda.snooze', [...AY.store.get('agenda.snooze', []), { id: 'snooze:' + AY.uid(), at, title: t.title, body: 'Rappel reporté' }].slice(-50));
       }
       n.remove();
+      if (b.dataset.go !== undefined) look.action.run();
     };
     box.appendChild(n);
     while (box.children.length > 3) box.firstChild.remove();
+    return n;
   }
   AY.agendaToast = (t, look) => toast(t, 'ical', look);
 
