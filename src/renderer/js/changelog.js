@@ -9,6 +9,7 @@ window.AyChangelog = [
       'Nouveautés dans AyBar : après une mise à jour, une petite bulle te dit ce qui a changé. La liste reste dans Réglages → À propos → Nouveautés.',
       'Raccourcis : le nombre de boutons posés dans la barre se règle écran par écran (« Dans cette barre »).',
       'Barres enregistrées : en mode personnalisation, enregistre une barre sous un nom (« Jeu », « Travail »), remets-la sur n\'importe quel écran, ou partage-la en fichier .aybar.',
+      'Dessin : pot de peinture pour remplir une zone, pipette, trait droit, rectangle et cercle (Maj pour un trait bien droit ou un cercle parfait), Rétablir avec Ctrl+Y.',
       'Réglages → Mon compte AyBar : exporte tout (réglages, barres, tâches, notes, événements) dans un fichier, et importe-le sur ton nouveau PC.',
       'Mode sombre : les listes à choix (ex. « Rappels des matchs » du Foot) sont enfin lisibles.',
     ],
