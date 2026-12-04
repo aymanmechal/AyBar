@@ -1,5 +1,5 @@
 'use strict';
-// Notes : copie de secours sur le disque, « Enregistrer sous… » et « Mettre au clair » par une IA installée sur ce PC.
+// Notes : copie de secours sur le disque, enregistrement (note .md, dessin .png) dans le dossier choisi et « Mettre au clair » par une IA installée sur ce PC.
 // La note vit dans le stockage local du dock (clé ay.notes). Chaque modification est aussi écrite ici, dans
 // <userData>/notes.md (écriture atomique : .tmp puis renommage) : relue au démarrage si le stockage local est vide,
 // abîmé ou en retard (AyBar tué juste après la frappe : Chromium écrit son stockage sur le disque en différé).
@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const { app, ipcMain, dialog, shell, session } = require('electron');
 const { log } = require('../../core/log');
-const { config } = require('../../core/config');
+const { config, update } = require('../../core/config');
 const { renameRetry } = require('../../core/util');
 const dock = require('../../dock/windows');
 const accounts = require('../claude/accounts');
@@ -29,16 +29,54 @@ ipcMain.handle('notes:load', () => {
   try { return { text: fs.readFileSync(file(), 'utf8'), at: fs.statSync(file()).mtimeMs }; } catch { return null; }
 });
 
-ipcMain.handle('notes:saveAs', async (e, text) => {
-  const day = new Date().toLocaleDateString('fr-FR').replace(/\//g, '-');
-  const { canceled, filePath } = await dialog.showSaveDialog(dock.senderWin(e), {
-    title: 'Enregistrer la note', defaultPath: path.join(app.getPath('documents'), `Note AyBar ${day}.md`),
-    filters: [{ name: 'Markdown', extensions: ['md'] }, { name: 'Texte', extensions: ['txt'] }] });
-  if (canceled || !filePath) return null;
-  try { fs.writeFileSync(filePath, String(text ?? ''), 'utf8'); }
-  catch (err) { log('notes : enregistrer sous', err.message); return { error: `Impossible d'écrire le fichier (${err.code || err.message})` }; }
-  log('note enregistrée', filePath);
-  return { path: filePath };
+// ---------------- Fichiers : dossier des notes, titre court, dessins PNG ----------------
+// Dossier choisi dans le panneau (config.notesDir), Documents par défaut. Le nom de fichier vient du titre, nettoyé
+// pour Windows ; un nom déjà pris donne « Titre (2) », sauf le fichier que ce même panneau a écrit juste avant (replace).
+const notesDir = () => config.notesDir || app.getPath('documents');
+const dirInfo = () => ({ path: notesDir(), name: path.basename(notesDir()) || notesDir(), custom: !!config.notesDir });
+
+function baseName(title, kind) {
+  let n = String(title || '').replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).replace(/[. ]+$/, '');
+  if (/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(n)) n = '_' + n;
+  return n || `${kind === 'png' ? 'Dessin' : 'Note'} du ${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+}
+function freePath(dir, base, ext, replace) {
+  let p = path.join(dir, base + ext);
+  for (let i = 2; fs.existsSync(p) && p !== replace; i++) p = path.join(dir, `${base} (${i})${ext}`);
+  return p;
+}
+
+ipcMain.handle('notes:dir', () => dirInfo());
+ipcMain.handle('notes:pickDir', async (e) => {
+  const { canceled, filePaths } = await dialog.showOpenDialog(dock.senderWin(e), {
+    title: 'Dossier des notes et des dessins', defaultPath: notesDir(), properties: ['openDirectory', 'createDirectory'] });
+  if (canceled || !filePaths || !filePaths[0]) return null;
+  update({ notesDir: filePaths[0] === app.getPath('documents') ? '' : filePaths[0] });
+  log('notes : dossier', notesDir());
+  return dirInfo();
+});
+
+// { kind: 'md' | 'png', title, text | png (data:image/png;base64,…), replace: chemin écrit la fois d'avant }
+ipcMain.handle('notes:write', (_e, o) => {
+  const kind = o && o.kind === 'png' ? 'png' : 'md';
+  const dir = notesDir();
+  if (!fs.existsSync(dir)) return { error: `Dossier introuvable : ${dir}. Choisis un autre dossier en bas du panneau.` };
+  const f = freePath(dir, baseName(o && o.title, kind), '.' + kind, o && o.replace);
+  try {
+    if (kind === 'png') {
+      const m = /^data:image\/png;base64,(.+)$/.exec(String(o.png || ''));
+      if (!m) return { error: 'Dessin illisible' };
+      fs.writeFileSync(f, Buffer.from(m[1], 'base64'));
+    } else fs.writeFileSync(f, String(o.text ?? ''), 'utf8');
+  } catch (err) { log('notes : écriture', f, err.message); return { error: `Impossible d'écrire ${path.basename(f)} (${err.code || err.message})` }; }
+  log('notes : enregistré', f);
+  return { path: f, name: path.basename(f) };
+});
+// Dessins récents encore présents sur le disque
+ipcMain.handle('notes:exists', (_e, list) => (Array.isArray(list) ? list.filter((p) => typeof p === 'string' && fs.existsSync(p)) : []));
+ipcMain.handle('notes:readPng', (_e, p) => {
+  if (typeof p !== 'string' || !/\.png$/i.test(p)) return null;
+  try { return 'data:image/png;base64,' + fs.readFileSync(p).toString('base64'); } catch (err) { log('notes : lecture', p, err.message); return null; }
 });
 ipcMain.handle('notes:reveal', (_e, p) => { if (p && fs.existsSync(p)) shell.showItemInFolder(p); });
 
