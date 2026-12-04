@@ -49,7 +49,7 @@
     const q = (s) => p.querySelector(s), go = q('.sp-go'), msg = q('.sp-msg');
     let alive = true, run = null; // run : { phase, live: { ping, down, up } } pendant un test
     let shown = history()[0] || null, note = null; // note : { error } ou { cancelled }
-    const cell = (k, v) => { q(`[data-k="${k}"] b`).textContent = v; };
+    const cell = (k, v) => { const [n, u] = String(v).split('\u202f'); q(`[data-k="${k}"] b`).innerHTML = esc(n) + (u ? `<small>${esc(u)}</small>` : ''); };
     function draw() {
       const live = run ? run.live : {};
       const val = (k) => (run ? live[k] : shown && shown[k]);
@@ -103,6 +103,7 @@
     .sp-c.on { box-shadow: inset 3px 0 0 var(--accent); }
     .sp-c span { font-size: 10.5px; font-weight: 700; color: var(--fg2); text-transform: uppercase; letter-spacing: .06em; }
     .sp-c b { font-family: var(--font-num); font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .sp-c b small { margin-left: 4px; font-size: 13px; font-weight: 600; color: var(--fg2); }
     .sp-bar { height: 3px; background: var(--row); }
     .sp-bar i { display: block; height: 100%; width: 0; background: var(--accent); }
     .sp-msg { margin: 0; font-size: 12px; line-height: 1.4; color: var(--fg2); min-height: 34px; }
