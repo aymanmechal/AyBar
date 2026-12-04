@@ -1411,10 +1411,11 @@ async function agendaTest() {
     r.fired = AY.store.get('agenda.fired', []).filter((x) => x.startsWith('manque@'));
     r.events = AY.store.get('events', []).length;
     r.remote = AY.calendarItems().some((e) => e.title === 'Rendez-vous banque');
-    const b = document.querySelector('.ag-toast [data-snooze="1h"]');
+    const meet = () => [...document.querySelectorAll('.ag-toast')].filter((n) => /Réunion manquée/.test(n.textContent));
+    const b = meet()[0] && meet()[0].querySelector('[data-snooze="1h"]');
     if (b) { b.click(); await w(200); }
     r.snooze = AY.store.get('agenda.snooze', []).map((s) => Math.round((s.at - Date.now()) / 60e3));
-    r.toastsAfter = document.querySelectorAll('.ag-toast').length;
+    r.toastsAfter = meet().length;
     r.tile = (document.querySelector('.w-agenda') || {}).dataset;
     r.tile = r.tile && r.tile.tip;
     // Réglages → « Connecter Google, iCloud ou Outlook… » : ouvre l'assistant dans le panneau Agenda
@@ -1496,7 +1497,8 @@ async function agendaTest() {
     ['horloge : secondes plus petites, après les minutes (24 h et 12 h)', r1.seconds && r1.seconds12 && r1.noSeconds],
     ['migration : l\'ancien calendrier unique devient le seul coché', JSON.stringify(r4.on) === '["Maison:false","Travail:true","Sport:false"]' && r4.write && r4.read],
     ['événements AyBar : formulaire rapide et anniversaire (rappels 9 h et veille)', JSON.stringify(r1.local) === JSON.stringify(['Appel maman:event:10', 'Léa:birthday:0/1440'])],
-    ['redémarrage : rappel manqué montré une fois (bulle + notification)', r2.toasts && r2.toasts.length === 1 && /Réunion manquée \/ Manqué : (aujourd'hui|hier) à \d\d:\d\d/.test(r2.toasts[0]) && r2.fired.length === 1 && reminders2 === 1],
+    ['redémarrage : rappel manqué montré une fois (bulle + notification)', // selon l'heure, l'anniversaire du jour peut aussi être rappelé : on ne compte que la réunion
+      r2.toasts && r2.toasts.filter((x) => /Réunion manquée/.test(x)).length === 1 && r2.toasts.some((x) => /Réunion manquée \/ Manqué : (aujourd'hui|hier) à \d\d:\d\d/.test(x)) && r2.fired.length === 1 && reminders2 === r2.toasts.length],
     ['rappel sur le dock principal seulement', !!sec && JSON.parse(sec[1]).toasts === 0],
     ['« Rappeler dans 1 h »', JSON.stringify(r2.snooze) === '[60]' && r2.toastsAfter === 0],
     ['3e lancement : rien de rappelé deux fois, données gardées', r3.toasts && r3.toasts.length === 0 && reminders3 === 0 && r3.events === 3 && r3.remote],
