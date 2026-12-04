@@ -5,7 +5,12 @@
   const { esc } = AY;
   const KEEP = 5;
   const history = () => AY.store.get('speedtests', []);
-  const mbps = (bps) => { const v = bps / 1e6; return (v < 10 ? v.toFixed(1) : String(Math.round(v))).replace('.', ',') + '\u202fMb/s'; };
+  // au-delà de 1000 Mb/s (fibre 2 Gb/s et plus), en Gb/s : 4 chiffres ne tiennent pas dans une case
+  const mbps = (bps) => {
+    const v = bps / 1e6;
+    if (v >= 1000) return (v / 1000).toFixed(2).replace('.', ',') + '\u202fGb/s';
+    return (v < 10 ? v.toFixed(1) : String(Math.round(v))).replace('.', ',') + '\u202fMb/s';
+  };
   const ms = (v, d = 0) => v.toFixed(d).replace('.', ',') + '\u202fms';
   const when = (t) => {
     const d = new Date(t), today = new Date().toDateString() === d.toDateString();

@@ -1536,8 +1536,9 @@ async function speedtestTest() {
   (function walk(d) {
     for (const f of fs.readdirSync(d)) {
       const p = path.join(d, f);
-      if (fs.statSync(p).isDirectory()) walk(p);
-      else { const t = fs.readFileSync(p).toString('latin1'); for (const x of IDS) if (t.includes(x)) leaks.push(`${path.relative(dir, p)} : ${x}`); }
+      const st = fs.lstatSync(p);
+      if (st.isDirectory()) walk(p);
+      else if (st.isFile()) { const t = fs.readFileSync(p).toString('latin1'); for (const x of IDS) if (t.includes(x)) leaks.push(`${path.relative(dir, p)} : ${x}`); }
     }
   })(dir);
   const checks = [
@@ -1548,7 +1549,7 @@ async function speedtestTest() {
     [`test complet en 10 s environ (${r1.secs} s), 4 valeurs, verdict`, r1.secs > 7 && r1.secs < 14 && (r1.cells || []).every((c) => /\d/.test(c)) && /jouer/.test(r1.verdict || '') && /stream/.test(r1.verdict || '')],
     ['historique : 5 derniers, le plus récent en haut', JSON.stringify(r1.hist) === '[5,true,true,5]'],
     ['arrêt à la main : « Test arrêté », rien enregistré', r1.stopped && r1.histKept],
-    ['retour pendant un test : test arrêté, résumé à jour sur la ligne', r1.backStopped && /Mb\/s/.test(r1.summary1 || '')],
+    ['retour pendant un test : test arrêté, résumé à jour sur la ligne', r1.backStopped && /[MG]b\/s/.test(r1.summary1 || '')],
     ['valeurs et historique sans débordement', r1.fits],
     ['serveur qui refuse (429) : message clair, « Relancer le test », historique gardé', /trop d'essais/.test(r2.error || '') && r2.bad && r2.retry === 'Relancer le test' && r2.histKept],
     ['faux serveur interrogé (descendant et montant)', srv.seen.down > 10 && srv.seen.up > 4],
