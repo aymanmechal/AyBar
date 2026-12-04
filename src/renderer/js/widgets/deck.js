@@ -7,7 +7,12 @@
   const E = () => AY.deckEditor;
   const MAX = 32;
   const all = () => (AY.config && AY.config.deckButtons) || [];
-  const inBar = () => Math.min(4, Math.max(0, Number(AY.config && AY.config.deckBar) || 0));
+  // Boutons posés dans la barre : réglage propre à chaque écran (principal deckBar, secondaire deckBarScreens[clé], à défaut deckBarSecondary)
+  const inBar = () => {
+    const c = AY.config || {}, own = (c.deckBarScreens || {})[AY.screenKey];
+    return Math.min(4, Math.max(0, Number(AY.secondary ? (own ?? c.deckBarSecondary) : c.deckBar) || 0));
+  };
+  const setBar = (n) => save(AY.secondary ? { deckBarScreens: { ...(AY.config.deckBarScreens || {}), [AY.screenKey]: n } } : { deckBar: n });
   const save = (patch) => { Object.assign(AY.config, patch); AY.bus.emit('config', AY.config); window.ay.setConfig(patch); };
   // touches et texte partent vers la fenêtre au premier plan : le panneau se ferme d'abord pour la lui rendre
   const needsFocus = (b) => (b.steps || []).some((s) => s.type === 'keys' || s.type === 'text');
@@ -100,11 +105,11 @@
 
       p.innerHTML = head('Raccourcis', `<button class="icon-btn${editing ? ' on' : ''}" data-mode title="${editing ? 'Terminer' : 'Modifier, réordonner, supprimer'}" aria-pressed="${editing}">${Icons.get(editing ? 'check' : 'edit', 15)}</button>`)
         + `<div class="dk-grid${editing ? ' dk-editing' : ''}"></div><p class="dk-msg" role="status"></p>`
-        + (editing ? `<div class="dk-bar"><span>Dans la barre</span><div class="seg">${[0, 1, 2, 3, 4].map((n) => `<button data-bar="${n}" class="${inBar() === n ? 'on' : ''}">${n ? n : 'Aucun'}</button>`).join('')}</div></div>` : '');
+        + (editing ? `<div class="dk-bar"><span>Dans cette barre</span><div class="seg">${[0, 1, 2, 3, 4].map((n) => `<button data-bar="${n}" class="${inBar() === n ? 'on' : ''}">${n ? n : 'Aucun'}</button>`).join('')}</div></div>` : '');
       const grid = p.querySelector('.dk-grid'), msg = p.querySelector('.dk-msg');
       const say = (t, bad) => { msg.textContent = t; msg.classList.toggle('bad', !!bad); clearTimeout(say.t); say.t = setTimeout(() => (msg.textContent = ''), bad ? 6000 : 2500); };
       p.querySelector('[data-mode]').onclick = () => { editing = !editing; ctx.refreshPanel(); };
-      p.querySelectorAll('[data-bar]').forEach((x) => (x.onclick = () => { save({ deckBar: +x.dataset.bar }); ctx.refreshPanel(); }));
+      p.querySelectorAll('[data-bar]').forEach((x) => (x.onclick = () => { setBar(+x.dataset.bar); ctx.refreshPanel(); }));
 
       const draw = () => {
         const l = all(), bar = inBar();

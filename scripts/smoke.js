@@ -267,6 +267,59 @@ for (const panel of panels) {
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    résultats ' + JSON.stringify({ a: [a.prin, a.secs], b: [b.prin, b.secs] }).slice(0, 900));
 }
+// Raccourcis dans la barre, propres à chaque écran (3 écrans simulés) : une config d'avant (réglage commun) garde ses
+// 2 boutons partout ; « Dans cette barre » de l'écran 2 ne change que lui ; tout tient après un redémarrage.
+{
+  const dir = path.join(OUT, 'raccourcis-ecrans');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  const seenWidgets = ['claude', 'timer', 'agenda', 'status', 'media', 'taskview', 'discord', 'settings@secondary', 'battery@tray', 'battery@right'];
+  const bar = ['start', 'apps', 'deck', 'clock', 'settings'];
+  const deckButtons = ['Un', 'Deux', 'Trois'].map((label, i) => ({ id: 'b' + i, label, icon: '', color: '', steps: [{ type: 'url', value: 'https://example.com/' + i, wait: 0 }] }));
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ widgets: bar, widgetsSecondary: bar, deckButtons, deckBar: 2, seenWidgets, welcomed: true }));
+  const STRIP = `const strip = () => document.querySelectorAll('.w-deck .dk-mini[data-id]').length;`;
+  const run = (png, prim, sec) => {
+    spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+      cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+      env: { ...process.env, AYBAR_FAKE: '1', AYBAR_FAKE_SECONDARY: '2', AYBAR_SNAPSHOT: path.join(OUT, png), AYBAR_SNAPSHOT_JS: prim, AYBAR_SNAPSHOT_SEC_JS: sec, AYBAR_SNAPSHOT_DELAY: '6000' },
+    });
+    const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+    const prin = (log.match(/DECK-PRINCIPAL (\{.*\})/g) || []).map((l) => JSON.parse(l.slice(l.indexOf('{')).replace(/ \S+:\d+$/, ''))).pop() || {};
+    const secs = Object.fromEntries([...log.matchAll(/snapshot écran \S+ (\{.*\})$/gm)].map((m) => JSON.parse(m[1])).map((r) => [r.name, r]));
+    return { prin, secs, log };
+  };
+  const t = Date.now();
+  const a = run('raccourcis-ecrans-1.png', `(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); ${STRIP}
+    await w(4000); console.warn('DECK-PRINCIPAL ' + JSON.stringify({ after: strip() }));
+  })()`, `(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); ${STRIP}
+    const me = (await window.ay.screens()).find((s) => s.mine), before = strip();
+    let label = null;
+    if (me.name === 'Écran 2') {
+      AY.togglePanel('deck', document.querySelector('.w-deck'), true); await w(600);
+      document.querySelector('#panel [data-mode]').click(); await w(300);
+      label = document.querySelector('#panel .dk-bar span').textContent;
+      document.querySelector('#panel [data-bar="1"]').click(); await w(500);
+      AY.closePanel(); await w(500);
+    }
+    return { name: me.name, before, label, after: strip() };
+  })()`);
+  const cfg1 = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'));
+  const b = run('raccourcis-ecrans-2.png', `(async () => { ${STRIP} console.warn('DECK-PRINCIPAL ' + JSON.stringify({ after: strip() })); })()`,
+    `(async () => { ${STRIP} return { name: (await window.ay.screens()).find((s) => s.mine).name, after: strip() }; })()`);
+  const e2 = a.secs['Écran 2'] || {}, e3 = a.secs['Écran 3'] || {};
+  const checks = [
+    ['config d\'avant : 2 boutons dans les 3 barres', e2.before === 2 && e3.before === 2],
+    ['écran 2 seul passé à 1 bouton (« Dans cette barre »)', e2.label === 'Dans cette barre' && e2.after === 1 && e3.after === 2 && a.prin.after === 2],
+    ['config enregistrée par écran', cfg1.deckBar === 2 && cfg1.deckBarSecondary === 2 && JSON.stringify(Object.values(cfg1.deckBarScreens || {})) === '[1]'],
+    ['après redémarrage : chaque barre garde son réglage', b.prin.after === 2 && (b.secs['Écran 2'] || {}).after === 1 && (b.secs['Écran 3'] || {}).after === 2],
+    ['journal sans erreur', ![a.log, b.log].some((l) => l.split('\n').some((x) => BAD.test(x)))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} raccourcis dans la barre par écran (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    résultats ' + JSON.stringify({ a: [a.prin, a.secs], b: [b.prin, b.secs], cfg: [cfg1.deckBar, cfg1.deckBarSecondary, cfg1.deckBarScreens] }).slice(0, 900));
+}
 // Tous les panneaux, l'un après l'autre (écran 1366x768) : chacun s'ouvre dans la fenêtre, sans défilement horizontal,
 // sans texte qui dépasse de sa boîte ni texte coupé sans « … », sans élément [hidden] affiché, et Échap le ferme.
 {

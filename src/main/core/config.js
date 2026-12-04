@@ -45,7 +45,9 @@ const DEFAULT_CONFIG = {
   spotifyPins: [],             // panneau Média, mode Spotify : liens épinglés { uri, type, name, art (petite pochette JPEG) }
   calendars: [],               // [{ name, url, color, off }] liens iCal secrets (Google, Outlook, iCloud) ; off : décoché
   deckButtons: [],             // widget Raccourcis : [{ id, label, icon ('' = auto, 'lib:<nom>', image data:), color, steps: [{ type, value, wait }] }]
-  deckBar: 0,                  // widget Raccourcis : nombre de boutons (0 à 4) posés directement dans la barre
+  deckBar: 0,                  // widget Raccourcis : nombre de boutons (0 à 4) posés directement dans la barre principale
+  deckBarSecondary: 0,         // idem pour un écran secondaire qui n'a pas encore son propre réglage
+  deckBarScreens: {},          // clé de l'écran secondaire -> nombre de boutons dans sa barre
   footTeams: [],               // widget Foot : [{ id, name, abbr, league, color, logo, remind (min, 0 = non), agenda, goals, final, nospoil, fotmob }] (ESPN)
   footNoSpoil: false,          // widget Foot : anti-spoil pour toutes les équipes (scores masqués, alertes « But ! » et score final coupées)
   screenDayEnd: 0,             // Temps d'écran : heure où finit la journée (0 = minuit, 1 à 6 : la nuit compte pour la veille)
@@ -137,6 +139,9 @@ function migrate(saved) {
   config.widgetsScreens = byScreen(config.widgetsScreens);
   config.iconWidgetsScreens = byScreen(config.iconWidgetsScreens);
   // L'icône seule était commune à toutes les barres : les écrans secondaires gardent ce qu'ils montraient (une seule fois)
+  if (!config.deckBarScreens || typeof config.deckBarScreens !== 'object' || Array.isArray(config.deckBarScreens)) config.deckBarScreens = {};
+  // Les boutons Raccourcis dans la barre étaient communs à tous les écrans : les écrans secondaires gardent ce qu'ils montraient
+  if (saved.deckBarSecondary === undefined && config.deckBar) { config.deckBarSecondary = config.deckBar; changed = true; }
   if (!Array.isArray(saved.iconWidgetsSecondary)) { config.iconWidgetsSecondary = [...(Array.isArray(config.iconWidgets) ? config.iconWidgets : [])]; changed = true; }
   if (saved.installedOnce && saved.welcomed === undefined) { config.welcomed = true; changed = true; } // déjà installé avant l'accueil
   // La batterie se place juste après le groupe son / Wi-Fi (comme Windows 11 et macOS), une seule fois
