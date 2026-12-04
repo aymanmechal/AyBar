@@ -13,6 +13,7 @@ const { readLink } = require('../../platform/shortcut');
 const dock = require('../../dock/windows');
 const away = require('../../dock/away');
 const S = require('../../core/state');
+const bus = require('../../core/bus');
 const mouse = require('../../dock/mouse');
 const pinStore = require('./pins');
 const { splitArgs } = require('../../core/util');
@@ -58,6 +59,7 @@ ipcMain.on('menu:dock', (e, { id, index, name, removable, tile, iconOnly, acts =
     tpl.push({ label: 'Barre pleine largeur avec une fenêtre maximisée', type: 'checkbox', checked: config.expandOnMax !== false, click: () => cfg.update({ expandOnMax: config.expandOnMax === false }) });
   tpl.push({ type: 'separator' });
   tpl.push({ label: 'Réglages AyBar', click: () => cmd({ cmd: 'settings' }) });
+  tpl.push({ label: 'Redémarrer AyBar', click: () => bus.emit('app:restart') });
   if (WIN) {
     tpl.push({ label: 'Gestionnaire des tâches', click: () => spawn('cmd.exe', ['/c', 'start', '', 'taskmgr.exe'], { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref() });
     tpl.push({ label: 'Paramètres de la barre des tâches', click: () => shell.openExternal('ms-settings:taskbar') });

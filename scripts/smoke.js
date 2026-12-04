@@ -2120,8 +2120,74 @@ async function deckTest() {
   return bad.length ? 1 : 0;
 }
 
+// Dépannage (mode simulé) : la fenêtre du dock déplacée par quelqu'un d'autre (window.moveTo, comme Windows après un changement
+// d'écran) revient collée au bas en moins de 3 s ; « Replacer la barre » ; infos copiées sans rien de personnel ; section
+// Dépannage des Réglages ; « Redémarrer AyBar » relance vraiment AyBar (nouvelle instance, dock à sa place).
+async function troubleshootTest() {
+  const dir = path.join(OUT, 'depannage');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true, widgets: ['start', 'apps', 'clock', 'settings'] }));
+  const JS = `(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms));
+    const glued = () => screenY + outerHeight === screen.height;
+    if (localStorage.getItem('ay.test.relance')) {
+      localStorage.removeItem('ay.test.relance');
+      console.warn('RELANCE-OK ' + JSON.stringify({ glued: glued() }));
+      await w(500); window.ay.quit(); return;
+    }
+    const r = { glued0: glued() };
+    window.moveTo(0, 150); await w(200);
+    r.moved = screenY === 150;
+    const t0 = Date.now(); while (!glued() && Date.now() - t0 < 5000) await w(100);
+    r.back = glued(); r.backMs = Date.now() - t0;
+    r.replace = await window.ay.replaceDock();
+    r.diag = await window.ay.copyDiag();
+    document.querySelector('.w-settings').click(); await w(800);
+    const p = document.querySelector('#panel');
+    r.section = [...p.querySelectorAll('.sec-h, h3, header')].some((n) => /Dépannage/.test(n.textContent)) || /Dépannage/.test(p.innerText);
+    r.buttons = ['fix-place', 'fix-restart', 'fix-log', 'fix-diag'].map((a) => (p.querySelector('[data-act=' + a + ']') || {}).textContent);
+    p.querySelector('[data-act=fix-diag]').click(); await w(300);
+    r.status = p.querySelector('.fix-st').textContent;
+    console.warn('DEPANNAGE ' + JSON.stringify(r));
+    localStorage.setItem('ay.test.relance', '1');
+    p.querySelector('[data-act=fix-restart]').click();
+  })()`;
+  const log = () => { try { return fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8'); } catch { return ''; } };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const t = Date.now();
+  let first = '';
+  const p = require('child_process').spawn(electron, [...ARGS, '--user-data-dir=' + dir], { cwd: ROOT, stdio: 'ignore',
+    env: { ...process.env, AYBAR_FAKE: '1', AYBAR_SNAPSHOT: path.join(OUT, 'depannage.png'), AYBAR_SNAPSHOT_QUIT: '0', AYBAR_SNAPSHOT_DELAY: '3000', AYBAR_SNAPSHOT_JS: JS } });
+  const k = setTimeout(() => p.kill('SIGKILL'), 60e3);
+  // le 1er journal est remis à zéro par l'instance relancée : gardé dès que les mesures y sont écrites
+  for (let i = 0; i < 1200 && !/RELANCE-OK/.test(log()); i++) { const l = log(); if (/DEPANNAGE/.test(l)) first = l; await sleep(50); }
+  clearTimeout(k);
+  await sleep(2000);
+  const L = log();
+  const r = JSON.parse((/DEPANNAGE (\{.*\}) \S*:\d+$/m.exec(first) || [, '{}'])[1]);
+  const again = JSON.parse((/RELANCE-OK (\{.*\}) \S*:\d+$/m.exec(L) || [, '{}'])[1]);
+  const diag = r.diag || '';
+  const checks = [
+    ['dock collé au bas au lancement, puis déplacé par une autre fenêtre', r.glued0 && r.moved],
+    [`revenu collé au bas en moins de 3 s (${r.backMs} ms), noté dans le journal`, r.back && r.backMs < 3000 && /dock pas à sa place \(fenêtre déplacée\)/.test(first) && /dock replacé/.test(first)],
+    ['« Replacer la barre » : place juste', r.replace === true && /replacer la barre : demandé/.test(first)],
+    ['infos : version, système, écrans, dock ; ni utilisateur, ni nom du PC, ni dossier personnel', /AyBar \d+\.\d+\.\d+/.test(diag) && /Écrans :\n {2}principal : \d+×\d+ à 100 %/.test(diag) && /Docks :\n {2}principal :/.test(diag)
+      && ![os.userInfo().username, os.hostname(), os.homedir()].some((x) => x && x.length > 2 && diag.includes(x))],
+    ['Réglages → Dépannage : 4 boutons, retour après la copie', r.section && JSON.stringify(r.buttons) === JSON.stringify(['Replacer la barre', 'Redémarrer AyBar', 'Ouvrir le journal', 'Copier les infos']) && /^Copié/.test(r.status || '')],
+    ['« Redémarrer AyBar » : AyBar relancé (journal neuf), dock collé au bas', again.glued === true && !/DEPANNAGE/.test(L)],
+    ['journaux sans erreur', ![first, L].some((x) => x.split('\n').some((l) => BAD.test(l)))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  console.log(`${bad.length ? '✗' : '✓'} dépannage : dock replacé seul, Replacer, infos, Redémarrer (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    ' + JSON.stringify({ r, again }).slice(0, 2000) + '\n    ' + (first || L).split('\n').slice(-12).join('\n    '));
+  return bad.length ? 1 : 0;
+}
+
 (async () => {
   if (!WIN) failed += await deckTest();
+  if (!WIN) failed += await troubleshootTest();
   if (!WIN) failed += await footTest();
   if (!WIN) failed += await speedtestTest();
   if (!WIN) failed += await agendaTest();

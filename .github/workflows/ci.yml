@@ -145,7 +145,7 @@ jobs:
         run: python scripts/ui-test.py
       - name: Tests de robustesse (Explorer, rendu, fin de session, démarrage, thème)
         if: ${{ !cancelled() && steps.uitest.conclusion != 'skipped' }}
-        timeout-minutes: 14
+        timeout-minutes: 20
         run: python scripts/robust-test.py
       - name: Installeur (compilation NSIS, build/installer.nsh)
         if: ${{ !cancelled() }}

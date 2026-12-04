@@ -18,12 +18,16 @@ const bus = require('../core/bus');
 function placeWindow() {
   if (!S.win || S.win.isDestroyed()) return;
   if (S.parked) return appbar.appbarApply();
+  setDockBounds(S.win, mainHome(), 'principal');
+  appbar.appbarApply();
+}
+// Place du dock principal d'après l'écran principal tel qu'il est maintenant
+function mainHome() {
   let { bounds } = screen.getPrimaryDisplay();
   // AYBAR_TEST_SCREEN=1366x768 : simule un écran plus petit (tests d'affichage)
   const t = /^(\d+)x(\d+)$/.exec(process.env.AYBAR_TEST_SCREEN || '');
   if (t) bounds = { x: bounds.x, y: bounds.y + bounds.height - +t[2], width: +t[1], height: +t[2] };
-  setDockBounds(S.win, homeOf(bounds, config.position === 'top'), 'principal');
-  appbar.appbarApply();
+  return homeOf(bounds, config.position === 'top');
 }
 // Hauteur de la fenêtre : jamais plus haute que l'écran (petits écrans, zoom 150 %+) : les panneaux restent entiers
 const winH = (b) => Math.max(200, Math.min(WIN_HEIGHT, b.height));
@@ -33,9 +37,10 @@ const homeOf = (b, top) => ({ x: b.x, y: top ? b.y : b.y + b.height - winH(b), w
 // où la fenêtre se trouve encore, puis la redimensionne en arrivant sur l'autre écran ; la fenêtre finit trop petite ou
 // trop grande et le dock décolle du bord. Une fois la fenêtre sur le bon écran, la même demande tombe juste.
 const lastPlaced = new Map();
+const near = (b, r) => ['x', 'y', 'width', 'height'].every((k) => Math.abs(b[k] - r[k]) <= 1); // arrondi des échelles 125 %, 175 %
 function setDockBounds(w, r, name) {
   w.setBounds(r);
-  const same = (b) => ['x', 'y', 'width', 'height'].every((k) => Math.abs(b[k] - r[k]) <= 1); // arrondi des échelles 125 %, 175 %
+  const same = (b) => near(b, r);
   let got = w.getBounds(), again = false;
   if (!same(got)) { again = true; w.setBounds(r); got = w.getBounds(); }
   const disp = screen.getDisplayMatching(r);
@@ -65,6 +70,7 @@ function newDockWindow(query, bounds) {
   w.setIgnoreMouseEvents(true, { forward: true });
   w.loadFile(paths.RENDERER_INDEX, query ? { query } : undefined);
   w.once('ready-to-show', () => w.showInactive());
+  for (const ev of ['move', 'resize']) w.on(ev, () => checkSoon('fenêtre déplacée'));
   // Hors Windows : « ready-to-show » ne vient pas toujours pour une fenêtre transparente cachée
   if (!native.Native.windows) w.webContents.once('did-finish-load', () => setTimeout(() => { if (!w.isDestroyed() && !w.isVisible()) w.showInactive(); }, 300));
   w.webContents.on('did-finish-load', () => { maximize.maxState.delete(w); bus.emit('dock:loaded', w); });
@@ -183,6 +189,52 @@ function syncDocks() {
 const secHome = (disp) => homeOf(disp.bounds, disp.fake || config.position === 'top');
 function placeSecondary(d) { setDockBounds(d.win, secHome(d.display), 'écran ' + d.key); }
 
+// ---------------- Garde : chaque dock reste collé à son bord ----------------
+// Au démarrage de Windows, l'écran change encore après le lancement d'AyBar (définition provisoire, échelle appliquée
+// après coup, écran qui se réveille) et Windows déplace ensuite lui-même les fenêtres (changement d'échelle, fenêtres
+// remises à leur ancienne place quand un écran revient). Placer le dock une fois par événement ne suffit pas : sa place
+// réelle est comparée à la place voulue après tout déplacement subi, après un changement d'écran, au réveil et toutes
+// les 10 s (main.js), et il est replacé s'il a bougé.
+function misplaced() {
+  const out = [];
+  if (S.win && !S.win.isDestroyed() && !S.parked) {
+    const b = S.win.getBounds(), r = mainHome();
+    if (!near(b, r)) out.push({ name: 'principal', b, r });
+  }
+  const disps = new Map(secondaryDisplays().map((x) => [String(x.id), x]));
+  for (const [id, d] of S.secondary) {
+    const disp = disps.get(id);
+    if (!disp || d.away || d.win.isDestroyed()) continue;
+    const b = d.win.getBounds(), r = secHome(disp);
+    if (!near(b, r)) out.push({ name: 'écran ' + d.key, b, r });
+  }
+  return out;
+}
+let refused = '', checkTimer = null;
+function checkPlacement(why) {
+  clearTimeout(checkTimer);
+  const bad = misplaced(), key = JSON.stringify(bad);
+  if (!bad.length) { refused = ''; return true; }
+  // même écart qu'au dernier essai : Windows refuse cette place, pas de lutte sans fin (nouvel essai dès que quelque chose bouge)
+  if (key === refused) return false;
+  log('dock pas à sa place (' + why + ') :', bad.map((x) => `${x.name} ${JSON.stringify(x.b)} au lieu de ${JSON.stringify(x.r)}`).join(' · '));
+  syncDocks();
+  const after = misplaced();
+  refused = after.length ? JSON.stringify(after) : '';
+  log(after.length ? 'dock : place refusée ' + refused : 'dock replacé');
+  return !after.length;
+}
+function checkSoon(why, ms = 400) { clearTimeout(checkTimer); checkTimer = setTimeout(() => checkPlacement(why), ms); }
+// « Replacer la barre » (Réglages → Dépannage) : tout est recalculé, même une place déjà refusée
+function replaceDocks() {
+  refused = '';
+  log('replacer la barre : demandé');
+  syncDocks();
+  return checkPlacement('demande');
+}
+bus.on('wake', () => checkSoon('réveil', 2000));
+bus.on('explorer:restarted', () => checkSoon('Explorer redémarré', 3000));
+
 // Écrans branchés, pour « Copier la barre de… » (mode personnalisation) : nom, repère par rapport à l'écran principal, définition.
 // Écran 2, 3… de gauche à droite. key '' = écran principal (liste `widgets`), sinon clé de la liste dans `widgetsScreens`.
 ipcMain.handle('screens:list', (e) => {
@@ -204,4 +256,4 @@ cfg.events.on('change', (p, prev) => {
   if ((p.position && p.position !== prev.position) || (p.size && p.size !== prev.size) || 'reserveSpace' in p || 'multiDock' in p) syncDocks();
 });
 
-Object.assign(module.exports, { placeWindow, placeSecondary, createWindow, send, sendPrimary, senderWin, syncDocks, monKey });
+Object.assign(module.exports, { placeWindow, placeSecondary, createWindow, send, sendPrimary, senderWin, syncDocks, monKey, checkPlacement, checkSoon, replaceDocks });
