@@ -46,6 +46,10 @@ const DEFAULT_CONFIG = {
   deckBar: 0,                  // widget Raccourcis : nombre de boutons (0 à 4) posés directement dans la barre
   footTeams: [],               // widget Foot : [{ id, name, abbr, league, color, logo, remind (min, 0 = non), agenda, goals, final, nospoil, fotmob }] (ESPN)
   footNoSpoil: false,          // widget Foot : anti-spoil pour toutes les équipes (scores masqués, alertes « But ! » et score final coupées)
+  screenDayEnd: 0,             // Temps d'écran : heure où finit la journée (0 = minuit, 1 à 6 : la nuit compte pour la veille)
+  screenLateAsked: false,      // Temps d'écran : la proposition « finir la journée à 4 h » a déjà eu une réponse
+  screenCats: {},              // Temps d'écran : exe (nom en minuscules, sans .exe) -> catégorie choisie à la main
+  screenLimits: {},            // Temps d'écran : exe -> limite douce en minutes par jour (une notification, rien n'est bloqué)
   claudeAlert: 80,             // % d'utilisation Claude déclenchant une alerte (0 = jamais)
   claudeDirs: [],              // dossiers de config Claude Code ajoutés à la main
   claudeHidden: [],            // dossiers détectés mais masqués
