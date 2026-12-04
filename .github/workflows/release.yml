@@ -27,6 +27,9 @@ jobs:
         run: |
           $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
           if ("v$v" -ne "${{ github.ref_name }}") { Write-Host "tag ${{ github.ref_name }} ≠ version $v"; exit 1 }
+      - name: Les nouveautés de cette version existent
+        shell: bash
+        run: node scripts/release-notes.js "${GITHUB_REF_NAME#v}"
       - name: Construction de l'installeur
         run: npx electron-builder --win nsis --publish never
       # Publication en une seule fois : l'envoi direct par electron-builder crée parfois la release deux fois
@@ -37,7 +40,10 @@ jobs:
         shell: pwsh
         run: |
           $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          gh release create "v$v" --title "AyBar $v" --notes "Installe AyBar-Setup-$v.exe. Les versions déjà installées se mettent à jour toutes seules." --latest "dist/AyBar-Setup-$v.exe" "dist/AyBar-Setup-$v.exe.blockmap" "dist/latest.yml"
+          # texte tiré de src/renderer/js/changelog.js (les mêmes nouveautés que dans AyBar) ; échoue si la version n'y est pas
+          node scripts/release-notes.js $v notes.md
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          gh release create "v$v" --title "AyBar $v" --notes-file notes.md --latest "dist/AyBar-Setup-$v.exe" "dist/AyBar-Setup-$v.exe.blockmap" "dist/latest.yml"
 
   # Linux (aperçu) : AppImage et .deb ajoutés à la même release, une fois celle-ci créée par le job Windows
   linux:

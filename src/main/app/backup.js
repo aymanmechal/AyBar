@@ -11,7 +11,7 @@ const { expandEnv } = require('../core/util');
 // propres à ce PC (chemins, disques, comptes Claude) : jamais exportés ni importés.
 // Les barres par écran (widgetsScreens) sont exportées : remises telles quelles sur le même PC ; ailleurs leurs clés
 // (positions des écrans) ne correspondent à rien et chaque écran secondaire prend widgetsSecondary, comme avant.
-const LOCAL = ['installedOnce', 'welcomed', 'launchAtLogin', 'taskbarMode', 'claudeDirs', 'claudeHidden', 'claudeNames', 'claudeMain', 'disks'];
+const LOCAL = ['installedOnce', 'welcomed', 'seenVersion', 'newsRead', 'launchAtLogin', 'taskbarMode', 'claudeDirs', 'claudeHidden', 'claudeNames', 'claudeMain', 'disks'];
 const strip = (c) => Object.fromEntries(Object.entries(c).filter(([k]) => !LOCAL.includes(k)));
 
 ipcMain.handle('data:export', async (e, local) => {
