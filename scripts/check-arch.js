@@ -148,6 +148,7 @@ const SERVICES = {
   weatherNow: 'weather.js', weatherLocate: 'weather.js',      // météo (horloge, réglages)
   folderPanel: 'apps-folders.js',                             // panneau d'un dossier d'apps (Apps)
   spotify: 'media-spotify.js', spotifyView: 'media-spotify.js', // mode Spotify du panneau Média (Média)
+  deckEditor: 'deck-edit.js',                                 // éditeur et modèles des boutons (Raccourcis)
 };
 const widgets = rjs.filter((f) => rrel(f).startsWith('widgets/'));
 const coreFiles = rjs.filter((f) => !rrel(f).startsWith('widgets/'));

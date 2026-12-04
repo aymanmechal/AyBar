@@ -83,6 +83,8 @@ public static class AyHost {
       case "close": AyNative.Close(L(a, "hwnd")); return null;
       case "key": AyNative.Key((byte)I(a, "vk")); return null;
       case "combo": AyNative.Combo((byte)I(a, "a"), (byte)I(a, "b")); return null;
+      case "keys": AyNative.KeyChord(Arr(a, "vks").Select(x => Convert.ToInt32(x, Inv)).ToArray()); return null;
+      case "type-text": AyNative.TypeText(S(a, "text")); return null;
       case "appbar-new": return AyNative.AppBarNew(L(a, "hwnd"), U(a, "msg"));
       case "appbar-setpos": return AyNative.AppBarSetPos(L(a, "hwnd"), U(a, "edge"), I(a, "l"), I(a, "t"), I(a, "r"), I(a, "b"));
       case "appbar-remove": AyNative.AppBarRemove(L(a, "hwnd")); return null;

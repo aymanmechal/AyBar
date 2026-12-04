@@ -40,6 +40,8 @@ window.Icons = (() => {
   Icons.add({
     repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
     arrowUp: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+    // pavé de touches (widget Raccourcis) : dessiné pour AyBar, pas dans Lucide
+    deck: '<rect width="20" height="14" x="2" y="5" rx="1.5"/><path d="M6.5 9.5h2M11 9.5h2M15.5 9.5h2M6.5 14.5h2M11 14.5h2M15.5 14.5h2"/>',
     vol0: SPK, vol1: SPK + '<path d="M16 9a5 5 0 0 1 0 6"/>', vol2: SPK + '<path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>',
     volx: SPK + '<line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>',
     mic: '<path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/>',

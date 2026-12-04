@@ -42,6 +42,7 @@ AyBar = un processus principal Electron (Node) + une fenêtre de rendu par écra
 | `system/` | un fichier par sujet : `status` (son, clavier, réseau), `tray` (icônes cachées), `bluetooth`, `radios`, `stats`, `boost`, `brightness`, `awake`, `clip`, `shell` (touches Windows, ouvrir), `extras` (corbeille, thème, processus) |
 | `claude/`, `ai/`, `discord/`, `notes/`, `calendar/`, `screentime/` | une fonctionnalité chacun |
 | `foot/` | équipes suivies (widget Foot) : ESPN sans clé (`espn`), cache disque, direct, rappels ; ses matchs sont ajoutés à l'agenda par `calendar/` |
+| `deck/` | boutons du widget Raccourcis : exécution des actions d'un bouton (`index`), noms de touches → codes Windows (`keys`) |
 
 ## Le rendu (src/renderer)
 

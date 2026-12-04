@@ -132,6 +132,8 @@ const helper = {
   close: (a) => { const i = wins.findIndex((w) => w.hwnd === Number(a.hwnd)); if (i >= 0) wins.splice(i, 1); return null; },
   key: () => null,
   combo: () => null,
+  keys: () => null,
+  'type-text': () => null,
   'appbar-new': () => true,
   'appbar-setpos': (a) => [a.l, a.t, a.r, a.b],
   'appbar-remove': () => null,

@@ -170,4 +170,6 @@ contextBridge.exposeInMainWorld('ay', {
   notesAi: () => invoke('notes:ai'),
   notesClarify: (text) => invoke('notes:clarify', text),
   notesClarifyStop: () => invoke('notes:clarifyStop'),
+  deckRun: (id) => invoke('deck:run', id),
+  deckPick: (kind) => invoke('deck:pick', kind),
 });
