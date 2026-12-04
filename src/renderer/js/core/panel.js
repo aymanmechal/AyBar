@@ -1,7 +1,7 @@
 // Panneaux (un seul ouvert à la fois, accroché à son widget) et infobulles.
 (() => {
   const K = AY._;
-  const { $ } = K;
+  const { $, h } = K;
   // ---------- Panneaux ----------
   // Raisons de garder le panneau ouvert quand le dock perd le focus (ex. menu d'une app de la zone de notification) ;
   // toutes levées quand le panneau se ferme ou change
@@ -70,6 +70,28 @@
     if (w && (w.contains(K.openPanel.anchor) || (def && def.panel && !def.panelManual))) return;
     closePanel();
   });
+
+  // Pied des panneaux de tuile : « Dans cette barre : Normal | Icône seule », réglage propre à l'écran de ce dock.
+  // Les panneaux réécrivent souvent tout leur contenu : le pied est remis à la fin après chaque réécriture.
+  const viewFoot = h(`<div class="pview" role="group" aria-label="Affichage dans cette barre"><span>Dans cette barre</span>
+    <div class="seg"><button data-icon="0">Normal</button><button data-icon="1" title="La tuile ne garde que son icône. Les autres écrans gardent leur réglage.">Icône seule</button></div></div>`);
+  const footTile = () => {
+    const t = K.openPanel && K.openPanel.anchor.closest('#dock > .w');
+    return t && t.dataset.id === K.openPanel.id && K.iconable(t) && !K.editing ? t : null;
+  };
+  function placeViewFoot() {
+    const p = $('#panel');
+    if (!footTile()) { viewFoot.remove(); return; }
+    const on = K.iconsOf(K.config).includes(K.openPanel.id);
+    for (const b of viewFoot.querySelectorAll('button')) { b.classList.toggle('on', (b.dataset.icon === '1') === on); b.setAttribute('aria-pressed', String((b.dataset.icon === '1') === on)); }
+    if (p.lastElementChild !== viewFoot) p.append(viewFoot);
+  }
+  viewFoot.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-icon]');
+    if (b && footTile()) K.setIconOnly(K.openPanel.id, b.dataset.icon === '1');
+  });
+  new MutationObserver(placeViewFoot).observe($('#panel'), { childList: true });
+  K.bus.on('config', placeViewFoot);
 
   // Le dock peut se recalculer après l'ouverture (apps qui arrivent, texte qui change) : le panneau suit son widget
   setInterval(() => { if (K.openPanel && !document.hidden) positionPanel(); }, 400);

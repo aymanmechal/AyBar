@@ -183,13 +183,14 @@
       if (def && def.panel && !def.panelManual && !w.classList.contains('none')) K.menuActs.push({ label: `Ouvrir « ${def.name || id} »`, run: () => K.togglePanel(id, w, true) });
       if (def && def.actions) try { K.menuActs.push(...def.actions(w)); } catch (err) { console.error('actions', id, err); }
       window.ay.dockMenu({ id, index, name: id ? (def || {}).name || id : '', removable: !!id && !LOCKED.has(id),
-        tile: !!w && w.classList.contains('tile') && id !== 'clock', acts: AY.menuActs(K.menuActs) });
+        tile: K.iconable(w), iconOnly: !!id && K.iconsOf(K.config).includes(id), acts: AY.menuActs(K.menuActs) });
     });
     window.ay.onDockCmd((c) => {
       // après la fermeture du menu (qui rend le focus et ferme les panneaux) : sinon le panneau ouvert se refermerait aussitôt
       if (c.cmd === 'act') { const a = (K.menuActs || [])[c.i]; if (a && a.run) setTimeout(a.run, 160); }
       else if (c.cmd === 'edit') setEdit(true);
       else if (c.cmd === 'remove') removeWidget(c.index);
+      else if (c.cmd === 'icon') K.setIconOnly(c.id, c.on);
       else if (c.cmd === 'settings') { const m = [...K.mounted.values()].find((x) => x.id === 'settings'); if (m) K.togglePanel('settings', m.el, true); }
     });
   }

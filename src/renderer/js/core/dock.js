@@ -2,7 +2,7 @@
 // pleine largeur (fenêtre maximisée), position envoyée au processus principal.
 (() => {
   const K = AY._;
-  const { $, h, widgetsOf } = K;
+  const { $, h, widgetsOf, iconsOf, SCREEN_KEY } = K;
   // icône d'un widget : celle déclarée par le widget (AY.register({ icon })), sinon une grille
   const iconOf = (id) => { const n = (K.registry.get(id) || {}).icon; return n && Icons.has(n) ? n : 'grid'; };
 
@@ -82,8 +82,8 @@
     const prev = (dock.getAttribute('style') || '') + dock.className + [...dock.querySelectorAll('.fold')].map((n) => n.dataset.id).join();
     dock.style.removeProperty('--u'); dock.style.removeProperty('zoom'); dock.style.removeProperty('--lbl-w'); dock.classList.remove('lbl-off');
     dock.querySelectorAll(':scope > .fold').forEach((n) => { n.classList.remove('fold'); delete n.dataset.pinFold; });
-    // widgets que l'utilisateur veut toujours en icône seule (clic droit → « en icône seule »)
-    const iconOnly = new Set((K.config && K.config.iconWidgets) || []);
+    // widgets que l'utilisateur veut toujours en icône seule dans cette barre (pied du panneau ou clic droit)
+    const iconOnly = new Set(K.config ? iconsOf(K.config) : []);
     for (const n of dock.children) {
       if (!n.classList.contains('tile') || !iconOnly.has(n.dataset.id)) continue;
       foldIcon(n.dataset.id); n.classList.add('fold'); n.dataset.pinFold = '1';
@@ -176,7 +176,15 @@
       bar.style.setProperty('--clip', `inset(${Math.round(r.top - b.top)}px ${Math.round(b.right - r.right)}px ${Math.round(b.bottom - r.bottom)}px ${Math.round(r.left - b.left)}px round ${rad})`);
     }
   }
+  // Tuile qui peut passer en icône seule (l'horloge reste lisible)
+  const iconable = (w) => !!w && w.classList.contains('tile') && !!w.dataset.id && w.dataset.id !== 'clock';
+  // Icône seule dans cette barre seulement (les autres écrans gardent leur réglage)
+  function setIconOnly(id, on) {
+    const l = iconsOf(K.config).filter((x) => x !== id);
+    if (on) l.push(id);
+    window.ay.setConfig(SCREEN_KEY ? { iconWidgetsScreens: { ...K.config.iconWidgetsScreens, [SCREEN_KEY]: l } } : { iconWidgets: l });
+  }
   window.addEventListener('resize', () => fitDock());
   setInterval(() => { if (!document.hidden && needsFit()) fitDock(); else reportDockRect(); }, 2000);
-  Object.assign(K, { mountDock, fitDock, layoutMax, reportDockRect, wIcon });
+  Object.assign(K, { mountDock, fitDock, layoutMax, reportDockRect, wIcon, iconable, setIconOnly });
 })();

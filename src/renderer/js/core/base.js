@@ -14,6 +14,9 @@ window.AY = (() => {
   // key '' = écran principal
   const listOf = (c, key) => (key ? (c.widgetsScreens || {})[key] || c.widgetsSecondary || ['start', 'search', 'taskview', 'apps', 'clock', 'settings'] : c.widgets);
   const widgetsOf = (c) => listOf(c, SCREEN_KEY);
+  // Widgets en icône seule, propres à chaque barre, rangés comme les listes de widgets : principal iconWidgets (une par mode),
+  // écran secondaire iconWidgetsScreens[clé], à défaut iconWidgetsSecondary
+  const iconsOf = (c) => (SCREEN_KEY ? (c.iconWidgetsScreens || {})[SCREEN_KEY] || c.iconWidgetsSecondary || [] : c.iconWidgets || []);
   if (SECONDARY) document.documentElement.classList.add('secondary');
   // Hors Windows : widgets marqués `win` non proposés, éléments [data-win] et liens ms-settings: cachés (voir panel.css)
   const WIN = window.ay.platform === 'win32';
@@ -166,7 +169,7 @@ window.AY = (() => {
       get panelAnchor() { return K.openPanel && K.openPanel.id === id ? K.openPanel.anchor : null; },
     };
   }
-  Object.assign(K, { registry, SECONDARY, SCREEN_KEY, FORCE_POS, listOf, widgetsOf, $, h, esc, bus, ctxFor, pollStats });
+  Object.assign(K, { registry, SECONDARY, SCREEN_KEY, FORCE_POS, listOf, widgetsOf, iconsOf, $, h, esc, bus, ctxFor, pollStats });
   // Bandeau « Supprimé · Annuler » (5 s) en bas d'un panneau, après une suppression
   function undo(panel, text, restore) {
     panel.querySelectorAll('.undo-bar').forEach((n) => n.remove());
