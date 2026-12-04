@@ -39,6 +39,7 @@
       if (f.by) d.by = f.by.value;
       if (f.until) d.until = f.until.value;
       if (f.dest) dest = f.dest.value;
+      if (f.quiet) d.quiet = f.quiet.checked;
     }
     function draw() {
       const bday = d.kind === 'birthday', allDay = bday || d.allDay, rk = C.rank(d.date), wd = C.WD[rk.wd];
@@ -63,6 +64,8 @@
           ${d.freq ? `<label class="ed-l">Fin (facultatif)</label><input class="input" type="date" name="until" min="${d.date}" value="${d.until}">` : ''}`}
           <label class="ed-l">Rappels</label>
           <div class="chips ed-rem">${rems.map(([m, l]) => `<button type="button" class="chip ${d.reminders.includes(m) ? 'on' : ''}" data-rem="${m}">${l}</button>`).join('')}</div>
+          ${dest === 'icloud' ? '' : `<label class="ed-check"><input type="checkbox" name="quiet" ${d.quiet ? 'checked' : ''}> Ne pas mettre en avant</label>
+          <p class="ed-hint">Pour ce qui n'est pas urgent : reste dans l'agenda avec ses rappels, mais pas sous l'heure ni dans la tuile Agenda.</p>`}
           ${!src && !bday && icloudCal ? `<label class="ed-l">Enregistrer dans</label><select class="input" name="dest"><option value="local">AyBar (ce PC)</option>
             <option value="icloud" ${dest === 'icloud' ? 'selected' : ''}>iCloud · ${esc(icloudCal.name)}</option></select>` : ''}
           <small class="cal-err"></small>
@@ -93,6 +96,7 @@
     function build() {
       const out = { id: d.id, title: d.title.trim(), date: d.date, time: d.kind === 'birthday' || d.allDay ? '' : d.timeVal, kind: d.kind,
         repeat: null, year: null, reminders: [...new Set(d.reminders)].sort((a, b) => a - b), skip: d.skip || [] };
+      if (d.quiet) out.quiet = true;
       if (d.kind === 'birthday') {
         out.year = d.year || null;
         out.date = (out.year || 2000) + d.date.slice(4); // sans année : 2000, une année bissextile (né un 29 février)
@@ -219,8 +223,11 @@
         <div class="acc-h"><span class="acc-n ellipsis">${esc(a.name)}</span><span class="acc-svc">${a.service}</span>
           <button class="icon-btn" ${a.rm} title="${a.rmTitle}">${Icons.get('trash', 13)}</button></div>
         <p class="acc-st ${a.bad ? 'bad' : ''}">${a.state}</p>
-        ${a.cals.map((c) => `<label class="acc-cal"><input type="checkbox" ${c.on ? 'checked' : ''} ${c.attr}><i style="background:${c.color}"></i><span class="ellipsis">${esc(c.name)}</span></label>`).join('')}
+        ${a.cals.map((c) => `<label class="acc-cal"><input type="checkbox" ${c.on ? 'checked' : ''} ${c.attr}><i style="background:${c.color}"></i><span class="ellipsis">${esc(c.name)}</span>${quietBtn(c.url)}</label>`).join('')}
         ${a.extra || ''}</section>`;
+    // calendrier « pas mis en avant » : ses événements restent dans l'agenda mais jamais sous l'heure ni dans la tuile Agenda
+    const quietBtn = (url) => { const q = (ctx.config.quietCals || []).includes(url);
+      return `<button type="button" class="acc-q ${q ? 'on' : ''}" data-quiet="${esc(url)}" aria-pressed="${q}" title="${q ? 'Ses événements ne sont jamais montrés sous l\'heure ni dans la tuile Agenda. Clique pour les remettre.' : 'Clique si ce calendrier n\'est pas urgent : ses événements ne seront plus montrés sous l\'heure ni dans la tuile Agenda.'}">${q ? 'Pas mis en avant' : 'Mis en avant'}</button>`; };
     const stateOf = (s, loading) => (!s ? (loading ? 'Lecture en cours…' : 'Pas encore lu')
       : s.error ? esc(s.error) : `${plural(s.count, 'événement')} · lu à ${AY.fmt.time(s.ok)}`);
 
@@ -231,7 +238,7 @@
         const s = !c.off && st.find((x) => x.url === c.url);
         return { sortKey: AY.calendarService(c.url), name: c.name || 'Calendrier', service: AY.calendarService(c.url) + ' · lecture seule', rm: `data-rm="${i}"`, rmTitle: 'Retirer',
           bad: s && s.error, state: c.off ? 'Décoché : AyBar ne le lit pas' : stateOf(s, loading),
-          cals: [{ on: !c.off, color: c.color || COLORS[i % COLORS.length], name: c.name || 'Calendrier', attr: `data-sub="${i}"` }] };
+          cals: [{ on: !c.off, color: c.color || COLORS[i % COLORS.length], name: c.name || 'Calendrier', attr: `data-sub="${i}"`, url: c.url }] };
       });
       if (ic.configured) {
         const on = ic.calendars.filter((c) => c.on), ct = ic.contacts;
@@ -241,7 +248,7 @@
           extra: `${on.length ? `<label class="acc-row"><span>Ajouter les nouveaux événements dans</span><select class="input" name="write">${on.map((c) => `<option value="${esc(c.url)}" ${c.url === ic.write ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>` : ''}
             <div class="acc-row"><span>Anniversaires des contacts<small class="${ct && ct.error ? 'bad' : ''}">${!ic.birthdays ? 'Coupé : les contacts ne sont pas lus'
               : !ct ? 'Lecture des contacts…' : ct.error ? esc(ct.error) : `${plural(ct.count, 'contact')} avec une date de naissance · lecture seule`}</small></span>
-              <button class="switch ${ic.birthdays ? 'on' : ''}" data-bdays role="switch" aria-checked="${!!ic.birthdays}"></button></div>` });
+              ${ic.birthdays ? quietBtn('icloud-contacts') : ''}<button class="switch ${ic.birthdays ? 'on' : ''}" data-bdays role="switch" aria-checked="${!!ic.birthdays}"></button></div>` });
       }
       accs.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
       ctx.set(listEl, `<div class="ag-day">Calendriers connectés</div>${accs.length ? accs.map(account).join('')
@@ -251,6 +258,11 @@
       listEl.querySelectorAll('[data-ical]').forEach((b) => (b.onchange = () => setIcloud({ on: [...listEl.querySelectorAll('[data-ical]:checked')].map((x) => x.dataset.ical) })));
       const w = listEl.querySelector('[name=write]'); if (w) w.onchange = () => setIcloud({ write: w.value });
       const bd = listEl.querySelector('[data-bdays]'); if (bd) bd.onclick = () => setIcloud({ birthdays: !ic.birthdays });
+      listEl.querySelectorAll('[data-quiet]').forEach((b) => (b.onclick = (e) => {
+        e.preventDefault();
+        const l = ctx.config.quietCals || [], u = b.dataset.quiet;
+        window.ay.setConfig({ quietCals: l.includes(u) ? l.filter((x) => x !== u) : [...l, u] });
+      }));
       const lo = listEl.querySelector('[data-logout]'); if (lo) lo.onclick = async () => { ic = await window.ay.caldavLogout(); msg = ''; drawList(); drawWiz(); o.reload(); };
     }
 

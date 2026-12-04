@@ -2,6 +2,7 @@
 // Foot : équipes suivies (config.footTeams), lues sur ESPN sans compte (espn.js). Cache disque (foot-cache.json) :
 // le dernier état reste affiché hors ligne. Réseau : une lecture par équipe toutes les 10 min au plus, le direct toutes
 // les 60 s pendant un match. Rappels, « But ! » et score final : notification Windows + bulle du dock principal.
+// Anti-spoil (par équipe ou pour toutes) : pas d'alerte « But ! » ni de score final, matchs de l'agenda sans score.
 // Les matchs des équipes « dans l'agenda » sont lus par features/calendar comme un calendrier en lecture seule.
 const path = require('path');
 const { app, ipcMain, net, Notification } = require('electron');
@@ -21,6 +22,7 @@ const LIVE_SPAN = 3 * 60 * MIN;    // après le coup d'envoi, le direct est suiv
 const MATCH_LEN = 105 * MIN;       // durée d'un match dans l'agenda
 
 const teams = () => config.footTeams || [];
+const noSpoil = (t) => !!(config.footNoSpoil || t.nospoil); // anti-spoil : ni score ni résultat hors du clic « Voir le score »
 const cacheFile = () => path.join(app.getPath('userData'), 'foot-cache.json');
 let cache = null; // { teams: { id: { fixtures, results, table, tried, at, resultsAt } }, logos: { id: data URL } }
 const load = () => { if (!cache) cache = { teams: {}, logos: {}, ...readJson(cacheFile()) }; return cache; };
@@ -85,8 +87,8 @@ async function refreshTeam(t, force) {
 // ---------- Direct, rappels, alertes ----------
 const fired = new Set();
 let lastCheck = Date.now(); // pas de rattrapage au démarrage : un rappel de match manqué ne sert plus à rien
-const line = (t, m) => {
-  const a = [t.name, m.opp.name], s = m.score || [];
+const line = (t, m, hide) => {
+  const a = [t.name, m.opp.name], s = hide ? [] : m.score || [];
   return m.home ? `${a[0]}${s.length ? ` ${s[0]}–${s[1]} ` : ' – '}${a[1]}` : `${a[1]}${s.length ? ` ${s[1]}–${s[0]} ` : ' – '}${a[0]}`;
 };
 const hhmm = (ts) => new Date(ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
@@ -116,11 +118,11 @@ async function pollLive() {
       any = true;
       const prev = { ...m };
       Object.assign(m, live);
-      if (t.goals && prev.score && m.score && m.score[0] + m.score[1] > prev.score[0] + prev.score[1]) {
+      if (t.goals && !noSpoil(t) && prev.score && m.score && m.score[0] + m.score[1] > prev.score[0] + prev.score[1]) {
         const g = m.goals[m.goals.length - 1];
         alert(`goal:${m.id}:${m.score.join('-')}`, t, `But ! ${line(t, m)}`, [g && g.min, g && g.name].filter(Boolean).join(' · ') || m.clock);
       }
-      if (t.final && prev.state === 'in' && m.state === 'post') alert(`final:${m.id}`, t, `Score final : ${line(t, m)}`, m.comp);
+      if (t.final && !noSpoil(t) && prev.state === 'in' && m.state === 'post') alert(`final:${m.id}`, t, `Score final : ${line(t, m)}`, m.comp);
       if (m.state === 'post') c.tried = 0; // résultats et classement à relire
     }
   }
@@ -160,6 +162,7 @@ function state() {
   load();
   return {
     problem,
+    noSpoil: !!config.footNoSpoil,
     teams: teams().map((t) => {
       const c = cache.teams[t.id] || {};
       return { ...t, crest: cache.logos[t.id] || '', at: c.at || 0, fixtures: (c.fixtures || []).slice(0, 8), results: (c.results || []).slice(0, 5), table: c.table || null };
@@ -178,7 +181,7 @@ function agendaEvents() {
     for (const m of [...(c.results || []), ...(c.fixtures || [])]) {
       if (out.has(m.id) || m.off) continue;
       const day = new Date(m.start); day.setHours(0, 0, 0, 0);
-      out.set(m.id, { uid: 'foot-' + m.id, title: line(t, m), start: m.timeValid ? m.start : day.getTime(), end: m.timeValid ? m.start + MATCH_LEN : day.getTime() + 864e5,
+      out.set(m.id, { uid: 'foot-' + m.id, title: line(t, m, noSpoil(t)), start: m.timeValid ? m.start : day.getTime(), end: m.timeValid ? m.start + MATCH_LEN : day.getTime() + 864e5,
         allDay: !m.timeValid, location: m.comp, cal: t.name, color: t.color ? '#' + t.color : '', foot: true });
     }
   }
@@ -194,7 +197,7 @@ ipcMain.handle('foot:search', async (_e, q) => {
 });
 // équipe retirée : son cache part avec elle ; équipe ajoutée : lue tout de suite
 cfg.events.on('change', (p) => {
-  if (!('footTeams' in p)) return;
+  if (!('footTeams' in p) && !('footNoSpoil' in p)) return;
   load();
   const ids = new Set(teams().map((t) => t.id));
   for (const id of Object.keys(cache.teams)) if (!ids.has(id)) { delete cache.teams[id]; delete cache.logos[id]; }

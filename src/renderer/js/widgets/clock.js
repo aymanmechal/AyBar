@@ -12,14 +12,18 @@
         const d = new Date();
         dow.textContent = d.toLocaleDateString('fr-FR', { weekday: 'long' }).toUpperCase();
         date.textContent = d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }).replace('.', '');
-        time.textContent = fmt.time(d, ctx.config.clockSeconds);
+        // secondes plus petites et plus pâles : l'heure et les minutes restent ce qu'on lit d'abord
+        const hm = fmt.time(d), ampm = hm.match(/\s?[AP]M$/) || [''];
+        ctx.set(time, ctx.config.clockSeconds ? `${hm.slice(0, hm.length - ampm[0].length)}<small class="ck-s">:${String(d.getSeconds()).padStart(2, '0')}</small>${ampm[0]}` : hm);
         el.classList.toggle('ck-sec', !!ctx.config.clockSeconds); el.classList.toggle('ck-12', !!ctx.config.clock12h);
         const w = AY.weatherNow && AY.weatherNow(11);
         ctx.set(wx, w ? `${w.icon}<span class="num">${w.temp}°</span>` : '');
-        // prochain élément de l'agenda, en petit (sauf si la tuile Agenda est déjà dans la barre)
+        // prochain élément de l'agenda, en petit (sauf si la tuile Agenda est déjà dans la barre) ; après demain, une ligne pâle
         const nx = !(ctx.config.widgets || []).includes('agenda') && AY.agendaNext && AY.agendaNext();
         nxEl.hidden = !nx;
-        ctx.set(nxEl, nx ? `<i style="background:${nx.color}"></i><span class="ck-nt ellipsis">${AY.esc(nx.title)}</span><span class="ck-nw ellipsis${nx.soon < 15 * 60e3 && nx.soon > -36e5 ? ' soon' : ''}">${nx.when}</span>` : '');
+        nxEl.classList.toggle('far', !!nx && nx.far);
+        ctx.set(nxEl, !nx ? '' : nx.far ? `<i style="background:${nx.color}"></i><span class="ck-nt ellipsis">${nx.day} · ${AY.esc(nx.title)}</span>`
+          : `<i style="background:${nx.color}"></i><span class="ck-nt ellipsis">${AY.esc(nx.title)}</span><span class="ck-nw ellipsis${nx.soon < 15 * 60e3 && nx.soon > -36e5 ? ' soon' : ''}">${nx.when}</span>`);
         el.dataset.tip = `${nx ? `${nx.title} · ${nx.when} · ` : ''}${fmt.greet(d)} · ${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · semaine ${fmt.week(d)}`;
       };
       draw();
@@ -42,10 +46,11 @@
   css.textContent = `
     /* tuile horloge */
     .w-clock { min-width: calc(132 * var(--u)); justify-content: space-between !important; gap: 8px; }
-    .w-clock.ck-sec { min-width: calc(165 * var(--u)); }   /* largeur minimale pour « 12:59:59 PM » : la tuile ne bouge pas chaque seconde, et le texte n'est jamais coupé */
+    .w-clock.ck-sec { min-width: calc(142 * var(--u)); }   /* largeur minimale pour « MERCREDI » et « 23:59:59 » (secondes en petit) : la tuile ne bouge pas chaque seconde, et le texte n'est jamais coupé */
     .w-clock.ck-12 { min-width: calc(167 * var(--u)); }
-    .w-clock.ck-sec.ck-12 { min-width: calc(195 * var(--u)); }
+    .w-clock.ck-sec.ck-12 { min-width: calc(170 * var(--u)); }
     .w-clock .ck-time { font-variant-numeric: tabular-nums; }
+    .ck-s { font-size: .7em; font-weight: 600; color: var(--fg2); letter-spacing: 0; }
     .ck-l, .ck-r { display: flex; flex-direction: column; justify-content: center; line-height: 1.12; }
     .ck-r { align-items: flex-end; }
     .ck-nx { display: grid; grid-template-columns: 3px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 7px; align-items: center; max-width: calc(130 * var(--u));
@@ -54,6 +59,9 @@
     .ck-nt, .ck-nw { grid-column: 2; min-width: 0; }
     .ck-nt { font-size: 11.5px; font-weight: 600; }
     .ck-nw { font-size: 10.5px; color: var(--fg2); }
+    .ck-nx.far { grid-template-rows: auto; }
+    .ck-nx.far i { grid-row: 1; height: 12px; align-self: center; }
+    .ck-nx.far .ck-nt { font-weight: 500; color: var(--fg2); }
     .ck-nw.soon { color: var(--bad); font-weight: 600; }
     body[data-size="small"] .ck-nw { display: none; }
     .ck-dow { font-size: 9.5px; font-weight: 800; color: var(--bad); letter-spacing: .03em; }

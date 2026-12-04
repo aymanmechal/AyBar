@@ -59,7 +59,7 @@ async function calendarEvents(force = false) {
     const name = cal.name || 'Calendrier ' + (i + 1);
     if (entry.error) errors.push({ name, error: entry.error });
     status.push({ url: cal.url, ok: entry.ok || 0, count: entry.events.length, error: entry.error || '' });
-    for (const ev of entry.events) out.push({ ...ev, cal: name, color: cal.color || '' });
+    for (const ev of entry.events) out.push({ ...ev, cal: name, calUrl: cal.url, color: cal.color || '' });
   }));
   const ic = await caldav.events(force, from, to);
   out.push(...ic.events, ...foot.agendaEvents());

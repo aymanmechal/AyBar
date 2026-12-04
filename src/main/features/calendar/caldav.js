@@ -116,7 +116,7 @@ async function calendarEvents(force, from, to) {
         const data = xmlText(inner(x.xml, 'calendar-data'));
         if (!data) continue;
         const href = new URL(x.href, cal.url).href;
-        for (const ev of ical.parse(data, from, to)) events.push({ ...ev, cal: cal.name, color: cal.color, href });
+        for (const ev of ical.parse(data, from, to)) events.push({ ...ev, cal: cal.name, calUrl: cal.url, color: cal.color, href });
       }
       return { cal, events };
     } catch (e) { return { cal, error: why(0, e) }; }

@@ -23,6 +23,11 @@
   const vs = (m, short) => (m.home ? 'vs ' : 'à ') + (short ? m.opp.short : m.opp.name);
   const us = (m) => (m.score ? `${m.score[0]}–${m.score[1]}` : '');
   const minute = (m) => (m.half ? 'Mi-temps' : m.clock || m.detail);
+  // Anti-spoil (une équipe ou toutes) : score masqué tant que « Voir le score » n'a pas été cliqué pour ce match
+  const noSpoil = (t) => !!(st.noSpoil || t.nospoil);
+  const seen = () => new Set(AY.store.get('foot.seen', []));
+  const masked = (t, m) => noSpoil(t) && !seen().has(m.id);
+  const reveal = (id) => { AY.store.set('foot.seen', [...seen(), id].slice(-200)); AY.bus.emit('foot'); };
   // « 21:00 », « demain 21:00 », « sam 21:00 », « 14 déc. » (au-delà d'une semaine) ; heure inconnue : le jour seul
   function when(m) {
     const d = new Date(m.start), k = fmt.dayKey(d), t = m.timeValid ? ' ' + fmt.time(d) : '';
@@ -59,37 +64,44 @@
     const { t, m, kind } = p;
     const off = st.problem && st.problem.offline ? ' · hors ligne' : '';
     let val, sub;
-    if (kind === 'live') { val = `<b class="ft-tscore">${us(m)}</b>`; sub = `<span class="ft-min">${esc(minute(m))}</span> · ${esc(vs(m, true))}`; }
+    if (kind === 'live' && masked(t, m)) { val = esc(vs(m, true)); sub = `<span class="ft-min">${esc(minute(m))}</span> · score masqué`; }
+    else if (kind === 'live') { val = `<b class="ft-tscore">${us(m)}</b>`; sub = `<span class="ft-min">${esc(minute(m))}</span> · ${esc(vs(m, true))}`; }
     else if (kind === 'next') { val = esc(vs(m, true)); sub = esc(when(m)); }
+    else if (kind === 'last' && masked(t, m)) { val = esc(vs(m, true)); sub = 'Terminé · score masqué'; }
     else if (kind === 'last') { val = `<span class="ft-res r-${m.result}">${m.result}</span> ${us(m)}`; sub = esc(vs(m, true)); }
     else { val = esc(t.name); sub = t.at ? 'Aucun match annoncé' : 'Chargement…'; }
     ctx.set(el, `${crest(t, 24)}<div class="t-col"><span class="t-val ellipsis">${val}</span><span class="t-sub ellipsis">${sub}${off}</span></div>`);
     el.dataset.tip = st.teams.map((x) => {
       const l = live(x)[0], n = upcoming(x)[0];
-      return `${x.name} : ${l ? `${us(l)} ${minute(l)} ${vs(l)}` : n ? `${vs(n)} · ${when(n)}` : 'rien à venir'}`;
+      return `${x.name} : ${l ? `${masked(x, l) ? '' : us(l) + ' '}${minute(l)} ${vs(l)}` : n ? `${vs(n)} · ${when(n)}` : 'rien à venir'}`;
     }).join('\n') + off;
   }
 
   // ---------- Panneau : une équipe ----------
   const res = (m) => `<span class="ft-res r-${m.result}" title="${{ V: 'Victoire', N: 'Nul', D: 'Défaite' }[m.result]}">${m.result}</span>`;
   const scorers = (m, ours) => m.goals.filter((g) => g.ours === ours).map((g) => `${esc(g.name)} ${esc(g.min)}${g.pen ? ' (pen.)' : ''}${g.og ? ' (csc)' : ''}`).join(', ');
+  const seeBtn = (id, what = 'le score') => `<button class="btn small ft-see" data-see="${esc(id)}">Voir ${what}</button>`;
   function liveBlock(t, m) {
-    const home = m.home ? t.name : m.opp.name, away = m.home ? m.opp.name : t.name;
+    const hide = masked(t, m), home = m.home ? t.name : m.opp.name, away = m.home ? m.opp.name : t.name;
     const [hs, as] = m.home ? m.score || [0, 0] : [...(m.score || [0, 0])].reverse();
     const hg = scorers(m, m.home), ag = scorers(m, !m.home);
     return `<div class="ft-live" style="--team:${t.color ? '#' + t.color : 'var(--fg)'}">
       <div class="ft-live-h"><span class="ft-min">${esc(minute(m))}</span><span>${esc(m.comp)}</span><span>En direct</span></div>
-      <div class="ft-live-s"><span class="ellipsis">${esc(home)}</span><b class="num">${hs}–${as}</b><span class="ellipsis">${esc(away)}</span></div>
-      ${hg || ag ? `<div class="ft-live-g"><span>${hg}</span><span>${ag}</span></div>` : ''}</div>`;
+      <div class="ft-live-s"><span class="ellipsis">${esc(home)}</span>${hide ? seeBtn(m.id) : `<b class="num">${hs}–${as}</b>`}<span class="ellipsis">${esc(away)}</span></div>
+      ${!hide && (hg || ag) ? `<div class="ft-live-g"><span>${hg}</span><span>${ag}</span></div>` : ''}</div>`;
   }
   const fixtureRow = (m) => `<div class="ft-row">
       <span class="ft-when num">${esc(dateLong(m.start))}<small>${m.timeValid ? fmt.time(m.start) : 'heure à venir'}</small></span>
       <span class="ft-what"><span class="ellipsis">${esc(vs(m))}</span><small class="ellipsis">${esc([m.comp, m.home ? 'domicile' : 'extérieur', m.tv.join(', ')].filter(Boolean).join(' · '))}</small></span></div>`;
-  const resultRow = (m) => `<div class="ft-row">${res(m)}<b class="ft-sc num">${us(m)}</b>
-      <span class="ft-what"><span class="ellipsis">${esc(vs(m))}</span><small class="ellipsis">${esc(m.comp)} · ${esc(dateLong(m.start))}</small></span></div>`;
+  const resultRow = (t) => (m) => `<div class="ft-row">${masked(t, m) ? '<span class="ft-res ft-hid"></span><b class="ft-sc"></b>' : `${res(m)}<b class="ft-sc num">${us(m)}</b>`}
+      <span class="ft-what"><span class="ellipsis">${esc(vs(m))}</span><small class="ellipsis">${esc(m.comp)} · ${esc(dateLong(m.start))}</small></span>${masked(t, m) ? seeBtn(m.id) : ''}</div>`;
+  // en anti-spoil, le classement trahit les derniers résultats : masqué jusqu'au clic, et de nouveau après le match suivant
+  const tableKey = (t) => `table:${t.id}:${(lastResult(t) || {}).id || ''}`;
+  const tableHidden = (t) => noSpoil(t) && !seen().has(tableKey(t));
   function table(t) {
     const tb = t.table, i = tb ? tb.rows.findIndex((r) => r.id === t.id) : -1;
     if (i < 0) return '';
+    if (tableHidden(t)) return AY.ui.sec(`Classement · ${esc(tb.league)}`, `<div class="ft-row"><span class="ft-what"><span>Masqué par l'anti-spoil</span><small>Les points donnent les derniers résultats.</small></span>${seeBtn(tableKey(t), 'le classement')}</div>`);
     const from = Math.max(0, Math.min(i - 2, tb.rows.length - 5));
     return AY.ui.sec(`Classement · ${esc(tb.league)}`, `<table class="ft-table"><tr><th>#</th><th>Équipe</th><th>J</th><th>Diff.</th><th>Pts</th></tr>${tb.rows.slice(from, from + 5).map((r) =>
       `<tr class="${r.id === t.id ? 'me' : ''}"><td class="num">${r.rank}</td><td class="ellipsis">${esc(r.name)}</td><td class="num">${r.played}</td><td class="num">${r.diff > 0 ? '+' : ''}${r.diff}</td><td class="num"><b>${r.points}</b></td></tr>`).join('')}</table>`);
@@ -98,34 +110,38 @@
   function teamView(t) {
     const tb = t.table && t.table.rows.find((r) => r.id === t.id);
     const head = `<div class="ft-team" style="--team:${t.color ? '#' + t.color : 'var(--fg)'}">${crest(t, 30)}
-      <span class="ft-name"><b class="ellipsis">${esc(t.name)}</b><small>${tb ? `${tb.rank}${tb.rank === 1 ? 'er' : 'e'} · ${tb.points} pts · ${esc(t.table.league)}` : esc(t.comp || '')}</small></span>
+      <span class="ft-name"><b class="ellipsis">${esc(t.name)}</b><small>${tb && !tableHidden(t) ? `${tb.rank}${tb.rank === 1 ? 'er' : 'e'} · ${tb.points} pts · ${esc(t.table.league)}` : esc(t.comp || '')}${noSpoil(t) ? ' · anti-spoil' : ''}</small></span>
       <button class="btn small" data-fotmob="${esc(t.id)}" title="${t.fotmob ? esc(t.fotmob) : 'Accueil de FotMob (colle la page de l\'équipe dans « Équipes »)'}">Ouvrir dans FotMob</button></div>`;
     if (!t.at) return head + (st.problem ? `<p class="ft-note">${esc(st.problem.text)} : matchs pas encore lus. AyBar réessaie dans 10 min.</p>` : skeleton());
     const next = upcoming(t).slice(0, 5), past = [...t.fixtures.filter((m) => m.state === 'post' && m.score), ...t.results]
       .filter((m, i, a) => a.findIndex((x) => x.id === m.id) === i).sort((a, b) => b.start - a.start).slice(0, 5);
     return head + live(t).map((m) => liveBlock(t, m)).join('')
       + AY.ui.sec('À venir', next.length ? next.map(fixtureRow).join('') : '<p class="ft-note">ESPN n\'annonce aucun match pour le moment.</p>')
-      + AY.ui.sec('Derniers résultats', past.length ? past.map(resultRow).join('') : '<p class="ft-note">Pas encore de résultat cette saison.</p>')
+      + AY.ui.sec('Derniers résultats', past.length ? past.map(resultRow(t)).join('') : '<p class="ft-note">Pas encore de résultat cette saison.</p>')
       + table(t);
   }
 
   // ---------- Panneau : équipes suivies ----------
   const MINUTES = [15, 30, 60, 120];
-  const sw = (on, k, id, label) => `<button class="switch ${on ? 'on' : ''}" data-opt="${k}" data-team="${esc(id)}" role="switch" aria-checked="${!!on}" aria-label="${label}"></button>`;
+  const sw = (on, k, id, label, off) => `<button class="switch ${on && !off ? 'on' : ''}" data-opt="${k}" data-team="${esc(id)}" role="switch" aria-checked="${!!on && !off}" aria-label="${label}" ${off ? 'disabled' : ''}></button>`;
+  const cut = '<small>coupé par l\'anti-spoil</small>';
   function manageView(found) {
     const list = st.teams.map((t) => `<div class="ft-follow" data-row="${esc(t.id)}">
         <div class="ft-follow-h">${crest(t, 22)}<b class="ellipsis">${esc(t.name)}</b><small class="ellipsis">${esc(t.comp || t.league)}</small><button class="btn small danger" data-rm="${esc(t.id)}">Retirer</button></div>
         <label class="ft-opt"><span>Rappels des matchs</span><select data-min="${esc(t.id)}" ${t.remind ? '' : 'disabled'}>${MINUTES.map((n) => `<option value="${n}" ${n === (t.remind || 30) ? 'selected' : ''}>${n < 60 ? n + ' min' : n / 60 + ' h'} avant</option>`).join('')}</select>${sw(t.remind, 'remind', t.id, 'Rappels des matchs')}</label>
         <label class="ft-opt"><span>Afficher les matchs dans l'agenda</span>${sw(t.agenda, 'agenda', t.id, 'Afficher les matchs dans l\'agenda')}</label>
-        <label class="ft-opt"><span>Notification « But ! »</span>${sw(t.goals, 'goals', t.id, 'Notification But')}</label>
-        <label class="ft-opt"><span>Score final</span>${sw(t.final, 'final', t.id, 'Score final')}</label>
+        <label class="ft-opt"><span>Anti-spoil<small>Scores et résultats masqués jusqu'à « Voir le score »</small></span>${st.noSpoil ? '<small class="muted">toutes les équipes</small>' : sw(t.nospoil, 'nospoil', t.id, 'Anti-spoil')}</label>
+        <label class="ft-opt"><span>Notification « But ! »${noSpoil(t) ? cut : ''}</span>${sw(t.goals, 'goals', t.id, 'Notification But', noSpoil(t))}</label>
+        <label class="ft-opt"><span>Score final${noSpoil(t) ? cut : ''}</span>${sw(t.final, 'final', t.id, 'Score final', noSpoil(t))}</label>
         <label class="ft-opt ft-url"><span>Page FotMob</span><input data-fm="${esc(t.id)}" value="${esc(t.fotmob || '')}" placeholder="https://www.fotmob.com/fr/teams/…" spellcheck="false"></label>
       </div>`).join('');
     const results = found ? found.error ? `<p class="ft-note bad">${esc(found.error)} : recherche impossible. Réessaie quand la connexion revient.</p>`
       : found.items.length ? found.items.map((x) => `<div class="ft-found"><span class="ft-what"><span class="ellipsis">${esc(x.name)}</span><small class="ellipsis">${esc([x.comp, x.place !== x.name ? x.place : ''].filter(Boolean).join(' · '))}</small></span>
           ${st.teams.some((t) => t.id === x.id) ? '<span class="muted small">Suivie</span>' : `<button class="btn small primary" data-add="${esc(x.id)}">Suivre</button>`}</div>`).join('')
         : `<p class="ft-note">Aucune équipe « ${esc(found.q)} » chez ESPN. Essaie le nom anglais ou le nom de la ville (ex. Bayern Munich, Lyon).</p>` : '';
-    return (st.teams.length ? AY.ui.sec('Équipes suivies', list) : `<p class="ft-intro">Aucune équipe suivie. Cherche un club par son nom : AyBar lit ses matchs sur ESPN, sans compte. Rappel 30 min avant chaque match, à régler ensuite.</p>`)
+    const all = `<label class="ft-opt ft-all"><span>Anti-spoil pour toutes les équipes<small>Pour regarder un match en différé : ni score ni résultat dans la tuile, le panneau, l'agenda et les notifications</small></span>
+        <button class="switch ${st.noSpoil ? 'on' : ''}" data-nospoil role="switch" aria-checked="${!!st.noSpoil}" aria-label="Anti-spoil pour toutes les équipes"></button></label>`;
+    return (st.teams.length ? AY.ui.sec('Équipes suivies', all + list) : `<p class="ft-intro">Aucune équipe suivie. Cherche un club par son nom : AyBar lit ses matchs sur ESPN, sans compte. Rappel 30 min avant chaque match, à régler ensuite.</p>`)
       + AY.ui.sec('Ajouter une équipe', `<form class="ft-search"><input name="q" placeholder="Nom du club, ex. Barcelona" autocomplete="off" spellcheck="false"><button class="btn small">Chercher</button></form>
         ${found ? '' : '<div class="ft-ex"><span class="muted small">Exemples :</span><button class="btn small" data-ex="Barcelona">Barcelona</button><button class="btn small" data-ex="Lens">Lens</button><button class="btn small" data-ex="Arsenal">Arsenal</button></div>'}
         <div class="ft-results" data-keep-scroll>${results}</div>`);
@@ -164,10 +180,12 @@
       else if (b.dataset.tab) { tab = b.dataset.tab; AY.store.set('foot.tab', tab); draw(); }
       else if (b.dataset.fotmob) { const t = st.teams.find((x) => x.id === b.dataset.fotmob); window.ay.open((t && t.fotmob) || FOTMOB); }
       else if (b.dataset.ex) search(b.dataset.ex);
+      else if (b.dataset.see) reveal(b.dataset.see);
+      else if (b.dataset.nospoil != null) window.ay.setConfig({ footNoSpoil: !st.noSpoil });
       else if (b.dataset.add) {
         const x = found.items.find((i) => i.id === b.dataset.add);
         tab = x.id; AY.store.set('foot.tab', tab);
-        save([...bare(), { id: x.id, name: x.name, abbr: x.abbr, league: x.league, comp: x.comp, color: x.color, logo: x.logo, remind: 30, agenda: false, goals: false, final: false, fotmob: '' }]);
+        save([...bare(), { id: x.id, name: x.name, abbr: x.abbr, league: x.league, comp: x.comp, color: x.color, logo: x.logo, remind: 30, agenda: false, goals: false, final: false, nospoil: false, fotmob: '' }]);
         found = null; view = 'team';
         document.activeElement.blur(); // le panneau se redessine dès que l'équipe arrive (pas pendant une saisie)
       } else if (b.dataset.rm) save(bare().filter((t) => t.id !== b.dataset.rm));
@@ -251,7 +269,12 @@
     .ft-follow-h { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
     .ft-follow-h small { color: var(--fg2); flex: 1; }
     .ft-opt { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 12.5px; }
-    .ft-opt > span { flex: 1; }
+    .ft-opt > span { flex: 1; min-width: 0; }
+    .ft-opt small { display: block; color: var(--fg2); font-size: 11px; line-height: 1.35; }
+    .ft-all { padding: 8px 18px; border-top: 1px solid var(--sep); }
+    .ft-res.ft-hid { background: none; box-shadow: inset 0 0 0 1px var(--sep); }
+    .ft-row .ft-see { flex: none; }
+    .ft-live-s .ft-see { justify-self: center; }
     .ft-url input { width: 190px; font-size: 11.5px; }
     .ft-sk { padding: 4px 18px; } .ft-sk i { display: block; height: 30px; margin: 8px 0; background: var(--hover); border-radius: 2px; }
     .ft-sk i:nth-child(2n) { width: 70%; }

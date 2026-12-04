@@ -39,8 +39,8 @@
   }
   setInterval(() => loadRemote(), 15 * 60e3);
   AY.bus.on('config', (() => { let prev = ''; return (c) => { const k = JSON.stringify(c.calendars || []); if (k !== prev) { if (prev) loadRemote(true); prev = k; } }; })());
-  // matchs des équipes de foot « dans l'agenda » (lus avec les calendriers) : relus quand ces équipes ou leurs matchs changent
-  window.ay.onFoot((() => { let prev = '[]'; return (s) => { const k = JSON.stringify(s.teams.filter((t) => t.agenda).map((t) => [t.id, t.at])); if (k !== prev) { prev = k; loadRemote(); } }; })());
+  // matchs des équipes de foot « dans l'agenda » (lus avec les calendriers) : relus quand ces équipes, leurs matchs ou l'anti-spoil changent
+  window.ay.onFoot((() => { let prev = '[false]'; return (s) => { const k = JSON.stringify([s.noSpoil, ...s.teams.filter((t) => t.agenda).map((t) => [t.id, t.at, !!t.nospoil])]); if (k !== prev) { prev = k; loadRemote(); } }; })());
 
   const local = {
     all: () => AY.store.get('events', []),
@@ -59,7 +59,7 @@
       const kind = ev.kind === 'birthday' ? 'birthday' : 'event';
       for (const k of C.occurrences(ev, from, to)) {
         const age = C.age(ev, k);
-        out.push({ key: k, start: C.startOf(ev, k), allDay: !ev.time, title: C.title(ev), color: KIND[kind].color, kind, ref: ev, occ: k,
+        out.push({ key: k, start: C.startOf(ev, k), allDay: !ev.time, title: C.title(ev), color: KIND[kind].color, kind, ref: ev, occ: k, calUrl: ev.contact ? 'icloud-contacts' : '',
           sub: kind === 'birthday' ? (age > 0 ? `${age} an${age > 1 ? 's' : ''}` : 'Anniversaire') + (ev.contact ? ' · Contacts iCloud' : '') : C.repeatLabel(ev) || 'AyBar' });
       }
     }
@@ -69,7 +69,7 @@
       for (let n = 0; n < 60; n++, d.setDate(d.getDate() + 1)) {
         const k = fmt.dayKey(d);
         if (k > lastKey || k > to) break;
-        if (k >= from) out.push({ key: k, start: e.start, end: e.end, allDay: e.allDay || n > 0, title: e.title, color: e.color || KIND.ical.color, kind: 'ical', href: e.href, sub: [e.cal, e.location].filter(Boolean).join(' · ') });
+        if (k >= from) out.push({ key: k, start: e.start, end: e.end, allDay: e.allDay || n > 0, title: e.title, color: e.color || KIND.ical.color, kind: 'ical', href: e.href, calUrl: e.calUrl, sub: [e.cal, e.location].filter(Boolean).join(' · ') });
       }
     }
     if (AY.Todos) for (const t of AY.Todos.all()) {
@@ -197,14 +197,21 @@
   };
   window.ay.onCalendarShow(() => AY.calendarOpen());
 
-  // ---------- Prochain élément (tuile) ----------
-  // Un événement avec heure dans les 12 h, sinon un anniversaire ou une journée aujourd'hui ou demain, sinon le prochain de la semaine
+  // ---------- Prochain élément (tuiles Horloge et Agenda) ----------
+  // Fenêtre réglée dans Réglages (« Prochain événement » : 0, 12, 72 ou 168 h). Jamais : les limites Claude, les tâches sans
+  // heure, et ce qui n'est « pas mis en avant » (l'événement ou son calendrier).
+  // Un événement avec heure dans les 12 h, sinon un anniversaire ou une journée aujourd'hui ou demain, sinon le plus proche.
   function upcoming() {
-    const now = Date.now(), t = today();
-    const all = items(t, C.addDays(t, 7)).filter((e) => e.kind !== 'claude' && !e.done && (e.kind !== 'todo' || !e.allDay));
+    const hours = AY.config ? AY.config.nextEvent : 72;
+    if (!hours) return null;
+    const now = Date.now(), t = today(), end = now + hours * 36e5, quiet = new Set((AY.config && AY.config.quietCals) || []);
+    const all = items(t, C.addDays(t, Math.ceil(hours / 24))).filter((e) => e.kind !== 'claude' && !e.done && (e.kind !== 'todo' || !e.allDay)
+      && !(e.ref && e.ref.quiet) && !quiet.has(e.calUrl) && (e.allDay ? C.fromKey(e.key).getTime() < end : e.start < end));
     const timed = all.filter((e) => !e.allDay && e.start > now - 5 * 60e3).sort((a, b) => a.start - b.start);
-    const day = all.filter((e) => e.allDay && e.key <= C.addDays(t, 1)).sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : (b.kind === 'birthday') - (a.kind === 'birthday')));
-    return (timed[0] && timed[0].start - now < 12 * 36e5 && timed[0]) || day[0] || timed[0];
+    const days = all.filter((e) => e.allDay).sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : (b.kind === 'birthday') - (a.kind === 'birthday')));
+    const day = days.find((e) => e.key <= C.addDays(t, 1));
+    const at = (e) => (e.allDay ? C.fromKey(e.key).getTime() : e.start);
+    return (timed[0] && timed[0].start - now < 12 * 36e5 && timed[0]) || day || [timed[0], days[0]].filter(Boolean).sort((a, b) => at(a) - at(b))[0];
   }
   // texte court du prochain élément : « demain », « 14:00 · dans 2 h »…
   function describe(nx) {
@@ -213,11 +220,12 @@
       : soon <= 0 ? 'en cours' : `${nx.key === today() ? '' : dayShort(nx.start).toLowerCase() + ' '}${fmt.time(nx.start)}${soon < 12 * 36e5 ? ` · dans ${fmt.until(nx.start)}` : ''}`;
     return { soon, when, title: nx.kind === 'birthday' ? C.title(nx.ref, true) : nx.title };
   }
-  // pour la tuile Horloge : le prochain élément proche (dans les 12 h, ou une journée aujourd'hui / demain), sinon rien
+  // pour la tuile Horloge : { title, when, soon, color, far } ; far : après demain, montré sur une ligne (« jeu. · Dentiste »)
   AY.agendaNext = () => {
     const nx = upcoming();
-    if (!nx || (!nx.allDay && nx.start - Date.now() > 12 * 36e5)) return null;
-    return { ...describe(nx), color: nx.color };
+    if (!nx) return null;
+    const far = nx.key > C.addDays(today(), 1);
+    return { ...describe(nx), color: nx.color, far, day: far ? C.fromKey(nx.key).toLocaleDateString('fr-FR', { weekday: 'short' }) : '' };
   };
   const dayShort = (d) => new Date(d).toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '').toUpperCase();
   const kindTile = (e, size) => (e.kind === 'claude' ? Icons.claudeTile(size)
@@ -379,7 +387,7 @@
   }
   AY.calendarPanel = calendarPanel;
 
-  // ---------- Tuile Agenda : bloc date + prochain élément (« Anniv. de Léa · demain ») ----------
+  // ---------- Tuile Agenda : bloc date + prochain élément (« Anniv. de Léa · demain »), sinon le nombre d'éléments du jour ----------
   AY.register({
     id: 'agenda', icon: 'calendar', name: 'Agenda', category: 'Productivité', panelWidth: 720, tile: true,
     render(el, ctx) {
@@ -404,7 +412,7 @@
         el.dataset.tip = `${title} · ${when}`;
       };
       draw();
-      const offs = ['calendar', 'store:events', 'store:todos', 'agenda:tick'].map((ev) => ctx.bus.on(ev, draw));
+      const offs = ['calendar', 'store:events', 'store:todos', 'agenda:tick', 'config'].map((ev) => ctx.bus.on(ev, draw));
       return () => offs.forEach((o) => o());
     },
     panel: calendarPanel,

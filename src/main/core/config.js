@@ -34,13 +34,16 @@ const DEFAULT_CONFIG = {
   city: '',                    // vide = localisation automatique (IP)
   cornerAction: 'lock',        // coin droit du dock : 'lock' (verrou) | 'desktop' (afficher le bureau)
   eventReminder: 10,           // rappel des événements : minutes avant (0 = pas de rappel)
+  nextEvent: 72,               // prochain événement sous l'heure et dans la tuile Agenda : jusqu'à N heures (0 = jamais)
+  quietCals: [],               // calendriers « pas mis en avant » (adresse iCal ou iCloud, 'icloud-contacts') : jamais dans le prochain événement
   welcomed: false,             // écran d'accueil déjà montré (version installée)
   clockSeconds: false,         // horloge du dock avec les secondes
   clock12h: false,             // format 12 h (3:05 PM)
   mediaView: 'video',          // panneau Média : 'video' (aperçu en direct de la fenêtre qui joue) | 'image' (pochette ou image fixe)
   spotifyPins: [],             // panneau Média, mode Spotify : liens épinglés { uri, type, name, art (petite pochette JPEG) }
   calendars: [],               // [{ name, url, color, off }] liens iCal secrets (Google, Outlook, iCloud) ; off : décoché
-  footTeams: [],               // widget Foot : [{ id, name, abbr, league, color, logo, remind (min, 0 = non), agenda, goals, final, fotmob }] (ESPN)
+  footTeams: [],               // widget Foot : [{ id, name, abbr, league, color, logo, remind (min, 0 = non), agenda, goals, final, nospoil, fotmob }] (ESPN)
+  footNoSpoil: false,          // widget Foot : anti-spoil pour toutes les équipes (scores masqués, alertes « But ! » et score final coupées)
   claudeAlert: 80,             // % d'utilisation Claude déclenchant une alerte (0 = jamais)
   claudeDirs: [],              // dossiers de config Claude Code ajoutés à la main
   claudeHidden: [],            // dossiers détectés mais masqués

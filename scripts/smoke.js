@@ -1202,7 +1202,7 @@ async function agendaTest() {
     q('[data-prov="icloud"]').click(); await w(100);
     r.badLogin = await login('faux-mot-de-passe');
     r.goodLogin = await login('${srv.PASS}');
-    r.icloudCals = [...document.querySelectorAll('#panel [data-ical]')].map((x) => x.closest('label').textContent.trim() + ':' + x.checked);
+    r.icloudCals = [...document.querySelectorAll('#panel [data-ical]')].map((x) => x.closest('label').querySelector('span').textContent.trim() + ':' + x.checked);
     r.icloudRead = await until(() => titles().includes('Dîner chez Paul') && titles().includes('Revue de projet'));
     // anniversaires des contacts (aucun nom dans ce résultat : il va dans le journal)
     r.contactsShown = await until(() => mine().length === 4);
@@ -1229,6 +1229,7 @@ async function agendaTest() {
     q('.ag-add [name=title]').value = 'Appel maman'; q('.ag-add [name=time]').value = '21:00'; q('.ag-add').requestSubmit(); await w(200);
     q('.ag-add [data-more]').click(); await w(500);
     q('[data-kind="birthday"]').click(); await w(100);
+    r.quietBox = !!q('.ed [name=quiet]') && !q('.ed [name=quiet]').checked;
     q('.ed [name=title]').value = 'Léa'; q('.ed [name=year]').value = '2001'; q('[data-save]').click(); await w(300);
     const ev = AY.store.get('events', []);
     r.local = ev.map((e) => e.title + ':' + (e.kind || 'event') + ':' + (e.reminders || []).join('/'));
@@ -1238,6 +1239,28 @@ async function agendaTest() {
       r.clockShows = !!nx && !nx.hidden && !!nx.querySelector('.ck-nt').textContent.trim() && /aujourd'hui|demain|dans|en cours/.test(nx.querySelector('.ck-nw').textContent)
         && nx.getBoundingClientRect().right <= document.querySelector('.w-clock').getBoundingClientRect().right + 1;
       cfg.widgets = was; AY.bus.emit('calendar'); }
+    // prochain événement : fenêtre réglable, « pas mis en avant » (événement, calendrier, contacts) jamais montré, une ligne après demain
+    { const cfg = AY._.config, was = [cfg.widgets, cfg.nextEvent, cfg.quietCals], evs = AY.store.get('events', []);
+      const nx = () => document.querySelector('.w-clock .ck-nx'), redraw = async () => { AY.bus.emit('calendar'); await w(50); };
+      cfg.widgets = was[0].filter((x) => x !== 'agenda');
+      cfg.quietCals = [...new Set(AY.calendarItems().map((e) => e.calUrl).filter(Boolean))];
+      AY.store.set('events', [...evs.map((e) => ({ ...e, quiet: true })), { id: 'dent', title: 'Dentiste', date: AyCal.addDays(t0, 2), time: '10:00', kind: 'event', reminders: [] }]);
+      cfg.nextEvent = 72; await redraw();
+      r.farLine = !nx().hidden && nx().classList.contains('far') && nx().textContent.trim();
+      r.contactsQuiet = cfg.quietCals.includes('icloud-contacts');
+      cfg.nextEvent = 12; await redraw(); r.hidden12 = nx().hidden && AY.agendaNext() === null;
+      cfg.nextEvent = 168; AY.store.set('events', evs.map((e) => ({ ...e, quiet: true }))); await redraw(); r.allQuiet = nx().hidden;
+      cfg.nextEvent = 0; AY.store.set('events', evs); cfg.quietCals = []; await redraw(); r.off = nx().hidden && document.querySelector('.w-agenda').classList.contains('idle');
+      [cfg.widgets, cfg.nextEvent, cfg.quietCals] = was; await redraw(); }
+    // horloge : secondes en petit après les minutes (24 h et 12 h)
+    { const cfg = AY._.config, t = () => document.querySelector('.w-clock .ck-time');
+      cfg.clockSeconds = true; AY.bus.emit('config', cfg); await w(50);
+      const s = t().querySelector('.ck-s');
+      r.seconds = !!s && /^\\d\\d:\\d\\d<small class="ck-s">:\\d\\d<\\/small>$/.test(t().innerHTML) && parseFloat(getComputedStyle(s).fontSize) < parseFloat(getComputedStyle(t()).fontSize) * 0.8;
+      cfg.clock12h = true; AY.bus.emit('config', cfg); await w(50);
+      r.seconds12 = /^\\d{1,2}:\\d\\d<small class="ck-s">:\\d\\d<\\/small>\\s?[AP]M$/.test(t().innerHTML);
+      cfg.clockSeconds = false; cfg.clock12h = false; AY.bus.emit('config', cfg); await w(50);
+      r.noSeconds = !t().querySelector('.ck-s'); }
     // rappel manqué : 30 min plus tôt, AyBar « fermé » depuis 2 h ; vérifié au prochain lancement (loin d'un passage de minute)
     while (new Date().getSeconds() > 50) await w(500);
     const d = new Date(Date.now() - 30 * 60e3), pad = (n) => String(n).padStart(2, '0');
@@ -1267,8 +1290,17 @@ async function agendaTest() {
     // Réglages → « Connecter Google, iCloud ou Outlook… » : ouvre l'assistant dans le panneau Agenda
     const st = document.querySelector('.w-settings'); AY.togglePanel('settings', st, true); await w(600);
     r.settingsRows = [...document.querySelectorAll('#panel [data-act=cals] small')].map((n) => n.textContent).slice(0, -1);
+    r.nextSeg = [...document.querySelectorAll('#panel [data-k="nextEvent"]')].map((b) => b.textContent + (b.classList.contains('on') ? '*' : '')).join();
     const go = document.querySelector('#panel [data-act=cals]'); if (go) { go.click(); await w(600); }
     r.settingsWizard = !!go && !!document.querySelector('#panel .cals-prov');
+    // calendrier « pas mis en avant » depuis la vue Calendriers, puis remis
+    if ('${tag}' === 'AGENDA-2') {
+      const qb = () => document.querySelector('#panel [data-quiet]'), url = qb().dataset.quiet;
+      qb().click(); for (let i = 0; i < 30 && !(AY._.config.quietCals || []).includes(url); i++) await w(100);
+      r.quietCal = (AY._.config.quietCals || []).includes(url) && qb().textContent === 'Pas mis en avant';
+      qb().click(); for (let i = 0; i < 30 && (AY._.config.quietCals || []).length; i++) await w(100);
+      r.quietCal = r.quietCal && !AY._.config.quietCals.length;
+    }
     // interrupteur « Anniversaires des contacts » coupé : ils disparaissent
     if ('${tag}' === 'AGENDA-3') {
       document.querySelector('#panel [data-bdays]').click();
@@ -1327,6 +1359,11 @@ async function agendaTest() {
     ['redémarrage : cases gardées, calendrier apparu côté iCloud proposé non coché', JSON.stringify(r2.icloudOn) === '["Maison:true","Travail:false","Sport:false"]' && r2.workHidden],
     ['Réglages : une liste unique, même forme pour tous les comptes', JSON.stringify(r2.settingsRows) === JSON.stringify(['iCloud · lecture et écriture · cochés : 1 sur 3', 'Lien iCal · lecture seule'])],
     ['interrupteur « Anniversaires des contacts » : coupé, plus aucun', r3.contactsOff],
+    ['prochain événement : « sam. · Dentiste » sur une ligne au-delà de demain, rien hors de la fenêtre (12 h) ni de ce qui n\'est pas mis en avant, désactivable',
+      /^[a-zé]+\. · Dentiste$/.test(r1.farLine || '') && r1.hidden12 && r1.allQuiet && r1.off && r1.contactsQuiet && r1.quietBox],
+    ['Réglages : « Prochain événement » Non / 12 h / 3 jours / 7 jours (3 jours par défaut)', r2.nextSeg === 'Non,12 h,3 jours*,7 jours'],
+    ['vue Calendriers : calendrier « pas mis en avant » puis remis', r2.quietCal],
+    ['horloge : secondes plus petites, après les minutes (24 h et 12 h)', r1.seconds && r1.seconds12 && r1.noSeconds],
     ['migration : l\'ancien calendrier unique devient le seul coché', JSON.stringify(r4.on) === '["Maison:false","Travail:true","Sport:false"]' && r4.write && r4.read],
     ['événements AyBar : formulaire rapide et anniversaire (rappels 9 h et veille)', JSON.stringify(r1.local) === JSON.stringify(['Appel maman:event:10', 'Léa:birthday:0/1440'])],
     ['redémarrage : rappel manqué montré une fois (bulle + notification)', r2.toasts && r2.toasts.length === 1 && /Réunion manquée \/ Manqué : (aujourd'hui|hier) à \d\d:\d\d/.test(r2.toasts[0]) && r2.fired.length === 1 && reminders2 === 1],
@@ -1431,6 +1468,43 @@ async function footTest() {
   })()`;
   await launch('foot-2.png', { AYBAR_SNAPSHOT_JS2: JS2 });
   const r2 = result('FOOT-2');
+  // 3e lancement (autre dossier, faux ESPN neuf) : anti-spoil de l'équipe, alertes « But ! » et score final demandées
+  const dir3 = path.join(OUT, 'foot-nospoil');
+  fs.rmSync(dir3, { recursive: true, force: true });
+  fs.mkdirSync(dir3, { recursive: true });
+  fs.writeFileSync(path.join(dir3, 'config.json'), JSON.stringify({ welcomed: true, widgets: ['start', 'apps', 'foot', 'agenda', 'clock', 'settings'],
+    footTeams: [{ id: '83', name: 'Barcelona', abbr: 'BAR', league: 'esp.1', comp: 'Liga', color: '990000', logo: '', remind: 0, agenda: true, goals: true, final: true, nospoil: true, fotmob: '' }] }));
+  const srv3 = await fakeFoot.start();
+  const JS3 = `(async () => { ${COMMON} try {
+    const score = /\\d–\\d/, body = () => q('.ft-body').innerText;
+    r.liveMasked = await until(() => /vs Atlético 50' · score masqué$/.test(tile()), 15) && !/\\d–\\d/.test(tile());
+    r.tipMasked = !score.test(document.querySelector('.w-foot').dataset.tip);
+    r.panelMasked = await until(() => q('.ft-live-s [data-see]'), 5) && !score.test(body()) && !/Lamine Yamal/.test(body()) && !q('.ft-table') && !!q('[data-see^="table:"]') && / · anti-spoil$/.test(q('.ft-name small').textContent);
+    for (let i = 0; i < 8 && !(await window.ay.footState()).teams[0].results.some((m) => m.id === '9001'); i++) { await window.ay.footRefresh(); await w(300); }
+    await until(() => q('[data-see="9001"]'), 5);
+    r.ended = !score.test(body()) && document.querySelectorAll('#panel .ft-row [data-see]').length >= 4;
+    r.agenda = await until(() => games().some((e) => e.title === 'Barcelona – Atlético Madrid'), 10) && !games().some((e) => score.test(e.title));
+    q('[data-see="9001"]').click(); await w(300);
+    r.revealed = /2–0/.test(q('[data-see="8001"]').closest('.ft-row').parentNode.innerText) && !!q('[data-see="8001"]') && !q('[data-see="9001"]');
+    q('[data-see^="table:"]').click(); await w(300);
+    r.table = !!q('.ft-table');
+    r.toasts = toasts();
+    q('[data-view]').click(); await w(300);
+    r.cut = q('[data-opt="goals"]').disabled && q('[data-opt="final"]').disabled;
+    q('[data-nospoil]').click();
+    r.global = await until(() => q('[data-nospoil]') && q('[data-nospoil]').classList.contains('on') && !q('[data-opt="nospoil"]') && AY.config.footNoSpoil, 5);
+  } catch (e) { r.error = e.stack.slice(0, 300); }
+    console.warn('FOOT-3', JSON.stringify(r));
+  })()`;
+  await new Promise((done) => {
+    const p = require('child_process').spawn(electron, [...ARGS, '--user-data-dir=' + dir3], { cwd: ROOT, stdio: 'ignore',
+      env: { ...process.env, AYBAR_FAKE: '1', AYBAR_FOOT_URL: srv3.url, AYBAR_SNAPSHOT: path.join(OUT, 'foot-3.png'), AYBAR_SNAPSHOT_PANEL: 'foot', AYBAR_SNAPSHOT_DELAY: '4000', AYBAR_SNAPSHOT_JS2: JS3 } });
+    const t = setTimeout(() => p.kill('SIGKILL'), 150e3);
+    p.on('exit', () => { clearTimeout(t); done(); });
+  });
+  srv3.close();
+  const log3 = (() => { try { return fs.readFileSync(path.join(dir3, 'aybar.log'), 'utf8'); } catch { return ''; } })();
+  const r3 = (() => { const m = /FOOT-3 (\{.*\})/.exec(log3); return m ? JSON.parse(m[1].replace(/ \S+:\d+$/, '')) : {}; })();
   const cache = (() => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'foot-cache.json'), 'utf8')); } catch { return null; } })();
   const checks = [
     ['widget pas dans le dock par défaut (galerie « Sport »), tuile et panneau vides qui disent quoi faire', notDefault && r1.gallery && r1.emptyTile === 'Foot Choisir une équipe' && r1.intro],
@@ -1445,12 +1519,15 @@ async function footTest() {
     ['hors ligne : dernier état gardé, « hors ligne » affiché', r2.offline && r2.kept && r2.agendaKept],
     ['retrait de la dernière équipe : tuile vide, matchs sortis de l\'agenda et du cache', r2.emptyAgain && r2.agendaGone && cache && !Object.keys(cache.teams).length],
     ['faux ESPN : calendrier, résultats, direct, classement, blason lus', ['/all/teams/83/schedule', '/esp.1/scoreboard', '/esp.1/standings', '/logo/83.svg'].every((x) => srv.seen.some((s) => s.endsWith(x)))],
-    ['journal sans erreur', !log().split('\n').some((l) => BAD.test(l))],
+    ['anti-spoil : direct sans score (tuile, infobulle, panneau), classement et buteurs masqués', r3.liveMasked && r3.tipMasked && r3.panelMasked],
+    ['anti-spoil : ni « But ! » ni score final (bulles, notifications), agenda sans score', r3.ended && r3.agenda && r3.toasts && !r3.toasts.length && !/foot : alerte/.test(log3)],
+    ['anti-spoil : « Voir le score » ne montre que ce match ; classement sur demande ; alertes coupées ; réglage pour toutes les équipes', r3.revealed && r3.table && r3.cut && r3.global],
+    ['journal sans erreur', ![log(), log3].join('\n').split('\n').some((l) => BAD.test(l))],
   ];
   const bad = checks.filter(([, ok]) => !ok);
   console.log(`${bad.length ? '✗' : '✓'} foot : faux ESPN, recherche, direct, alertes, rappel, agenda, hors ligne, retrait (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
   for (const [name] of bad) console.log('    échec : ' + name);
-  if (bad.length) console.log('    ' + JSON.stringify({ r1, r2, alerts1, seen: srv.seen.slice(-12) }).slice(0, 4000));
+  if (bad.length) console.log('    ' + JSON.stringify({ r1, r2, r3, alerts1, seen: srv.seen.slice(-12) }).slice(0, 4000));
   return bad.length ? 1 : 0;
 }
 

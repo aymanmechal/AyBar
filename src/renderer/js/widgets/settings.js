@@ -176,7 +176,9 @@
             ui.row('Apps de l\'écran seulement', sw('appsPerScreen'), 'Chaque dock montre les fenêtres de son écran')) +
           ui.sec('Horloge, agenda et météo',
             ui.row('Rappel des événements', seg('eventReminder', [[0, 'Non'], [5, '5'], [10, '10'], [15, '15'], [30, '30']]), 'Minutes avant le début') +
-            ui.row('Horloge : secondes', sw('clockSeconds')) +
+            ui.row('Prochain événement', seg('nextEvent', [[0, 'Non'], [12, '12 h'], [72, '3 jours'], [168, '7 jours']]),
+              c.nextEvent ? `${c.widgets.includes('agenda') ? 'Dans la tuile Agenda' : 'Sous l\'heure'}, s'il commence dans les ${c.nextEvent < 24 ? c.nextEvent + ' h' : c.nextEvent / 24 + ' jours'}. Sans les limites Claude` : 'Rien sous l\'heure ni dans la tuile Agenda') +
+            ui.row('Horloge : secondes', sw('clockSeconds'), 'En petit, après les minutes') +
             ui.row('Horloge : format 12 h', sw('clock12h'), 'Ex. 3:05 PM au lieu de 15:05') +
             ui.row('Ville météo', `<input class="input city" style="width:140px;padding:5px 9px" placeholder="Auto (IP)" value="${esc(c.city)}">`, `<span class="city-st">${c.city ? '' : 'Vide : position approximative (IP)'}</span>`)) +
           ui.sec('Comptes Claude', (accounts.length ? accounts.map((a, i) => `<div class="li">
