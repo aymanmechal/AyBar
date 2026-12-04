@@ -150,6 +150,7 @@ const SERVICES = {
   spotify: 'media-spotify.js', spotifyView: 'media-spotify.js', // mode Spotify du panneau Média (Média)
   speedtestView: 'speedtest.js', speedtestSummary: 'speedtest.js', // test de débit (Réseau)
   deckEditor: 'deck-edit.js',                                 // éditeur et modèles des boutons (Raccourcis)
+  notesDraw: 'notes-draw.js',                                 // onglet Dessin du panneau Notes (Notes)
 };
 const widgets = rjs.filter((f) => rrel(f).startsWith('widgets/'));
 const coreFiles = rjs.filter((f) => !rrel(f).startsWith('widgets/'));

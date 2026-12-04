@@ -1013,7 +1013,8 @@ async function notesTest() {
   const dir = path.join(OUT, 'notes');
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(path.join(dir, 'bin'), { recursive: true });
-  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true }));
+  fs.mkdirSync(path.join(dir, 'out'));
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true, notesDir: path.join(dir, 'out') }));
   fs.writeFileSync(path.join(dir, 'fake-claude.js'), `let s = ''; process.stdin.on('data', (d) => { s += d; }); process.stdin.on('end', () => {
     const note = (/<note>\\n([\\s\\S]*)\\n<\\/note>/.exec(s) || [, ''])[1];
     process.stdout.write(JSON.stringify({ type: 'result', is_error: false, result: '## Note\\n\\n- ' + note.trim() }) + '\\n'); });`);
@@ -1039,7 +1040,17 @@ async function notesTest() {
     if (prop) document.querySelector('.nt-ai [data-replace]').click(); await w(300);
     const replaced = ta.value;
     const undo = document.querySelector('.undo-bar button'); if (undo) undo.click(); await w(300);
-    console.warn('NOTE-RESULT', JSON.stringify({ after, prop, replaced, back: ta.value }));
+    const back = ta.value, q = (s) => document.querySelector(s), type = (el, v) => { el.value = v; el.dispatchEvent(new Event('input')); };
+    type(q('.nt-title'), 'Courses: samedi?'); q('[data-save]').click(); await w(500); q('[data-save]').click(); await w(500);
+    q('.nt-mode [data-m=draw]').click(); await w(300);
+    const cv = q('.nd-cv'), r = cv.getBoundingClientRect();
+    const pe = (t, x) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 1, pointerType: 'pen', pressure: 0.8, buttons: 1, clientX: r.left + x, clientY: r.top + 40 }));
+    pe('pointerdown', 20); pe('pointermove', 200); pe('pointerup', 200);
+    type(q('.nt-title'), 'Plan'); q('[data-save]').click(); await w(600);
+    const drawn = Array.from(cv.getContext('2d').getImageData(200, Math.round(40 * cv.height / r.height), 1, 1).data.slice(0, 3)).join(',');
+    q('.w-notes').click(); await w(300); q('.w-notes').click(); await w(600);
+    const kept = Array.from(q('.nd-cv').getContext('2d').getImageData(200, Math.round(40 * cv.height / r.height), 1, 1).data.slice(0, 3)).join(',');
+    console.warn('NOTE-RESULT', JSON.stringify({ after, prop, replaced, back, drawn, kept, recent: q('.nd-recent [data-open]') && q('.nd-recent [data-open]').textContent }));
     return 1; })()`);
   const m = await waitLog(/NOTE-RESULT (\{.*\})/, 40);
   await stop(p, 'SIGTERM');
@@ -1051,10 +1062,13 @@ async function notesTest() {
     ['note retrouvée après AyBar tué (kill -9)', r.after === text],
     ['« Mettre au clair » : proposition puis Remplacer', r.prop === true && r.replaced === '## Note\n\n- ' + text],
     ['Annuler remet la note d\'avant', r.back === text],
+    ['titre court : « Courses samedi.md » dans le dossier choisi, réécrit au 2e enregistrement', fs.existsSync(path.join(dir, 'out', 'Courses samedi.md')) && !fs.existsSync(path.join(dir, 'out', 'Courses samedi (2).md'))],
+    ['dessin au stylet enregistré en Plan.png et listé', r.drawn === '20,20,20' && fs.existsSync(path.join(dir, 'out', 'Plan.png')) && r.recent === 'Plan.png'],
+    ['dessin gardé après fermeture du panneau', r.kept === r.drawn],
     ['journal sans erreur', !log().split('\n').some((l) => BAD.test(l))],
   ];
   const bad = checks.filter(([, ok]) => !ok);
-  console.log(`${bad.length ? '✗' : '✓'} notes : arrêt brutal, copie sur le disque, mise au clair (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  console.log(`${bad.length ? '✗' : '✓'} notes : arrêt brutal, copie sur le disque, mise au clair, titre, dessin (${((Date.now() - t) / 1000).toFixed(1)} s)`);
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    ' + JSON.stringify({ file, r }).slice(0, 400));
   return bad.length ? 1 : 0;
