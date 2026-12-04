@@ -305,13 +305,13 @@ def scenarios():
     js = ("localStorage.setItem('ay.todos', JSON.stringify([{id:'x',text:'Sauvegarde'}]));"
           "window.ay.exportData({'ay.todos': localStorage.getItem('ay.todos')}).then((ok) => console.warn('EXPORT', ok)); 0")
     start({'AYBAR_SNAPSHOT': shot, 'AYBAR_SNAPSHOT_JS': js, 'AYBAR_SNAPSHOT_QUIT': '0'}, wait=3)
-    filled = fill_dialog('Exporter les données AyBar', bk); time.sleep(2)
+    filled = fill_dialog('Exporter mon compte AyBar', bk); time.sleep(2)
     saved = open(bk, encoding='utf8').read() if os.path.exists(bk) else ''
     expect('export : fichier écrit avec réglages et tâches', filled and '"Lyon"' in saved and 'Sauvegarde' in saved, f'dialogue rempli={filled}, {len(saved)} octets')
     quit_app()
     set_cfg(city='Paris')
     start({'AYBAR_SNAPSHOT': shot, 'AYBAR_SNAPSHOT_JS': "window.ay.importData().then((r) => console.warn('IMPORT', JSON.stringify(r))); 0", 'AYBAR_SNAPSHOT_QUIT': '0'}, wait=3)
-    filled = fill_dialog('Importer des données AyBar', bk); time.sleep(1.5)
+    filled = fill_dialog('Importer un compte AyBar', bk); time.sleep(1.5)
     for _ in range(20):   # « Remplacer tes réglages… ? » : Entrée = Remplacer
         hq = u.FindWindowW('#32770', 'AyBar · Importer')
         if hq: break

@@ -17,7 +17,7 @@ const strip = (c) => Object.fromEntries(Object.entries(c).filter(([k]) => !LOCAL
 ipcMain.handle('data:export', async (e, local) => {
   const day = new Date().toISOString().slice(0, 10);
   const { canceled, filePath } = await dialog.showSaveDialog(dock.senderWin(e), {
-    title: 'Exporter les données AyBar', defaultPath: `AyBar-${day}.json`, filters: [{ name: 'Sauvegarde AyBar', extensions: ['json'] }] });
+    title: 'Exporter mon compte AyBar', defaultPath: `Compte-AyBar-${day}.json`, filters: [{ name: 'Compte AyBar', extensions: ['json'] }] });
   if (canceled || !filePath) return null;
   try { fs.writeFileSync(filePath, JSON.stringify({ aybar: 1, version: app.getVersion(), date: day, config: strip(cfg.config), local }, null, 2)); }
   catch (err) { log('export', err.message); return { error: `Impossible d'écrire le fichier (${err.code || err.message})` }; } // dossier protégé, clé pleine…
@@ -28,11 +28,11 @@ ipcMain.handle('data:export', async (e, local) => {
 // Renvoie les données du rendu à réécrire (le rendu se recharge ensuite), ou un message d'erreur
 ipcMain.handle('data:import', async (e) => {
   const { canceled, filePaths } = await dialog.showOpenDialog(dock.senderWin(e), {
-    title: 'Importer des données AyBar', properties: ['openFile'], filters: [{ name: 'Sauvegarde AyBar', extensions: ['json'] }] });
+    title: 'Importer un compte AyBar', properties: ['openFile'], filters: [{ name: 'Compte AyBar', extensions: ['json'] }] });
   if (canceled || !filePaths[0]) return null;
   let j;
   try { j = JSON.parse(fs.readFileSync(filePaths[0], 'utf8')); } catch { return { error: 'Fichier illisible' }; }
-  if (!j || j.aybar !== 1 || !j.config || typeof j.config !== 'object' || Array.isArray(j.config)) return { error: 'Ce fichier n\'est pas une sauvegarde AyBar' };
+  if (!j || j.aybar !== 1 || !j.config || typeof j.config !== 'object' || Array.isArray(j.config)) return { error: 'Ce fichier n\'est pas un compte AyBar' };
   // remplace réglages, tâches, notes et événements de ce PC : on demande d'abord
   const { response } = await dialog.showMessageBox(dock.senderWin(e), {
     type: 'question', title: 'AyBar · Importer', buttons: ['Remplacer', 'Annuler'], defaultId: 0, cancelId: 1,

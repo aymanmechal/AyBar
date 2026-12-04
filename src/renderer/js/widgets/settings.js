@@ -10,7 +10,7 @@
   // vrai si l'état a changé depuis la dernière lecture
   const readLogin = () => window.ay.loginState().then((s) => { const was = loginBlocked; loginBlocked = s.blocked; return was !== loginBlocked; }).catch(() => false);
   readLogin();
-  let dataMsg = sessionStorage.getItem('ay-imported') ? ['✓ Données importées', false] : null;
+  let dataMsg = sessionStorage.getItem('ay-imported') ? ['✓ Compte importé', false] : null;
   sessionStorage.removeItem('ay-imported');
   window.ay.getUpdate().then((u) => { upd = u; AY.bus.emit('update', upd); }).catch(() => {});
   window.ay.onUpdate((u) => { upd = u; AY.bus.emit('update', upd); });
@@ -271,9 +271,11 @@
           ui.sec('Widgets', `<div class="li click" tabindex="0" role="button" data-act="edit"><span class="li-l" style="color:var(--accent)">${Icons.get('grid', 14, 'style="display:inline;vertical-align:-2px"')} Personnaliser le dock…</span>
               <small class="muted" style="font-size:11px">${active.length} widget${active.length > 1 ? 's' : ''}</small></div>` +
             ui.row('Déplacer, ajouter, retirer', '', 'Glisse les widgets directement dans le dock · Alt + glisser à tout moment · clic droit sur le dock')) +
-          ui.sec('Données', `<div class="pad row" style="gap:8px"><button class="btn small" style="flex:1" data-act="export">Exporter…</button>
-              <button class="btn small" style="flex:1" data-act="import">Importer…</button></div>
-              <div class="pad" style="padding-top:0"><small class="data-st" style="color:${dataMsg && dataMsg[1] ? 'var(--bad)' : 'var(--good)'}">${dataMsg ? esc(dataMsg[0]) : ''}</small></div>`, 'réglages, tâches, notes, événements') +
+          ui.sec('Mon compte AyBar', `<div class="pad row" style="gap:8px"><button class="btn small" style="flex:1" data-act="export">Exporter mon compte…</button>
+              <button class="btn small" style="flex:1" data-act="import">Importer un compte…</button></div>
+              <div class="pad" style="padding-top:0"><small class="data-st" style="color:${dataMsg && dataMsg[1] ? 'var(--bad)' : 'var(--good)'}">${dataMsg ? esc(dataMsg[0]) : ''}</small></div>` +
+            ui.row('Changer de PC', '', 'Exporte ici, puis importe le fichier sur l\'autre PC. À refaire là-bas : connexions iCloud et Discord') +
+            ui.row('Fichier privé', '', 'Il contient tes notes, tâches et liens d\'agenda : ne le partage pas'), 'réglages, barres, tâches, notes, événements') +
           ui.sec('Dépannage', fixRows(ui, c)) +
           ui.sec('À propos', about() + newsRow(ui) + (upd.status !== 'ready' ? updRows(ui) : '')) +
           `<div class="pad row" style="gap:8px;padding-top:12px">
@@ -335,7 +337,7 @@
         p.querySelector('[data-act=export]').onclick = () => {
           const local = {};
           for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('ay.') && !['ay.weather.loc', 'ay.pomo', 'ay.timer', 'ay.claude.alerts', 'ay.claude.chat', 'ay.claude.view', 'ay.agenda.snooze'].includes(k)) local[k] = localStorage.getItem(k); }
-          window.ay.exportData(local).then((r) => r && dataStatus(r.error || '✓ Données exportées', !!r.error)).catch((e) => dataStatus(e.message, true));
+          window.ay.exportData(local).then((r) => r && dataStatus(r.error || '✓ Compte exporté', !!r.error)).catch((e) => dataStatus(e.message, true));
         };
         p.querySelector('[data-act=import]').onclick = async () => {
           const r = await window.ay.importData();

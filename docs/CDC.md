@@ -298,3 +298,4 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 2. Tester en réel les widgets 5.6 : luminosité (portable et écran externe), temps d'écran, limites ChatGPT (Codex CLI), Gemini (Gemini CLI) et Cursor.
 3. Si besoin : limites Copilot (connexion GitHub à ajouter) et Antigravity.
 | 8.241 | Listes déroulantes lisibles en mode sombre (fond blanc système sous un texte clair, ex. « Rappels des matchs » du Foot) : fond et liste ouverte au thème pour toutes les listes | smoke ✅ local (style calculé vérifié) ; rendu Windows à vérifier CI |
+| 8.243 | « Mon compte AyBar » (en attendant un vrai compte en ligne, prévu plus tard) : l'export/import des données présenté comme un compte à emporter sur un autre PC (Compte-AyBar-date.json), ce qui est à refaire là-bas (iCloud, Discord) et l'avertissement « fichier privé » | ✅ local (eslint, smoke) ; boîtes de dialogue Windows renommées vérifiées par robust-test en CI |

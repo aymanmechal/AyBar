@@ -8,6 +8,7 @@ window.AyChangelog = [
     items: [
       'Nouveautés dans AyBar : après une mise à jour, une petite bulle te dit ce qui a changé. La liste reste dans Réglages → À propos → Nouveautés.',
       'Raccourcis : le nombre de boutons posés dans la barre se règle écran par écran (« Dans cette barre »).',
+      'Réglages → Mon compte AyBar : exporte tout (réglages, barres, tâches, notes, événements) dans un fichier, et importe-le sur ton nouveau PC.',
       'Mode sombre : les listes à choix (ex. « Rappels des matchs » du Foot) sont enfin lisibles.',
     ],
   },
