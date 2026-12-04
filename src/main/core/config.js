@@ -81,8 +81,22 @@ const DEFAULT_CONFIG = {
   folderAppsOutside: false,      // une app ouverte rangée dans un dossier s'affiche aussi hors du dossier
   widgetsSecondary: ['start', 'search', 'taskview', 'apps', 'clock', 'settings'], // barre d'un écran secondaire qui n'a pas encore la sienne
   widgetsScreens: {},          // barre propre à chaque écran secondaire : clé de l'écran (« 1920,0 », voir dock/windows.js monKey) -> widgets
+  savedBars: [],               // barres enregistrées (mode personnalisation) : [{ id, title, created (ms), widgets, iconWidgets, deckBar }]
 };
 const STYLES = ['glass', 'liquid', 'solid', 'midnight', 'pop', 'mocha', 'terminal', 'clay'];
+// Barre enregistrée : seulement des identifiants de widgets et le nombre de boutons Raccourcis (aucune donnée privée)
+function cleanBar(b) {
+  if (!b || typeof b !== 'object' || !Array.isArray(b.widgets)) return null;
+  const title = typeof b.title === 'string' ? b.title.trim().slice(0, 40) : '';
+  const widgets = b.widgets.filter((x) => typeof x === 'string' && x);
+  if (!title || !widgets.length) return null;
+  return {
+    id: typeof b.id === 'string' && b.id ? b.id : 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    title, created: Number(b.created) || Date.now(), widgets,
+    iconWidgets: (Array.isArray(b.iconWidgets) ? b.iconWidgets : []).filter((x) => widgets.includes(x)),
+    deckBar: Math.min(4, Math.max(0, Math.round(Number(b.deckBar)) || 0)),
+  };
+}
 const configPath = () => path.join(app.getPath('userData'), 'config.json');
 const config = { ...DEFAULT_CONFIG };
 const events = new EventEmitter();
@@ -140,6 +154,7 @@ function migrate(saved) {
   const byScreen = (scr) => (scr && typeof scr === 'object' && !Array.isArray(scr) ? Object.fromEntries(Object.entries(scr).filter(([, l]) => Array.isArray(l))) : {});
   config.widgetsScreens = byScreen(config.widgetsScreens);
   config.iconWidgetsScreens = byScreen(config.iconWidgetsScreens);
+  config.savedBars = (Array.isArray(config.savedBars) ? config.savedBars : []).map(cleanBar).filter(Boolean);
   // L'icône seule était commune à toutes les barres : les écrans secondaires gardent ce qu'ils montraient (une seule fois)
   if (!config.deckBarScreens || typeof config.deckBarScreens !== 'object' || Array.isArray(config.deckBarScreens)) config.deckBarScreens = {};
   // Les boutons Raccourcis dans la barre étaient communs à tous les écrans : les écrans secondaires gardent ce qu'ils montraient

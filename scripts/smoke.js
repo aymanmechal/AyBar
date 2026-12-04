@@ -206,6 +206,98 @@ for (const panel of panels) {
   if (bad.length) console.log('    résultats ' + JSON.stringify(res).slice(0, 600));
   for (const l of log.split('\n').filter((x) => BAD.test(x)).slice(0, 8)) console.log('    ' + l.slice(0, 300));
 }
+// Barres enregistrées (3 écrans simulés) : enregistrer la barre principale, l'appliquer sur l'écran 2 (Annuler, puis de nouveau),
+// renommer, supprimer puis Annuler sur l'écran 3, fichier .aybar relu (widgets inconnus ignorés, fichiers invalides refusés),
+// et tout tient après un redémarrage. (La boîte de dialogue Windows : scripts/robust-test.py.)
+{
+  const dir = path.join(OUT, 'barres');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  const seenWidgets = ['claude', 'timer', 'agenda', 'status', 'media', 'taskview', 'discord', 'settings@secondary', 'battery@tray', 'battery@right'];
+  const main = ['start', 'apps', 'deck', 'cpu', 'ram', 'clock', 'settings'], sec = ['start', 'apps', 'clock', 'settings'];
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ widgets: main, widgetsSecondary: sec, iconWidgets: ['cpu'], deckBar: 2, deckBarSecondary: 0,
+    seenWidgets, welcomed: true }));
+  const H = `const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const ids = () => [...document.querySelectorAll('#dock > .w')].map((n) => n.dataset.id).filter(Boolean).join(',');
+    const B = (act, title) => [...document.querySelectorAll('.eb-list li')].find((li) => li.querySelector('b').textContent === title).querySelector('[data-b="' + act + '"]');
+    const name = async (t) => { const f = document.querySelector('.eb-name'); f.querySelector('input').value = t; f.requestSubmit(); await wait(700); };
+    const rows = () => [...document.querySelectorAll('.eb-list li b')].map((n) => n.textContent).join(',');
+    const open = async () => { AY.editDock(true); await wait(900); document.querySelector('#edit-tray .et-bars-btn').click(); await wait(300); };`;
+  const PRIM = `(async () => { ${H}
+    await open();
+    const r = { empty: !!document.querySelector('.eb-empty') };
+    document.querySelector('[data-b="new"]').click(); await wait(100);
+    await name('   '); r.noName = (document.querySelector('.eb-msg.bad') || {}).textContent || '';
+    await name('Travail'); r.rows = rows(); r.here = !!document.querySelector('.eb-list li em');
+    const t = document.querySelector('#edit-tray').getBoundingClientRect();
+    r.inside = t.top >= 0 && [...document.querySelectorAll('.eb-list li')].every((li) => li.scrollWidth <= li.clientWidth + 1);
+    AY.editDock(false); await wait(300);
+    console.warn('BARRES-PRINCIPAL ' + JSON.stringify(r));
+  })()`;
+  const SEC = `(async () => { ${H}
+    const me = (await window.ay.screens()).find((s) => s.mine), r = { name: me.name };
+    await open();
+    if (me.name === 'Écran 2') {
+      B('apply', 'Travail').click(); await wait(900);
+      r.applied = ids(); r.undo = !!document.querySelector('#edit-tray .undo-bar');
+      document.querySelector('#edit-tray .undo-bar button').click(); await wait(900);
+      r.undone = ids();
+      B('apply', 'Travail').click(); await wait(900);
+      r.again = ids(); r.here = !!document.querySelector('.eb-list li em');
+    } else {
+      B('rename', 'Travail').click(); await wait(100); await name('Bureau');
+      document.querySelector('[data-b="new"]').click(); await wait(100); await name('Jeu');
+      r.rows = rows();
+      B('del', 'Jeu').click(); await wait(800); r.afterDel = rows();
+      document.querySelector('#edit-tray .undo-bar button').click(); await wait(800); r.restored = rows();
+      const K = AY._, file = K.barFile({ title: 'Partagée', created: Date.now(), widgets: ['start', 'inconnu-x', 'cpu', 'cpu', 'settings'], iconWidgets: ['cpu'], deckBar: 9 });
+      const p = K.parseBarFile(file);
+      r.file = JSON.parse(file); r.parsed = p;
+      r.errs = [K.parseBarFile('pas du json'), K.parseBarFile('{"aybar":1,"config":{}}'), K.parseBarFile('{"aybar":"barre","version":2,"widgets":["cpu"]}'),
+        K.parseBarFile('{"aybar":"barre","version":1,"widgets":["zz"]}')].map((x) => x.error || '');
+    }
+    AY.editDock(false); await wait(300);
+    return r;
+  })()`;
+  const run = (png, prim, sec) => {
+    spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+      cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+      env: { ...process.env, AYBAR_FAKE: '1', AYBAR_FAKE_SECONDARY: '2', AYBAR_SNAPSHOT: path.join(OUT, png), AYBAR_SNAPSHOT_JS: prim, AYBAR_SNAPSHOT_SEC_JS: sec, AYBAR_SNAPSHOT_DELAY: '6000' },
+    });
+    const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+    const prin = (log.match(/BARRES-PRINCIPAL (\{.*\})/g) || []).map((l) => JSON.parse(l.slice(l.indexOf('{')))).pop() || {};
+    const secs = Object.fromEntries([...log.matchAll(/snapshot écran \S+ (\{.*\})$/gm)].map((m) => JSON.parse(m[1])).map((r) => [r.name, r]));
+    let c = {};
+    try { c = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8')); } catch {}
+    return { prin, secs, log, c };
+  };
+  const t = Date.now();
+  const a = run('barres.png', PRIM, SEC);
+  const b = run('barres-2.png', `(async () => { ${H} await open(); console.warn('BARRES-PRINCIPAL ' + JSON.stringify({ rows: rows(), dock: ids() })); })()`, 'null');
+  const p = a.prin, e2 = a.secs['Écran 2'] || {}, e3 = a.secs['Écran 3'] || {}, c = b.c;
+  const k2 = Object.keys(c.widgetsScreens || {}).find((k) => JSON.stringify(c.widgetsScreens[k]) === JSON.stringify(main));
+  const pr = e3.parsed || {};
+  const checks = [
+    ['état vide, nom obligatoire, « Travail » enregistrée et marquée « sur cet écran »', p.empty && /Donne un nom/.test(p.noName) && p.rows === 'Travail' && p.here && p.inside],
+    ['écran 2 : Appliquer met la barre principale, Annuler la retire, de nouveau Appliquer', e2.applied === main.join(',') && e2.undo && e2.undone === sec.join(',') && e2.again === main.join(',') && e2.here],
+    ['écran 3 : renommer, enregistrer, supprimer puis Annuler', e3.rows === 'Bureau,Jeu' && e3.afterDel === 'Bureau' && e3.restored === 'Bureau,Jeu'],
+    ['fichier .aybar : versionné, widget inconnu ignoré et listé, doublon retiré, 4 boutons au plus', e3.file && e3.file.aybar === 'barre' && e3.file.version === 1
+      && pr.bar && pr.bar.widgets.join(',') === 'start,cpu,settings' && String(pr.unknown) === 'inconnu-x' && pr.bar.deckBar === 4 && pr.bar.title === 'Partagée'],
+    ['fichiers refusés avec un message clair (abîmé, sauvegarde complète, version plus récente, aucun widget connu)', (e3.errs || []).length === 4
+      && /abîmé/.test(e3.errs[0]) && /sauvegarde complète/.test(e3.errs[1]) && /plus récente/.test(e3.errs[2]) && /Aucun widget/.test(e3.errs[3])],
+    ['relance : 2 barres gardées, écran 2 garde la barre appliquée (icône seule et 2 boutons Raccourcis), barre principale intacte', b.prin.rows === 'Bureau,Jeu'
+      && !!k2 && JSON.stringify(c.iconWidgetsScreens[k2]) === '["cpu"]' && c.deckBarScreens[k2] === 2 && JSON.stringify(c.widgets) === JSON.stringify(main) && b.prin.dock === main.join(',')],
+    ['barre enregistrée sans donnée privée (widgets, icônes seules, boutons Raccourcis)', (c.savedBars || []).length === 2
+      && c.savedBars.every((x) => JSON.stringify(Object.keys(x).sort()) === '["created","deckBar","iconWidgets","id","title","widgets"]') && c.savedBars[0].deckBar === 2],
+    ['journal sans erreur', ![a.log, b.log].some((l) => l.split('\n').some((x) => BAD.test(x)))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} barres enregistrées : enregistrer, appliquer sur un autre écran, Annuler, renommer, supprimer, fichier .aybar, relance (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [n] of bad) console.log('    échec : ' + n);
+  if (bad.length) console.log('    ' + JSON.stringify({ p, e2, e3, rows: b.prin, saved: c.savedBars }).slice(0, 2500));
+  for (const l of [a.log, b.log].join('\n').split('\n').filter((x) => BAD.test(x)).slice(0, 8)) console.log('    ' + l.slice(0, 300));
+}
 // Icône seule propre à chaque barre (3 écrans simulés) : une config d'avant (réglage commun) garde son affichage partout,
 // le pied du panneau change seulement la barre où on clique, et tout tient après un redémarrage.
 {

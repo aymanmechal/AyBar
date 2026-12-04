@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('ay', {
   exportData: (local) => invoke('data:export', local),
   loginState: () => invoke('login:state'),
   importData: () => invoke('data:import'),
+  exportBar: (title, text) => invoke('bars:export', title, text),
+  importBar: () => invoke('bars:import'),
 
   setInteractive: (v) => ipcRenderer.send('mouse:interactive', v),
   dockRect: (r) => ipcRenderer.send('dock:rect', r),

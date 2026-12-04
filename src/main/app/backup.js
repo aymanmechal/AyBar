@@ -1,7 +1,9 @@
 'use strict';
 // Sauvegarde : un seul fichier JSON avec les réglages (config.json) et les données du rendu
 // (tâches, notes, événements, minuteur… : clés « ay.* » du stockage local). Pour changer de PC ou réinstaller.
+// Les barres enregistrées (config.savedBars) en font partie ; une seule barre s'exporte aussi en fichier .aybar.
 const fs = require('fs');
+const path = require('path');
 const { app, ipcMain, dialog } = require('electron');
 const { log } = require('../core/log');
 const cfg = require('../core/config');
@@ -49,4 +51,26 @@ ipcMain.handle('data:import', async (e) => {
   cfg.update(Object.fromEntries(Object.entries(next).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(cfg.config[k]))));
   log('données importées', filePaths[0]);
   return { local: j.local && typeof j.local === 'object' ? j.local : {} };
+});
+
+// Barres enregistrées (mode personnalisation) : le rendu prépare et relit le fichier .aybar, ici seulement la boîte de dialogue
+ipcMain.handle('bars:export', async (e, title, text) => {
+  const name = String(title || 'Barre').replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').trim() || 'Barre';
+  const { canceled, filePath } = await dialog.showSaveDialog(dock.senderWin(e), {
+    title: 'Exporter une barre AyBar', defaultPath: path.join(app.getPath('documents'), `${name}.aybar`), filters: [{ name: 'Barre AyBar', extensions: ['aybar'] }] });
+  if (canceled || !filePath) return null;
+  try { fs.writeFileSync(filePath, text); }
+  catch (err) { log('barre : export', err.message); return { error: `Impossible d'écrire le fichier (${err.code || err.message})` }; }
+  log('barre exportée', filePath);
+  return { ok: true, file: path.basename(filePath) };
+});
+ipcMain.handle('bars:import', async (e) => {
+  const { canceled, filePaths } = await dialog.showOpenDialog(dock.senderWin(e), {
+    title: 'Importer une barre AyBar', properties: ['openFile'], filters: [{ name: 'Barre AyBar', extensions: ['aybar', 'json'] }] });
+  if (canceled || !filePaths[0]) return null;
+  const file = path.basename(filePaths[0]);
+  try {
+    if (fs.statSync(filePaths[0]).size > 256 * 1024) return { error: `« ${file} » est trop gros pour être une barre AyBar.` };
+    return { text: fs.readFileSync(filePaths[0], 'utf8'), file };
+  } catch (err) { return { error: `Impossible de lire « ${file} » (${err.code || err.message}).` }; }
 });
