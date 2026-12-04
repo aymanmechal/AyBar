@@ -76,6 +76,18 @@
       (s === 'ready' ? ui.row('Sans rien perdre', '', 'Réglages, dossiers, tâches et comptes sont gardés. AyBar redémarre en quelques secondes.') : '');
   };
   const esc0 = (s) => AY.esc(s == null ? '' : s);
+  // Dépannage : se sortir d'une barre mal placée ou d'un AyBar coincé sans rien y connaître, et de quoi signaler un souci.
+  // fixMsg : dernier résultat [texte, échec], gardé tant que le panneau se redessine
+  let fixMsg = null;
+  const fixRows = (ui, c) => {
+    const hidden = AY.win && c.taskbarMode !== 'off';
+    return ui.row('La barre n\'est pas à sa place', '<button class="btn small" data-act="fix-place">Replacer la barre</button>', `La recolle ${c.position === 'top' ? 'en haut' : 'en bas'} de l'écran, sans redémarrer`) +
+      ui.row('AyBar fait des siennes', '<button class="btn small" data-act="fix-restart">Redémarrer AyBar</button>',
+        `Fermé puis relancé en quelques secondes${hidden ? ', la barre Windows revient le temps du redémarrage' : ''}. Rien n'est perdu`) +
+      ui.row('Journal', '<button class="btn small" data-act="fix-log">Ouvrir le journal</button>', 'Ce qu\'AyBar a fait depuis son lancement, en texte') +
+      ui.row('Signaler un souci', '<button class="btn small" data-act="fix-diag">Copier les infos</button>', 'Version, système, écrans et échelles. Ni nom, ni adresse, ni fenêtres ouvertes') +
+      `<div class="pad" style="padding-top:0"><small class="fix-st" style="color:${fixMsg && fixMsg[1] ? 'var(--bad)' : 'var(--fg2)'}">${fixMsg ? esc0(fixMsg[0]) : ''}</small></div>`;
+  };
   // « Pas de flou ni d'animations » + pourquoi il est actif ou non en ce moment
   const ecoHint = () => {
     const e = AY.eco || {};
@@ -202,6 +214,7 @@
           ui.sec('Données', `<div class="pad row" style="gap:8px"><button class="btn small" style="flex:1" data-act="export">Exporter…</button>
               <button class="btn small" style="flex:1" data-act="import">Importer…</button></div>
               <div class="pad" style="padding-top:0"><small class="data-st" style="color:${dataMsg && dataMsg[1] ? 'var(--bad)' : 'var(--good)'}">${dataMsg ? esc(dataMsg[0]) : ''}</small></div>`, 'réglages, tâches, notes, événements') +
+          ui.sec('Dépannage', fixRows(ui, c)) +
           ui.sec('À propos', about() + (upd.status !== 'ready' ? updRows(ui) : '')) +
           `<div class="pad row" style="gap:8px;padding-top:12px">
             <button class="btn small danger" style="flex:1" data-act="quit">Quitter AyBar</button>
@@ -276,6 +289,21 @@
           if (q.dataset.sure === '1') return window.ay.quit();
           q.dataset.sure = '1'; q.textContent = c.taskbarMode === 'off' || !AY.win ? 'Confirmer ?' : 'Confirmer ? La barre Windows revient';
           setTimeout(() => { if (q.isConnected) { delete q.dataset.sure; q.textContent = 'Quitter AyBar'; } }, 4000); // pas de confirmation qui traîne
+        };
+        const fixStatus = (text, bad) => { fixMsg = [text, bad]; const n = p.querySelector('.fix-st'); if (n) { n.textContent = text; n.style.color = bad ? 'var(--bad)' : 'var(--fg2)'; } };
+        p.querySelector('[data-act=fix-place]').onclick = async () => {
+          const ok = await window.ay.replaceDock().catch(() => false);
+          fixStatus(ok ? 'Barre replacée.' : 'Windows refuse cette place pour l\'instant. Redémarre AyBar ; si ça revient, copie les infos et envoie-les.', !ok);
+        };
+        const fr = p.querySelector('[data-act=fix-restart]');
+        fr.onclick = () => { fr.disabled = true; fr.textContent = 'Redémarrage…'; fixStatus('AyBar se ferme et revient dans quelques secondes.', false); window.ay.restartApp(); };
+        p.querySelector('[data-act=fix-log]').onclick = async () => {
+          const err = await window.ay.openLog().catch((e) => e.message);
+          fixStatus(err ? `Le journal ne s'ouvre pas : ${err}` : 'Journal ouvert dans ton éditeur de texte.', !!err);
+        };
+        p.querySelector('[data-act=fix-diag]').onclick = async () => {
+          const t = await window.ay.copyDiag().catch(() => '');
+          fixStatus(t ? `Copié (${t.split('\n').length} lignes). Colle-les dans ton message avec Ctrl+V.` : 'Copie impossible, réessaie dans un instant.', !t);
         };
         const ui1 = p.querySelector('[data-act=upd-install]'); if (ui1) ui1.onclick = async () => {
           ui1.disabled = true; ui1.textContent = 'Installation…';

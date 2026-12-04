@@ -4,6 +4,8 @@ const S = require('../core/state');
 const paths = require('../core/paths');
 const updates = require('./updates');
 const modes = require('../core/modes');
+const dock = require('../dock/windows');
+const troubleshoot = require('./troubleshoot');
 
 // ---------------- Tray ----------------
 let tray = null;
@@ -19,6 +21,8 @@ function createTray() {
     { label: 'Réglages AyBar', click: settings },
     { label: 'Mode', submenu: modes.menuItems() },
     { type: 'separator' },
+    { label: 'Replacer la barre', click: () => dock.replaceDocks() },
+    { label: 'Redémarrer AyBar', click: troubleshoot.restart },
     { label: 'Recharger le dock', visible: !app.isPackaged, click: () => { if (S.win) S.win.reload(); for (const d of S.secondary.values()) if (!d.win.isDestroyed()) d.win.reload(); } },
     { label: 'Rechercher des mises à jour', visible: app.isPackaged && updates.UPDATES_ON && !updates.DEB, click: updates.checkUpdates },
     { label: 'Outils de développement', visible: !app.isPackaged, click: () => S.win && S.win.webContents.openDevTools({ mode: 'detach' }) },

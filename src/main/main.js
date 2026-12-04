@@ -78,6 +78,7 @@ require('./features/notes');
 require('./features/foot');
 require('./app/backup');
 require('./app/settings');
+require('./app/troubleshoot');
 const { setLogin, loginState } = require('./app/login');
 
 // Événements spontanés du helper du coin système
@@ -128,8 +129,11 @@ app.whenReady().then(async () => {
     app.quit();
   });
   bus.on('explorer:restarted', () => taskbar.apply(config.taskbarMode).catch(console.error));
+  // « Redémarrer AyBar » (app/troubleshoot) : arrêt normal, barre Windows rendue, puis relance une fois tout fermé
+  bus.on('app:restart', () => { log('redémarrage demandé'); restarting = true; app.quit(); });
   trayIcon.createTray();
-  for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, dock.syncDocks);
+  // écran changé : docks replacés tout de suite, puis vérifiés une fois que Windows a fini de déplacer les fenêtres
+  for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, () => { dock.syncDocks(); dock.checkSoon(ev, 2000); });
 
   // Win+T / Win+B / Win+Alt+D gardés par le crochet clavier du helper pendant que la barre Windows est cachée
   native.onEvent = (m) => {
@@ -140,6 +144,8 @@ app.whenReady().then(async () => {
   appsWin.shellHookInit();
   dock.syncDocks();
   taskbar.apply(config.taskbarMode).catch(console.error);
+  setTimeout(() => dock.checkPlacement('démarrage'), 3000);
+  timers.every(10e3, () => { if (!S.sleeping) dock.checkPlacement('contrôle régulier'); });
   appsWin.pollWindows();
   timers.every(1500, appsWin.pollWindows); // filet : le crochet du shell signale déjà création, fermeture, activation, titre
   timers.every(1200, away.checkFullscreen);
@@ -194,7 +200,7 @@ app.whenReady().then(async () => {
 const flushData = () => { try { session.defaultSession.flushStorageData(); } catch (e) { console.error('flush', e); } };
 
 // ---------- Arrêt : on rend TOUJOURS la barre Windows ----------
-let quitting = false;
+let quitting = false, restarting = false;
 app.on('before-quit', async (e) => {
   if (quitting) return;
   e.preventDefault();
@@ -212,7 +218,8 @@ app.on('before-quit', async (e) => {
   native.stop();
   native.sys.stop();
   require('./core/proc').stop();
-  if (!quitByInstaller && updates.installOnQuit()) return;
+  if (!quitByInstaller && updates.installOnQuit(restarting)) return;
+  if (restarting) app.relaunch();
   app.exit(0);
 });
 app.on('window-all-closed', () => app.quit());

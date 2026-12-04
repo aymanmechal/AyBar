@@ -102,6 +102,10 @@ contextBridge.exposeInMainWorld('ay', {
   showDesktop: () => invoke('sys:desktop'),
   open: (t) => invoke('sys:open', t),
   quit: () => invoke('sys:quit'),
+  restartApp: () => invoke('app:restart'),
+  replaceDock: () => invoke('dock:replace'),
+  openLog: () => invoke('log:open'),
+  copyDiag: () => invoke('diag:copy'),
 
   // coin système
   sysStatus: () => invoke('sys:status'),

@@ -25,6 +25,8 @@ Chaque scénario lance AyBar, provoque un incident réel et vérifie l'état de 
  27. Icônes cachées : vraie icône (NotifyIcon .NET), clic droit relayé : menu ouvert, panneau gardé ouvert, Échap.
  28. Agenda : rappel manqué pendant qu'AyBar était fermé, vraie notification Windows au démarrage, une seule fois.
  29. Spotify : bouton « Lire <playlist> » d'une page Chromium trouvé et actionné par UI Automation (hôte natif et PowerShell).
+ 30. démarrage de Windows : écran 1024x768 puis rendu, Explorer redémarré, fenêtre du dock déplacée => dock recollé au bas ;
+     « Redémarrer AyBar » : nouvelle instance, barre Windows recachée.
  13. coût de la barre Windows cachée : processeur d'Explorer et d'AyBar sur 30 s, barre affichée (relevé, jamais en échec).
 La config est sauvegardée puis restaurée. Code de sortie 1 en cas d'échec.
 """
@@ -819,6 +821,88 @@ def scenarios():
     start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-agenda2.png'), 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_JS': clean_js}, wait=12)
     expect('agenda : pas de 2e rappel après redémarrage', 'rappel affiché' not in log_text(), str([l for l in log_text().splitlines() if 'rappel' in l][-3:]))
     quit_app()
+
+    # 30. Démarrage de Windows : l'écran change encore après le lancement d'AyBar (définition provisoire en 1024x768, comme
+    # la machine GitHub et certains PC au démarrage), Explorer redémarre, la fenêtre du dock est déplacée par un autre programme :
+    # le dock revient seul collé au bas de l'écran en quelques secondes. Puis « Redémarrer AyBar » : nouvelle instance,
+    # barre Windows recachée, dock à sa place.
+    class DEVMODE(ctypes.Structure):
+        _fields_ = [('name', ctypes.c_wchar * 32), ('spec', ctypes.c_ushort), ('drv', ctypes.c_ushort), ('size', ctypes.c_ushort), ('extra', ctypes.c_ushort),
+                    ('fields', ctypes.c_ulong), ('posx', ctypes.c_long), ('posy', ctypes.c_long), ('orient', ctypes.c_ulong), ('fixed', ctypes.c_ulong),
+                    ('color', ctypes.c_short), ('duplex', ctypes.c_short), ('yres', ctypes.c_short), ('tt', ctypes.c_short), ('collate', ctypes.c_short),
+                    ('form', ctypes.c_wchar * 32), ('logpix', ctypes.c_ushort), ('bpp', ctypes.c_ulong), ('w', ctypes.c_ulong), ('h', ctypes.c_ulong),
+                    ('flags', ctypes.c_ulong), ('freq', ctypes.c_ulong), ('rest', ctypes.c_ulong * 8)]
+    def set_res(w, h):
+        dm = DEVMODE(); dm.size = ctypes.sizeof(DEVMODE)
+        u.EnumDisplaySettingsW(None, -1, ctypes.byref(dm))
+        dm.w, dm.h, dm.fields = w, h, 0x80000 | 0x100000
+        return u.ChangeDisplaySettingsW(ctypes.byref(dm), 0)   # 0 : changement fait
+    def dock_rect():
+        """Fenêtre du dock principal (toute la largeur de l'écran) en pixels physiques, d'après Windows."""
+        for h in dock_hwnds():
+            r = ctypes.wintypes.RECT(); u.GetWindowRect(h, ctypes.byref(r))
+            if r.left == 0 and r.right == u.GetSystemMetrics(0) and r.bottom > 0: return h, (r.left, r.top, r.right, r.bottom)
+        return 0, None
+    def glued_within(sec):
+        t0 = time.time()
+        while time.time() - t0 < sec:
+            h, r = dock_rect()
+            if r and r[3] == screen_h(): return round(time.time() - t0, 1), r
+            time.sleep(0.25)
+        return None, dock_rect()[1]
+    w0, h0 = u.GetSystemMetrics(0), screen_h()
+    set_cfg(taskbarMode='hide', reserveSpace=True)
+    start(wait=1.5)
+    code = set_res(1024, 768); time.sleep(4)
+    back = set_res(w0, h0)
+    took, r = glued_within(12)
+    expect('démarrage : écran passé en 1024x768 puis rendu, dock collé au bas', code == 0 and back == 0 and took is not None and r[2] == w0,
+           f'changements {code}/{back}, écran {u.GetSystemMetrics(0)}x{screen_h()}, dock {r}, après {took} s ; {[l for l in log_text().splitlines() if "dock placé principal" in l or "pas à sa place" in l][-4:]}')
+    time.sleep(3)
+    wa = workarea_bottom()
+    expect('démarrage : espace réservé au bas de l\'écran rendu', wa < screen_h() and wa >= screen_h() - 120, f'bas de la zone de travail {wa}, écran {screen_h()}')
+    # fenêtre du dock déplacée par un autre programme (Windows qui remet les fenêtres à leur ancienne place)
+    h, r = dock_rect()
+    if h: u.SetWindowPos(h, 0, 0, r[1] - 300, 0, 0, 0x0001 | 0x0004 | 0x0010)   # SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE
+    time.sleep(0.3); moved = dock_rect()[1]
+    took, r = glued_within(5)
+    expect('dock déplacé à la main : revenu collé au bas en moins de 5 s', bool(h) and moved and moved[3] < screen_h() and took is not None,
+           f'déplacé {moved}, puis {r} après {took} s ; {[l for l in log_text().splitlines() if "pas à sa place" in l or "replacé" in l][-2:]}')
+    quit_app()
+    # Explorer redémarré pendant le démarrage d'AyBar
+    start(wait=1.5)
+    subprocess.run('taskkill /f /im explorer.exe', shell=True, capture_output=True); time.sleep(2)
+    subprocess.Popen('explorer.exe')
+    time.sleep(14)
+    took, r = glued_within(5)
+    wa = workarea_bottom()
+    expect('Explorer redémarré au démarrage : dock collé au bas, espace réservé, barre Windows cachée', took is not None and screen_h() - 120 <= wa < screen_h() and not tray_visible(),
+           f'dock {r}, bas de la zone de travail {wa}, barre visible {tray_visible()}')
+    time.sleep(3); ensure_explorer()
+    quit_app()
+    # « Redémarrer AyBar » (bouton des Réglages) : AyBar se ferme proprement et revient
+    def main_pids():
+        out = subprocess.run(['powershell', '-NoProfile', '-Command',
+            "Get-CimInstance Win32_Process -Filter \"Name='electron.exe'\" | ? { $_.CommandLine -notmatch '--type=' } | % ProcessId"], capture_output=True, text=True).stdout
+        return {int(x) for x in out.split() if x.isdigit()}
+    js = ("(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms));"
+          " if (localStorage.getItem('ay.test.relance')) { localStorage.removeItem('ay.test.relance'); console.warn('RELANCE-OK'); return; }"
+          " localStorage.setItem('ay.test.relance', '1'); document.querySelector('.w-settings').click(); await w(800);"
+          " document.querySelector('[data-act=fix-restart]').click(); })()")
+    start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-relance.png'), 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_DELAY': '4000', 'AYBAR_SNAPSHOT_JS': js}, wait=3)
+    before = main_pids()
+    seen_bar, t0 = False, time.time()
+    while time.time() - t0 < 40 and 'RELANCE-OK' not in log_text():
+        seen_bar = seen_bar or tray_visible(); time.sleep(0.3)
+    print(f'     relance vue après {time.time() - t0:.0f} s', flush=True)
+    time.sleep(4)
+    after = main_pids()
+    took, r = glued_within(5)
+    expect('Redémarrer AyBar : nouvelle instance, barre Windows rendue puis recachée, dock collé au bas',
+           'RELANCE-OK' in log_text() and after and not (after & before) and seen_bar and not tray_visible() and took is not None,
+           f'processus {before} -> {after}, barre vue pendant le redémarrage {seen_bar}, visible maintenant {tray_visible()}, dock {r}')
+    quit_app()
+    set_cfg(taskbarMode='off')
 
     # 13. Barre Windows cachée, AyBar affiché, sans rien toucher : processeur consommé sur 30 s (relevé seulement)
     def cpu_s(names):

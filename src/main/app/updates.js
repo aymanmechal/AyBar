@@ -84,10 +84,10 @@ ipcMain.handle('update:check', () => { if (!updater) return updateState; updater
 ipcMain.handle('update:install', () => installUpdate());
 
 function checkUpdates() { if (updater) { manual = true; updater.checkForUpdates().catch(() => {}); } }
-// À la fermeture : installe la mise à jour téléchargée (silencieuse, AyBar relancée si demandé depuis la barre)
-function installOnQuit() {
+// À la fermeture : installe la mise à jour téléchargée (silencieuse, AyBar relancée si demandé depuis la barre ou par « Redémarrer »)
+function installOnQuit(relaunch) {
   if (!updater || updateState.status !== 'ready') return false;
-  try { updater.quitAndInstall(true, installing); return true; } catch (e) {
+  try { updater.quitAndInstall(true, installing || relaunch); return true; } catch (e) {
     log('installation maj', e.message);
     if (installing) app.relaunch(); // demandée depuis la barre : AyBar revient, même sans mise à jour
     return false;

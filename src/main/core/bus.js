@@ -6,6 +6,7 @@
 //   'dock:gone' (BrowserWindow)    le rendu d'un dock a planté (rechargé ensuite)
 //   'explorer:restarted'           Explorer a redémarré : AppBars et barre Windows à redéclarer
 //   'dock:dead'                    le rendu du dock principal plante sans cesse : rendre la barre Windows
+//   'app:restart'                  « Redémarrer AyBar » : arrêt normal puis relance (main.js)
 const EventEmitter = require('events');
 const bus = new EventEmitter();
 bus.setMaxListeners(50);
