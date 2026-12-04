@@ -1080,6 +1080,25 @@ async function discordVoiceTest() {
     const t = setTimeout(() => p.kill('SIGKILL'), 120e3);
     p.on('exit', () => { clearTimeout(t); done(); });
   });
+  // Mesure d'espacement du panneau (dans la page) : chaque bouton, champ, curseur ou icône visible est à 12 px au moins des bords
+  // du panneau (bas mesuré en fin de défilement) et à 6 px au moins de ses voisins ; un élément contenu dans un autre ne compte pas.
+  const DC_SPACING = `const spacing = () => {
+    const p = document.querySelector('#panel'), pr = p.getBoundingClientRect(), bad = [];
+    const all = [...p.querySelectorAll('button, input, select, a, .sl, .dc-av, .dc-dot, .ph-ico, svg')]
+      .filter((n) => { const b = n.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(n).visibility !== 'hidden'; });
+    const els = all.filter((n) => !all.some((o) => o !== n && o.contains(n)));
+    const name = (n) => n.dataset.v || n.dataset.act || (n.getAttribute('class') || n.tagName).split(' ')[0];
+    const rects = els.map((n) => n.getBoundingClientRect());
+    rects.forEach((b, i) => {
+      const top = b.top - pr.top + p.scrollTop, edge = Math.min(b.left - pr.left, pr.right - b.right, top, p.scrollHeight - top - b.height);
+      if (edge < 12) bad.push(name(els[i]) + ' à ' + Math.round(edge) + ' px du bord');
+      for (let j = i + 1; j < rects.length; j++) {
+        const o = rects[j], gap = Math.max(b.left - o.right, o.left - b.right, b.top - o.bottom, o.top - b.bottom);
+        if (gap < 6) bad.push(name(els[i]) + ' / ' + name(els[j]) + ' : ' + Math.round(gap) + ' px');
+      }
+    });
+    return { n: els.length, bad: bad.slice(0, 6) };
+  };`;
   const t0 = Date.now();
   let fake = await fakeDiscord.start(run);
   const tokenUrl = fake.tokenUrl;
@@ -1089,6 +1108,7 @@ async function discordVoiceTest() {
     const until = async (f, s = 8) => { for (let i = 0; i < s * 10 && !f(); i++) await w(100); return !!f(); };
     const type = (sel, v) => { const i = q(sel); i.value = v; i.dispatchEvent(new Event('input')); };
     const menu = () => AY.registry.get('discord').actions(q('.w-discord')).map((a) => a.label);
+    ${DC_SPACING}
     let wins = []; window.ay.onWindows((l) => { wins = l; });
     K.closePanel(); await w(400);
     q('.w-discord').click(); await w(500);
@@ -1098,10 +1118,12 @@ async function discordVoiceTest() {
     r.menu0 = menu();
     r.opened = ${realDiscord} || await window.ay.discordOpen();
     r.setup = !!q('#panel .dc-setup');
+    r.sp0 = spacing();
     q('[data-v=setup]').click(); await w(100);
     r.setupFocus = document.activeElement === q('.dc-id');
     const p0 = q('#panel').getBoundingClientRect(), b0 = q('[data-v=login]').getBoundingClientRect();
     r.setupFits = p0.top >= 0 && p0.bottom <= innerHeight && b0.bottom <= p0.bottom && b0.height > 20;
+    r.sp1 = spacing();
     type('.dc-id', '${fake.CLIENT_ID}'); type('.dc-secret', '${fake.SECRET}');
     K.closePanel(); await w(400); q('.w-discord').click(); await w(500);
     r.draftKept = q('.dc-id').value === '${fake.CLIENT_ID}' && q('.dc-secret').value === '${fake.SECRET}';
@@ -1110,8 +1132,10 @@ async function discordVoiceTest() {
     type('.dc-id', '999999999999999999'); q('[data-v=login]').click();
     await until(() => q('.dc-msg.bad'));
     r.badId = q('.dc-msg.bad') ? q('.dc-msg.bad').textContent : '';
+    r.sp2 = spacing();
     q('[data-v=logout]').click(); await w(300);
     r.askFirst = !!q('[data-v=logout-yes]') && !q('.dc-setup');
+    r.sp3 = spacing();
     q('[data-v=logout-yes]').click(); await until(() => q('.dc-setup'));
     if (q('[data-v=setup]')) { q('[data-v=setup]').click(); await w(100); }
     type('.dc-id', '${fake.CLIENT_ID}'); type('.dc-secret', '${fake.SECRET}'); q('[data-v=login]').click();
@@ -1121,8 +1145,11 @@ async function discordVoiceTest() {
     r.tomMuted = !!q('.dc-m[data-uid="300"] .dc-mi svg');
     r.talk = await until(() => q('.dc-m[data-uid="200"].talk'));
     r.noShare = !/partag/i.test(q('#panel').innerText);
+    // curseurs de volume (visibles au survol d'une ligne) affichés pour la mesure
+    const force = document.head.appendChild(Object.assign(document.createElement('style'), { textContent: '.dc-mv { display: block !important; }' }));
+    r.sp4 = spacing(); force.remove();
     const cr = q('.dc-ch').getBoundingClientRect(), br = [...document.querySelectorAll('.dc-ctl .dc-ib')].map((b) => b.getBoundingClientRect());
-    r.ctlRow = br.length === 3 && br.every((b) => Math.abs(b.top - br[0].top) < 1 && b.right <= cr.right + 0.5 && b.width === 34);
+    r.ctlRow = br.length === 3 && br.every((b) => Math.abs(b.top - br[0].top) < 1 && b.right <= cr.right + 0.5 && b.width === 32);
     const tile = q('.w-discord'), dot = q('.w-discord .dc-vc');
     r.dotOn = !!dot && !dot.classList.contains('off');
     const tr = tile.getBoundingClientRect(), dr = dot.getBoundingClientRect();
@@ -1158,7 +1185,7 @@ async function discordVoiceTest() {
     range.value = 150; range.dispatchEvent(new Event('input')); await w(300);
     r.selfNoVolume = !q('.dc-m[data-uid="100"] .dc-mv');
     const av = q('.dc-m .dc-av').getBoundingClientRect(), pr = q('#panel').getBoundingClientRect();
-    r.layout = av.width === 24 && av.height === 24 && [...document.querySelectorAll('.dc-m')].every((m) => m.getBoundingClientRect().height === 32) && pr.width === 352;
+    r.layout = av.width === 24 && av.height === 24 && [...document.querySelectorAll('.dc-m')].every((m) => m.getBoundingClientRect().height === 36) && pr.width === 374;
     K.closePanel(); await w(300);
     console.warn('DV-1', JSON.stringify(r));
     return 1; })()`;
@@ -1180,7 +1207,9 @@ async function discordVoiceTest() {
   const js2 = `(async () => {
     const w = (ms) => new Promise((r) => setTimeout(r, ms)), q = (x) => document.querySelector(x), r = {};
     const until = async (f, s = 8) => { for (let i = 0; i < s * 10 && !f(); i++) await w(100); return !!f(); };
+    ${DC_SPACING}
     r.closed = q('.dc-msg') ? q('.dc-msg').textContent : '';
+    r.sp5 = spacing();
     r.noDot = !q('.w-discord .dc-vc');
     console.warn('DV-CLOSED {}');
     r.back = await until(() => q('.dc-ch'), 25);
@@ -1188,6 +1217,7 @@ async function discordVoiceTest() {
     r.leftNow = !q('.dc-ch');
     r.left = await until(() => !q('.dc-ch') && /aucun salon/.test((q('.dc-msg') || {}).textContent));
     r.leftMenu = AY.registry.get('discord').actions(q('.w-discord')).some((a) => /micro|salon/.test(a.label));
+    r.sp6 = spacing();
     q('[data-v=logout]').click(); await w(200);
     q('[data-v=logout-yes]').click();
     r.loggedOut = await until(() => q('.dc-setup'));
@@ -1202,6 +1232,8 @@ async function discordVoiceTest() {
   const seen2 = fake.seen.slice();
   clearInterval(talk);
   fake.close();
+  // guide replié, déplié, erreur, confirmation, en salon ; Discord fermé ; hors salon
+  const spaced = [r1.sp0, r1.sp1, r1.sp2, r1.sp3, r1.sp4, r2.sp5, r2.sp6].filter(Boolean);
   const checks = [
     ['clic sur la tuile = panneau', r1.tileOpens],
     ['PTB seule installée : jamais montrée, mais lancée', r1.noPtb && r1.showBtn === 'Afficher Discord' && r1.opened === true && (realDiscord || fs.existsSync(ptbMark))],
@@ -1223,7 +1255,9 @@ async function discordVoiceTest() {
     ['clic droit : micro, sourdine, quitter le salon', JSON.stringify(r1.menu) === JSON.stringify(['Rétablir le micro', 'Sourdine', 'Quitter le salon'])],
     ['arrivée puis départ en direct, sans reconstruire la liste', r1.arrived && r1.gone && r1.sameNodes],
     ['volume par personne (pas pour soi)', seen1.includes('volume 200 150') && r1.selfNoVolume],
-    ['mesures : avatars 24 px, lignes 32 px, panneau 320 px', r1.layout],
+    ['mesures : avatars 24 px, lignes 36 px, boutons 32 px, panneau 340 px', r1.layout],
+    [`espacement : boutons et icônes à 12 px des bords, 6 px entre eux (${spaced.map((x) => x.n).join(', ')} éléments) ${spaced.flatMap((x) => x.bad).join(' ; ')}`,
+      spaced.length === 7 && spaced.every((x) => x.n >= 4 && !x.bad.length)],
     ['secret et jetons absents de config.json et du journal, fichier chiffré', !/secret-de-test|jeton-/.test(files) && vbin.length > 20 && !/secret-de-test|jeton-|clientSecret/.test(vbin)],
     ['secret en clair nulle part dans le dossier de données', !leaks.length],
     ['Discord fermé : message, pas de point', /Discord est fermé/.test(r2.closed) && r2.noDot],

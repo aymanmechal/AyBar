@@ -99,7 +99,7 @@
       <div class="dc-row"><button class="btn small primary" data-v="login">Connecter</button><button class="btn small" data-v="setup-no">Plus tard</button></div>
       <p class="dc-note">Codes chiffrés sur ce PC, jamais dans les sauvegardes.</p></div>`;
   const OUT = '<button class="dc-link" data-v="logout">Déconnecter AyBar</button>';
-  const OUT_ASK = `<span class="dc-ask">Oublier tes codes ? <button class="dc-link bad" data-v="logout-yes">Oui</button> <button class="dc-link" data-v="logout-no">Non</button></span>`;
+  const OUT_ASK = `<span class="dc-ask">Oublier tes codes ?<button class="dc-link bad" data-v="logout-yes">Oui</button><button class="dc-link" data-v="logout-no">Non</button></span>`;
   const memberIcon = (m) => (m.deaf ? Icons.get('headoff', 13) : m.mute ? Icons.get('micoff', 13) : '');
   const avatarHtml = (m) => (m.avatar ? `<img src="${esc(m.avatar)}" alt="">` : esc((String(m.name).trim()[0] || '?').toUpperCase()));
   const memberRow = (m) => `<div class="dc-m" data-uid="${esc(m.id)}"><span class="dc-av"></span><span class="dc-mn ellipsis"></span><span class="dc-mi"></span>
@@ -119,7 +119,7 @@
           <span class="dc-ctl">${iconBtn('mute')}${iconBtn('deaf')}${iconBtn('leave', 'dc-hang')}</span></div>
         <div class="dc-ms"></div></div>`
       : `<p class="dc-msg ${voice.status === 'error' ? 'bad' : ''}">${esc(voice.status === 'error' ? voice.error : voiceMsg())}</p>${voice.error && voice.status === 'closed' ? `<p class="dc-msg bad">${esc(voice.error)}</p>` : ''}`
-        + (voice.status === 'error' ? '<button class="btn small primary" data-v="retry">Réessayer</button>' : ''));
+        + (voice.status === 'error' ? '<button class="btn small primary dc-retry" data-v="retry">Réessayer</button>' : ''));
   }
   const tipBtn = (n, on, ic, tip) => {
     if (!n) return;
@@ -202,7 +202,7 @@
   }
 
   AY.register({
-    id: 'discord', icon: 'discord', name: 'Discord', category: 'Apps', panelWidth: 320,
+    id: 'discord', icon: 'discord', name: 'Discord', category: 'Apps', panelWidth: 340,
     actions: () => [
       ...(call() ? [
         { label: micOff() ? 'Rétablir le micro' : 'Couper le micro', run: toggleMic },
@@ -236,7 +236,7 @@
         if (sndSig !== String(!!aud)) {
           sndSig = String(!!aud); sl = null;
           box.innerHTML = aud ? AY.sliderHtml('dc-sl', volIcon(aud, 17), 'Discord') + '<p class="dc-voice"></p>'
-            : '<p class="dc-empty">Apparaît dès que Discord joue un son (appel, notification).</p>';
+            : '<p class="dc-empty">Rien pour l\'instant : le réglage apparaît dès que Discord joue un son (appel, notification).</p>';
           if (aud) sl = AY.slider(box.querySelector('.dc-sl'), { get: () => aud.vol, onSet: (v) => setAudio({ vol: v }), onMute: () => setAudio({ mute: !aud.mute }) });
         }
         if (!sl || !aud) return;
@@ -246,21 +246,24 @@
         box.querySelector('.dc-voice').textContent = inVoice() ? `Son continu depuis ${Math.max(1, Math.round((Date.now() - loudSince) / 60e3))} min : appel probable.`
           : aud.mute ? 'Son de Discord coupé.' : '';
       };
+      const links = '<div class="pf dc-links"><button class="dc-link" data-url="https://discord.com/app">Ouvrir dans le navigateur</button><button class="dc-link" data-url="https://discordstatus.com">État des serveurs</button></div>';
+      const body = () => {
+        if (has == null && !wins.length) return '<div class="dc-card dc-wait"><p class="dc-empty">Recherche de Discord sur ce PC…</p></div>';
+        if (!installed()) {
+          return `<div class="dc-card dc-help"><b>Discord n'est pas installé</b><p>${AY.win ? 'AyBar ne trouve pas Discord sur ce PC.' : 'AyBar ne trouve pas Discord (commande <code>discord</code> ou flatpak).'} Installe l'app officielle : elle apparaîtra ici toute seule.</p>
+              <button class="btn small primary" data-act="install">Installer Discord</button></div>`;
+        }
+        return `<div class="dc-card dc-app"><span class="dc-dot"></span><span class="dc-app-t"><b class="dc-st ellipsis"></b><small class="dc-n ellipsis"></small></span>
+              <button class="btn small primary" data-act="show"></button></div>`
+          + ctx.ui.sec('Vocal', '<div class="dc-card dc-vox"></div>', voice.configured ? `<span class="dc-outw">${OUT}</span>` : '')
+          + ctx.ui.sec('Son', '<div class="dc-card dc-snd"></div>');
+      };
       const draw = () => {
         const u = unread();
-        const s = [installed(), voice.configured].join('|');
+        const s = [has == null && !wins.length, installed(), voice.configured].join('|');
         if (s !== sig) {
           sig = s; sndSig = '';
-          p.innerHTML = ctx.ui.head(logo(22), 'Discord', '', '')
-            + (!installed()
-              ? `<div class="dc-help"><b>Discord n'est pas installé</b><p>${AY.win ? 'AyBar ne trouve pas Discord sur ce PC.' : 'AyBar ne trouve pas Discord (commande <code>discord</code> ou flatpak).'} Installe l'app officielle : elle apparaîtra ici toute seule.</p>
-                  <button class="btn small primary" data-act="install">${Icons.get('external', 12)} Installer Discord</button></div>`
-              : `<div class="dc-top"><span class="dc-dot"></span><span class="dc-st ellipsis"></span><b class="dc-n"></b>
-                  <button class="btn small primary" data-act="show"><span class="dc-open"></span></button></div>`
-                + ctx.ui.sec('Vocal', '<div class="dc-vox"></div>')
-                + ctx.ui.sec('Son', '<div class="dc-snd"></div>'))
-            + `<div class="dc-links"><button class="dc-link" data-url="https://discord.com/app">Ouvrir dans le navigateur</button><button class="dc-link" data-url="https://discordstatus.com">État des serveurs</button>${
-              voice.configured ? '<span class="dc-outw"><button class="dc-link" data-v="logout">Déconnecter AyBar</button></span>' : ''}</div>`;
+          p.innerHTML = ctx.ui.head(logo(22), 'Discord') + body() + links;
           const q = (x) => p.querySelector(x);
           p.querySelectorAll('[data-url]').forEach((b) => (b.onclick = () => { window.ay.open(b.dataset.url); ctx.closePanel(); }));
           if (q('[data-act=install]')) q('[data-act=install]').onclick = () => { window.ay.open(INSTALL); ctx.closePanel(); };
@@ -275,10 +278,13 @@
         if (!installed()) return;
         drawVoice(p.querySelector('.dc-vox'), ctx);
         p.querySelector('.dc-dot').classList.toggle('on', wins.length > 0);
-        p.querySelector('.dc-st').textContent = wins.length ? 'Ouvert' : 'Fermé';
-        p.querySelector('.dc-n').textContent = u ? (u.n ? `${u.n} non lu${u.n > 1 ? 's' : ''}` : 'Nouveaux messages') : '';
-        p.querySelector('.dc-open').textContent = wins.length ? 'Afficher' : 'Lancer';
-        p.querySelector('[data-act=show]').title = showLabel();
+        p.querySelector('.dc-st').textContent = wins.length ? 'Discord est ouvert' : 'Discord est fermé';
+        const n = p.querySelector('.dc-n');
+        n.textContent = u ? (u.n ? `${u.n} message${u.n > 1 ? 's' : ''} non lu${u.n > 1 ? 's' : ''}` : 'Nouveaux messages') : wins.length ? 'Rien de nouveau' : 'Aucune fenêtre ouverte';
+        n.classList.toggle('bad', !!u);
+        const sb = p.querySelector('[data-act=show]');
+        sb.textContent = wins.length ? 'Afficher' : 'Lancer';
+        sb.title = showLabel();
         drawSound();
       };
       draw();
@@ -297,59 +303,63 @@
     .dc-badge { position: absolute; top: -4px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: #f23f43; color: #fff;
       font: 700 10px/16px system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 2px var(--panel, #000); }
     .dc-badge.dot { min-width: 9px; width: 9px; height: 9px; padding: 0; top: -2px; right: -3px; background: var(--fg); }
-    .dc-top { display: flex; align-items: center; gap: 8px; margin: 0 18px 10px; padding: 8px 8px 8px 12px; border-radius: var(--r-ctl); background: var(--row); font-size: 12.5px; }
-    .dc-st { flex: 1; min-width: 0; color: var(--fg2); }
-    .dc-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--fg3); }
-    .dc-dot.on { background: var(--good); }
-    .dc-n { color: #f23f43; font-size: 12px; white-space: nowrap; } .dc-n:empty { display: none; }
-    .dc-top .btn { flex: none; min-width: 72px; justify-content: center; }
-    .dc-snd { padding: 0 18px; }
-    .dc-voice { margin: 6px 0 0; font-size: 11.5px; color: var(--fg2); } .dc-voice:empty { display: none; }
-    .dc-empty { margin: 0; font-size: 12px; color: var(--fg3); }
-    .dc-help { margin: 0 18px 12px; padding: 12px; border-radius: var(--r-ctl); background: var(--row); font-size: 12px; line-height: 1.45; }
-    .dc-help p { margin: 6px 0 10px; color: var(--fg2); }
     .dc-vc { position: absolute; left: -3px; bottom: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 2px var(--panel, #000); }
     /* micro ou casque coupé : la petite icône en rouge, bien visible */
     .dc-vc.off { left: -5px; bottom: -5px; width: 16px; height: 16px; display: grid; place-items: center; background: #f23f43; color: #fff; }
-    .dc-setup { padding: 0 18px; font-size: 12px; line-height: 1.45; }
-    .dc-setup.short { display: flex; align-items: center; gap: 10px; }
+    /* Panneau : cartes à filet fin, 12 px du bord, contenu à 24 px (comme le panneau Claude) */
+    .dc-card { margin: 0 12px; padding: 12px; border: 1px solid var(--sep); border-radius: var(--r-panel); background: var(--row); font-size: 12px; line-height: 1.45; }
+    .dc-app { display: flex; align-items: center; gap: 12px; }
+    .dc-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--fg3); }
+    .dc-dot.on { background: var(--good); }
+    .dc-app-t { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.3; }
+    .dc-st { font-size: 13px; font-weight: 600; }
+    .dc-n { color: var(--fg2); font-size: 11.5px; } .dc-n.bad { color: #f23f43; font-weight: 600; }
+    .dc-app .btn { flex: none; min-width: 76px; }
+    .dc-help b { font-size: 13px; }
+    .dc-help p { margin: 6px 0 12px; color: var(--fg2); }
+    .dc-empty { margin: 0; color: var(--fg2); }
+    .dc-voice { margin: 8px 0 0; font-size: 11.5px; color: var(--fg2); } .dc-voice:empty { display: none; }
+    .dc-outw .dc-link, .dc-ask { font-size: 11.5px; }
+    .dc-ask { display: inline-flex; align-items: center; gap: 10px; color: var(--fg2); }
+
+    .dc-setup.short { display: flex; align-items: center; gap: 12px; }
     .dc-setup.short p { flex: 1; margin: 0; color: var(--fg2); }
     .dc-setup.short .btn { flex: none; }
-    .dc-setup ol { margin: 0 0 10px; padding-left: 18px; color: var(--fg2); }
-    .dc-setup li { margin-bottom: 4px; }
+    .dc-setup ol { margin: 0 0 12px; padding-left: 18px; color: var(--fg2); }
+    .dc-setup li + li { margin-top: 6px; }
     .dc-setup a { color: var(--accent); }
-    .dc-setup .input { display: block; width: 100%; box-sizing: border-box; margin-bottom: 6px; }
-    .dc-row { display: flex; gap: 6px; }
-    .dc-note { margin: 8px 0 0; font-size: 11px; color: var(--fg3); }
-    .dc-err { margin: 0 0 6px; color: var(--bad); } .dc-err:empty { display: none; }
-    .dc-msg { margin: 0 18px 8px; font-size: 12px; color: var(--fg2); } .dc-msg.bad { color: var(--bad); }
-    .dc-vox > .btn { margin: 0 18px 8px; }
-    .dc-call { margin: 0 18px; }
-    .dc-ch { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-    .dc-chn { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.3; font-size: 13px; }
+    .dc-setup .input { display: block; width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+    .dc-row { display: flex; gap: 8px; margin-top: 4px; }
+    .dc-note { margin: 10px 0 0; font-size: 11px; color: var(--fg3); }
+    .dc-err { margin: 0 0 8px; color: var(--bad); } .dc-err:empty { display: none; }
+    .dc-msg { margin: 0; color: var(--fg2); } .dc-msg.bad { color: var(--bad); }
+    .dc-msg + .dc-msg { margin-top: 6px; }
+    .dc-retry { margin-top: 12px; }
+
+    .dc-ch { display: flex; align-items: center; gap: 12px; }
+    .dc-chn { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.3; }
+    .dc-chn b { font-size: 13px; font-weight: 600; }
     .dc-chn span { font-size: 11.5px; color: var(--fg2); }
-    .dc-ctl { display: flex; gap: 4px; flex: none; }
-    .dc-ib { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--r-ctl); cursor: pointer;
-      background: var(--row); color: var(--fg); transition: background var(--t-fast), color var(--t-fast); }
+    .dc-ctl { display: flex; gap: 8px; flex: none; }
+    .dc-ib { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--r-ctl); cursor: pointer;
+      background: var(--hover); color: var(--fg); }
     .dc-ib:hover { box-shadow: inset 0 0 0 1.5px var(--fg3); }
-    .dc-ib:active { transform: translateY(1px); }
     .dc-ib.on { background: rgba(242,63,67,.16); color: #f23f43; box-shadow: inset 0 0 0 1.5px #f23f43; }
     .dc-ib.dc-hang { background: #da373c; color: #fff; }
     .dc-hang svg { transform: rotate(135deg); }
-    .dc-ms { display: flex; flex-direction: column; gap: 2px; margin: 0 -6px; }
-    .dc-m { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px; border-radius: var(--r-sm); font-size: 12px; }
-    .dc-m:hover { background: var(--row); }
-    .dc-av { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; overflow: hidden; background: ${COLOR}; color: #fff; font-weight: 700; font-size: 11px; box-shadow: 0 0 0 2px transparent; transition: box-shadow var(--t-fast); }
+    .dc-ms { display: flex; flex-direction: column; gap: 2px; margin: 12px -6px 0; padding-top: 8px; border-top: 1px solid var(--sep); }
+    .dc-m { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 6px; border-radius: var(--r-sm); }
+    .dc-m:hover { background: var(--hover); }
+    .dc-av { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; overflow: hidden; background: ${COLOR}; color: #fff; font-weight: 700; font-size: 11px; box-shadow: 0 0 0 2px transparent; }
     .dc-av img { width: 100%; height: 100%; }
     .dc-m.talk .dc-av { box-shadow: 0 0 0 2px #23a55a; }
     .dc-m.silent .dc-mn { color: var(--fg2); }
     .dc-mn { flex: 1; min-width: 0; } .dc-mn small { color: var(--fg3); }
-    .dc-mi { display: flex; color: #f23f43; }
-    .dc-mv { display: none; width: 90px; flex: none; }
+    .dc-mi { display: flex; color: #f23f43; } .dc-mi:empty { display: none; }
+    .dc-mv { display: none; width: 90px; flex: none; margin: 0; }
     .dc-m:hover .dc-mv, .dc-mv:focus { display: block; }
-    .dc-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 12px 12px 4px; padding-top: 10px; border-top: 1px solid var(--line, rgba(127,127,127,.2)); font-size: 11.5px; }
-    .dc-outw { margin-left: auto; }
-    .dc-ask { color: var(--fg2); }
+
+    .dc-links { padding: 14px 18px 16px; }
     .dc-link { padding: 0; border: 0; background: none; color: var(--fg2); font: inherit; cursor: pointer; }
     .dc-link:hover { color: var(--fg); text-decoration: underline; }
     .dc-link.bad { color: var(--bad); }
