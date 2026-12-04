@@ -330,8 +330,11 @@ def scenarios():
           ".then((r) => console.warn('BAR-EXPORT', JSON.stringify(r))); 0")
     start({'AYBAR_SNAPSHOT': shot, 'AYBAR_SNAPSHOT_JS': js, 'AYBAR_SNAPSHOT_QUIT': '0'}, wait=3)
     filled = fill_dialog('Exporter une barre AyBar', bf); time.sleep(2)
+    # la boîte peut garder son dossier (Documents) : chemin réellement écrit, lu dans le journal
+    got = [x.split('barre exportée', 1)[1].strip() for x in log_text().splitlines() if 'barre exportée' in x]
+    if got: bf = got[-1]
     saved = open(bf, encoding='utf8').read() if os.path.exists(bf) else ''
-    expect('barre : fichier .aybar écrit', filled and '"aybar": "barre"' in saved and '"Jeu"' in saved, f'dialogue rempli={filled}, {len(saved)} octets')
+    expect('barre : fichier .aybar écrit', filled and '"aybar": "barre"' in saved and '"Jeu"' in saved, f'dialogue rempli={filled}, {len(saved)} octets ; {bf} ; journal={[l for l in log_text().splitlines() if "barre" in l.lower()][-3:]}')
     quit_app()
     js = ("window.ay.importBar().then((r) => console.warn('BAR-IMPORT', JSON.stringify(r && (r.error || AY._.parseBarFile(r.text).bar)))); 0")
     start({'AYBAR_SNAPSHOT': shot, 'AYBAR_SNAPSHOT_JS': js, 'AYBAR_SNAPSHOT_QUIT': '0'}, wait=3)

@@ -51,14 +51,16 @@ bus.on('explorer:restarted', () => {
   appbarOn = false; appbarLast = ''; appbarApply();
   for (const d of S.secondary.values()) { d.appbar = false; secAppbarApply(d); }
 });
-// Filet : bande réservée perdue sans message d'Explorer (Explorer relancé avant que le crochet du shell soit posé,
-// au démarrage de Windows) : la zone de travail de l'écran va jusqu'au bord du dock, on redéclare l'AppBar.
-function appbarCheck() {
+// Filet : bande réservée perdue sans message d'Explorer, ou déclarée trop tôt à un Explorer qui redémarre (démarrage de
+// Windows) : la zone de travail lue dans Windows (pas celle gardée par Electron) va jusqu'au bord, on redéclare l'AppBar.
+async function appbarCheck() {
   if (native.fake || !appbarOn || !config.reserveSpace || S.away || S.parked) return;
-  const d = screen.getPrimaryDisplay(), wa = d.workArea, b = d.bounds;
-  const free = config.position === 'top' ? wa.y === b.y : wa.y + wa.height === b.y + b.height;
+  const r = screen.dipToScreenRect(null, screen.getPrimaryDisplay().bounds);
+  const wa = await native.call('workarea', {}).catch(() => null);
+  if (!Array.isArray(wa)) return;
+  const free = config.position === 'top' ? wa[1] <= r.y : wa[3] >= r.y + r.height;
   if (!free) return;
-  log('espace réservé perdu : redéclaré');
+  log('espace réservé perdu : redéclaré', JSON.stringify(wa));
   appbarOn = false; appbarLast = ''; appbarApply();
 }
 async function appbarRemove() {
