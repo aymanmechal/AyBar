@@ -16,6 +16,13 @@ const ROOT = path.join(__dirname, '..');
   const { splitArgs } = require('../src/main/core/util');
   assert.deepStrictEqual(splitArgs('--profile-directory="Profile 1" --x "C:\\a b\\c.txt"'), ['--profile-directory=Profile 1', '--x', 'C:\\a b\\c.txt']);
   assert.deepStrictEqual(splitArgs(''), []);
+  // widget Raccourcis : noms de touches (français ou anglais) -> codes Windows
+  const { parseKeys } = require('../src/main/features/deck/keys');
+  assert.deepStrictEqual(parseKeys('Ctrl+Maj+M').vks, [0x11, 0x10, 0x4d]);
+  assert.deepStrictEqual(parseKeys('win+shift+s').vks, [0x5b, 0x10, 0x53]);
+  assert.deepStrictEqual(parseKeys('Ctrl+Alt+F9').vks, [0x11, 0x12, 0x78]);
+  assert.deepStrictEqual(parseKeys('Alt+PgPréc').vks, [0x12, 0x21]);
+  assert.strictEqual(parseKeys('Ctrl+Truc').bad, 'Truc');
   // moteur du widget Calcul (rendu, sans DOM)
   const box = { window: {} };
   require('vm').runInNewContext(fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'js', 'calc-engine.js'), 'utf8'), box);
@@ -1771,7 +1778,173 @@ async function speedtestTest() {
   return bad.length ? 1 : 0;
 }
 
+// Raccourcis (widget facultatif, mode simulé) : pas dans la barre par défaut ; modèle « Micro Discord » ; bouton vide refusé ;
+// commande confirmée à la création puis réellement lancée (fichier écrit) ; multi-actions lien (faux xdg-open) + 400 ms +
+// touches enregistrées au clavier + micro coupé (faux helper) ; glisser pour réordonner ; supprimer puis Annuler ;
+// 2 boutons dans la barre ; touches envoyées depuis la barre ; erreur lisible ; puis relance : boutons gardés.
+async function deckTest() {
+  const dir = path.join(OUT, 'raccourcis'), bin = path.join(dir, 'bin'), opened = path.join(dir, 'ouvert.txt'), cmdOut = path.join(dir, 'commande.txt');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, 'xdg-open'), `#!/bin/sh\necho "$1" >> "${opened}"\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true }));
+  const log = () => (fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '');
+  const launch = (png, env) => spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+    cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+    env: { ...process.env, AYBAR_FAKE: '1', PATH: bin + path.delimiter + process.env.PATH, AYBAR_SNAPSHOT: path.join(OUT, png), AYBAR_SNAPSHOT_DELAY: '4000', ...env },
+  });
+  const result = (tag, text) => { try { return JSON.parse(new RegExp(tag + ' (\\{.*\\})').exec(text)[1].replace(/ \S+:\d+$/, '')); } catch { return {}; } };
+  const t0 = Date.now();
+  const JS1 = `(async () => {
+      const w = (ms) => new Promise((r) => setTimeout(r, ms)), q = (s) => document.querySelector('#panel ' + s), r = {};
+      try {
+      const tile = () => document.querySelector('.w-deck');
+      const open = async () => { if (!AY.openPanelOpen) { tile().click(); await w(400); } };
+      // débordement : texte qui sort de sa boîte ou coupé sans « … », panneau hors de la fenêtre
+      const fits = () => {
+        const p = document.querySelector('#panel'), pr = p.getBoundingClientRect(), bad = [];
+        if (pr.left < 0 || pr.top < 0 || pr.right > innerWidth || pr.bottom > innerHeight || p.scrollWidth > p.clientWidth + 1) bad.push('panneau');
+        for (const n of p.querySelectorAll('*')) {
+          const own = [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim());
+          if (own && n.clientWidth > 0 && n.scrollWidth > n.clientWidth + 2 && getComputedStyle(n).textOverflow !== 'ellipsis') bad.push(n.className + ' «' + n.textContent.trim().slice(0, 20) + '»');
+        }
+        return bad;
+      };
+      r.notDefault = !AY.config.widgets.includes('deck') && AY.registry.get('deck').category === 'Productivité';
+      await window.ay.setConfig({ widgets: [...AY.config.widgets.slice(0, -1), 'deck', AY.config.widgets[AY.config.widgets.length - 1]] });
+      await w(800);
+      await open();
+      r.emptyTip = tile().dataset.tip;
+      r.fits = { empty: fits() };
+      r.empty = !!q('.dk-intro') && document.querySelectorAll('#panel .dk-tpl').length >= 4;
+      // 1. modèle « Micro Discord » : éditeur pré-rempli, conseil affiché, ajouté
+      q('.dk-tpl[data-t="0"]').click(); await w(200);
+      r.fits.editor = fits();
+      r.tplEditor = q('.dk-rec').value === 'Ctrl+Maj+M' && /Discord/.test(q('.dk-hint').textContent);
+      q('form.dk-ed').requestSubmit(); await w(300);
+      r.added = (await window.ay.getConfig()).deckButtons.map((b) => b.label);
+      // 2. bouton vide : commande (confirmation demandée), enregistreur de touches
+      q('[data-mode]').click(); await w(150);
+      q('[data-add]').click(); await w(150);
+      q('[data-blank]').click(); await w(150);
+      const f = q('form.dk-ed');
+      f.requestSubmit(); await w(100);
+      r.emptyRefused = !q('.dk-err').hidden && /Choisis une app/.test(q('.dk-err').textContent);
+      f.label.value = 'Journal'; f.label.dispatchEvent(new Event('input'));
+      const sel = q('[data-t]'); sel.value = 'cmd'; sel.dispatchEvent(new Event('change')); await w(100);
+      const cv = q('.dk-step [data-v]'); cv.value = 'echo bouton-ok > "${cmdOut}"'; cv.dispatchEvent(new Event('input'));
+      q('form.dk-ed').requestSubmit(); await w(150);
+      r.confirm = !!q('.dk-confirm') && /echo bouton-ok/.test(q('.dk-confirm code').textContent);
+      q('[data-ok]').click(); await w(300);
+      // 3. multi-actions : lien, attente 400 ms, couper le micro (faux helper) ; touches enregistrées au clavier
+      q('[data-add]').click(); await w(150);
+      q('[data-blank]').click(); await w(150);
+      q('form.dk-ed').label.value = 'Stream'; q('form.dk-ed').label.dispatchEvent(new Event('input'));
+      let s = q('[data-t]'); s.value = 'url'; s.dispatchEvent(new Event('change')); await w(80);
+      let v = q('.dk-step [data-v]'); v.value = 'https://twitch.tv/aybar'; v.dispatchEvent(new Event('input'));
+      q('[data-more]').click(); await w(100);
+      const rec = q('.dk-step[data-i="1"] .dk-rec');
+      rec.focus(); rec.dispatchEvent(new KeyboardEvent('keydown', { key: 'F9', code: 'F9', ctrlKey: true, altKey: true, bubbles: true, cancelable: true }));
+      r.recorded = rec.value;
+      q('.dk-step[data-i="1"] [data-winkey]').click();
+      r.withWin = q('.dk-step[data-i="1"] .dk-rec').value;
+      q('.dk-step[data-i="1"] [data-winkey]').click();
+      const ww = q('.dk-step[data-i="0"] [data-w]'); ww.value = '400'; ww.dispatchEvent(new Event('input'));
+      q('[data-more]').click(); await w(100);
+      s = q('.dk-step[data-i="2"] [data-t]'); s.value = 'aybar'; s.dispatchEvent(new Event('change')); await w(80);
+      q('.dk-step[data-i="1"] [data-w]').value = '0'; q('.dk-step[data-i="1"] [data-w]').dispatchEvent(new Event('input'));
+      q('form.dk-ed').requestSubmit(); await w(300);
+      const cfg = await window.ay.getConfig();
+      r.labels = cfg.deckButtons.map((b) => b.label);
+      r.multi = JSON.stringify(cfg.deckButtons[2].steps);
+      // 4. réordonner (glisser « Stream » avant « Micro Discord ») ; supprimer puis Annuler
+      Element.prototype.setPointerCapture = () => {};
+      const bs = () => [...document.querySelectorAll('#panel .dk-b[data-id]')];
+      const from = bs()[2], to = bs()[0].getBoundingClientRect(), fr = from.getBoundingClientRect();
+      from.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: fr.left + 10, clientY: fr.top + 10, pointerId: 1, bubbles: true }));
+      from.dispatchEvent(new PointerEvent('pointermove', { clientX: to.left + 6, clientY: to.top + 20, pointerId: 1, bubbles: true }));
+      from.dispatchEvent(new PointerEvent('pointerup', { clientX: to.left + 6, clientY: to.top + 20, pointerId: 1, bubbles: true }));
+      await w(300);
+      r.fits.grid = fits();
+      r.reordered = (await window.ay.getConfig()).deckButtons.map((b) => b.label);
+      bs()[1].querySelector('[data-x]').click(); await w(200);
+      r.deleted = (await window.ay.getConfig()).deckButtons.length === 2 && !!q('.undo-bar');
+      q('.undo-bar button').click(); await w(300);
+      r.undone = (await window.ay.getConfig()).deckButtons.map((b) => b.label);
+      // 5. deux boutons dans la barre
+      q('[data-bar="2"]').click(); await w(300);
+      q('[data-mode]').click(); await w(150);
+      r.strip = [...tile().querySelectorAll('.dk-mini')].map((b) => b.dataset.tip);
+      // 6. exécution : depuis la grille (commande, multi-actions), puis depuis la barre (touches, panneau fermé)
+      const mic0 = (await window.ay.sysStatus()).audio.mic.mute;
+      const btn = (label) => bs().find((b) => b.textContent.includes(label));
+      btn('Journal').click(); await w(600);
+      r.cmdMsg = q('.dk-msg').textContent;
+      const t0 = performance.now(), sb = btn('Stream');
+      sb.click();
+      r.okBar = sb.classList.contains('dk-ok');
+      r.panelClosedForKeys = !AY.openPanelOpen;
+      while ((await window.ay.sysStatus()).audio.mic.mute === mic0 && performance.now() - t0 < 5000) await w(20);
+      r.multiMs = Math.round(performance.now() - t0);
+      r.mic = (await window.ay.sysStatus()).audio.mic.mute !== mic0;
+      const mini = tile().querySelector('.dk-mini[data-tip="Micro Discord"]');
+      mini.click(); r.miniOk = mini.classList.contains('dk-ok'); await w(800);
+      // 7. erreur lisible : app introuvable
+      const l = (await window.ay.getConfig()).deckButtons;
+      await window.ay.setConfig({ deckButtons: [...l, { id: 'cass', label: 'Cassé', icon: '', color: '', steps: [{ type: 'app', value: '/nulle/part/jeu.exe', wait: 0 }] }] });
+      AY.config.deckButtons = (await window.ay.getConfig()).deckButtons; AY.bus.emit('config', AY.config);
+      await open();
+      btn('Cassé').click(); await w(500);
+      r.failMsg = q('.dk-msg').textContent;
+      r.failBar = btn('Cassé').classList.contains('dk-ko');
+      } catch (e) { r.error = e.stack.slice(0, 300); }
+      console.warn('DECK-1 ' + JSON.stringify(r));
+      return 1;
+    })()`;
+  launch('raccourcis.png', { AYBAR_SNAPSHOT_JS2: JS1 });
+  const log1 = log(), r = result('DECK-1', log1);
+  const ran = fs.existsSync(cmdOut) ? fs.readFileSync(cmdOut, 'utf8').trim() : '';
+  const urls = fs.existsSync(opened) ? fs.readFileSync(opened, 'utf8').trim().split('\n') : [];
+  // relance : la barre et la grille reviennent telles quelles
+  const JS2 = `(async () => {
+    const w = (ms) => new Promise((res) => setTimeout(res, ms)), r = {};
+    const tile = document.querySelector('.w-deck');
+    r.strip = tile ? [...tile.querySelectorAll('.dk-mini')].map((b) => b.dataset.tip) : null;
+    tile.querySelector('.dk-open').click(); await w(500);
+    r.grid = [...document.querySelectorAll('#panel .dk-b[data-id]')].map((b) => b.textContent.trim());
+    r.colored = getComputedStyle(document.querySelector('#panel .dk-b[data-id]:nth-child(2)')).backgroundColor;
+    console.warn('DECK-2 ' + JSON.stringify(r));
+  })()`;
+  launch('raccourcis-relance.png', { AYBAR_SNAPSHOT_JS2: JS2 });
+  const log2 = log(), r2 = result('DECK-2', log2);
+  const fit = r.fits && ['empty', 'editor', 'grid'].every((k) => Array.isArray(r.fits[k]) && !r.fits[k].length);
+  const checks = [
+    ['pas dans la barre par défaut (galerie « Productivité »), panneau vide qui propose des modèles', r.notDefault && r.empty && r.emptyTip === 'Raccourcis · aucun bouton'],
+    ['modèle Micro Discord : Ctrl+Maj+M et conseil, ajouté', r.tplEditor && JSON.stringify(r.added) === '["Micro Discord"]'],
+    ['bouton vide refusé avec la marche à suivre', r.emptyRefused],
+    ['commande : confirmation à la création, puis lancée pour de vrai', r.confirm && ran === 'bouton-ok' && /Journal » lancé/.test(r.cmdMsg || '')],
+    ['enregistreur : Ctrl+Alt+F9 au clavier, + Win', r.recorded === 'Ctrl+Alt+F9' && r.withWin === 'Ctrl+Alt+Win+F9'],
+    ['multi-actions : lien ouvert, 400 ms, touches, micro coupé (faux helper), barre jaune', r.okBar && r.mic && r.multiMs >= 400 && r.multiMs < 3000
+      && JSON.stringify(urls) === '["https://twitch.tv/aybar"]' && /touches Ctrl\+Alt\+F9 0x11\+0x12\+0x78/.test(log1)],
+    ['touches : le panneau se ferme pour rendre le focus ; bouton de la barre (Ctrl+Maj+M)', r.panelClosedForKeys && r.miniOk && /touches Ctrl\+Maj\+M 0x11\+0x10\+0x4d/.test(log1)],
+    ['glisser pour réordonner ; supprimer puis Annuler', JSON.stringify(r.reordered) === '["Stream","Micro Discord","Journal"]' && r.deleted
+      && JSON.stringify(r.undone) === '["Stream","Micro Discord","Journal"]'],
+    ['2 boutons dans la barre + accès à la grille', JSON.stringify(r.strip) === '["Stream","Micro Discord","Tous les raccourcis"]'],
+    ['app introuvable : message clair, barre rouge', /« Cassé » : introuvable \(\/nulle\/part\/jeu\.exe\)/.test(r.failMsg || '') && r.failBar],
+    ['panneau vide, éditeur et grille sans débordement : ' + JSON.stringify(r.fits || {}).slice(0, 200), fit],
+    ['relance : boutons, ordre, couleur et barre gardés', JSON.stringify(r2.strip) === '["Stream","Micro Discord","Tous les raccourcis"]'
+      && JSON.stringify(r2.grid) === '["Stream","Micro Discord","Journal","Cassé"]' && r2.colored === 'rgb(88, 101, 242)'],
+    ['journal sans erreur', ![log1, log2].some((t) => t.split('\n').some((l) => BAD.test(l)))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  console.log(`${bad.length ? '✗' : '✓'} raccourcis : modèles, commande confirmée, multi-actions, barre, réordonner, relance (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    ' + JSON.stringify({ r, r2, ran, urls }).slice(0, 3000));
+  return bad.length ? 1 : 0;
+}
+
 (async () => {
+  if (!WIN) failed += await deckTest();
   if (!WIN) failed += await footTest();
   if (!WIN) failed += await speedtestTest();
   if (!WIN) failed += await agendaTest();

@@ -103,8 +103,14 @@ async function minimize(id) {
   changed();
 }
 // Codes de touches Windows (VK) envoyés par le dock -> noms xdotool
-const KEYS = { 0x5b: 'super', 0x09: 'Tab' };
-const keyName = (vk) => KEYS[vk] || (vk >= 0x41 && vk <= 0x5a ? String.fromCharCode(vk).toLowerCase() : null);
+const KEYS = {
+  0x5b: 'super', 0x09: 'Tab', 0x11: 'ctrl', 0x10: 'shift', 0x12: 'alt', 0xa5: 'ISO_Level3_Shift', 0x20: 'space', 0x0d: 'Return', 0x1b: 'Escape',
+  0x08: 'BackSpace', 0x2e: 'Delete', 0x2d: 'Insert', 0x24: 'Home', 0x23: 'End', 0x21: 'Prior', 0x22: 'Next', 0x25: 'Left', 0x26: 'Up',
+  0x27: 'Right', 0x28: 'Down', 0x2c: 'Print', 0x13: 'Pause', 0xb3: 'XF86AudioPlay', 0xb0: 'XF86AudioNext', 0xb1: 'XF86AudioPrev',
+  0xaf: 'XF86AudioRaiseVolume', 0xae: 'XF86AudioLowerVolume', 0xad: 'XF86AudioMute',
+};
+const keyName = (vk) => KEYS[vk] || (vk >= 0x41 && vk <= 0x5a ? String.fromCharCode(vk).toLowerCase()
+  : vk >= 0x30 && vk <= 0x39 ? String.fromCharCode(vk) : vk >= 0x70 && vk <= 0x87 ? 'F' + (vk - 0x6f) : vk >= 0x60 && vk <= 0x69 ? 'KP_' + (vk - 0x60) : null);
 async function press(...vks) {
   const k = vks.map(keyName);
   if (!has('xdotool') || k.some((x) => !x)) return null;
@@ -231,6 +237,8 @@ const helper = {
   close: async (a) => { if (has('wmctrl')) await run('wmctrl', ['-i', '-c', hex(a.hwnd)]); changed(); return null; },
   key: (a) => press(a.vk),
   combo: (a) => press(a.a, a.b),
+  keys: (a) => press(...(a.vks || [])),
+  'type-text': async (a) => { if (has('xdotool')) await run('xdotool', ['type', '--delay', '8', '--', String(a.text || '')], 30000); return null; },
   'appbar-new': () => X,
   'appbar-setpos': (a) => (X ? strut(a) : null),
   'appbar-remove': async (a) => {

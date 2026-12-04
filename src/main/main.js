@@ -76,6 +76,7 @@ require('./features/ai');
 require('./features/discord');
 require('./features/notes');
 require('./features/foot');
+require('./features/deck');
 require('./app/backup');
 require('./app/settings');
 const { setLogin, loginState } = require('./app/login');

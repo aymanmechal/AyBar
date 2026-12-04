@@ -624,6 +624,34 @@ public static class AyNative {
     keybd_event(a, 0, 0, UIntPtr.Zero); keybd_event(b, 0, 0, UIntPtr.Zero);
     keybd_event(b, 0, 2, UIntPtr.Zero); keybd_event(a, 0, 2, UIntPtr.Zero);
   }
+  // Raccourci complet (widget Raccourcis) : touches appuyées dans l'ordre, relâchées dans l'ordre inverse.
+  // Flèches, touches de navigation, Win et multimédia sont des touches « étendues » (sinon : pavé numérique).
+  static bool Extended(int vk) { return (vk >= 0x21 && vk <= 0x2E) || vk == 0x5B || vk == 0x5C || vk == 0xA5 || (vk >= 0xA6 && vk <= 0xB7); }
+  public static void KeyChord(int[] vks) {
+    for (int i = 0; i < vks.Length; i++) keybd_event((byte)vks[i], 0, Extended(vks[i]) ? 1u : 0u, UIntPtr.Zero);
+    for (int i = vks.Length - 1; i >= 0; i--) keybd_event((byte)vks[i], 0, Extended(vks[i]) ? 3u : 2u, UIntPtr.Zero);
+  }
+  // Texte tapé caractère par caractère (KEYEVENTF_UNICODE : indépendant de la disposition du clavier) ;
+  // retour à la ligne = Entrée, tabulation = Tab
+  [StructLayout(LayoutKind.Sequential)] public struct KEYBDINPUT { public ushort wVk; public ushort wScan; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
+  [StructLayout(LayoutKind.Sequential)] public struct MOUSEINPUT { public int dx; public int dy; public uint mouseData; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
+  [StructLayout(LayoutKind.Explicit)] public struct INPUTUNION { [FieldOffset(0)] public MOUSEINPUT mi; [FieldOffset(0)] public KEYBDINPUT ki; }
+  [StructLayout(LayoutKind.Sequential)] public struct INPUT { public uint type; public INPUTUNION u; }
+  [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] inputs, int size);
+  public static void TypeText(string text) {
+    var l = new List<INPUT>();
+    foreach (char ch in text) {
+      if (ch == '\r') continue;
+      ushort vk = ch == '\n' ? (ushort)0x0D : ch == '\t' ? (ushort)0x09 : (ushort)0;
+      for (int up = 0; up < 2; up++) {
+        var i = new INPUT(); i.type = 1;
+        if (vk != 0) { i.u.ki.wVk = vk; i.u.ki.dwFlags = up == 1 ? 2u : 0u; }
+        else { i.u.ki.wScan = ch; i.u.ki.dwFlags = 4u | (up == 1 ? 2u : 0u); }
+        l.Add(i);
+      }
+    }
+    if (l.Count > 0) SendInput((uint)l.Count, l.ToArray(), Marshal.SizeOf(typeof(INPUT)));
+  }
 
   // ---------- Mémoire : rend au système la RAM inutilisée (soi-même + processus AyBar donnés) ----------
   [DllImport("psapi.dll")] static extern bool EmptyWorkingSet(IntPtr h);
@@ -685,6 +713,8 @@ while ($true) {
       'close'        { [AyNative]::Close([long]$a.hwnd) }
       'key'          { [AyNative]::Key([byte]$a.vk) }
       'combo'        { [AyNative]::Combo([byte]$a.a, [byte]$a.b) }
+      'keys'         { [AyNative]::KeyChord([int[]]@($a.vks)) }
+      'type-text'    { [AyNative]::TypeText([string]$a.text) }
       'appbar-new'    { $res = [AyNative]::AppBarNew([long]$a.hwnd, [uint32]$a.msg) }
       'appbar-setpos' { $res = [AyNative]::AppBarSetPos([long]$a.hwnd, [uint32]$a.edge, [int]$a.l, [int]$a.t, [int]$a.r, [int]$a.b) }
       'appbar-remove' { [AyNative]::AppBarRemove([long]$a.hwnd) }
