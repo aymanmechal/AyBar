@@ -50,6 +50,8 @@
     document.querySelectorAll('#fd-ghost, #et-ghost').forEach((n) => n.remove());
     updatePointer();
   }
+  // élément où a commencé le dernier appui du bouton gauche : une tuile n'ouvre son panneau que si l'appui a commencé sur elle
+  document.addEventListener('pointerdown', (e) => { if (e.button === 0) K.pressAt = e.target; }, true);
   document.addEventListener('mousemove', (e) => { lastX = e.clientX; lastY = e.clientY; updatePointer(e.clientX, e.clientY); });
   document.addEventListener('mouseleave', () => { lastX = lastY = -1; updatePointer(); });
   Object.assign(K, { updatePointer });

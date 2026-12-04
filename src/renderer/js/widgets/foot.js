@@ -172,6 +172,9 @@
       const input = p.querySelector('.ft-search [name=q]');
       if (input) { input.value = q || (found && found.q) || ''; if (!st.teams.length) setTimeout(() => input.focus(), 50); }
     }
+    // #panel est permanent : ces écouteurs partent avec le panneau, sinon un bouton data-view d'un autre panneau
+    // (Image / Vidéo de Média) redessinait Foot par-dessus
+    const ac = new AbortController(), on = { signal: ac.signal };
     p.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
@@ -193,8 +196,8 @@
         const t = st.teams.find((x) => x.id === b.dataset.team), k = b.dataset.opt;
         patch(t.id, { [k]: k === 'remind' ? (t.remind ? 0 : +p.querySelector(`[data-min="${t.id}"]`).value || 30) : !t[k] });
       }
-    });
-    p.addEventListener('submit', (e) => { e.preventDefault(); const q = e.target.q.value.trim(); if (q.length >= 2) search(q); });
+    }, on);
+    p.addEventListener('submit', (e) => { e.preventDefault(); const q = e.target.q.value.trim(); if (q.length >= 2) search(q); }, on);
     p.addEventListener('change', (e) => {
       const s = e.target;
       if (s.dataset.min) patch(s.dataset.min, { remind: +s.value });
@@ -203,11 +206,11 @@
         if (v && !/^https:\/\/(www\.)?fotmob\.com\//.test(v)) { s.setCustomValidity('Adresse de fotmob.com attendue'); s.reportValidity(); return; }
         s.setCustomValidity(''); patch(s.dataset.fm, { fotmob: v });
       }
-    });
+    }, on);
     draw();
     // redessiné à chaque nouvel état, sauf pendant une saisie (recherche, page FotMob)
     const off = ctx.bus.on('foot', () => { const a = document.activeElement; if (!(a && p.contains(a) && a.matches('input'))) draw(); });
-    return off;
+    return () => { off(); ac.abort(); };
   }
 
   AY.register({

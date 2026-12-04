@@ -38,6 +38,9 @@
   const artOf = (m) => (m.art && !artInfo(m.art).bad ? m.art : '');
   // vidéo (YouTube, Twitch…) : miniature large, ou onglet de navigateur d'un site vidéo
   const isVideo = (m) => !!m && (ratioOf(m.art) > 1.25 || (m.browser && /youtube|twitch|vimeo|dailymotion/i.test(m.winTitle || '')));
+  // source purement audio (Spotify, Deezer…, musique avec pochette) : la pochette seule, sans choix Image / Vidéo
+  const AUDIO_APPS = /spotify|deezer|tidal|itunes|applemusic|amazon ?music|foobar|aimp|winamp|musicbee|soundcloud/i;
+  const audioOnly = (m) => !!m && !isVideo(m) && (!!artOf(m) || AUDIO_APPS.test(`${m.app} ${m.exe || ''} ${m.browser ? m.winTitle || '' : ''}`));
   const appLabel = (id) => {
     const s = String(id || '').toLowerCase();
     if (s.includes('spotify')) return 'Spotify';
@@ -131,8 +134,8 @@
       { label: m.playing ? 'Pause' : 'Lecture', run: () => mediaDo('toggle') },
       { label: 'Suivant', enabled: !!m.canNext, run: () => mediaDo('next') },
       { label: 'Précédent', enabled: !!m.canPrev, run: () => mediaDo('prev') },
-      { label: 'Aperçu vidéo en direct', checked: mediaView() === 'video', run: () => setMediaView(mediaView() === 'video' ? 'image' : 'video') },
     ];
+    if (!audioOnly(m)) acts.push({ label: 'Aperçu vidéo en direct', checked: mediaView() === 'video', run: () => setMediaView(mediaView() === 'video' ? 'image' : 'video') });
     const list = S.mediaList || [];
     if (list.length > 1) for (const x of list) acts.push({ group: 'Source', label: `${x.title || appLabel(x.app)} · ${appLabel(x.app)}`, checked: x.id === m.id, run: () => mediaFollow(x.id) });
     return acts;
@@ -207,7 +210,7 @@
     };
 
     // image sous l'aperçu : vidéo réduite ou en mode Vidéo = dernière image de la fenêtre, sinon la pochette d'abord
-    const useFrame = (m) => !!m.hwnd && (isVideo(m) || !artOf(m)) && (mediaView() === 'video' || m.minimized);
+    const useFrame = (m) => !!m.hwnd && !audioOnly(m) && (isVideo(m) || !artOf(m)) && (mediaView() === 'video' || m.minimized);
     // nouvelle image en fondu par-dessus l'ancienne, une fois décodée (jamais de passage par le noir) ;
     // sans image utilisable : le logo de l'app, qui reste dessous tant que l'image se charge
     let artKey = '';
@@ -240,12 +243,11 @@
       const m = S.media;
       $('.md-none').hidden = !!m;
       $('.md-p').hidden = !m;
-      $('.md-view').hidden = !m;
+      const music = audioOnly(m);
+      $('.md-view').hidden = !m || music;
       if (!m) { $('.md-srcs').hidden = true; rowsKey = ''; shown = ''; return; }
       const view = mediaView();
       p.querySelectorAll('[data-view]').forEach((b) => { const on = b.dataset.view === view; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-      // musique avec pochette (Spotify…) : toujours la pochette en carré, jamais la fenêtre de l'app
-      const music = !isVideo(m) && !!artOf(m);
       live = view === 'video' && !!m.hwnd && !m.minimized && !music;
       // 16:9 pour l'aperçu en direct, une vidéo, une image fixe ou une icône ; carré pour une pochette de musique
       const wide = (view === 'video' && !!m.hwnd && !music) || isVideo(m) || !artOf(m);
@@ -296,20 +298,17 @@
     stage.addEventListener('click', () => { const m = S.media; if (m && m.hwnd) window.ay.raiseWindow(m.hwnd); });
 
     // ---- barre de progression : clic ou glisser pour se déplacer (si la source le permet) ----
-    const timeAt = (e) => { const r = seek.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width) * S.media.dur; };
+    const timeAt = (e) => AY.ratioAt(seek, e) * S.media.dur;
     seek.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || !canSeek(S.media)) return;
-      e.preventDefault(); seek.setPointerCapture(e.pointerId); drag = timeAt(e); drawProg();
+      if (e.button !== 0 || drag != null || !canSeek(S.media)) return;
+      e.preventDefault(); AY.dragBar(seek, e, (ev) => { if (S.media) { drag = timeAt(ev); drawProg(); } }, (ev) => {
+        const t = drag; drag = null;
+        // relâché : on va à la position ; glisser annulé par le système : on ne bouge pas
+        if (t != null && S.media && ev && ev.type !== 'pointercancel') mediaDo('seek', S.media, t);
+        drawProg();
+      });
     });
-    seek.addEventListener('pointermove', (e) => {
-      if (!S.media || !(S.media.dur > 1)) return;
-      const t = timeAt(e);
-      if (drag != null) drag = t; else hover = t;
-      drawProg();
-    });
-    const drop = () => { if (drag == null) return; const t = drag; drag = null; mediaDo('seek', S.media, t); drawProg(); };
-    seek.addEventListener('pointerup', drop);
-    seek.addEventListener('pointercancel', () => { drag = null; drawProg(); });
+    seek.addEventListener('pointermove', (e) => { if (drag == null && S.media && S.media.dur > 1) { hover = timeAt(e); drawProg(); } });
     seek.addEventListener('pointerleave', () => { hover = null; drawProg(); });
 
     // ---- clavier : Espace = lecture/pause, ←/→ = -10/+10 s, ↑/↓ = volume de l'app, M = muet ----
@@ -353,7 +352,7 @@
     let alive = true, shotBusy = false;
     const takeShot = async () => {
       const m = S.media;
-      if (!m || !m.hwnd || (artOf(m) && !useFrame(m)) || twitchShots.has(m.twitch) || shotBusy || document.hidden) return;
+      if (!m || !m.hwnd || audioOnly(m) || (artOf(m) && !useFrame(m)) || twitchShots.has(m.twitch) || shotBusy || document.hidden) return;
       shotBusy = true;
       try {
         const url = await window.ay.mediaShot(m.hwnd, Math.round(stage.clientWidth * devicePixelRatio));

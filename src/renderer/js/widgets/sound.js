@@ -64,7 +64,8 @@
     function apps() {
       const list = (st.apps || []).slice().sort((a, b) => (b.active - a.active) || (a.sys - b.sys) || a.name.localeCompare(b.name));
       const keys = list.map((a) => a.key).join('|');
-      if (appsBox._keys !== keys) {
+      // pas de nouvel ordre pendant qu'on règle une app : sa ligne ne doit pas bouger sous la souris
+      if (appsBox._keys !== keys && !appsBox.querySelector('.sl.drag')) {
         appsBox._keys = keys;
         const old = new Map([...appsBox.children].map((n) => [n.dataset.key, n]));
         appsBox.innerHTML = '';
@@ -137,11 +138,17 @@
       // la barre se règle directement dans le dock
       let drag = false;
       bar.dataset.nodrag = ''; // réglette : on règle le volume, on ne déplace pas le widget
-      const at = (e) => { const r = bar.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width); };
-      const setV = (v) => { const a = sys.status && sys.status.audio && sys.status.audio.out; if (!a) return; a.vol = Math.round(v * 100) / 100; a.mute = false; window.ay.audioSet({ target: 'out', vol: a.vol, mute: false }); draw(); };
-      bar.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); drag = true; bar.setPointerCapture(e.pointerId); setV(at(e)); });
-      bar.addEventListener('pointermove', (e) => { if (drag) setV(at(e)); });
-      bar.addEventListener('pointerup', (e) => { drag = false; e.stopPropagation(); });
+      const setV = (v) => {
+        const a = sys.status && sys.status.audio && sys.status.audio.out; if (!a) return;
+        v = Math.round(v * 100) / 100;
+        if (v === a.vol && !a.mute) return; // même valeur (souris au-delà du bord) : rien à renvoyer
+        a.vol = v; a.mute = false; window.ay.audioSet({ target: 'out', vol: a.vol, mute: false }); draw();
+      };
+      bar.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || drag) return;
+        e.preventDefault(); e.stopPropagation(); drag = true;
+        AY.dragBar(bar, e, (ev) => setV(AY.ratioAt(bar, ev)), () => { drag = false; });
+      });
       bar.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
       el.addEventListener('wheel', (e) => { e.preventDefault(); volStep(e.deltaY < 0 ? 0.02 : -0.02); }, { passive: false });
       const draw = () => {
