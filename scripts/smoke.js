@@ -175,6 +175,67 @@ for (const panel of panels) {
   if (bad.length) console.log('    résultats ' + JSON.stringify(res).slice(0, 600));
   for (const l of log.split('\n').filter((x) => BAD.test(x)).slice(0, 8)) console.log('    ' + l.slice(0, 300));
 }
+// Icône seule propre à chaque barre (3 écrans simulés) : une config d'avant (réglage commun) garde son affichage partout,
+// le pied du panneau change seulement la barre où on clique, et tout tient après un redémarrage.
+{
+  const dir = path.join(OUT, 'icone-seule');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  const seenWidgets = ['claude', 'timer', 'agenda', 'status', 'media', 'taskview', 'discord', 'settings@secondary', 'battery@tray', 'battery@right'];
+  const bar = ['start', 'apps', 'cpu', 'ram', 'clock', 'settings'];
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ widgets: bar, widgetsSecondary: bar, iconWidgets: ['cpu'], seenWidgets, welcomed: true }));
+  const STATE = `const pinned = () => [...document.querySelectorAll('#dock > .w[data-pin-fold]')].map((n) => n.dataset.id).sort().join(',');`;
+  // pied du panneau : bouton « Normal » ou « Icône seule » de la tuile id ; renvoie l'état du pied avant le clic
+  const PICK = `const pick = async (id, label) => {
+    AY.togglePanel(id, document.querySelector('.w-' + id), true); await wait(700);
+    const f = document.querySelector('#panel .pview'), on = f && f.querySelector('button.on').textContent;
+    [...f.querySelectorAll('button')].find((b) => b.textContent === label).click(); await wait(900);
+    const last = document.querySelector('#panel').lastElementChild === f;
+    AY.closePanel(); await wait(300);
+    return { on, last };
+  };`;
+  const run = (png, prim, sec) => {
+    spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+      cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+      env: { ...process.env, AYBAR_FAKE: '1', AYBAR_FAKE_SECONDARY: '2', AYBAR_SNAPSHOT: path.join(OUT, png), AYBAR_SNAPSHOT_JS: prim, AYBAR_SNAPSHOT_SEC_JS: sec, AYBAR_SNAPSHOT_DELAY: '6000' },
+    });
+    const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+    const prin = (log.match(/ICONE-PRINCIPAL (\{.*\})/g) || []).map((l) => JSON.parse(l.slice(l.indexOf('{')))).pop() || {};
+    const secs = Object.fromEntries([...log.matchAll(/snapshot écran \S+ (\{.*\})$/gm)].map((m) => JSON.parse(m[1])).map((r) => [r.name, r]));
+    return { prin, secs, log };
+  };
+  const t = Date.now();
+  // 1er lancement : barre principale, Ram passe en icône seule ; écran 2, Processeur revient en normal
+  const a = run('icone-seule-1.png', `(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)); ${STATE} ${PICK}
+    const before = pinned(), r = await pick('ram', 'Icône seule'), clock = (AY.togglePanel('clock', document.querySelector('.w-clock'), true), await wait(600), !!document.querySelector('#panel .pview'));
+    AY.closePanel(); await wait(300);
+    console.warn('ICONE-PRINCIPAL ' + JSON.stringify({ before, ram: r, after: pinned(), clock }));
+  })()`, `(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)); ${STATE} ${PICK}
+    const me = (await window.ay.screens()).find((s) => s.mine), before = pinned();
+    const r = me.name === 'Écran 2' ? await pick('cpu', 'Normal') : null;
+    return { name: me.name, before, cpu: r, after: pinned() };
+  })()`);
+  const cfg1 = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'));
+  // 2e lancement : chaque barre a gardé son réglage
+  const STATE_ONLY = `(async () => { ${STATE} return { name: (await window.ay.screens()).find((s) => s.mine).name, after: pinned() }; })()`;
+  const b = run('icone-seule-2.png', `(async () => { ${STATE} console.warn('ICONE-PRINCIPAL ' + JSON.stringify({ after: pinned() })); })()`, STATE_ONLY);
+  const e2 = a.secs['Écran 2'] || {}, e3 = a.secs['Écran 3'] || {};
+  const checks = [
+    ['config d\'avant : Processeur en icône seule sur les 3 barres', a.prin.before === 'cpu' && e2.before === 'cpu' && e3.before === 'cpu'],
+    ['pied du panneau : état juste, toujours en bas, absent pour l\'horloge', a.prin.ram && a.prin.ram.on === 'Normal' && a.prin.ram.last && e2.cpu && e2.cpu.on === 'Icône seule' && a.prin.clock === false],
+    ['barre principale seule changée par son pied', a.prin.after === 'cpu,ram' && e2.before === 'cpu' && e3.before === 'cpu'],
+    ['écran 2 seul changé par son pied', e2.after === '' && e3.after === 'cpu'],
+    ['config enregistrée par barre', JSON.stringify(cfg1.iconWidgets) === '["cpu","ram"]' && JSON.stringify(cfg1.iconWidgetsSecondary) === '["cpu"]'
+      && JSON.stringify(Object.values(cfg1.iconWidgetsScreens || {})) === '[[]]'],
+    ['après redémarrage : chaque barre garde son réglage', b.prin.after === 'cpu,ram' && (b.secs['Écran 2'] || {}).after === '' && (b.secs['Écran 3'] || {}).after === 'cpu'],
+    ['journal sans erreur', ![a.log, b.log].some((l) => l.split('\n').some((x) => BAD.test(x)))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} icône seule par barre (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    résultats ' + JSON.stringify({ a: [a.prin, a.secs], b: [b.prin, b.secs] }).slice(0, 900));
+}
 // Tous les panneaux, l'un après l'autre (écran 1366x768) : chacun s'ouvre dans la fenêtre, sans défilement horizontal,
 // sans texte qui dépasse de sa boîte ni texte coupé sans « … », sans élément [hidden] affiché, et Échap le ferme.
 {
@@ -1226,7 +1287,8 @@ async function agendaTest() {
     r.icloudWrite = await until(() => titles().includes('Pot de départ'));
     r.localAfterIcloud = AY.store.get('events', []).some((e) => e.title === 'Pot de départ');
     // événement AyBar par le formulaire rapide, puis un anniversaire par l'éditeur
-    q('.ag-add [name=title]').value = 'Appel maman'; q('.ag-add [name=time]').value = '21:00'; q('.ag-add').requestSubmit(); await w(200);
+    // 23:59 : son rappel (10 min avant) ne doit pas tomber pendant le test, sinon il compte comme un 2e rappel manqué
+    q('.ag-add [name=title]').value = 'Appel maman'; q('.ag-add [name=time]').value = '23:59'; q('.ag-add').requestSubmit(); await w(200);
     q('.ag-add [data-more]').click(); await w(500);
     q('[data-kind="birthday"]').click(); await w(100);
     q('.ed [name=title]').value = 'Léa'; q('.ed [name=year]').value = '2001'; q('[data-save]').click(); await w(300);

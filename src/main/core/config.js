@@ -59,7 +59,9 @@ const DEFAULT_CONFIG = {
   appsPerScreen: true,         // chaque dock montre les fenêtres de son écran (les épingles partout)
   profile: 'global',            // mode actuel (Global / Dev / Jeu), voir src/main/core/modes.js
   profiles: {},                  // barre enregistrée de chaque mode
-  iconWidgets: [],               // widgets toujours en icône seule (clic droit sur le widget)
+  iconWidgets: [],               // widgets en icône seule dans la barre principale (pied du panneau ou clic droit)
+  iconWidgetsSecondary: [],      // idem pour un écran secondaire qui n'a pas encore son propre réglage
+  iconWidgetsScreens: {},        // clé de l'écran secondaire -> widgets en icône seule dans sa barre
   folderAppsOutside: false,      // une app ouverte rangée dans un dossier s'affiche aussi hors du dossier
   widgetsSecondary: ['start', 'search', 'taskview', 'apps', 'clock', 'settings'], // barre d'un écran secondaire qui n'a pas encore la sienne
   widgetsScreens: {},          // barre propre à chaque écran secondaire : clé de l'écran (« 1920,0 », voir dock/windows.js monKey) -> widgets
@@ -119,8 +121,11 @@ function migrate(saved) {
     if (!config.widgetsSecondary.includes('settings')) config.widgetsSecondary.push('settings');
   }
   if (!Array.isArray(config.pins)) config.pins = [];
-  const scr = config.widgetsScreens;
-  config.widgetsScreens = scr && typeof scr === 'object' && !Array.isArray(scr) ? Object.fromEntries(Object.entries(scr).filter(([, l]) => Array.isArray(l))) : {};
+  const byScreen = (scr) => (scr && typeof scr === 'object' && !Array.isArray(scr) ? Object.fromEntries(Object.entries(scr).filter(([, l]) => Array.isArray(l))) : {});
+  config.widgetsScreens = byScreen(config.widgetsScreens);
+  config.iconWidgetsScreens = byScreen(config.iconWidgetsScreens);
+  // L'icône seule était commune à toutes les barres : les écrans secondaires gardent ce qu'ils montraient (une seule fois)
+  if (!Array.isArray(saved.iconWidgetsSecondary)) { config.iconWidgetsSecondary = [...(Array.isArray(config.iconWidgets) ? config.iconWidgets : [])]; changed = true; }
   if (saved.installedOnce && saved.welcomed === undefined) { config.welcomed = true; changed = true; } // déjà installé avant l'accueil
   // La batterie se place juste après le groupe son / Wi-Fi (comme Windows 11 et macOS), une seule fois
   if (!config.seenWidgets.includes('battery@tray')) {
