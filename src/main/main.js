@@ -147,7 +147,7 @@ app.whenReady().then(async () => {
   dock.syncDocks();
   taskbar.apply(config.taskbarMode).catch(console.error);
   setTimeout(() => dock.checkPlacement('démarrage'), 3000);
-  timers.every(10e3, () => { if (!S.sleeping) dock.checkPlacement('contrôle régulier'); });
+  timers.every(10e3, () => { if (!S.sleeping) { dock.checkPlacement('contrôle régulier'); appbar.appbarCheck(); } });
   appsWin.pollWindows();
   timers.every(1500, appsWin.pollWindows); // filet : le crochet du shell signale déjà création, fermeture, activation, titre
   timers.every(1200, away.checkFullscreen);

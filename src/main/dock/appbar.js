@@ -51,9 +51,19 @@ bus.on('explorer:restarted', () => {
   appbarOn = false; appbarLast = ''; appbarApply();
   for (const d of S.secondary.values()) { d.appbar = false; secAppbarApply(d); }
 });
+// Filet : bande réservée perdue sans message d'Explorer (Explorer relancé avant que le crochet du shell soit posé,
+// au démarrage de Windows) : la zone de travail de l'écran va jusqu'au bord du dock, on redéclare l'AppBar.
+function appbarCheck() {
+  if (native.fake || !appbarOn || !config.reserveSpace || S.away || S.parked) return;
+  const d = screen.getPrimaryDisplay(), wa = d.workArea, b = d.bounds;
+  const free = config.position === 'top' ? wa.y === b.y : wa.y + wa.height === b.y + b.height;
+  if (!free) return;
+  log('espace réservé perdu : redéclaré');
+  appbarOn = false; appbarLast = ''; appbarApply();
+}
 async function appbarRemove() {
   clearTimeout(appbarTimer);
   if (appbarOn && S.hwnd) { appbarOn = false; try { await native.call('appbar-remove', { hwnd: S.hwnd }); } catch {} }
 }
 
-Object.assign(module.exports, { appbarApply, appbarRemove, secAppbarApply });
+Object.assign(module.exports, { appbarApply, appbarCheck, appbarRemove, secAppbarApply });
