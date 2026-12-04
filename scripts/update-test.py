@@ -2,6 +2,7 @@
 vérifie qu'elle trouve la dernière version des Releases, la télécharge, l'installe (comme « Mettre à jour » dans
 Réglages), puis que la nouvelle version est installée et relancée. Rien à faire à la main."""
 import json, os, subprocess, sys, time
+sys.stdout.reconfigure(errors='replace')  # journal en UTF-8, console de la CI en cp1252
 
 APPDATA = os.environ['APPDATA']
 DATA = os.path.join(APPDATA, 'AyBar')
