@@ -33,7 +33,8 @@
     "asarUnpack": [
       "src/main/platform/*.ps1",
       "src/main/platform/native/**",
-      "src/main/platform/linux-helper.js"
+      "src/main/platform/linux-helper.js",
+      "src/main/platform/linux-autostart.js"
     ],
     "extraResources": [
       {
