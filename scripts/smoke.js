@@ -1454,8 +1454,118 @@ async function footTest() {
   return bad.length ? 1 : 0;
 }
 
+// Réseau (hors Windows) : adresses masquées par défaut (« ••• Afficher » 10 s puis re-masquées), test de débit contre
+// un faux serveur (scripts/fake-speedtest.js + AYBAR_SPEEDTEST_URL) : mesure, arrêt, arrêt au retour, historique des 5
+// derniers, erreur « trop d'essais ». L'IP, la ville et le fournisseur envoyés par le serveur ne sont jamais affichés ni écrits.
+async function speedtestTest() {
+  const fakeSpeed = require('./fake-speedtest');
+  const dir = path.join(OUT, 'reseau');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true, widgets: ['start', 'apps', 'network', 'status', 'clock', 'settings'] }));
+  const srv = await fakeSpeed.start();
+  const log = () => { try { return fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8'); } catch { return ''; } };
+  const result = (tag) => { const m = new RegExp(tag + ' (\\{.*\\})').exec(log()); return m ? JSON.parse(m[1].replace(/ \S+:\d+$/, '')) : {}; };
+  const launch = (png, js2) => new Promise((done) => {
+    const p = require('child_process').spawn(electron, [...ARGS, '--user-data-dir=' + dir], { cwd: ROOT, stdio: 'ignore',
+      env: { ...process.env, AYBAR_FAKE: '1', AYBAR_SPEEDTEST_URL: srv.url, AYBAR_SNAPSHOT: path.join(OUT, png), AYBAR_SNAPSHOT_DELAY: '3000', AYBAR_SNAPSHOT_JS2: js2 } });
+    const t = setTimeout(() => p.kill('SIGKILL'), 150e3);
+    p.on('exit', () => { clearTimeout(t); done(); });
+  });
+  const IDS = ['192.168.1.42', '192.168.1.1', ...Object.values(srv.IDENTITY).filter((v) => /\d{3}|Mont/.test(v))];
+  const COMMON = `const w = (ms) => new Promise((r) => setTimeout(r, ms)), q = (x) => document.querySelector('#panel ' + x), r = {};
+    const until = async (f, s = 10) => { for (let i = 0; i < s * 10 && !f(); i++) await w(100); return !!f(); };
+    const leak = () => ${JSON.stringify(IDS)}.filter((x) => document.documentElement.outerHTML.includes(x));
+    const open = async () => { AY.togglePanel('network', document.querySelector('.w-network'), true); await until(() => q('.nt-sp')); q('.nt-sp').click(); await until(() => q('.sp-go')); };
+    const running = () => !q('.sp-bar').hidden;`;
+  const t0 = Date.now();
+  const old = Array.from({ length: 5 }, (_, i) => ({ down: 50e6, up: 5e6, ping: 30, jitter: 2, at: Date.now() - (i + 1) * 86400e3 }));
+  const JS1 = `(async () => { ${COMMON} try {
+    AY.togglePanel('network', document.querySelector('.w-network'), true); await until(() => q('.nt-rows .nt-row'));
+    r.masked = q('.nt-rows').textContent.includes('•••') && !leak().length && !/192\\.168/.test(document.querySelector('.w-status [data-tip]') ? document.querySelector('.w-status [data-tip]').dataset.tip : '');
+    r.why = q('.nt-ip small').textContent;
+    q('[data-reveal]').click(); await w(200);
+    r.shown = q('.nt-rows').textContent.includes('192.168.1.42') && /^Masquer \\(10 s\\)$/.test(q('[data-reveal]').textContent);
+    await w(10300);
+    r.remasked = !leak().length && q('[data-reveal]').textContent === '••• Afficher';
+    r.summary0 = q('.nt-sp small').textContent;
+    q('.nt-sp').click(); await until(() => q('.sp-go'));
+    r.empty = q('.sp-msg').textContent; r.go0 = q('.sp-go').textContent;
+    AY.store.set('speedtests', ${JSON.stringify(old)});
+    q('[data-back]').click(); await until(() => q('.nt-sp')); q('.nt-sp').click(); await until(() => q('.sp-go'));
+    const t = Date.now();
+    q('.sp-go').click(); await w(1500);
+    r.during = running() && /^Mesure/.test(q('.sp-msg').textContent) && q('.sp-go').textContent === 'Arrêter le test' && !!q('.sp-c.on');
+    await until(() => !running(), 25);
+    r.secs = (Date.now() - t) / 1000;
+    r.cells = [...document.querySelectorAll('#panel .sp-c b')].map((b) => b.textContent);
+    r.fits = [...document.querySelectorAll('#panel .sp-c b, #panel .sp-hist td')].every((b) => b.scrollWidth <= b.clientWidth + 1)
+      && document.querySelector('#panel').scrollWidth <= document.querySelector('#panel').clientWidth + 1;
+    r.verdict = q('.sp-msg').textContent;
+    const h = AY.store.get('speedtests', []);
+    r.hist = [h.length, h[0].at > Date.now() - 60e3, h[4].at === ${old[3].at}, document.querySelectorAll('#panel .sp-hist tr').length - 1];
+    // arrêt à la main : rien d'enregistré
+    q('.sp-go').click(); await w(2000); q('.sp-go').click();
+    r.stopped = await until(() => !running() && /Test arrêté/.test(q('.sp-msg').textContent), 5);
+    r.histKept = AY.store.get('speedtests', [])[0].at === h[0].at;
+    // retour pendant un test : il s'arrête (un nouveau test peut partir aussitôt)
+    q('.sp-go').click(); await w(1200); q('[data-back]').click(); await w(600);
+    r.summary1 = q('.nt-sp small').textContent;
+    const again = window.ay.speedtest(); await w(300); window.ay.speedtestCancel();
+    r.backStopped = (await again).cancelled === true;
+    r.leak = leak();
+  } catch (e) { r.error = e.stack.slice(0, 300); }
+    console.warn('SPEED-1', JSON.stringify(r));
+  })()`;
+  await launch('reseau-1.png', JS1);
+  const r1 = result('SPEED-1'), log1 = log();
+  srv.fail = true;
+  const JS2 = `(async () => { ${COMMON} try {
+    await open(); q('.sp-go').click();
+    await until(() => !running() && /essais/.test(q('.sp-msg').textContent), 15);
+    r.error = q('.sp-msg').textContent; r.bad = q('.sp-msg').classList.contains('bad'); r.retry = q('.sp-go').textContent;
+    r.histKept = AY.store.get('speedtests', []).length === 5 && document.querySelectorAll('#panel .sp-hist tr').length === 6;
+  } catch (e) { r.crash = e.stack.slice(0, 300); }
+    console.warn('SPEED-2', JSON.stringify(r));
+  })()`;
+  await launch('reseau-2.png', JS2);
+  const r2 = result('SPEED-2');
+  await srv.close();
+  // tout le dossier de données (journal, config, stockage du rendu) : ni l'IP locale ni l'identité envoyée par le serveur
+  const leaks = [];
+  (function walk(d) {
+    for (const f of fs.readdirSync(d)) {
+      const p = path.join(d, f);
+      if (fs.statSync(p).isDirectory()) walk(p);
+      else { const t = fs.readFileSync(p).toString('latin1'); for (const x of IDS) if (t.includes(x)) leaks.push(`${path.relative(dir, p)} : ${x}`); }
+    }
+  })(dir);
+  const checks = [
+    ['adresses masquées par défaut (panneau, infobulle), avec la raison', r1.masked && /stream/.test(r1.why || '')],
+    ['« ••• Afficher » : visibles 10 s, puis masquées de nouveau', r1.shown && r1.remasked],
+    ['état vide : ce que fait le test, bouton « Lancer le test (10 s) »', /Aucun test/.test(r1.empty || '') && r1.go0 === 'Lancer le test (10 s)' && r1.summary0 === 'Débit et latence en 10 s'],
+    ['pendant le test : étape en cours, barre, « Arrêter le test »', r1.during],
+    [`test complet en 10 s environ (${r1.secs} s), 4 valeurs, verdict`, r1.secs > 7 && r1.secs < 14 && (r1.cells || []).every((c) => /\d/.test(c)) && /jouer/.test(r1.verdict || '') && /stream/.test(r1.verdict || '')],
+    ['historique : 5 derniers, le plus récent en haut', JSON.stringify(r1.hist) === '[5,true,true,5]'],
+    ['arrêt à la main : « Test arrêté », rien enregistré', r1.stopped && r1.histKept],
+    ['retour pendant un test : test arrêté, résumé à jour sur la ligne', r1.backStopped && /Mb\/s/.test(r1.summary1 || '')],
+    ['valeurs et historique sans débordement', r1.fits],
+    ['serveur qui refuse (429) : message clair, « Relancer le test », historique gardé', /trop d'essais/.test(r2.error || '') && r2.bad && r2.retry === 'Relancer le test' && r2.histKept],
+    ['faux serveur interrogé (descendant et montant)', srv.seen.down > 10 && srv.seen.up > 4],
+    ['IP locale, IP publique, ville, fournisseur : ni dans la page ni dans le dossier de données', !(r1.leak || ['?']).length && !leaks.length],
+    ['journal : chiffres du test, échec noté, sans erreur', /test de débit : [\d.]+ Mb\/s/.test(log1) && /test de débit : échec HTTP 429/.test(log())
+      && ![log1, log()].some((t) => t.split('\n').some((l) => BAD.test(l)))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  console.log(`${bad.length ? '✗' : '✓'} réseau : IP masquées, test de débit (faux serveur), arrêt, historique, erreur (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    ' + JSON.stringify({ r1, r2, leaks, seen: srv.seen }).slice(0, 3000));
+  return bad.length ? 1 : 0;
+}
+
 (async () => {
   if (!WIN) failed += await footTest();
+  if (!WIN) failed += await speedtestTest();
   if (!WIN) failed += await agendaTest();
   if (!WIN) failed += await scaledScreensTest();
   if (!WIN) failed += await notesTest();
