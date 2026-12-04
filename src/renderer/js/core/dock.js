@@ -37,7 +37,9 @@
         try { cleanup = def.render(el, K.ctxFor(id)); } catch (e) { console.error('widget', id, e); }
         if (def.panel) {
           el.classList.add('clickable');
-          if (!def.panelManual) el.addEventListener('click', (e) => { if (!e.defaultPrevented) K.togglePanel(id, el); });
+          // clic à la souris : seulement si l'appui a commencé sur la tuile (un relâchement venu d'ailleurs, d'une réglette
+          // ou du panneau, n'ouvre rien) ; clavier et clics simulés (detail 0) passent toujours
+          if (!def.panelManual) el.addEventListener('click', (e) => { if (!e.defaultPrevented && (e.detail === 0 || el.contains(K.pressAt))) K.togglePanel(id, el); });
         }
         if (K.editing) el.classList.add('fresh');
         m = { id, el, cleanup };

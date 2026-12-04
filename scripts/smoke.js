@@ -373,7 +373,9 @@ if (!WIN) {
     for (const id of ['vlc.exe', 'Firefox', 'Spotify.exe']) {
       q('#panel .md-src[data-id="' + id + '"]').click();
       for (const v of ['image', 'video']) {
-        q('#panel [data-view=' + v + ']').click(); await w(900);
+        // Spotify : pas de choix Image / Vidéo, la pochette dans les deux réglages
+        if (id === 'Spotify.exe') { AY.config.mediaView = v; AY.bus.emit('media'); } else q('#panel [data-view=' + v + ']').click();
+        await w(900);
         out[id + '/' + v] = { panel: logo(q('#panel .md-art')), badge: badge(q('#panel .md-stage .md-app')), tile: logo(q('.w-media .me-img')), tileBadge: badge(q('.w-media .me-app')),
           cover: !!q('#panel .md-lay:last-child img:not(.md-blur):not(.md-ico)'), broken: [...document.querySelectorAll('#panel img, .w-media img')].some((i) => i.complete && !i.naturalWidth) };
       }
@@ -402,6 +404,100 @@ if (!WIN) {
   console.log(`${bad.length ? '✗' : '✓'} média sans image : logo de l'app centré (${((Date.now() - t) / 1000).toFixed(1)} s)`);
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 800));
+}
+// Réglettes (son, mélangeur, Média, Luminosité, Discord, tuile Son, progression de Média) : glisser au-delà des deux bords
+// donne exactement 0 et 100 %, relâcher sur une autre tuile n'ouvre rien, la molette marche encore ; Image / Vidéo de Média
+// n'ouvre aucun autre panneau (même après un passage par Foot) ; Spotify : la pochette seule, aucun choix Vidéo.
+{
+  const dir = path.join(OUT, 'reglettes');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true,
+    widgets: ['start', 'apps', 'media', 'foot', 'audio', 'brightness', 'discord', 'clock', 'settings'] }));
+  const JS2 = `(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms)), q = (s) => document.querySelector(s), K = AY._, out = {};
+    const open = async (id) => { K.closePanel(); await w(250); AY.togglePanel(id, q('.w-' + id), true); await w(1200); };
+    // la vraie souris de Xvfb, immobile et sans bouton, envoie des mouvements quand la mise en page change : ignorés ici,
+    // seul le pointeur simulé compte
+    addEventListener('pointermove', (e) => { if (e.isTrusted) e.stopImmediatePropagation(); }, true);
+    const pe = (n, type, x, y, buttons) => n.dispatchEvent(new PointerEvent(type, { pointerId: 7, isPrimary: true, button: type === 'pointermove' ? -1 : 0,
+      buttons, clientX: x, clientY: y, bubbles: true, cancelable: true, composed: true }));
+    // appui au milieu, sortie loin à droite puis loin à gauche (hors de la fenêtre), relâché sur une autre tuile,
+    // puis le clic que le système envoie à l'endroit du relâchement
+    const drag = async (n, read, other) => {
+      const a = n.getBoundingClientRect(), o = other.getBoundingClientRect(), ox = o.left + o.width / 2, oy = o.top + o.height / 2;
+      pe(n, 'pointerdown', a.left + a.width / 2, a.top + a.height / 2, 1); await w(60);
+      pe(document, 'pointermove', innerWidth + 400, -300, 1); await w(120); const hi = read();
+      pe(document, 'pointermove', -400, -300, 1); await w(120); const lo = read();
+      const dragging = document.body.classList.contains('ay-drag');
+      pe(other, 'pointermove', ox, oy, 1);
+      pe(other, 'pointerup', ox, oy, 0);
+      other.dispatchEvent(new MouseEvent('click', { detail: 1, clientX: ox, clientY: oy, bubbles: true, cancelable: true }));
+      await w(300);
+      return { hi, lo, end: read(), dragging, ended: !document.body.classList.contains('ay-drag') && !n.classList.contains('drag'), panel: K.openPanel && K.openPanel.id };
+    };
+    const pct = (n) => () => n.querySelector('.sl-pct').textContent.replace(/\\D/g, '');
+    const foot = q('.w-foot');
+    for (const [id, sel] of [['audio', '.mx-master'], ['media', '.md-sl'], ['brightness', '.sl'], ['discord', '.dc-sl']]) {
+      await open(id);
+      const n = q('#panel ' + sel);
+      if (!n) { out[id] = 'absent'; continue; }
+      const r = await drag(n, pct(n), foot);
+      n.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true })); await w(100);
+      r.wheel = pct(n)();
+      r.want = id;
+      out[id] = r;
+    }
+    // tuile Son : la barre dans le dock
+    K.closePanel(); await w(300);
+    const val = () => q('.w-audio .au-pct').textContent.replace(/\\D/g, '');
+    out.tile = { ...(await drag(q('.w-audio .au-bar'), val, foot)), want: null };
+    // progression de Média : relâchée sur Foot, le panneau Média reste seul ouvert
+    await open('media');
+    q('#panel .md-src[data-id="vlc.exe"]').click(); await w(900);
+    const seek = q('#panel .md-seek');
+    out.seek = seek ? { ...(await drag(seek, () => '', foot)), want: 'media' } : 'absent';
+    // Image / Vidéo après un passage par Foot : Média reste ouvert, rien de Foot dans le panneau
+    await open('foot'); await open('media');
+    q('#panel .md-src[data-id="vlc.exe"]').click(); await w(900);
+    const views = [];
+    for (const v of ['image', 'video', 'image']) {
+      q('#panel [data-view=' + v + ']').click(); await w(500);
+      views.push([K.openPanel && K.openPanel.id, !!q('#panel [data-refresh], #panel .ft-results'), K.config.mediaView]);
+    }
+    out.views = views;
+    // Spotify : aucun choix Vidéo (ni dans le panneau ni au clic droit)
+    q('#panel .md-src[data-id="Spotify.exe"]').click(); await w(900);
+    const seen = (n) => !!n && n.getClientRects().length > 0;
+    out.spotify = { viewShown: [...document.querySelectorAll('#panel [data-view=video]')].some(seen),
+      menu: K.registry.get('media').actions(q('.w-media')).map((a) => a.label).filter(Boolean) };
+    console.warn('SLIDERS-RESULT ' + JSON.stringify(out));
+    return 1;
+  })()`;
+  const t = Date.now();
+  spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+    cwd: ROOT, timeout: 120e3, windowsHide: true, encoding: 'utf8',
+    env: { ...process.env, AYBAR_FAKE: '1', AYBAR_SNAPSHOT: path.join(OUT, 'reglettes.png'), AYBAR_SNAPSHOT_JS2: JS2, AYBAR_SNAPSHOT_DELAY: '5000' },
+  });
+  const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+  let r = {};
+  try { r = JSON.parse(/SLIDERS-RESULT (\{.*\})/.exec(log)[1].replace(/ \S+:\d+$/, '')); } catch {}
+  const sl = ['audio', 'media', 'brightness', 'discord', 'tile'].filter((k) => r[k] && r[k] !== 'absent');
+  const clean = (x) => x.dragging && x.ended && x.panel === x.want;
+  const checks = [
+    ['réglettes testées : ' + sl.join(', '), ['audio', 'media', 'brightness', 'tile'].every((k) => sl.includes(k))],
+    ['au-delà des bords : exactement 100 puis 0', sl.every((k) => r[k].hi === '100' && r[k].lo === '0')],
+    ['relâché sur Foot : glisser terminé, aucun autre panneau ouvert', sl.every((k) => clean(r[k])) && clean(r.seek || {})],
+    ['molette encore active après le glisser (+2, plafonné à 100)', sl.filter((k) => k !== 'tile').every((k) => +r[k].wheel === Math.min(100, +r[k].end + 2))],
+    ['Image / Vidéo : Média reste seul ouvert, Foot jamais redessiné', JSON.stringify(r.views) === JSON.stringify([['media', false, 'image'], ['media', false, 'video'], ['media', false, 'image']])],
+    ['Spotify : aucun choix Vidéo (panneau, clic droit)', !!r.spotify && !r.spotify.viewShown && r.spotify.menu.length > 0 && !r.spotify.menu.some((l) => /vid/i.test(l))],
+    ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} réglettes et Image / Vidéo : bornes, relâché ailleurs, Spotify (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 1200));
 }
 // Spotify (mode simulé, hors Windows) : mode « voiture » du panneau Média quand la source suivie est Spotify (cibles ≥ 56 px),
 // aléatoire / répétition, épingler un lien (oEmbed simulé), clic sur une tuile => adresse spotify: ouverte (faux xdg-open

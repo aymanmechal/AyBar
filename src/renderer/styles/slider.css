@@ -13,3 +13,5 @@
 .sl-pct { position: absolute; right: 10px; top: 0; bottom: 0; display: flex; align-items: center; font-size: 12px; font-weight: 700; z-index: 1; pointer-events: none; }
 .sl.idle .sl-name { opacity: .75; }
 body[data-scheme="light"] .sl-ico, body[data-scheme="light"] .sl-name { color: var(--fg); text-shadow: none; }
+/* pendant un glisser de réglette, la flèche horizontale reste partout (même hors du panneau) */
+body.ay-drag.sl-drag, body.ay-drag.sl-drag * { cursor: ew-resize !important; }
