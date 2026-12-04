@@ -1,10 +1,18 @@
-// Notes, onglet Dessin : petit Paint (pinceau, gomme, couleurs, 3 tailles, annuler / rétablir), souris, stylet et tactile.
+// Notes, onglet Dessin : petit Paint (pinceau, gomme, pot de peinture, pipette, trait, rectangle, ellipse, couleurs,
+// 3 tailles, annuler / rétablir), souris, stylet et tactile.
 // Le dessin en cours est gardé (stockage local ay.drawDraft) : fermer le panneau ne perd rien. Enregistrer écrit un PNG
 // dans le dossier des notes (features/notes) ; les derniers dessins se rouvrent d'un clic pour être continués.
 (() => {
   Icons.add({
     ndUndo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
     ndRedo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+    ndBrush: '<path d="M19 3 9.5 12.5"/><path d="M9.5 12.5c-2.5 0-4 1.6-4 4 0 1.7-1 2.8-2.5 3.5 4.6.9 8.5-.6 8.5-5.5Z"/>',
+    ndEraser: '<path d="m7 21-4-4L14 6l6 6-9 9Z"/><path d="M7 21h14"/><path d="m9 11 6 6"/>',
+    ndFill: '<path d="m4 11 7-7 8 8-7 7a1.5 1.5 0 0 1-2 0l-6-6a1.5 1.5 0 0 1 0-2Z"/><path d="M4.5 12h14"/><path d="M21 16c.8 1.2 1.2 2 1.2 2.6a1.2 1.2 0 0 1-2.4 0c0-.6.4-1.4 1.2-2.6Z"/>',
+    ndPick: '<path d="m14 7 3 3"/><path d="m16 5 1.5-1.5a2.1 2.1 0 0 1 3 3L19 8l1 1-2 2-6-6 2-2Z"/><path d="M13 8 5 16v3h3l8-8"/>',
+    ndLine: '<path d="M5 19 19 5"/>',
+    ndRect: '<rect x="4" y="6" width="16" height="12"/>',
+    ndEllipse: '<ellipse cx="12" cy="12" rx="9" ry="7"/>',
   });
   // Toile en pixels fixes (2 × la taille affichée) : même rendu et même PNG quelle que soit l'échelle de l'écran
   const W = 744, H = 520, PAPER = '#ffffff';
@@ -12,24 +20,32 @@
     ['#2f9e44', 'Vert'], ['#1971c2', 'Bleu'], ['#8b5a2b', 'Marron']];
   const SIZES = [[2, 'Fin'], [6, 'Moyen'], [16, 'Épais']];
   const MAX_UNDO = 25, MAX_RECENT = 6;
+  // outil, icône, infobulle, touche ; les formes (trait, rectangle, ellipse) se tracent en glissant
+  const TOOLS = [['brush', 'ndBrush', 'Pinceau', 'B'], ['eraser', 'ndEraser', 'Gomme', 'E'],
+    ['fill', 'ndFill', 'Pot de peinture : remplit la zone fermée sous le clic', 'G'], ['pick', 'ndPick', 'Pipette : prend une couleur du dessin', 'I'],
+    ['line', 'ndLine', 'Trait droit · Maj : horizontal, vertical ou à 45°', 'L'], ['rect', 'ndRect', 'Rectangle · Maj : carré', 'R'],
+    ['ellipse', 'ndEllipse', 'Ellipse · Maj : cercle', 'O']];
+  const SHAPES = ['line', 'rect', 'ellipse'];
+  // écart de couleur (somme des 3 canaux) encore rempli par le pot : couvre le bord adouci des traits
+  const FILL_TOL = 192;
   // Gardés tant qu'AyBar tourne : annuler marche encore après avoir fermé puis rouvert le panneau
-  const S = { tool: 'brush', color: COLORS[0][0], custom: '', size: 1, hist: [], pos: -1, file: AY.store.get('drawFile', '') };
+  const S = { tool: 'brush', last: 'brush', color: COLORS[0][0], custom: '', size: 1, hist: [], pos: -1, file: AY.store.get('drawFile', '') };
 
   AY.notesDraw = (box, io) => {
     const { esc } = io;
     box.innerHTML = `
       <div class="nd-bar">
-        <div class="seg nd-tool"><button data-tool="brush">Pinceau</button><button data-tool="eraser">Gomme</button></div>
-        <div class="nd-sizes">${SIZES.map(([px, n], i) => `<button data-size="${i}" title="${n}"><i style="width:${px + 2}px;height:${px + 2}px"></i></button>`).join('')}</div>
+        <div class="nd-tools">${TOOLS.map(([t, ic, n, k]) => `<button data-tool="${t}" title="${n} (${k})" aria-label="${n}">${Icons.get(ic, 16)}</button>`).join('')}</div>
         <span class="nd-sp"></span>
         <button class="icon-btn" data-undo title="Annuler (Ctrl+Z)">${Icons.get('ndUndo', 16)}</button>
         <button class="icon-btn" data-redo title="Rétablir (Ctrl+Y)">${Icons.get('ndRedo', 16)}</button>
+        <button class="icon-btn" data-clear title="Tout effacer (Ctrl+Z pour revenir)">${Icons.get('trash', 16)}</button>
       </div>
       <div class="nd-bar">
         ${COLORS.map(([c, n]) => `<button class="nd-sw" data-color="${c}" title="${n}" style="background:${c}"></button>`).join('')}
         <label class="nd-other" title="Choisir une autre couleur">Autre<input type="color"></label>
         <span class="nd-sp"></span>
-        <button class="btn small" data-clear>Tout effacer</button>
+        <div class="nd-sizes">${SIZES.map(([px, n], i) => `<button data-size="${i}" title="${n}"><i style="width:${px + 2}px;height:${px + 2}px"></i></button>`).join('')}</div>
       </div>
       <canvas class="nd-cv" width="${W}" height="${H}" tabindex="0"></canvas>
       <div class="nd-recent"></div>`;
@@ -71,17 +87,30 @@
     const paintBar = () => {
       box.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === S.tool));
       box.querySelectorAll('[data-size]').forEach((b) => b.classList.toggle('on', +b.dataset.size === S.size));
-      box.querySelectorAll('[data-color]').forEach((b) => b.classList.toggle('on', S.tool === 'brush' && !S.custom && b.dataset.color === S.color));
-      other.classList.toggle('on', S.tool === 'brush' && !!S.custom);
+      const inked = S.tool !== 'eraser';
+      box.querySelectorAll('[data-color]').forEach((b) => b.classList.toggle('on', inked && !S.custom && b.dataset.color === S.color));
+      other.classList.toggle('on', inked && !!S.custom);
       other.style.background = S.custom || '';
       other.style.color = S.custom ? (lum(S.custom) > 0.55 ? '#141414' : '#fff') : '';
       $('[data-undo]').disabled = S.pos <= 0; $('[data-redo]').disabled = S.pos >= S.hist.length - 1;
     };
     const lum = (hex) => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
-    box.querySelectorAll('[data-tool]').forEach((b) => { b.onclick = () => { S.tool = b.dataset.tool; paintBar(); }; });
+    // choisir une couleur garde l'outil qui peint (pot, formes) et quitte la gomme ou la pipette
+    const setTool = (t) => { if (t !== 'pick') S.last = t; S.tool = t; paintBar(); };
+    const setColor = (c) => {
+      S.color = c; S.custom = COLORS.some(([x]) => x === c) ? '' : c;
+      if (S.custom) picker.value = c;
+      if (S.tool === 'eraser' || S.tool === 'pick') setTool(S.last === 'eraser' ? 'brush' : S.last); else paintBar();
+    };
+    box.querySelectorAll('[data-tool]').forEach((b) => { b.onclick = () => setTool(b.dataset.tool); });
     box.querySelectorAll('[data-size]').forEach((b) => { b.onclick = () => { S.size = +b.dataset.size; paintBar(); }; });
-    box.querySelectorAll('[data-color]').forEach((b) => { b.onclick = () => { S.color = b.dataset.color; S.custom = ''; S.tool = 'brush'; paintBar(); }; });
-    picker.oninput = () => { S.custom = S.color = picker.value; S.tool = 'brush'; paintBar(); };
+    box.querySelectorAll('[data-color]').forEach((b) => { b.onclick = () => setColor(b.dataset.color); });
+    picker.oninput = () => setColor(picker.value);
+    const KEYS = Object.fromEntries(TOOLS.map(([t, , , k]) => [k.toLowerCase(), t]));
+    box.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.altKey || e.metaKey || e.target.closest('input, textarea') || !KEYS[e.key.toLowerCase()]) return;
+      e.preventDefault(); setTool(KEYS[e.key.toLowerCase()]);
+    });
     $('[data-undo]').onclick = () => go(-1);
     $('[data-redo]').onclick = () => go(1);
     $('[data-clear]').onclick = () => {
@@ -101,25 +130,96 @@
       return erase;
     };
     const line = (a, b, w) => { g.lineWidth = w; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); };
+    // pot de peinture : remplissage par lignes (pile, sans récursion) des pixels proches de la couleur cliquée, puis
+    // un pixel de plus tout autour pour recouvrir le bord adouci des traits (sinon un liseré clair reste visible)
+    const fill = (p) => {
+      const x0 = Math.floor(p.x), y0 = Math.floor(p.y);
+      if (x0 < 0 || y0 < 0 || x0 >= W || y0 >= H) return false;
+      const img = snap(), px = img.data, d32 = new Uint32Array(px.buffer), k0 = (y0 * W + x0) * 4;
+      const n = parseInt(S.color.slice(1), 16), c32 = new Uint32Array(new Uint8ClampedArray([n >> 16, (n >> 8) & 255, n & 255, 255]).buffer)[0];
+      if (d32[k0 / 4] === c32) return false;
+      const tr = px[k0], tg = px[k0 + 1], tb = px[k0 + 2], seen = new Uint8Array(W * H);
+      const near = (i) => !seen[i] && Math.abs(px[i * 4] - tr) + Math.abs(px[i * 4 + 1] - tg) + Math.abs(px[i * 4 + 2] - tb) <= FILL_TOL;
+      const stack = [y0 * W + x0];
+      while (stack.length) {
+        let l = stack.pop();
+        if (!near(l)) continue;
+        const row = l - (l % W), y = row / W;
+        while (l > row && near(l - 1)) l--;
+        let up = false, down = false;
+        for (let i = l; i < row + W && near(i); i++) {
+          seen[i] = 1;
+          const a = y > 0 && near(i - W), b = y < H - 1 && near(i + W);
+          if (a && !up) stack.push(i - W);
+          if (b && !down) stack.push(i + W);
+          up = a; down = b;
+        }
+      }
+      for (let i = 0; i < W * H; i++) {
+        if (!seen[i]) continue;
+        const x = i % W;
+        d32[i] = c32;
+        if (x > 0) d32[i - 1] = c32;
+        if (x < W - 1) d32[i + 1] = c32;
+        if (i >= W) d32[i - W] = c32;
+        if (i < W * (H - 1)) d32[i + W] = c32;
+      }
+      g.putImageData(img, 0, 0);
+      return true;
+    };
+    const pick = (p) => {
+      const [r, gr, b] = g.getImageData(Math.min(W - 1, Math.max(0, Math.floor(p.x))), Math.min(H - 1, Math.max(0, Math.floor(p.y))), 1, 1).data;
+      setColor('#' + ((1 << 24) | (r << 16) | (gr << 8) | b).toString(16).slice(1));
+    };
+    // forme en cours : redessinée à chaque mouvement sur l'image d'avant ; Maj contraint (45°, carré, cercle)
+    const shape = (s, p, even) => {
+      g.putImageData(s.base, 0, 0);
+      let dx = p.x - s.p0.x, dy = p.y - s.p0.y;
+      if (even && s.shape === 'line') {
+        const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4), len = Math.hypot(dx, dy);
+        dx = Math.cos(a) * len; dy = Math.sin(a) * len;
+      } else if (even) {
+        const m = Math.max(Math.abs(dx), Math.abs(dy));
+        dx = Math.sign(dx || 1) * m; dy = Math.sign(dy || 1) * m;
+      }
+      g.lineWidth = SIZES[S.size][0] * 2; g.strokeStyle = S.color;
+      g.beginPath();
+      if (s.shape === 'line') { g.moveTo(s.p0.x, s.p0.y); g.lineTo(s.p0.x + dx, s.p0.y + dy); }
+      else if (s.shape === 'rect') g.rect(s.p0.x, s.p0.y, dx, dy);
+      else g.ellipse(s.p0.x + dx / 2, s.p0.y + dy / 2, Math.abs(dx / 2), Math.abs(dy / 2), 0, 0, Math.PI * 2);
+      g.lineJoin = s.shape === 'rect' ? 'miter' : 'round';
+      g.stroke();
+      g.lineJoin = 'round';
+      s.drawn = true;
+    };
     cv.onpointerdown = (e) => {
       if (stroke || (e.button !== 0 && e.button !== 5)) return; // 5 : bout gomme du stylet
       e.preventDefault();
       cv.focus({ preventScroll: true });
+      const p0 = at(e), penEraser = (e.buttons & 32) === 32;
+      if (!penEraser && S.tool === 'fill') { if (fill(p0)) { commit(); io.say(''); } return; }
+      if (!penEraser && S.tool === 'pick') { pick(p0); return; }
       cv.setPointerCapture(e.pointerId);
-      const erase = ink(e), p0 = at(e), w = width(e) * (erase ? 2 : 1);
+      if (!penEraser && SHAPES.includes(S.tool)) { stroke = { id: e.pointerId, shape: S.tool, p0, base: snap() }; return; }
+      const erase = ink(e), w = width(e) * (erase ? 2 : 1);
       g.beginPath(); g.arc(p0.x, p0.y, w / 2, 0, Math.PI * 2); g.fill();
       stroke = { id: e.pointerId, last: p0, erase };
-      io.say('');
     };
     cv.onpointermove = (e) => {
       if (!stroke || e.pointerId !== stroke.id) return;
+      if (stroke.shape) { shape(stroke, at(e), e.shiftKey); return; }
       for (const ev of (e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e])) {
         const p1 = at(ev);
         line(stroke.last, p1, width(ev) * (stroke.erase ? 2 : 1));
         stroke.last = p1;
       }
     };
-    const end = (e) => { if (!stroke || (e && e.pointerId !== stroke.id)) return; stroke = null; commit(); };
+    const end = (e) => {
+      if (!stroke || (e && e.pointerId !== stroke.id)) return;
+      const s = stroke; stroke = null;
+      if (!s.shape || s.drawn) commit();
+      io.say(''); // au lever seulement : le message sous la toile ne la fait pas bouger pendant le tracé
+    };
     cv.onpointerup = end; cv.onpointercancel = end; cv.onlostpointercapture = end;
 
     // ---------- enregistrer, derniers dessins ----------
@@ -181,9 +281,12 @@
     .nt-draw { display: flex; flex-direction: column; gap: 6px; }
     .nd-bar { display: flex; align-items: center; gap: 4px; }
     .nd-sp { flex: 1; }
-    .nd-tool button { padding: 3px 10px; font-size: 11.5px; }
+    .nd-tools { display: flex; gap: 1px; padding: 1px; border: 1px solid var(--border); border-radius: var(--r-ctl); }
+    .nd-tools button { width: 28px; height: 26px; display: grid; place-items: center; color: var(--fg2); border-radius: var(--r-sm); }
+    .nd-tools button:hover { color: var(--fg); background: var(--hover); }
+    .nd-tools button.on { background: var(--accent); color: var(--accent-fg); }
     .nd-sizes { display: flex; gap: 2px; }
-    .nd-sizes button { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--r-ctl); border: 1px solid transparent; }
+    .nd-sizes button { width: 24px; height: 24px; display: grid; place-items: center; border-radius: var(--r-ctl); border: 1px solid transparent; }
     .nd-sizes button i { display: block; border-radius: 50%; background: var(--fg); }
     .nd-sizes button.on { border-color: var(--fg); }
     .nd-bar .icon-btn { width: 28px; height: 28px; }

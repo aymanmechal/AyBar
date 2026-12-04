@@ -1263,7 +1263,40 @@ async function notesTest() {
     const drawn = Array.from(cv.getContext('2d').getImageData(200, Math.round(40 * cv.height / r.height), 1, 1).data.slice(0, 3)).join(',');
     q('.w-notes').click(); await w(300); q('.w-notes').click(); await w(600);
     const kept = Array.from(q('.nd-cv').getContext('2d').getImageData(200, Math.round(40 * cv.height / r.height), 1, 1).data.slice(0, 3)).join(',');
-    console.warn('NOTE-RESULT', JSON.stringify({ after, prop, replaced, back, drawn, kept, recent: q('.nd-recent [data-open]') && q('.nd-recent [data-open]').textContent }));
+    const recent = q('.nd-recent [data-open]') && q('.nd-recent [data-open]').textContent;
+    // pot de peinture : contour fermé en biais au pinceau fin, remplissage, annuler, ellipse, PNG relu
+    q('.nd-bar [data-clear]').click(); await w(100);
+    const c2 = q('.nd-cv'), g2 = c2.getContext('2d'), sx = c2.width / c2.getBoundingClientRect().width;
+    const mo = (t, x, y, o) => { const b = c2.getBoundingClientRect(); c2.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 1, pointerType: 'mouse', buttons: 1, clientX: b.left + x, clientY: b.top + y, ...o })); };
+    const px = (g, x, y) => Array.from(g.getImageData(Math.round(x * sx), Math.round(y * sx), 1, 1).data.slice(0, 3)).join(',');
+    q('[data-tool=brush]').click(); q('[data-size="0"]').click(); q('[data-color="#141414"]').click();
+    const loop = [[60, 50], [200, 40], [230, 150], [80, 170], [60, 50]];
+    mo('pointerdown', ...loop[0]); for (const pt of loop.slice(1)) mo('pointermove', ...pt); mo('pointerup', ...loop[4]);
+    q('[data-color="#e03131"]').click(); q('[data-tool=fill]').click(); mo('pointerdown', 140, 100); mo('pointerup', 140, 100);
+    const d = g2.getImageData(0, 0, c2.width, c2.height).data;
+    let halo = 0, edges = 0; // du centre vers chaque côté : aucun pixel clair avant le trait
+    for (const [ex, ey] of [[130, 45], [215, 95], [150, 160], [70, 110]]) {
+      for (let k = 0; k <= 200; k++) {
+        const i = (Math.round((100 + (ey - 100) * k / 200) * sx) * c2.width + Math.round((140 + (ex - 140) * k / 200) * sx)) * 4;
+        if (d[i] < 60 && d[i + 1] < 60 && d[i + 2] < 60) { edges++; break; }
+        if (Math.min(d[i], d[i + 1], d[i + 2]) > 120) halo++;
+      }
+    }
+    const pot = { center: px(g2, 140, 100), outside: px(g2, 300, 200), halo, edges };
+    q('[data-undo]').click(); pot.undone = px(g2, 140, 100); q('[data-redo]').click();
+    q('[data-tool=pick]').click(); mo('pointerdown', 200, 40); mo('pointerup', 200, 40);
+    pot.picked = q('.nd-sw.on') && q('.nd-sw.on').dataset.color; pot.back = q('.nd-tools .on').dataset.tool;
+    c2.dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true })); pot.key = q('.nd-tools .on').dataset.tool;
+    q('[data-color="#1971c2"]').click();
+    mo('pointerdown', 250, 30); mo('pointermove', 340, 90, { shiftKey: true }); mo('pointerup', 340, 90);
+    pot.circle = [px(g2, 295, 30), px(g2, 295, 120), px(g2, 295, 75)];
+    type(q('.nt-title'), 'Pot'); q('[data-save]').click(); await w(600);
+    const f = q('.nd-recent [data-open]') && q('.nd-recent [data-open]').dataset.open, img = new Image();
+    img.src = f && await window.ay.notesReadPng(f); await img.decode().catch(() => {});
+    const c3 = document.createElement('canvas'); c3.width = c2.width; c3.height = c2.height;
+    const g3 = c3.getContext('2d'); g3.drawImage(img, 0, 0);
+    pot.png = [img.naturalWidth, img.naturalHeight, px(g3, 140, 100), px(g3, 300, 200), px(g3, 295, 30)];
+    console.warn('NOTE-RESULT', JSON.stringify({ after, prop, replaced, back, drawn, kept, pot, recent }));
     return 1; })()`);
   const m = await waitLog(/NOTE-RESULT (\{.*\})/, 40);
   await stop(p, 'SIGTERM');
@@ -1278,10 +1311,16 @@ async function notesTest() {
     ['titre court : « Courses samedi.md » dans le dossier choisi, réécrit au 2e enregistrement', fs.existsSync(path.join(dir, 'out', 'Courses samedi.md')) && !fs.existsSync(path.join(dir, 'out', 'Courses samedi (2).md'))],
     ['dessin au stylet enregistré en Plan.png et listé', r.drawn === '20,20,20' && fs.existsSync(path.join(dir, 'out', 'Plan.png')) && r.recent === 'Plan.png'],
     ['dessin gardé après fermeture du panneau', r.kept === r.drawn],
+    ['pot de peinture : intérieur rouge, extérieur blanc, pas de liseré au bord du trait, annulable', !!r.pot && r.pot.center === '224,49,49'
+      && r.pot.outside === '255,255,255' && r.pot.halo === 0 && r.pot.edges === 4 && r.pot.undone === '255,255,255'],
+    ['pipette (revient au pot), touche O, cercle à Maj', !!r.pot && r.pot.picked === '#141414' && r.pot.back === 'fill' && r.pot.key === 'ellipse'
+      && r.pot.circle.join(' ') === '25,113,194 25,113,194 255,255,255'],
+    ['dessin rempli enregistré en Pot.png (744 × 520, mêmes pixels)', !!r.pot && fs.existsSync(path.join(dir, 'out', 'Pot.png'))
+      && r.pot.png.join(' ') === '744 520 224,49,49 255,255,255 25,113,194'],
     ['journal sans erreur', !log().split('\n').some((l) => BAD.test(l))],
   ];
   const bad = checks.filter(([, ok]) => !ok);
-  console.log(`${bad.length ? '✗' : '✓'} notes : arrêt brutal, copie sur le disque, mise au clair, titre, dessin (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  console.log(`${bad.length ? '✗' : '✓'} notes : arrêt brutal, copie sur le disque, mise au clair, titre, dessin, pot de peinture (${((Date.now() - t) / 1000).toFixed(1)} s)`);
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    ' + JSON.stringify({ file, r }).slice(0, 400));
   return bad.length ? 1 : 0;
