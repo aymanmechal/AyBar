@@ -26,6 +26,7 @@
       ${rx.length > 1 ? `<path d="${area(rx)}" fill="url(#nt-g)"/><path d="${line(rx)}" fill="none" style="stroke:var(--net-rx)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="${line(tx)}" fill="none" style="stroke:var(--net-tx)" stroke-width="2" vector-effect="non-scaling-stroke"/>` : ''}</svg>`;
   }
   let lastRadios = null; // dernier état des radios lu, affiché dès l'ouverture suivante
+  const REVEAL = 10e3;   // « Afficher » montre les adresses 10 s, puis elles sont de nouveau masquées
   // Le panneau Réseau a trois vues : réseau, Bluetooth (appareils appairés), ajout d'un appareil Bluetooth
   function netPanel(p, ctx) {
     let stop = null;
@@ -44,7 +45,9 @@
         <div class="nt-live"><div class="nt-rates"><span class="nt-down">${Icons.get('arrowDown', 13)}<b class="num"></b></span><span class="nt-up"><b class="num"></b>${Icons.get('arrowUp', 13)}</span></div><div class="nt-ch"></div></div>
         <div class="nt-toggles"><button class="qt" data-radio="wifi">${wifiIcon(3, 17)}<span>Wi-Fi</span></button><button class="qt" data-bt hidden>${Icons.get('bluetooth', 17)}<span>Bluetooth</span></button><button class="qt" data-open="ms-settings:network-airplanemode">${Icons.get('plane', 17)}<span>Avion</span></button></div>
         <button class="nt-bt" hidden><span class="nt-bt-ic">${Icons.get('bluetooth', 16)}</span><span class="nt-bt-t"><b>Appareils Bluetooth</b><small class="ellipsis"></small></span>${Icons.get('chevR', 16)}</button>
+        <button class="nt-bt nt-sp"><span class="nt-bt-ic">${Icons.get('activity', 16)}</span><span class="nt-bt-t"><b>Test de débit</b><small class="ellipsis"></small></span>${Icons.get('chevR', 16)}</button>
         <div class="nt-rows"></div>
+        <div class="nt-ip"><button class="btn small" data-reveal></button><small>Masquées : un partage d'écran ou un stream les montrerait à tous.</small></div>
       </div>
       ${ctx.ui.foot('', `<button class="btn small" data-quick data-win>Réglages rapides</button><button class="btn small" data-open="ms-settings:network">Paramètres réseau</button>`)}`;
     const draw = () => {
@@ -58,14 +61,29 @@
       p.querySelector('.nt-down b').textContent = speed(n.rates.rx);
       p.querySelector('.nt-up b').textContent = speed(n.rates.tx);
       p.querySelector('.nt-ch').innerHTML = chart(sys.hist.rx, sys.hist.tx, 300, 54);
+      // adresses masquées par défaut (partage d'écran, stream) : le texte réel n'entre dans la page que pendant REVEAL ms
+      const shown = Date.now() < revealUntil, ip = (v) => (!v ? '' : shown ? v : '•••');
       const rows = [];
       if (m) {
-        rows.push(['Adresse IP', m.ip], ['Passerelle', m.gw]);
+        rows.push(['Adresse IP', ip(m.ip)], ['Passerelle', ip(m.gw)]);
         if (n.wifi && n.wifi.band) rows.push(['Bande', n.wifi.band]);
         rows.push(['Carte', m.desc]);
       }
       ctx.set(p.querySelector('.nt-rows'), rows.map(([a, b]) => `<div class="nt-row"><span>${a}</span><b class="ellipsis">${esc(b || '—')}</b></div>`).join(''));
+      const ipBox = p.querySelector('.nt-ip');
+      ipBox.hidden = !m;
+      ipBox.querySelector('button').textContent = shown ? `Masquer (${Math.ceil((revealUntil - Date.now()) / 1000)} s)` : '••• Afficher';
+      ipBox.querySelector('small').hidden = shown;
     };
+    let revealUntil = 0, revealT = null;
+    p.querySelector('[data-reveal]').onclick = () => {
+      clearTimeout(revealT);
+      revealUntil = Date.now() < revealUntil ? 0 : Date.now() + REVEAL;
+      if (revealUntil) revealT = setTimeout(draw, REVEAL);
+      draw();
+    };
+    p.querySelector('.nt-sp small').textContent = AY.speedtestSummary();
+    p.querySelector('.nt-sp').onclick = () => show((pp, c, sh) => AY.speedtestView(pp, c, () => sh(netMain)));
     // radio Wi-Fi : dernier état connu tout de suite, relu à l'ouverture, basculée au clic
     // cachée jusqu'à la première lecture : un clic avant elle enverrait toujours « allumer »
     let closed = false;
@@ -110,7 +128,7 @@
     const btT = setInterval(loadBt, 5000);
     const stop = sys.use();
     const off = ctx.bus.on('sys', draw);
-    return () => { closed = true; clearInterval(btT); off(); stop(); };
+    return () => { closed = true; clearInterval(btT); clearTimeout(revealT); off(); stop(); };
   }
 
   // ================= Bluetooth =================
@@ -360,6 +378,7 @@
     .nt-bt > svg { color: var(--fg2); flex: none; }
     .nt-bt-ic { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--hover); color: var(--accent); flex: none; }
     .nt-bt-t { flex: 1; min-width: 0; display: flex; flex-direction: column; } .nt-bt-t b { font-size: 12.5px; font-weight: 650; } .nt-bt-t small { font-size: 11.5px; color: var(--fg2); }
+    .nt-ip { display: flex; align-items: center; gap: 8px; margin-top: -6px; } .nt-ip small { font-size: 11px; color: var(--fg3); line-height: 1.3; } .nt-ip .btn { flex: none; font-variant-numeric: tabular-nums; }
     /* Bluetooth (vues du panneau Réseau) */
     .bt { display: flex; flex-direction: column; gap: 10px; padding: 2px 14px 6px; }
     .ph .switch { margin-right: 4px; }
