@@ -673,22 +673,21 @@ def scenarios():
     subprocess.run('taskkill /f /im aybar-native-*', shell=True, capture_output=True)
     saved = open(NOTES, encoding='utf8').read() if os.path.exists(NOTES) else None
     expect('notes : copie notes.md écrite avant AyBar tué', typed and saved == text, f'tapée={bool(typed)}, fichier={saved!r}')
-    bk = os.path.join(os.environ['TEMP'], 'aybar-note.md')
-    if os.path.exists(bk): os.remove(bk)
     ensure_explorer()
     read_js = ("(async () => { console.warn('NOTE-AFTER', JSON.stringify(document.querySelector('.nt textarea').value));"
-               " document.querySelector('[data-saveas]').click(); return 1; })()")
+               " AY.store.set('notesTitle', 'Test robuste : note/1'); document.querySelector('[data-save]').click(); return 1; })()")
     start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-notes2.png'), 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_PANEL': 'notes',
            'AYBAR_SNAPSHOT_DELAY': '3000', 'AYBAR_SNAPSHOT_JS2': read_js}, wait=0)
     after = wait_log('NOTE-AFTER', 40)
     expect('notes : note retrouvée après AyBar tué', json.dumps(text, ensure_ascii=False) in after, after[-200:])
-    filled = fill_dialog('Enregistrer la note', bk); time.sleep(1.5)
-    # la boîte peut garder son dossier (Documents) : on lit le chemin réellement écrit dans le journal
-    got = [x.split('note enregistrée', 1)[1].strip() for x in log_text().splitlines() if 'note enregistrée' in x]
-    path_ = got[-1] if got else bk
-    out = open(path_, encoding='utf8').read() if os.path.exists(path_) else ''
-    expect('notes : Enregistrer sous (vraie boîte de dialogue)', filled and out == text,
-           f'dialogue rempli={filled}, fichier={out!r} ; journal={[l for l in log_text().splitlines() if "note" in l.lower()][-3:]}')
+    # enregistrement direct dans le dossier des notes (Documents par défaut), sous le titre court rendu valide pour Windows
+    line = wait_log('notes : enregistré', 15)
+    path_ = line.split('notes : enregistré', 1)[1].strip() if line else ''
+    out = open(path_, encoding='utf8').read() if path_ and os.path.exists(path_) else ''
+    expect('notes : Enregistrer dans Documents sous le titre', out == text and os.path.basename(path_).startswith('Test robuste')
+           and os.path.dirname(path_).lower().endswith('documents') and not any(c in os.path.basename(path_) for c in ':/'),
+           f'fichier={path_!r}, contenu={out!r} ; journal={[l for l in log_text().splitlines() if "note" in l.lower()][-3:]}')
+    if path_ and os.path.exists(path_): os.remove(path_)
     quit_app()
 
     # 25. Bluetooth : mêmes commandes avec l'hôte natif et avec system.ps1 ; chaque réponse arrive vite et a la bonne forme
@@ -959,7 +958,7 @@ def scenarios():
     took, r = glued_within(5)
     wa = workarea_bottom()
     expect('Explorer redémarré au démarrage : dock collé au bas, espace réservé, barre Windows cachée', took is not None and screen_h() - 120 <= wa < screen_h() and not tray_visible(),
-           f'dock {r}, bas de la zone de travail {wa}, barre visible {tray_visible()}')
+           f'dock {r}, bas de la zone de travail {wa}, barre visible {tray_visible()} ; {[l for l in log_text().splitlines() if "espace réservé" in l or "Explorer" in l or "pas à sa place" in l or "appbar" in l.lower()][-6:]}')
     time.sleep(3); ensure_explorer()
     quit_app()
     # « Redémarrer AyBar » (bouton des Réglages) : AyBar se ferme proprement et revient
