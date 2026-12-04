@@ -1791,6 +1791,10 @@ async function footTest() {
     r.livePanel = await until(() => q('.ft-live-s') && /Barcelona 1–0 Atlético Madrid/.test(q('.ft-live-s').innerText.replace(/\\s+/g, ' ')));
     r.scorer = q('.ft-live-g') && q('.ft-live-g').textContent.trim();
     q('[data-view]').click(); await w(300);
+    // liste « Rappels des matchs » lisible : liste ouverte au thème, pas de fond blanc sous un texte clair
+    const sel = getComputedStyle(q('[data-min="83"]')), dark = document.body.dataset.scheme !== 'light';
+    r.select = { scheme: sel.colorScheme, bg: sel.backgroundColor, fg: sel.color, dark };
+    r.selectOk = sel.colorScheme === (dark ? 'dark' : 'light') && !(dark && sel.backgroundColor === 'rgb(255, 255, 255)');
     await sw('goals', '83'); await sw('final', '83'); await sw('agenda', '83');
     for (let i = 0; i < 6 && !toasts().some((t) => /Score final/.test(t)); i++) { await window.ay.footRefresh(); await w(300); }
     r.alerts = toasts();
@@ -1883,6 +1887,7 @@ async function footTest() {
     ['agenda : matchs (Liga, Coupe du Roi) à la couleur de l\'équipe, en lecture seule', r1.agenda && r1.copa && r1.agendaCount >= 5],
     ['deux équipes : onglets ; retrait', JSON.stringify(r1.tabs) === '["Barcelona","RC Lens"]' && r1.lensEmpty && r1.afterRm],
     ['panneau et tuile sans débordement', r1.fits],
+    ['« Rappels des matchs » : liste lisible au thème ' + JSON.stringify(r1.select || {}), r1.selectOk],
     ['hors ligne : dernier état gardé, « hors ligne » affiché', r2.offline && r2.kept && r2.agendaKept],
     ['retrait de la dernière équipe : tuile vide, matchs sortis de l\'agenda et du cache', r2.emptyAgain && r2.agendaGone && cache && !Object.keys(cache.teams).length],
     ['faux ESPN : calendrier, résultats, direct, classement, blason lus', ['/all/teams/83/schedule', '/esp.1/scoreboard', '/esp.1/standings', '/logo/83.svg'].every((x) => srv.seen.some((s) => s.endsWith(x)))],

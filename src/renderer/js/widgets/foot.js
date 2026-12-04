@@ -128,7 +128,7 @@
   function manageView(found) {
     const list = st.teams.map((t) => `<div class="ft-follow" data-row="${esc(t.id)}">
         <div class="ft-follow-h">${crest(t, 22)}<b class="ellipsis">${esc(t.name)}</b><small class="ellipsis">${esc(t.comp || t.league)}</small><button class="btn small danger" data-rm="${esc(t.id)}">Retirer</button></div>
-        <label class="ft-opt"><span>Rappels des matchs</span><select data-min="${esc(t.id)}" ${t.remind ? '' : 'disabled'}>${MINUTES.map((n) => `<option value="${n}" ${n === (t.remind || 30) ? 'selected' : ''}>${n < 60 ? n + ' min' : n / 60 + ' h'} avant</option>`).join('')}</select>${sw(t.remind, 'remind', t.id, 'Rappels des matchs')}</label>
+        <label class="ft-opt"><span>Rappels des matchs</span><select class="ft-sel" data-min="${esc(t.id)}" ${t.remind ? '' : 'disabled'}>${MINUTES.map((n) => `<option value="${n}" ${n === (t.remind || 30) ? 'selected' : ''}>${n < 60 ? n + ' min' : n / 60 + ' h'} avant</option>`).join('')}</select>${sw(t.remind, 'remind', t.id, 'Rappels des matchs')}</label>
         <label class="ft-opt"><span>Afficher les matchs dans l'agenda</span>${sw(t.agenda, 'agenda', t.id, 'Afficher les matchs dans l\'agenda')}</label>
         <label class="ft-opt"><span>Anti-spoil<small>Scores et résultats masqués jusqu'à « Voir le score »</small></span>${st.noSpoil ? '<small class="muted">toutes les équipes</small>' : sw(t.nospoil, 'nospoil', t.id, 'Anti-spoil')}</label>
         <label class="ft-opt"><span>Notification « But ! »${noSpoil(t) ? cut : ''}</span>${sw(t.goals, 'goals', t.id, 'Notification But', noSpoil(t))}</label>
@@ -273,6 +273,7 @@
     .ft-follow-h small { color: var(--fg2); flex: 1; }
     .ft-opt { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 12.5px; }
     .ft-opt > span { flex: 1; min-width: 0; }
+    .ft-sel { padding: 3px 6px; font-size: 12px; }
     .ft-opt small { display: block; color: var(--fg2); font-size: 11px; line-height: 1.35; }
     .ft-all { padding: 8px 18px; border-top: 1px solid var(--sep); }
     .ft-res.ft-hid { background: none; box-shadow: inset 0 0 0 1px var(--sep); }

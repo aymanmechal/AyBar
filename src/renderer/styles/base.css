@@ -8,6 +8,10 @@ body { font-family: var(--font); font-size: 13px; line-height: 1.4; color: var(-
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
 button:focus-visible, .input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 input, textarea, select { font: inherit; color: var(--fg); user-select: text; }
+/* listes déroulantes : fond et liste ouverte au thème (sinon fond blanc système sous un texte clair en mode sombre) */
+select { background-color: var(--row); border: 1px solid var(--border); border-radius: var(--r-ctl); color-scheme: dark; }
+body[data-scheme="light"] select { color-scheme: light; }
+select:disabled { opacity: .55; }
 .ico { display: block; flex: none; }
 .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .small { font-size: 12px; }

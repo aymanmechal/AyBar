@@ -294,3 +294,4 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 1. Tester sur un vrai 2ᵉ écran (4.8).
 2. Tester en réel les widgets 5.6 : luminosité (portable et écran externe), temps d'écran, limites ChatGPT (Codex CLI), Gemini (Gemini CLI) et Cursor.
 3. Si besoin : limites Copilot (connexion GitHub à ajouter) et Antigravity.
+| 8.241 | Listes déroulantes lisibles en mode sombre (fond blanc système sous un texte clair, ex. « Rappels des matchs » du Foot) : fond et liste ouverte au thème pour toutes les listes | smoke ✅ local (style calculé vérifié) ; rendu Windows à vérifier CI |

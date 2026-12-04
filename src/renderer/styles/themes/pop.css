@@ -15,7 +15,7 @@ body[data-style="pop"] {
   --r-panel: 16px; --r-ctl: 9px; --r-sm: 7px;   /* formes rondes propres à ce style (rayons vifs = identité AyBar) */
 }
 body[data-style="pop"] ::-webkit-scrollbar-thumb { background: var(--line); border-width: 3.5px; }
-body[data-style="pop"] input[type=date], body[data-style="pop"] input[type=time] { color-scheme: light; }
+body[data-style="pop"] input[type=date], body[data-style="pop"] input[type=time], body[data-style="pop"] select { color-scheme: light; }
 
 /* Dock : feuille de papier cernée d'encre */
 body[data-style="pop"] #dock { border-width: 2.5px; backdrop-filter: none; box-shadow: 4px 4px 0 var(--line); }
