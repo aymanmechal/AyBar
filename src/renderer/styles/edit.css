@@ -45,7 +45,7 @@ body.ay-edit #dock > .w.space { min-width: 14px; }
   background: var(--panel); border: 1px solid var(--dock-border); box-shadow: 0 12px 30px rgba(0,0,0,.4); font-size: 12px; font-weight: 600; transition: box-shadow .15s; }
 #et-ghost.in { box-shadow: 0 12px 30px rgba(0,0,0,.4), 0 0 0 2px var(--accent); }
 
-/* Barres enregistrées : liste à filets fins, sans cartes ; la barre affichée sur cet écran porte le trait jaune à gauche */
+/* Barres enregistrées : liste à filets fins, sans cartes ; la barre affichée sur cet écran porte un trait de l'accent à gauche */
 .et-bars { padding: 0 14px 12px 16px; display: flex; flex-direction: column; gap: 8px; }
 .et-bars[hidden] { display: none; }
 .eb-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

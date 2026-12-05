@@ -13,7 +13,7 @@ const DEFAULT_CONFIG = {
   position: 'bottom',          // 'bottom' | 'top'
   appLabels: false,            // titre de la fenêtre à côté de l'icône (Windows : « Ne jamais combiner »)
   layout: 'pill',              // 'pill' (centrée) | 'left' (pilule à gauche) | 'full'
-  style: 'peche',              // 'peche' | 'glass' | 'liquid' | 'solid' | 'midnight' | 'pop' | 'mocha' | 'terminal' | 'clay'
+  style: 'peche',              // 'peche' (style Ay) | 'glass' | 'liquid' | 'solid' | 'midnight' | 'pop' | 'mocha' | 'terminal' | 'clay'
   mode: 'auto',                // 'auto' (suit Windows) | 'light' | 'dark'
   size: 'medium',              // 'small' | 'medium' | 'large'
   accent: '',                  // couleur d'accent ('' = celle du style)
@@ -129,7 +129,7 @@ function migrate(saved) {
   if (!['auto', 'light', 'dark'].includes(config.mode)) config.mode = 'auto';
   if (!['pill', 'left', 'full'].includes(config.layout)) config.layout = 'pill';
   let changed = false;
-  // Pêche devient le style principal : chaque config passe dessus une seule fois (mode clair / sombre et accent gardés ;
+  // Ay (clé 'peche') devient le style principal : chaque config passe dessus une seule fois (mode clair / sombre et accent gardés ;
   // l'ancien style se choisit de nouveau dans Réglages ou en personnalisant le dock)
   if (!config.seenWidgets.includes('style@peche')) { config.seenWidgets.push('style@peche'); config.style = 'peche'; changed = true; }
   // Nouveaux widgets : ajoutés une seule fois aux configs existantes (l'utilisateur peut ensuite les retirer)

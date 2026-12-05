@@ -4,6 +4,13 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.26', date: '',
+    items: [
+      'Nouveau logo : un A pêche sur un carré brun aux coins doux, avec une barre corail en dessous. Il change aussi sur l\'icône de l\'app et dans la zone de notification.',
+      'Le style Pêche s\'appelle maintenant Ay. Rien ne change pour toi : tes couleurs et tes réglages restent les mêmes.',
+    ],
+  },
+  {
     version: '1.0.25', date: '2026-12-05',
     items: [
       'Nouveau style Pêche, devenu le style principal : fond pêche (ou brun en mode sombre), boutons corail et nouvelles polices. Ton mode clair, sombre ou auto et ton accent sont gardés. Pour revenir à ton ancien style : Réglages → Apparence, puis choisis-le dans la liste.',

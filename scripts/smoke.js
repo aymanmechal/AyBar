@@ -984,9 +984,10 @@ if (!WIN) {
     a.scrollIntoView(); await new Promise((r) => setTimeout(r, 300));
     const img = (s) => { const i = a.querySelector(s); return !!i && i.complete && i.naturalWidth > 0 && i.getBoundingClientRect().height > 0; };
     const mark = getComputedStyle(document.querySelector('.w-settings.active'), '::after');
-    // style par défaut : Pêche (corail) ; Solide, Glass et Liquid Glass portent le jaune AyBar
+    // style par défaut : Ay (clé 'peche', corail) ; Solide, Glass et Liquid Glass portent le jaune
     const MARK = { peche: { light: 'rgb(255, 107, 69)', dark: 'rgb(255, 118, 80)' }, solid: { light: 'rgb(107, 80, 0)', dark: 'rgb(255, 204, 0)' } }[document.body.dataset.style][document.body.dataset.scheme];
     console.warn('A-PROPOS ' + JSON.stringify({ logo: img('.ay-logo'), wordmark: img('.ay-wordmark'), text: a.innerText,
+      style: (document.querySelector('#panel .style-pick[data-v=peche]') || {}).textContent,
       links: [...a.querySelectorAll('[data-url]')].map((l) => l.dataset.url), news: !!document.querySelector('#panel [data-act=news]'), mark: mark.content !== 'none' && mark.width === '16px' && mark.backgroundImage === 'none' && MARK === mark.backgroundColor ? true : [mark.width, mark.backgroundImage, mark.backgroundColor, MARK] }));
     return 1;
   })()`;
@@ -999,11 +1000,15 @@ if (!WIN) {
   let r = {};
   try { r = JSON.parse(/A-PROPOS (\{.*\})/.exec(log)[1]); } catch {}
   const { version, homepage } = require('../package.json');
+  const asset = (f) => fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8');
   const checks = [
     ['logo et mot-symbole affichés', r.logo === true && r.wordmark === true],
+    ['logo Ay : carré aux coins doux, barre corail ; mot-symbole en tracés, sans police', /<rect [^>]*rx="58"/.test(asset('logo.svg')) && asset('logo.svg').includes('#FF6B45')
+      && ['wordmark.svg', 'wordmark-on-dark.svg'].every((f) => !/<text|font-family/.test(asset(f)))],
+    ['style principal affiché sous le nom « Ay »', r.style === 'Ay'],
     ['texte, version et nombre de widgets', /faite par Ayman\./.test(r.text) && String(r.text).includes('Version ' + version) && / \d{2} widgets /.test(r.text)],
     ['liens Site, Signaler un souci ; ligne Nouveautés', JSON.stringify(r.links) === JSON.stringify([homepage, homepage + '/issues']) && r.news === true],
-    ['barre plate sous le widget ouvert, couleur de l\'accent du style (corail Pêche)', r.mark === true],
+    ['barre plate sous le widget ouvert, couleur de l\'accent du style (corail du style Ay)', r.mark === true],
     ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
   ];
   const bad = checks.filter(([, ok]) => !ok);
@@ -1012,7 +1017,7 @@ if (!WIN) {
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 600));
 }
-// Style Pêche (style principal) : install neuve en Pêche ; une ancienne config passe sur Pêche une seule fois (mode et accent
+// Style Ay (clé 'peche', style principal) : install neuve en Ay ; une ancienne config passe sur Ay une seule fois (mode et accent
 // gardés, retour à l'ancien style respecté à la relance) ; couleurs calculées du dock, du panneau et du bouton principal en
 // clair et en sombre ; polices embarquées chargées depuis les fichiers de l'app ; aucun débordement dans les panneaux principaux.
 {
@@ -1087,11 +1092,11 @@ if (!WIN) {
   const fontsOk = (r) => r.fontText === '"Instrument Sans"' && r.fontTitle === '"Bricolage Grotesque"' && Array.isArray(r.fonts)
     && r.fonts.includes('Instrument Sans') && r.fonts.includes('Bricolage Grotesque');
   const checks = [
-    ['install neuve : style Pêche, accent corail, migration notée', fresh.r.style === 'peche' && ['#ff6b45', '#ff7650'].includes(fresh.r.accent)
+    ['install neuve : style Ay, accent corail, migration notée', fresh.r.style === 'peche' && ['#ff6b45', '#ff7650'].includes(fresh.r.accent)
       && fresh.cfg.style === 'peche' && (fresh.cfg.seenWidgets || []).includes('style@peche')],
-    ['ancienne config (Solide, clair, accent Iris) : passée sur Pêche, mode et accent gardés', old.r.style === 'peche' && old.r.scheme === 'light' && old.r.accent === '#8470ff'
+    ['ancienne config (Solide, clair, accent Iris) : passée sur Ay, mode et accent gardés', old.r.style === 'peche' && old.r.scheme === 'light' && old.r.accent === '#8470ff'
       && migrated.style === 'peche' && migrated.mode === 'light' && migrated.accent === '#8470ff' && migrated.seenWidgets.includes('style@peche')],
-    ['retour à Solide : gardé à la relance (pas de 2e migration), papier et jaune AyBar', back.r.style === 'solid' && back.cfg.style === 'solid' && back.r.dock === 'rgb(242, 240, 234)' && back.r.accent === '#6b5000'],
+    ['retour à Solide : gardé à la relance (pas de 2e migration), papier et jaune', back.r.style === 'solid' && back.cfg.style === 'solid' && back.r.dock === 'rgb(242, 240, 234)' && back.r.accent === '#6b5000'],
     ['clair : dock pêche, panneau pêche, lignes crème, encre brune', L.style === 'peche' && L.scheme === 'light' && L.dock && L.dock[0] === 'rgb(251, 226, 211)'
       && JSON.stringify(L.panel) === '["rgb(251, 226, 211)","rgb(255, 246, 239)","rgb(43, 27, 20)","rgb(43, 27, 20)"]' && L.dockRatio >= 4.5 && L.panelRatio >= 4.5],
     ['clair : bouton principal corail, texte foncé dessus (AA), barre du widget ouvert corail', JSON.stringify(L.btn) === '["rgb(255, 107, 69)","rgb(42, 16, 4)"]' && L.btnRatio >= 4.5 && L.mark === 'rgb(255, 107, 69)'],
@@ -1104,7 +1109,7 @@ if (!WIN) {
   ];
   const bad = checks.filter(([, ok]) => !ok);
   if (bad.length) failed++;
-  console.log(`${bad.length ? '✗' : '✓'} style Pêche : défaut, migration unique, couleurs clair / sombre, polices, débordements (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  console.log(`${bad.length ? '✗' : '✓'} style Ay : défaut, migration unique, couleurs clair / sombre, polices, débordements (${((Date.now() - t) / 1000).toFixed(1)} s)`);
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    résultats ' + JSON.stringify({ fresh: fresh.r, old: old.r, migrated: { style: migrated.style, mode: migrated.mode, accent: migrated.accent }, back: back.r, L, D }).slice(0, 1500));
 }
@@ -2455,7 +2460,7 @@ async function deckTest() {
     ['bouton vide refusé avec la marche à suivre', r.emptyRefused],
     ['commande : confirmation à la création, puis lancée pour de vrai', r.confirm && ran === 'bouton-ok' && /Journal » lancé/.test(r.cmdMsg || '')],
     ['enregistreur : Ctrl+Alt+F9 au clavier, + Win', r.recorded === 'Ctrl+Alt+F9' && r.withWin === 'Ctrl+Alt+Win+F9'],
-    ['multi-actions : lien ouvert, 400 ms, touches, micro coupé (faux helper), barre jaune', r.okBar && r.mic && r.multiMs >= 400 && r.multiMs < 3000
+    ['multi-actions : lien ouvert, 400 ms, touches, micro coupé (faux helper), barre de l\'accent', r.okBar && r.mic && r.multiMs >= 400 && r.multiMs < 3000
       && JSON.stringify(urls) === '["https://twitch.tv/aybar"]' && /touches Ctrl\+Alt\+F9 0x11\+0x12\+0x78/.test(log1)],
     ['touches : le panneau se ferme pour rendre le focus ; bouton de la barre (Ctrl+Maj+M)', r.panelClosedForKeys && r.miniOk && /touches Ctrl\+Maj\+M 0x11\+0x10\+0x4d/.test(log1)],
     ['glisser pour réordonner ; supprimer puis Annuler', JSON.stringify(r.reordered) === '["Stream","Micro Discord","Journal"]' && r.deleted

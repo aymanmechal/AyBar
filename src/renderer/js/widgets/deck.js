@@ -17,7 +17,7 @@
   // touches et texte partent vers la fenêtre au premier plan : le panneau se ferme d'abord pour la lui rendre
   const needsFocus = (b) => (b.steps || []).some((s) => s.type === 'keys' || s.type === 'text');
 
-  // Exécute un bouton ; node : l'élément qui montre le résultat (barre jaune « parti », rouge en cas d'échec)
+  // Exécute un bouton ; node : l'élément qui montre le résultat (barre de l'accent « parti », rouge en cas d'échec)
   async function press(b, node, ctx, say) {
     if (needsFocus(b) && ctx.panelOpen) ctx.closePanel();
     node.classList.remove('dk-ok', 'dk-ko');

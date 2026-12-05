@@ -212,7 +212,7 @@
           ui.sec('Apparence',
             `<div class="li"><div class="styles">${STYLES.map(([v, l]) => `<button class="style-pick ${c.style === v ? 'on' : ''}" data-k="style" data-v="${v}"><i class="sw-${v}"></i>${l}</button>`).join('')}</div></div>` +
             ui.row('Clair / sombre', seg('mode', [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']]), c.mode === 'auto' || !c.mode ? `Suit ${AY.win ? 'Windows' : 'le système'} · ${AY.scheme === 'light' ? 'clair' : 'sombre'} en ce moment` : '') +
-            ui.row('Accent', `<div class="accents">${ACCENTS.map((a) => `<button data-accent="${a}" class="${(c.accent || '') === a ? 'on' : ''}" style="--a:${a || 'linear-gradient(135deg, var(--brand) 0 50%, var(--fg3) 50%)'}" title="${a === '#8470ff' ? 'Iris' : a || 'Selon le style (corail pour Pêche, jaune AyBar pour Solide, Glass et Liquid Glass)'}"></button>`).join('')}</div>`) +
+            ui.row('Accent', `<div class="accents">${ACCENTS.map((a) => `<button data-accent="${a}" class="${(c.accent || '') === a ? 'on' : ''}" style="--a:${a || 'linear-gradient(135deg, var(--brand) 0 50%, var(--fg3) 50%)'}" title="${a === '#8470ff' ? 'Iris' : a || 'Selon le style (corail pour Ay, jaune pour Solide, Glass et Liquid Glass)'}"></button>`).join('')}</div>`) +
             ui.row('Taille', seg('size', [['small', 'S'], ['medium', 'M'], ['large', 'L']])) +
             ui.row('Position', seg('position', [['bottom', 'Bas'], ['top', 'Haut']])) +
             ui.row('Forme', seg('layout', AY.LAYOUTS)) +

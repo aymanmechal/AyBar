@@ -1,5 +1,5 @@
 /* Variables communes (tailles, couleurs d'état, polices, rayons, mouvement). Les styles (themes/) redéfinissent les couleurs.
-   Identité AyBar : encre, papier et un seul accent plat, le jaune de la barre du logo. Charte : docs/BRAND.md */
+   Valeurs de base du style Solide (encre, papier, accent jaune) ; le style principal Ay les redéfinit. Charte : docs/BRAND.md */
 /* ================= Thèmes ================= */
 :root {
   --dock-h: 46px;          /* doit suivre DOCK_H de main.js */
@@ -13,9 +13,9 @@
   --r-panel: 4px;          /* panneaux */
   --r-ctl: 3px;            /* boutons, champs, segments */
   --r-sm: 2px;             /* petits éléments (infobulle, pastilles) */
-  --ink: #141414;          /* carré du logo, texte sur l'accent */
-  --paper: #f2f0ea;        /* « A » du logo, fond clair du style Solide */
-  --brand: #ffcc00;        /* jaune AyBar : la barre du logo (accent sur fond sombre) */
+  --ink: #141414;          /* encre du style Solide, texte sur l'accent jaune */
+  --paper: #f2f0ea;        /* fond clair du style Solide */
+  --brand: #ffcc00;        /* jaune de Solide, Glass et Liquid Glass : accent sur fond sombre */
   --brand-light: #6b5000;  /* le même jaune assombri : texte et accent sur fond clair (contraste AA) */
   --accent: var(--brand);
   --accent-fg: var(--ink);

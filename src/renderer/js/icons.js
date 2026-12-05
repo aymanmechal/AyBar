@@ -28,7 +28,7 @@ window.Icons = (() => {
 
   // Logo et mot-symbole AyBar : les fichiers de la marque (assets/, générés par scripts/brand-assets.py)
   const aybar = (size = 28) => `<img class="ico ay-logo" src="../../assets/logo.svg" width="${size}" height="${size}" alt="AyBar" draggable="false">`;
-  // mot-symbole encre sur fond clair, papier sur fond sombre (la barre jaune reste la même)
+  // mot-symbole « AyBar » en tracés : encre brune sur fond clair, crème sur fond sombre
   const wordmark = (height = 20) => `<img class="ay-wordmark" src="../../assets/${document.body.dataset.scheme === 'light' ? 'wordmark.svg' : 'wordmark-on-dark.svg'}" height="${height}" alt="AyBar" draggable="false">`;
 
   return { get, start, claude, claudeTile, aybar, wordmark, get names() { return Object.keys(P); }, has: (n) => n in P, add: (o) => Object.assign(P, o) };

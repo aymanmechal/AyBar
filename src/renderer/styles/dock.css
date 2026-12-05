@@ -91,7 +91,7 @@ body[data-position="top"] #dock { animation-name: dock-in-top; }
 .w.btn-w.clickable:hover { background: var(--hover); }
 .w.tile.clickable:hover { background: var(--tile-hover); }
 .w.active { background: var(--tile-hover) !important; box-shadow: inset 0 0 0 1px var(--border); }
-/* Signature : le widget dont le panneau est ouvert porte la barre jaune du logo, plate et collée au bord de l'écran.
+/* Signature : le widget dont le panneau est ouvert porte une barre de l'accent (comme la barre corail du logo), plate et collée au bord de l'écran.
    Elle apparaît d'un coup, sans transition. */
 .w.active:not(.fold)::after { content: ''; position: absolute; left: calc(50% - 8px); bottom: 0; width: 16px; height: 3px; background: var(--accent); }
 body[data-position="top"] .w.active:not(.fold)::after { bottom: auto; top: 0; }
