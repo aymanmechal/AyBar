@@ -212,7 +212,7 @@
           ui.sec('Apparence',
             `<div class="li"><div class="styles">${STYLES.map(([v, l]) => `<button class="style-pick ${c.style === v ? 'on' : ''}" data-k="style" data-v="${v}"><i class="sw-${v}"></i>${l}</button>`).join('')}</div></div>` +
             ui.row('Clair / sombre', seg('mode', [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']]), c.mode === 'auto' || !c.mode ? `Suit ${AY.win ? 'Windows' : 'le système'} · ${AY.scheme === 'light' ? 'clair' : 'sombre'} en ce moment` : '') +
-            ui.row('Accent', `<div class="accents">${ACCENTS.map((a) => `<button data-accent="${a}" class="${(c.accent || '') === a ? 'on' : ''}" style="--a:${a || 'linear-gradient(135deg, var(--brand) 0 50%, var(--fg3) 50%)'}" title="${a === '#8470ff' ? 'Iris' : a || 'Selon le style (jaune AyBar pour Solide, Glass et Liquid Glass)'}"></button>`).join('')}</div>`) +
+            ui.row('Accent', `<div class="accents">${ACCENTS.map((a) => `<button data-accent="${a}" class="${(c.accent || '') === a ? 'on' : ''}" style="--a:${a || 'linear-gradient(135deg, var(--brand) 0 50%, var(--fg3) 50%)'}" title="${a === '#8470ff' ? 'Iris' : a || 'Selon le style (corail pour Pêche, jaune AyBar pour Solide, Glass et Liquid Glass)'}"></button>`).join('')}</div>`) +
             ui.row('Taille', seg('size', [['small', 'S'], ['medium', 'M'], ['large', 'L']])) +
             ui.row('Position', seg('position', [['bottom', 'Bas'], ['top', 'Haut']])) +
             ui.row('Forme', seg('layout', AY.LAYOUTS)) +
@@ -408,6 +408,8 @@
     /* aperçu : moitié claire / moitié sombre */
     .sw-glass { background: linear-gradient(135deg, #e9e9ef 0 50%, #3a3f55 50%); }
     .sw-liquid { background: linear-gradient(135deg, rgba(255,255,255,.6) 0 50%, rgba(25,25,35,.5) 50%), linear-gradient(100deg, #ff9a8b, #a18cd1 50%, #8ec5fc); box-shadow: inset 1px 1px 0 rgba(255,255,255,.8); }
+    .sw-peche { background: linear-gradient(135deg, #FBE2D3 0 50%, #1C1512 50%); position: relative; }
+    .sw-peche::after { content: ''; position: absolute; left: calc(50% - 8px); bottom: 3px; width: 16px; height: 3px; border-radius: 2px; background: #FF6B45; }
     .sw-solid { background: linear-gradient(135deg, #f5f5f7 0 50%, #050506 50%); }
     .sw-midnight { background: linear-gradient(135deg, #e6ebff 0 50%, #141a3a 50%); }
     .sw-mocha { background: linear-gradient(135deg, #eff1f5 0 42%, #cba6f7 42% 58%, #1e1e2e 58%); }

@@ -4,6 +4,12 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.25', date: '',
+    items: [
+      'Nouveau style Pêche, devenu le style principal : fond pêche (ou brun en mode sombre), boutons corail et nouvelles polices. Ton mode clair, sombre ou auto et ton accent sont gardés. Pour revenir à ton ancien style : Réglages → Apparence, puis choisis-le dans la liste.',
+    ],
+  },
+  {
     version: '1.0.24', date: '2026-12-05',
     items: [
       'Nouveautés dans AyBar : après une mise à jour, une petite bulle te dit ce qui a changé. La liste reste dans Réglages → À propos → Nouveautés.',

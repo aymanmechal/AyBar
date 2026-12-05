@@ -984,8 +984,10 @@ if (!WIN) {
     a.scrollIntoView(); await new Promise((r) => setTimeout(r, 300));
     const img = (s) => { const i = a.querySelector(s); return !!i && i.complete && i.naturalWidth > 0 && i.getBoundingClientRect().height > 0; };
     const mark = getComputedStyle(document.querySelector('.w-settings.active'), '::after');
+    // style par défaut : Pêche (corail) ; Solide, Glass et Liquid Glass portent le jaune AyBar
+    const MARK = { peche: { light: 'rgb(255, 107, 69)', dark: 'rgb(255, 118, 80)' }, solid: { light: 'rgb(107, 80, 0)', dark: 'rgb(255, 204, 0)' } }[document.body.dataset.style][document.body.dataset.scheme];
     console.warn('A-PROPOS ' + JSON.stringify({ logo: img('.ay-logo'), wordmark: img('.ay-wordmark'), text: a.innerText,
-      links: [...a.querySelectorAll('[data-url]')].map((l) => l.dataset.url), news: !!document.querySelector('#panel [data-act=news]'), mark: mark.content !== 'none' && mark.width === '16px' && mark.backgroundImage === 'none' && ['rgb(255, 204, 0)', 'rgb(107, 80, 0)'].includes(mark.backgroundColor) ? true : [mark.width, mark.backgroundImage, mark.backgroundColor] }));
+      links: [...a.querySelectorAll('[data-url]')].map((l) => l.dataset.url), news: !!document.querySelector('#panel [data-act=news]'), mark: mark.content !== 'none' && mark.width === '16px' && mark.backgroundImage === 'none' && MARK === mark.backgroundColor ? true : [mark.width, mark.backgroundImage, mark.backgroundColor, MARK] }));
     return 1;
   })()`;
   const t = Date.now();
@@ -1001,7 +1003,7 @@ if (!WIN) {
     ['logo et mot-symbole affichés', r.logo === true && r.wordmark === true],
     ['texte, version et nombre de widgets', /faite par Ayman\./.test(r.text) && String(r.text).includes('Version ' + version) && / \d{2} widgets /.test(r.text)],
     ['liens Site, Signaler un souci ; ligne Nouveautés', JSON.stringify(r.links) === JSON.stringify([homepage, homepage + '/issues']) && r.news === true],
-    ['barre jaune plate sous le widget ouvert', r.mark === true],
+    ['barre plate sous le widget ouvert, couleur de l\'accent du style (corail Pêche)', r.mark === true],
     ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
   ];
   const bad = checks.filter(([, ok]) => !ok);
@@ -1009,6 +1011,102 @@ if (!WIN) {
   console.log(`${bad.length ? '✗' : '✓'} à propos : logo, mot-symbole, version, liens (${((Date.now() - t) / 1000).toFixed(1)} s)`);
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 600));
+}
+// Style Pêche (style principal) : install neuve en Pêche ; une ancienne config passe sur Pêche une seule fois (mode et accent
+// gardés, retour à l'ancien style respecté à la relance) ; couleurs calculées du dock, du panneau et du bouton principal en
+// clair et en sombre ; polices embarquées chargées depuis les fichiers de l'app ; aucun débordement dans les panneaux principaux.
+{
+  const t = Date.now();
+  const run = (name, cfg, js) => {
+    const dir = path.join(OUT, 'peche-' + name);
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(dir, { recursive: true });
+    if (cfg) fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(cfg));
+    const again = (js2) => {
+      spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+        cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+        env: { ...process.env, ...(WIN ? {} : { AYBAR_FAKE: '1' }), AYBAR_SNAPSHOT: path.join(OUT, `peche-${name}.png`), AYBAR_SNAPSHOT_JS2: js2, AYBAR_SNAPSHOT_DELAY: '4000' },
+      });
+      const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+      let cfgAfter = {};
+      try { cfgAfter = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8')); } catch {}
+      let r = {};
+      try { r = JSON.parse(/PECHE (\{.*\})/.exec(log)[1].replace(/ \S+:\d+$/, '')); } catch {}
+      return { log, cfg: cfgAfter, r, dir };
+    };
+    return Object.assign(again(js), { again });
+  };
+  const STYLE = `(async () => console.warn('PECHE ' + JSON.stringify({ style: document.body.dataset.style, scheme: document.body.dataset.scheme,
+    dock: getComputedStyle(document.querySelector('#dock')).backgroundColor, accent: getComputedStyle(document.body).getPropertyValue('--accent').trim().toLowerCase() })))()`;
+  // couleurs, polices et débordements : panneau Réglages (puis les principaux), un bouton principal posé dedans pour la mesure
+  const LOOK = `(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms)), r = { style: document.body.dataset.style, scheme: document.body.dataset.scheme };
+    const lum = (c) => { const v = c.match(/[\\d.]+/g).slice(0, 3).map((x) => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+    const ratio = (a, b) => { const x = lum(a), y = lum(b); return +((Math.max(x, y) + .05) / (Math.min(x, y) + .05)).toFixed(2); };
+    const cs = (s) => getComputedStyle(typeof s === 'string' ? document.querySelector(s) : s);
+    const open = async (id) => { AY.togglePanel(id, document.querySelector('.w-' + id)); await w(1300); };
+    await open('settings');
+    const p = document.querySelector('#panel'), li = p.querySelector('.li'), btn = document.createElement('button');
+    btn.className = 'btn primary'; btn.textContent = 'Enregistrer'; p.querySelector('.ph').append(btn);
+    r.dock = [cs('#dock').backgroundColor, cs('.w-clock').color]; r.dockRatio = ratio(r.dock[1], r.dock[0]);
+    r.panel = [cs(p).backgroundColor, cs(li).backgroundColor, cs(li).color, cs(p.querySelector('.ph-title')).color];
+    r.panelRatio = Math.min(ratio(r.panel[2], r.panel[1]), ratio(r.panel[3], r.panel[0]));
+    r.btn = [cs(btn).backgroundColor, cs(btn).color]; r.btnRatio = ratio(r.btn[1], r.btn[0]);
+    r.mark = getComputedStyle(document.querySelector('.w-settings.active'), '::after').backgroundColor;
+    r.fontText = cs(li).fontFamily.split(',')[0]; r.fontTitle = cs(p.querySelector('.ph-title')).fontFamily.split(',')[0];
+    await document.fonts.ready;
+    r.fonts = [...document.fonts].filter((f) => /^"?(Instrument Sans|Bricolage Grotesque)"?$/.test(f.family) && f.status === 'loaded').map((f) => f.family.replace(/"/g, ''));
+    btn.remove();
+    r.over = {};
+    for (const id of ['settings', 'agenda', 'claude', 'status', 'todos', 'timer', 'media', 'notes']) {
+      if (!document.querySelector('.w-' + id)) { r.over[id] = 'absent'; continue; }
+      if (id !== 'settings') await open(id);
+      const q = document.querySelector('#panel'), pr = q.getBoundingClientRect();
+      const out = pr.left < 0 || pr.top < 0 || pr.right > innerWidth || pr.bottom > innerHeight || q.scrollWidth > q.clientWidth + 1;
+      // débordement : du texte, ou un enfant dans le flux, qui sort de sa boîte (un badge placé en absolu exprès ne compte pas)
+      const spill = (n) => [...n.childNodes].some((c) => (c.nodeType === 3 && c.textContent.trim())
+        || (c.nodeType === 1 && !/absolute|fixed/.test(getComputedStyle(c).position) && c.getBoundingClientRect().right > n.getBoundingClientRect().right + 1));
+      r.over[id] = [...q.querySelectorAll('*')].filter((n) => n.clientWidth > 0 && n.scrollWidth > n.clientWidth + 2 && getComputedStyle(n).overflowX === 'visible'
+        && getComputedStyle(n).textOverflow !== 'ellipsis' && spill(n)).map((n) => String(n.className).slice(0, 30)).concat(out ? ['#panel'] : []);
+    }
+    console.warn('PECHE ' + JSON.stringify(r));
+  })()`;
+  const fresh = run('neuve', null, STYLE);
+  const old = run('ancienne', { welcomed: true, style: 'solid', mode: 'light', accent: '#8470ff', seenWidgets: ['claude', 'timer'] }, STYLE);
+  const migrated = { ...old.cfg };
+  fs.writeFileSync(path.join(old.dir, 'config.json'), JSON.stringify({ ...old.cfg, style: 'solid', accent: '' }));   // retour à Solide (accent du style) dans Réglages
+  const back = old.again(STYLE);
+  const light = run('clair', { welcomed: true, mode: 'light' }, LOOK), dark = run('sombre', { welcomed: true, mode: 'dark' }, LOOK);
+  const L = light.r, D = dark.r;
+  const noOver = (r) => r.over && Object.values(r.over).every((v) => v === 'absent' || (Array.isArray(v) && !v.length)) && Object.values(r.over).filter(Array.isArray).length >= 6;
+  // polices : déclarées seulement avec des fichiers de l'app (la CSP bloquerait de toute façon un serveur de polices), et chargées
+  const css = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'styles', 'themes', 'peche.css'), 'utf8');
+  const urls = [...css.matchAll(/url\(([^)]+)\)/g)].map((m) => m[1]);
+  const local = urls.length === 4 && urls.every((u) => /^\.\.\/\.\.\/fonts\/[\w-]+\.woff2$/.test(u) && fs.existsSync(path.join(ROOT, 'src', 'renderer', 'styles', 'themes', u)))
+    && ['OFL-bricolagegrotesque.txt', 'OFL-instrumentsans.txt'].every((f) => fs.existsSync(path.join(ROOT, 'src', 'renderer', 'fonts', f)));
+  const fontsOk = (r) => r.fontText === '"Instrument Sans"' && r.fontTitle === '"Bricolage Grotesque"' && Array.isArray(r.fonts)
+    && r.fonts.includes('Instrument Sans') && r.fonts.includes('Bricolage Grotesque');
+  const checks = [
+    ['install neuve : style Pêche, accent corail, migration notée', fresh.r.style === 'peche' && ['#ff6b45', '#ff7650'].includes(fresh.r.accent)
+      && fresh.cfg.style === 'peche' && (fresh.cfg.seenWidgets || []).includes('style@peche')],
+    ['ancienne config (Solide, clair, accent Iris) : passée sur Pêche, mode et accent gardés', old.r.style === 'peche' && old.r.scheme === 'light' && old.r.accent === '#8470ff'
+      && migrated.style === 'peche' && migrated.mode === 'light' && migrated.accent === '#8470ff' && migrated.seenWidgets.includes('style@peche')],
+    ['retour à Solide : gardé à la relance (pas de 2e migration), papier et jaune AyBar', back.r.style === 'solid' && back.cfg.style === 'solid' && back.r.dock === 'rgb(242, 240, 234)' && back.r.accent === '#6b5000'],
+    ['clair : dock pêche, panneau pêche, lignes crème, encre brune', L.style === 'peche' && L.scheme === 'light' && L.dock && L.dock[0] === 'rgb(251, 226, 211)'
+      && JSON.stringify(L.panel) === '["rgb(251, 226, 211)","rgb(255, 246, 239)","rgb(43, 27, 20)","rgb(43, 27, 20)"]' && L.dockRatio >= 4.5 && L.panelRatio >= 4.5],
+    ['clair : bouton principal corail, texte foncé dessus (AA), barre du widget ouvert corail', JSON.stringify(L.btn) === '["rgb(255, 107, 69)","rgb(42, 16, 4)"]' && L.btnRatio >= 4.5 && L.mark === 'rgb(255, 107, 69)'],
+    ['sombre : dock brun encre, lignes brunes, texte crème', D.style === 'peche' && D.scheme === 'dark' && D.dock && D.dock[0] === 'rgb(28, 21, 18)'
+      && JSON.stringify(D.panel) === '["rgb(28, 21, 18)","rgb(38, 29, 24)","rgb(244, 233, 222)","rgb(244, 233, 222)"]' && D.dockRatio >= 4.5 && D.panelRatio >= 4.5],
+    ['sombre : bouton principal corail, texte foncé dessus (AA), barre du widget ouvert corail', JSON.stringify(D.btn) === '["rgb(255, 118, 80)","rgb(42, 16, 4)"]' && D.btnRatio >= 4.5 && D.mark === 'rgb(255, 118, 80)'],
+    ['polices Instrument Sans et Bricolage Grotesque chargées depuis les fichiers de l\'app (licence OFL jointe)', local && fontsOk(L) && fontsOk(D)],
+    ['aucun débordement dans les panneaux principaux (clair et sombre)', noOver(L) && noOver(D)],
+    ['journal sans erreur', ![fresh, old, back, light, dark].some((x) => x.log.split('\n').some((l) => BAD.test(l)))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} style Pêche : défaut, migration unique, couleurs clair / sombre, polices, débordements (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    résultats ' + JSON.stringify({ fresh: fresh.r, old: old.r, migrated: { style: migrated.style, mode: migrated.mode, accent: migrated.accent }, back: back.r, L, D }).slice(0, 1500));
 }
 // Apps au démarrage (simulé) : une app désactivée passe dans « Désactivées » puis revient ; un service différé est remis en
 // différé ; les nécessaires sont cachés et sans interrupteur, refusés par le processus principal hors mode expert ;

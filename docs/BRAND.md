@@ -18,6 +18,19 @@ Violations délibérées (ce qu'on refuse de faire « comme tout le monde ») :
 4. **La barre jaune apparaît sans animation.** Le widget dont le panneau est ouvert porte une barre jaune de 16 × 3 px,
    collée au bord de l'écran, qui s'affiche d'un coup (0 ms). C'est la même barre que dans le logo.
 
+## Style principal : Pêche
+
+Depuis la version 1.0.25, le style par défaut d'AyBar est **Pêche** (`src/renderer/styles/themes/peche.css`), tiré de la
+direction artistique personnelle d'Ayman : fond pêche `#FBE2D3` et surfaces crème `#FFF6EF` en clair, brun encre
+`#1C1512` / `#261D18` en sombre, un seul accent corail (`#FF6B45` / `#FF7650`) avec un texte foncé `#2A1004` posé dessus,
+jamais blanc. Titres et gros chiffres en Bricolage Grotesque, texte en Instrument Sans (fichiers dans `src/renderer/fonts/`,
+licence OFL jointe, rien n'est chargé sur Internet). Boutons à coins de 10 px, panneaux de 12 px, ombres brunes décalées
+vers le bas, verre dépoli seulement pour les bulles.
+
+Le reste de cette charte vaut toujours pour la marque (nom, ton, logo) et pour Solide, qui reste proposé avec les autres
+styles. Les utilisateurs d'avant passent une fois sur Pêche à la mise à jour ; leur mode clair / sombre et leur accent
+sont gardés, et l'ancien style se rechoisit dans Réglages → Apparence.
+
 ## Nom
 
 - **AyBar**, en un mot, A et B majuscules. Jamais « Aybar », « AYBAR » ni « Ay Bar ».

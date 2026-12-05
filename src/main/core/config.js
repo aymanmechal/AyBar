@@ -13,7 +13,7 @@ const DEFAULT_CONFIG = {
   position: 'bottom',          // 'bottom' | 'top'
   appLabels: false,            // titre de la fenêtre à côté de l'icône (Windows : « Ne jamais combiner »)
   layout: 'pill',              // 'pill' (centrée) | 'left' (pilule à gauche) | 'full'
-  style: 'solid',              // 'glass' | 'liquid' | 'solid' | 'midnight' | 'pop' | 'mocha' | 'terminal' | 'clay'
+  style: 'peche',              // 'peche' | 'glass' | 'liquid' | 'solid' | 'midnight' | 'pop' | 'mocha' | 'terminal' | 'clay'
   mode: 'auto',                // 'auto' (suit Windows) | 'light' | 'dark'
   size: 'medium',              // 'small' | 'medium' | 'large'
   accent: '',                  // couleur d'accent ('' = celle du style)
@@ -83,7 +83,7 @@ const DEFAULT_CONFIG = {
   widgetsScreens: {},          // barre propre à chaque écran secondaire : clé de l'écran (« 1920,0 », voir dock/windows.js monKey) -> widgets
   savedBars: [],               // barres enregistrées (mode personnalisation) : [{ id, title, created (ms), widgets, iconWidgets, deckBar }]
 };
-const STYLES = ['glass', 'liquid', 'solid', 'midnight', 'pop', 'mocha', 'terminal', 'clay'];
+const STYLES = ['peche', 'glass', 'liquid', 'solid', 'midnight', 'pop', 'mocha', 'terminal', 'clay'];
 // Barre enregistrée : seulement des identifiants de widgets et le nombre de boutons Raccourcis (aucune donnée privée)
 function cleanBar(b) {
   if (!b || typeof b !== 'object' || !Array.isArray(b.widgets)) return null;
@@ -125,12 +125,15 @@ function migrate(saved) {
   if (!DOCK_H[config.size]) config.size = 'medium';
   // White / Black sont devenus le style « Solide » en clair / sombre
   if (config.style === 'white' || config.style === 'black') { config.mode = config.style === 'white' ? 'light' : 'dark'; config.style = 'solid'; }
-  if (!STYLES.includes(config.style)) config.style = 'solid';
+  if (!STYLES.includes(config.style)) config.style = 'peche';
   if (!['auto', 'light', 'dark'].includes(config.mode)) config.mode = 'auto';
   if (!['pill', 'left', 'full'].includes(config.layout)) config.layout = 'pill';
+  let changed = false;
+  // Pêche devient le style principal : chaque config passe dessus une seule fois (mode clair / sombre et accent gardés ;
+  // l'ancien style se choisit de nouveau dans Réglages ou en personnalisant le dock)
+  if (!config.seenWidgets.includes('style@peche')) { config.seenWidgets.push('style@peche'); config.style = 'peche'; changed = true; }
   // Nouveaux widgets : ajoutés une seule fois aux configs existantes (l'utilisateur peut ensuite les retirer)
   const NEW = { claude: 'cpu', timer: 'todos', agenda: 'clock', status: 'agenda', media: 'todos', taskview: 'apps', discord: 'cpu' }; // id -> inséré avant
-  let changed = false;
   for (const [id, before] of Object.entries(NEW)) {
     if (config.seenWidgets.includes(id)) continue;
     config.seenWidgets.push(id); changed = true;

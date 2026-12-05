@@ -188,7 +188,7 @@ window.AY = (() => {
     return out;
   };
   // styles du dock (même liste que STYLES dans core/config.js)
-  const STYLES = [['glass', 'Glass'], ['liquid', 'Liquid Glass'], ['solid', 'Solide'], ['midnight', 'Midnight'], ['pop', 'Pop'], ['mocha', 'Catppuccin'], ['terminal', 'Terminal'], ['clay', 'Clay']];
+  const STYLES = [['peche', 'Pêche'], ['glass', 'Glass'], ['liquid', 'Liquid Glass'], ['solid', 'Solide'], ['midnight', 'Midnight'], ['pop', 'Pop'], ['mocha', 'Catppuccin'], ['terminal', 'Terminal'], ['clay', 'Clay']];
   const LAYOUTS = [['pill', 'Centrée'], ['left', 'À gauche'], ['full', 'Pleine largeur']]; // même liste que core/config.js
   const AY = { _: K, STYLES, LAYOUTS, undo, md, register, registry, store, bus, fmt, ring, updateRing, mini, h, esc, set, ui, notify, uid, clamp, levelColor, secondary: SECONDARY, screenKey: SCREEN_KEY, win: WIN };
   Object.defineProperties(AY, {

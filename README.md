@@ -34,8 +34,8 @@ unused memory goes back to Windows. Alarms (timer, Pomodoro, reminders) keep run
 | <img src="docs/img/notes.png" width="380" alt="Notes panel"> | **Notes.** Saved on every keystroke, with a plain `notes.md` copy on disk. The smoke test kills AyBar mid-note and checks nothing is lost. |
 | <img src="docs/img/network.png" width="380" alt="Network panel: live rates, Wi-Fi, Bluetooth and airplane toggles"> | **System corner.** Mixer per app, network with live rates, Bluetooth devices with battery, Wi-Fi and airplane toggles, hidden tray icons, keyboard language, notifications. Extra screens get a compact dock with their own windows. |
 
-Default look: the **Solide** style, ink and off-white with one flat yellow. Seven other styles (Glass, Liquid Glass,
-Midnight, Pop, Catppuccin, Terminal, Clay), light and dark, 3 sizes, bottom or top. Right-click the dock → **Customize**
+Default look: the **Pêche** style, peach (or ink brown in dark mode) with one coral accent and two bundled fonts.
+Eight other styles (Solide, Glass, Liquid Glass, Midnight, Pop, Catppuccin, Terminal, Clay), light and dark, 3 sizes, bottom or top. Right-click the dock → **Customize**
 to drag widgets in and out.
 
 ## Install
