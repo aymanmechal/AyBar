@@ -1996,7 +1996,7 @@ async function footTest() {
     await sw('goals', '83'); await sw('final', '83'); await sw('agenda', '83');
     for (let i = 0; i < 6 && !toasts().some((t) => /Score final/.test(t)); i++) { await window.ay.footRefresh(); await w(300); }
     r.alerts = toasts();
-    r.nextTile = await until(() => /^vs Real Madrid auj\\. \\d\\d:\\d\\d/.test(tile()), 5) && tile();
+    r.nextTile = await until(() => /^vs Real Madrid (auj\\.|demain) \\d\\d:\\d\\d/.test(tile()), 5) && tile();
     // rappel 30 min avant le match contre le Real (25 s après le démarrage du faux ESPN)
     const s = await window.ay.footState(), m = s.teams[0].fixtures.find((x) => x.id === '9002');
     await until(() => Date.now() > m.start - 30 * 60e3 + 500, 40);
