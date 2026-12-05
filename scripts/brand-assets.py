@@ -25,9 +25,9 @@ def mark(small=False):
     """Le signe : carré brun aux coins doux (rayon 23 %), A « Tente » pêche à bouts ronds, barre corail en socle.
     small : variante pour 16-32 px (1 px = 16 unités à 16 px) : trait plus épais, barre plus haute, mêmes proportions."""
     if small:
-        a, sw, bar = 'M60 150 L128 44 L196 150', 48, (48, 192, 160, 32)  # barre sur 2 px pleins à 16 px
+        a, sw, bar = 'M60 152 Q72 80 128 42 Q184 80 196 152', 48, (48, 192, 160, 32)  # barre sur 2 px pleins à 16 px
     else:
-        a, sw, bar = 'M66 162 L128 44 L190 162', 38, (58, 204, 140, 22)  # tracé de la DA (M66 176 L128 58 L190 176) remonté de 14
+        a, sw, bar = 'M66 164 Q78 82 128 42 Q178 82 190 164', 38, (58, 204, 140, 22)  # tracé de la DA (M66 178 Q78 96 128 56 Q178 96 190 178) remonté de 14
     bx, by, bw, bh = bar
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
   <rect width="256" height="256" rx="58" fill="{BROWN}"/>

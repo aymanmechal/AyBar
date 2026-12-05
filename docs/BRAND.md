@@ -126,7 +126,7 @@ Style Solide (et accent par défaut de Glass et Liquid Glass) :
 
 ## Logo
 
-- **Système Ay :** un A fixe (la « Tente ») et **un seul élément corail par projet**, au socle (sous le A) ou au cœur
+- **Système Ay :** un A fixe (la « Tente bombée » : jambes légèrement bombées vers l'extérieur, bouts ronds) et **un seul élément corail par projet**, au socle (sous le A) ou au cœur
   (dans le creux du A). Source : `/home/ayman/Documents/DA/logo-systeme.html`.
 - **Le signe d'AyBar :** le A pêche (`#FBE2D3`), trait de 38 / 256 à bouts et angles arrondis, remonté de 14 / 256,
   au-dessus d'**une barre corail** (`#FF6B45`, 140 × 22, bouts ronds) en socle, sur un **carré brun encre** (`#2B1B14`)
