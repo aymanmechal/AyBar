@@ -4,7 +4,7 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
-    version: '1.0.26', date: '',
+    version: '1.0.26', date: '2026-12-05',
     items: [
       'Nouveau logo : un A pêche sur un carré brun aux coins doux, avec une barre corail en dessous. Il change aussi sur l\'icône de l\'app et dans la zone de notification.',
       'Le style Pêche s\'appelle maintenant Ay. Rien ne change pour toi : tes couleurs et tes réglages restent les mêmes.',
