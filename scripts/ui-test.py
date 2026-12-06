@@ -117,6 +117,10 @@ def scenarios():
         fail(f'menu clic droit : pas affiche au-dessus de la barre (fenetre {menu})')
         for w in windows_of_ours(0): print('     ' + w, flush=True)
         for l in open(LOG, encoding='utf8', errors='replace').read().splitlines()[-12:]: print('     journal : ' + l[:200], flush=True)
+        key(ESC); time.sleep(0.6)
+        click(1450, 1058, right=True); time.sleep(3)  # fond de la barre : menu du dock
+        print(f'     fond de la barre : menu {menu_rect()}', flush=True)
+        for l in [l for l in open(LOG, encoding='utf8', errors='replace').read().splitlines() if 'UITEST_CLIC' in l or 'menu' in l][-10:]: print('     journal : ' + l[:200], flush=True)
     key(ESC); time.sleep(0.6); check('menu clic droit + Echap')
     click(110, 1050, right=True)
     t0 = time.time()
@@ -258,7 +262,11 @@ def main():
         if os.environ.get('CI'): c['reserveSpace'] = False
         json.dump(c, open(CFG, 'w', encoding='utf8'), indent=2, ensure_ascii=False)
         kill(); time.sleep(1)
-        subprocess.Popen('npm start', shell=True, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # trace des clics droits dans le journal (diagnostic du menu du clic droit)
+        spy = ("for (const t of ['pointerdown', 'mousedown', 'contextmenu']) document.addEventListener(t, (e) => { if (e.button === 2) {"
+               " const n = e.target; console.warn('UITEST_CLIC', t, e.screenX, e.screenY, n.tagName + '.' + String(n.className).slice(0, 30), e.defaultPrevented); } }, true);")
+        env = {**os.environ, 'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'uitest0.png'), 'AYBAR_SNAPSHOT_JS': spy, 'AYBAR_SNAPSHOT_QUIT': '0'}
+        subprocess.Popen('npm start', shell=True, cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         mv(960, 300); time.sleep(13)
         scenarios()
         # Bloc-notes épinglé en premier (les autres épingles passent derrière)
