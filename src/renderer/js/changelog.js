@@ -4,6 +4,12 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.27', date: '',
+    items: [
+      'Les menus du clic droit (apps, dossiers, dock, icône d\'AyBar dans la zone de notification) prennent les couleurs de ton style, en clair comme en sombre, au lieu du gris de Windows. Ils se pilotent aussi au clavier : flèches, Entrée, Échap.',
+    ],
+  },
+  {
     version: '1.0.26', date: '2026-12-05',
     items: [
       'Nouveau logo : un A pêche sur un carré brun aux coins doux, avec une barre corail en dessous. Il change aussi sur l\'icône de l\'app et dans la zone de notification.',

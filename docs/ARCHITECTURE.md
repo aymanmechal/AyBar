@@ -22,7 +22,7 @@ AyBar = un processus principal Electron (Node) + une fenêtre de rendu par écra
 |---|---|---|
 | `core/` | socle sans métier : `log`, `config` (+ `cfg.events`), `state`, `constants`, `paths`, `util`, `timers`, `bus`, `proc`, `profile`, `modes` | `core` |
 | `platform/` | pont Windows : `native.js` (hôtes `helper` et `sys`), `taskbar.js`, `shortcut.js` (.lnk en cache), scripts `.ps1`, `native/host.cs`, faux helper et helper Linux | `core`, `platform` (journal : `console.error`, jamais `core/log`) |
-| `dock/` | la fenêtre du dock : écrans, AppBar (espace réservé), plein écran, souris, maximisé, thème, veille | `core`, `platform`, `dock` |
+| `dock/` | la fenêtre du dock : écrans, AppBar (espace réservé), plein écran, souris, maximisé, thème, veille ; `menu` : menu du clic droit (fenêtre `renderer/menu.html` réutilisée, au style actif) | `core`, `platform`, `dock` |
 | `features/` | **une fonctionnalité = un dossier** (ou un fichier de `features/system/`), qui déclare elle-même ses canaux IPC | tout sauf `app` |
 | `app/` | réglages (`config:get/set`), démarrage avec la session, sauvegarde, icône de notification, mises à jour | tout sauf `features` |
 | `main.js` | démarrage, arrêt et branchements entre couches (événements des helpers, barre Windows) **uniquement** | tout |
@@ -75,8 +75,11 @@ Pas de framework ni de bundler : des scripts classiques chargés **dans l'ordre*
 - CSS : le noyau a ses feuilles dans `styles/` (`tokens`, `base`, `dock`, `panel`, `edit`, `slider`, `proclist`,
   puis un fichier par style dans `styles/themes/`, puis `perf.css`) ; **chaque widget injecte son propre CSS**
   (`document.createElement('style')` en fin de fichier).
+- Menu du clic droit : `menu.html` + `menu.css` + `js/menu.js` (page à part, fenêtre de `src/main/dock/menu.js`) ;
+  il lit les variables des styles (`--panel`, `--fg`, `--hover`, `--bad`…). Le processus principal décrit le menu
+  avec le gabarit de `Menu.buildFromTemplate` (plus `type: 'header'` et `danger: true`).
 - **Ajouter un style** : `styles/themes/<nom>.css` (règles sous `body[data-style="<nom>"]`), la balise `<link>` dans
-  `index.html`, l'entrée dans `STYLES` (`src/main/core/config.js` et `js/core/base.js`) et sa pastille `.sw-<nom>`
+  `index.html` et dans `menu.html`, l'entrée dans `STYLES` (`src/main/core/config.js` et `js/core/base.js`) et sa pastille `.sw-<nom>`
   dans `widgets/settings.js`.
 
 ## Règles qui gardent la barre fluide

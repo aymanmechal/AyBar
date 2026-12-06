@@ -1,5 +1,5 @@
 'use strict';
-const { app, ipcMain, shell, Menu, dialog, Notification } = require('electron');
+const { app, ipcMain, shell, dialog, Notification } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -15,6 +15,7 @@ const away = require('../../dock/away');
 const S = require('../../core/state');
 const bus = require('../../core/bus');
 const mouse = require('../../dock/mouse');
+const ctxMenu = require('../../dock/menu');
 const pinStore = require('./pins');
 const { splitArgs } = require('../../core/util');
 const appsWin = require('./windows');
@@ -64,14 +65,15 @@ ipcMain.on('menu:dock', (e, { id, index, name, removable, tile, iconOnly, acts =
     tpl.push({ label: 'Gestionnaire des tâches', click: () => spawn('cmd.exe', ['/c', 'start', '', 'taskmgr.exe'], { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref() });
     tpl.push({ label: 'Paramètres de la barre des tâches', click: () => shell.openExternal('ms-settings:taskbar') });
   }
-  popupMenu(Menu.buildFromTemplate(tpl), w);
+  popupMenu(tpl, w);
 });
-// Menu contextuel natif : Windows ne le ferme (Échap, clic ailleurs) que si sa fenêtre est au premier plan.
-// Le dock n'est jamais focusable : il le devient le temps du menu, puis rend la main.
-function popupMenu(menu, w) {
+// Menu du clic droit (dock/menu.js) : sa fenêtre prend le focus. Le dock garde son panneau ouvert pendant le menu,
+// puis, comme après une perte de focus, le ferme et rend la main (dock non focusable, clic traversant recalculé).
+function popupMenu(tpl, w) {
   if (!w || w.isDestroyed()) return;
-  w.setFocusable(true); w.focus(); mouse.applyMouse(w, true);
-  menu.popup({ window: w, callback: () => { if (!w.isDestroyed()) { w.setFocusable(false); w.blur(); mouse.applyMouse(w, true); } } });
+  const tell = (on) => { if (!w.isDestroyed()) w.webContents.send('dock:cmd', { cmd: 'menu', on }); };
+  const shown = ctxMenu.popup(tpl, () => { tell(false); if (!w.isDestroyed()) mouse.applyMouse(w, true); });
+  if (shown) tell(true);
 }
 
 // ---------------- Fichiers récents par app (liste de raccourcis du clic droit) ----------------
@@ -123,7 +125,7 @@ async function jumpList(item) {
   if (!exe) return out;
   const rec = (await recentFiles()).filter((o) => o.handler && o.handler === exe).slice(0, 8);
   if (rec.length) {
-    out.push({ label: exe === 'explorer.exe' ? 'Dossiers récents' : 'Récents', enabled: false });
+    out.push({ label: exe === 'explorer.exe' ? 'Dossiers récents' : 'Récents', type: 'header' });
     const icons = await Promise.all(rec.map((o) => menuIcon(o.file, o.dir)));
     rec.forEach((o, i) => out.push({ label: o.name.length > 48 ? o.name.slice(0, 46) + '…' : o.name, toolTip: o.file, icon: icons[i], click: () => shell.openPath(o.file) }));
   }
@@ -180,14 +182,14 @@ ipcMain.on('menu:pin', (_e, { id, appIndex, acts = [] }) => {
       click: () => pinStore.setPins((config.pins || []).map((x) => (x.id === id ? { ...x, color: c } : x))) })) });
     tpl.push({ label: 'Tout ouvrir', enabled: p.apps.length > 0, click: () => p.apps.forEach((a) => open(a.path, a.name)) });
     tpl.push({ type: 'separator' });
-    tpl.push({ label: 'Supprimer le dossier (garder les apps)', click: () => pinStore.folderDelete(id) });
+    tpl.push({ label: 'Supprimer le dossier (garder les apps)', danger: true, click: () => pinStore.folderDelete(id) });
   } else {
     tpl.push({ label: 'Ouvrir', click: () => open(p.path, p.name) });
     if (!/^shell:/i.test(p.path)) tpl.push({ label: 'Ouvrir l\'emplacement', click: () => shell.showItemInFolder(p.path) });
     tpl.push({ type: 'separator' });
     tpl.push({ label: 'Désépingler', click: () => pinStore.setPins(pins.filter((x) => x.id !== id)) });
   }
-  popupMenu(Menu.buildFromTemplate(tpl), dock.senderWin(_e));
+  popupMenu(tpl, dock.senderWin(_e));
 });
 ipcMain.on('menu:app', async (_e, item) => {
   pinStore.setMenuSender(dock.senderWin(_e));
@@ -213,7 +215,7 @@ ipcMain.on('menu:app', async (_e, item) => {
     // Forcer l'arrêt : tue le processus (jamais l'explorateur, qui porte aussi le bureau et la barre)
     const isShell = /\\explorer\.exe$/i.test(item.path || '');
     if (pids.length && !isShell) {
-      tpl.push({ label: 'Forcer l\'arrêt…', click: async () => {
+      tpl.push({ label: 'Forcer l\'arrêt…', danger: true, click: async () => {
         const name = item.name || path.basename(item.path || '', '.exe');
         const { response } = await dialog.showMessageBox({ type: 'warning', buttons: ['Forcer l\'arrêt', 'Annuler'], defaultId: 1, cancelId: 1, noLink: true,
           title: 'AyBar', message: `Forcer l'arrêt de ${name} ?`, detail: 'Le travail non enregistré sera perdu.' });
@@ -224,7 +226,7 @@ ipcMain.on('menu:app', async (_e, item) => {
       } });
     }
   }
-  if (tpl.length) popupMenu(Menu.buildFromTemplate(tpl), dock.senderWin(_e));
+  if (tpl.length) popupMenu(tpl, dock.senderWin(_e));
 });
 
 Object.assign(module.exports, { recentFiles });

@@ -216,7 +216,7 @@ function pinMenuItems(item) {
 
 // ---------- Dossiers d'apps ----------
 const FOLDER_COLORS = [['', 'Aucune'], ['#0a84ff', 'Bleu'], ['#5e5ce6', 'Indigo'], ['#bf5af2', 'Violet'], ['#ff375f', 'Rose'], ['#ff453a', 'Rouge'], ['#ff9f0a', 'Orange'], ['#ffd60a', 'Jaune'], ['#30d158', 'Vert'], ['#64d2ff', 'Cyan'], ['#8e8e93', 'Gris']];
-// Pastille de couleur pour les menus natifs (Electron ne lit pas le SVG : on dessine les pixels)
+// Pastille de couleur des menus du clic droit (image 16 px dessinée pixel par pixel, comme une icône de fichier)
 const dotCache = new Map();
 function dotIcon(hex) {
   if (!hex) return undefined;

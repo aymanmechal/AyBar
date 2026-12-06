@@ -95,6 +95,11 @@ contextBridge.exposeInMainWorld('ay', {
   onFolderOpen: (cb) => on('folder:open', cb),
   dockMenu: (o) => ipcRenderer.send('menu:dock', o),
   onDockCmd: (cb) => on('dock:cmd', cb),
+  // fenêtre du menu du clic droit (menu.html)
+  onMenuShow: (cb) => on('menu:show', cb),
+  menuOpen: (bounds) => ipcRenderer.send('menu:open', bounds),
+  menuPick: (id) => ipcRenderer.send('menu:pick', id),
+  menuClose: () => ipcRenderer.send('menu:close'),
   onClaude: (cb) => on('claude', cb),
   onClaudeLogin: (cb) => on('claude:login', cb),
 

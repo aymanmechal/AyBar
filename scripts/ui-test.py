@@ -91,7 +91,13 @@ def scenarios():
     click(1593, 1052); time.sleep(1.2); key(ESC); time.sleep(0.6); check('icones cachees + Echap')
     keyboard_scenario()
     win_keys_scenario()
-    click(110, 1050, right=True); time.sleep(1.2); key(ESC); time.sleep(0.6); check('menu clic droit + Echap')
+    # menu du clic droit (fenêtre d'AyBar au-dessus de la barre) : fermé par Échap, puis par un clic ailleurs
+    click(110, 1050, right=True); time.sleep(1.2)
+    if not ours(200, 1000): fail('menu clic droit : pas affiche au-dessus de la barre')
+    key(ESC); time.sleep(0.6); check('menu clic droit + Echap')
+    click(110, 1050, right=True); time.sleep(1.2); click(960, 700); time.sleep(0.6)
+    if ours(200, 1000): fail('menu clic droit : encore ouvert apres un clic ailleurs')
+    check('menu clic droit + clic ailleurs')
     drag(110, 1050, 150, 1050); time.sleep(0.6); drag(150, 1050, 110, 1050); time.sleep(0.8); check('glisser app aller-retour')
     drag(110, 1050, 110, 900); time.sleep(1.0); check('glisser app hors barre')
     # Verrou du coin droit : double clic = retour à l'état de départ

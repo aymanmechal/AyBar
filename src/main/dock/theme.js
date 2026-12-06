@@ -20,7 +20,7 @@ function readSysTheme() {
 const scheme = () => (config.mode === 'light' || config.mode === 'dark' ? config.mode : sysDark ? 'dark' : 'light');
 function applyScheme() {
   const sc = scheme();
-  if (nativeTheme.themeSource !== sc) nativeTheme.themeSource = sc;   // menus clic droit natifs assortis
+  if (nativeTheme.themeSource !== sc) nativeTheme.themeSource = sc;   // boîtes de dialogue et menu de l'icône (hors Windows) assortis
   dock.send('scheme', { system: sysDark ? 'dark' : 'light', scheme: sc });
 }
 ipcMain.handle('scheme:get', () => ({ system: sysDark ? 'dark' : 'light', scheme: scheme() }));

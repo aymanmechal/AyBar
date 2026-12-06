@@ -8,6 +8,7 @@ const ROOT = path.join(MAIN, '..', '..');
 module.exports = {
   PRELOAD: path.join(MAIN, 'preload.js'),
   RENDERER_INDEX: path.join(ROOT, 'src', 'renderer', 'index.html'),
+  MENU_HTML: path.join(ROOT, 'src', 'renderer', 'menu.html'),
   TRAY_ICON: path.join(ROOT, 'assets', 'tray.png'),
   PKG: path.join(ROOT, 'package.json'),
 };

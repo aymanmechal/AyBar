@@ -141,7 +141,7 @@
     }
   }
 
-  // Actions d'un menu natif (clic droit) : gardées ici, le processus principal renvoie le numéro choisi (dock:cmd « act »)
+  // Actions du menu du clic droit : gardées ici, le processus principal renvoie le numéro choisi (dock:cmd « act »)
   AY.menuActs = (acts) => {
     K.menuActs = acts;
     return acts.map((a) => ({ label: a.label, checked: a.checked, enabled: a.enabled, sep: a.sep, group: a.group }));
@@ -193,7 +193,9 @@
     });
     window.ay.onDockCmd((c) => {
       // après la fermeture du menu (qui rend le focus et ferme les panneaux) : sinon le panneau ouvert se refermerait aussitôt
-      if (c.cmd === 'act') { const a = (K.menuActs || [])[c.i]; if (a && a.run) setTimeout(a.run, 160); }
+      // menu du clic droit ouvert : le panneau reste ouvert pendant le menu, puis se comporte comme après une perte de focus
+      if (c.cmd === 'menu') { K.keepPanelOnBlur('ctx-menu', c.on); if (!c.on) K.dockBlurred(); }
+      else if (c.cmd === 'act') { const a = (K.menuActs || [])[c.i]; if (a && a.run) setTimeout(a.run, 160); }
       else if (c.cmd === 'edit') setEdit(true);
       else if (c.cmd === 'remove') removeWidget(c.index);
       else if (c.cmd === 'icon') K.setIconOnly(c.id, c.on);

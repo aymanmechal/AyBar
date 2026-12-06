@@ -53,6 +53,15 @@
     return true;
   }
 
+  // focus perdu (aussi à la fermeture du menu du clic droit) : le panneau se ferme, sauf saisie en cours ou menu externe
+  function dockBlurred() {
+    if (document.hasFocus() || K.panelKept()) return;
+    if (K.typing()) K.openPanel.kept = true;
+    else { kbdOff(); K.closePanel(); }
+    if (K.editing && !K.wdrag && !K.wadd) K.setEdit(false);
+  }
+  K.dockBlurred = dockBlurred;
+
   function initEvents() {
     window.ay.onKeyboard(kbdOn);
     document.addEventListener('keydown', (e) => {
@@ -65,12 +74,7 @@
     document.addEventListener('drop', (e) => e.preventDefault());
     $('#panel').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) K.closePanel(); });
     // fenêtre quittée : le panneau se ferme, sauf saisie en cours ou menu externe (Échap, sa tuile ou un clic dans le dock le ferment)
-    window.addEventListener('blur', () => setTimeout(() => {
-      if (document.hasFocus() || K.panelKept()) return;
-      if (K.typing()) K.openPanel.kept = true;
-      else { kbdOff(); K.closePanel(); }
-      if (K.editing && !K.wdrag && !K.wadd) K.setEdit(false);
-    }, 50));
+    window.addEventListener('blur', () => setTimeout(dockBlurred, 50));
     K.initEdit();
     window.addEventListener('resize', K.positionPanel);
     window.ay.onDockLeave(() => K.hideTip()); // la souris a quitté le dock (même sans événement « mouseout »)

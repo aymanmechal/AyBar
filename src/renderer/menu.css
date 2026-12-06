@@ -1,0 +1,58 @@
+/* Menu du clic droit (menu.html) : une surface pleine, des entrées à coins doux, la couleur du style actif.
+   Les couleurs viennent des variables des styles (themes/) ; le style Ay (peche) a les siennes plus bas. */
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+body {
+  --mn-base: #1c1c1f;                       /* sous les panneaux translucides (Glass, Liquid Glass) : le menu reste plein */
+  --mn-bg: var(--panel);
+  --mn-r: max(var(--r-panel), 6px);
+  --mn-hover: var(--hover);
+  --mn-mark: var(--fg);
+  --mn-shadow: 0 0 0 1px var(--border), 0 12px 28px -8px rgb(0 0 0 / .6);
+  font: 13px/1.25 var(--font); color: var(--fg);
+  user-select: none; cursor: default; -webkit-font-smoothing: antialiased;
+}
+body[data-scheme="light"] { --mn-base: #f6f5f1; --mn-shadow: 0 0 0 1px var(--border), 0 10px 24px -8px rgb(0 0 0 / .22); }
+body[data-style="liquid"][data-scheme="light"] { --mn-hover: rgba(0, 0, 0, .07); } /* son survol blanc ne se voit pas sur un menu plein */
+/* Ay : surface crème (ou brun), survol corail doux, coche corail foncé, ombre brune décalée vers le bas */
+body[data-style="peche"] {
+  --mn-bg: var(--p-surface); --mn-r: 12px; --mn-hover: var(--p-soft); --mn-mark: var(--p-accent-ink);
+  --mn-shadow: 0 0 0 1px var(--p-line), 0 12px 28px -8px rgb(0 0 0 / .7);
+  font-size: 14px;
+}
+body[data-style="peche"][data-scheme="light"] { --mn-shadow: var(--p-shadow-2); }
+
+.mn {
+  position: absolute; box-sizing: border-box; min-width: 200px; max-width: 380px; padding: 6px;
+  /* deux couches unies : la couleur du style par-dessus un fond plein */
+  background: linear-gradient(var(--mn-bg), var(--mn-bg)), var(--mn-base);
+  border-radius: var(--mn-r); box-shadow: var(--mn-shadow);
+  overflow-y: auto; overscroll-behavior: contain; outline: none;
+}
+.mn[hidden] { display: none; }
+body .mn:focus-visible { outline: none; } /* le focus clavier se voit sur l'entrée active */
+.mn::-webkit-scrollbar { width: 8px; }
+.mn::-webkit-scrollbar-thumb { background: var(--sep); border-radius: 4px; border: 2px solid transparent; background-clip: padding-box; }
+
+.it {
+  display: flex; align-items: center; gap: 10px; min-height: 20px; padding: 6px 10px;
+  border-radius: max(calc(var(--mn-r) - 6px), 3px); white-space: nowrap;
+}
+.it.on { background: var(--mn-hover); }
+body.kbd .it.on { box-shadow: inset 0 0 0 2px var(--accent); }
+.it.off { opacity: .45; }
+.it .lb { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.it .ac { color: var(--fg2); font-size: 12px; margin-left: 18px; font-variant-numeric: tabular-nums; }
+.it .ch { width: 16px; height: 16px; flex: none; display: grid; place-items: center; color: var(--mn-mark); }
+.it .ch img { width: 16px; height: 16px; }
+/* icônes Lucide (charte) : coche un peu plus épaisse, flèche du sous-menu au trait normal */
+.it .ch svg, .it .go { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.it .ch i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.it .go { flex: none; color: var(--fg2); stroke-width: 2; }
+/* action destructrice : la couleur d'alerte du style, rapprochée du texte pour rester lisible (contraste AA) */
+.it.dg { color: color-mix(in srgb, var(--bad) 75%, var(--fg)); }
+body[data-style="peche"] .it.dg { color: var(--bad); }
+.it.dg.on { background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.mn:not(.marks) .ch { display: none; }
+.hd { padding: 8px 10px 3px; font-size: 12px; font-weight: 600; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hd:first-child { padding-top: 4px; }
+.sep { height: 1px; margin: 4px 6px; background: var(--sep); }

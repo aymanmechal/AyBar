@@ -19,6 +19,11 @@ function install() {
     screen.screenToDipRect = (w, r) => { const s = sf(w); return { x: r.x / s, y: r.y / s, width: r.width / s, height: r.height / s }; };
   }
   if (process.env.AYBAR_FAKE_SCREENS) fakeScreens(process.env.AYBAR_FAKE_SCREENS);
+  // AYBAR_FAKE_CURSOR=fichier.json (tests) : position du curseur { "x": 10, "y": 20 } lue dans ce fichier (écran virtuel sans souris)
+  if (process.env.AYBAR_FAKE_CURSOR) {
+    const real = screen.getCursorScreenPoint.bind(screen);
+    screen.getCursorScreenPoint = () => { try { return JSON.parse(fs.readFileSync(process.env.AYBAR_FAKE_CURSOR, 'utf8')); } catch { return real(); } };
+  }
 }
 
 // AYBAR_FAKE_SCREENS=fichier.json (tests) : écrans en plus de l'écran réel (le principal), chacun avec son échelle, comme

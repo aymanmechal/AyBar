@@ -2544,7 +2544,151 @@ async function troubleshootTest() {
   return bad.length ? 1 : 0;
 }
 
+// Menu du clic droit (hors Windows) : la fenêtre menu.html est pilotée par le protocole de débogage de Chromium
+// (vraies touches et clics) ; le curseur est simulé (AYBAR_FAKE_CURSOR). Ouverture sur une app, contenu, clavier,
+// sous-menu, action, Échap, clic à côté, couleurs du style Ay en clair et en sombre, menu gardé dans l'écran près des bords.
+async function menusTest() {
+  const dir = path.join(OUT, 'menus');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true, style: 'peche', mode: 'light', widgets: ['start', 'apps', 'clock', 'settings'] }));
+  const CUR = path.join(dir, 'cursor.json'), PORT = 9300 + (process.pid % 500);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const log = () => { try { return fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8'); } catch { return ''; } };
+  const t = Date.now();
+  const p = require('child_process').spawn(electron, [...ARGS, '--user-data-dir=' + dir, '--remote-debugging-port=' + PORT], { cwd: ROOT, stdio: 'ignore',
+    env: { ...process.env, AYBAR_FAKE: '1', AYBAR_FAKE_CURSOR: CUR } });
+  const kill = setTimeout(() => p.kill('SIGKILL'), 120e3);
+  async function target(re) {
+    for (let i = 0; i < 150; i++) {
+      try { const t = (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).find((x) => re.test(x.url)); if (t) return t; } catch {}
+      await sleep(200);
+    }
+    throw new Error('page introuvable : ' + re);
+  }
+  async function connect(re) {
+    const ws = new WebSocket((await target(re)).webSocketDebuggerUrl), wait = new Map();
+    let n = 0;
+    await new Promise((ok, ko) => { ws.onopen = ok; ws.onerror = ko; });
+    ws.onmessage = (m) => { const d = JSON.parse(m.data); if (wait.has(d.id)) { wait.get(d.id)(d); wait.delete(d.id); } };
+    const send = (method, params = {}) => new Promise((ok) => { const id = ++n; wait.set(id, ok); ws.send(JSON.stringify({ id, method, params })); });
+    const ev = async (expression) => {
+      const d = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (d.result.exceptionDetails) throw new Error(d.result.exceptionDetails.exception ? d.result.exceptionDetails.exception.description : 'erreur');
+      return d.result.result.value;
+    };
+    const VK = { ArrowDown: 40, ArrowUp: 38, ArrowRight: 39, ArrowLeft: 37, Enter: 13, Escape: 27, Home: 36, End: 35 };
+    const key = async (k) => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: k, code: k, windowsVirtualKeyCode: VK[k] || k.toUpperCase().charCodeAt(0), ...(type === 'keyDown' && k.length === 1 ? { text: k } : {}) }); await sleep(60); };
+    const mouse = async (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 });
+    return { send, ev, key, mouse, close: () => ws.close() };
+  }
+  const r = {};
+  let dk = null, mn = null;
+  try {
+    dk = await connect(/index\.html/);
+    for (let i = 0; i < 60 && !(await dk.ev(`!!document.querySelector('.w-apps .app.running:not(.folder)')`)); i++) await sleep(250);
+    const scr = await dk.ev(`({ w: screen.width, h: screen.height })`);
+    const at = await dk.ev(`(() => { const b = document.querySelector('.w-apps .app.running:not(.folder)').getBoundingClientRect(); return { x: Math.round(screenX + b.left + b.width / 2), y: Math.round(screenY + b.top + b.height / 2) }; })()`);
+    const setCursor = (q) => fs.writeFileSync(CUR, JSON.stringify(q));
+    const rightClick = () => dk.ev(`document.querySelector('.w-apps .app.running:not(.folder)').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))`);
+    const state = () => mn.ev(`(() => { const m = document.querySelector('.mn:not([data-of])'), s = document.querySelector('.mn[data-of]:not([hidden])'), on = (s && s.querySelector('.it.on')) || document.querySelector('.it.on');
+      return { vis: document.visibilityState === 'visible' && !!m, on: on && on.textContent, sub: s ? [...s.querySelectorAll('.it')].map((n) => n.textContent) : null,
+        box: m && [screenX + m.offsetLeft, screenY + m.offsetTop, m.offsetWidth, m.offsetHeight], win: [screenX, screenY, outerWidth, outerHeight] }; })()`);
+    const until = async (f) => { for (let i = 0; i < 40; i++) { const s = await state(); if (f(s)) return s; await sleep(100); } return state(); };
+    // ouvert : la place de la fenêtre arrive au rendu un peu après l'affichage
+    const openMenu = async () => { await rightClick(); if (!mn) mn = await connect(/menu\.html/); await until((s) => s.vis); await sleep(400); return state(); };
+    const colors = () => mn.ev(`(() => { const css = (n, k) => getComputedStyle(n)[k], m = document.querySelector('.mn');
+      return { bg: css(m, 'backgroundImage').match(/rgba?[(][^)]*[)]/)[0], fg: css(m.querySelector('.it .lb'), 'color'), r: css(m, 'borderRadius'),
+        hover: document.querySelector('.it.on') && css(document.querySelector('.it.on'), 'backgroundColor'),
+        ring: document.querySelector('.it.on') && css(document.querySelector('.it.on'), 'boxShadow'), danger: css(m.querySelector('.it.dg'), 'color') }; })()`);
+    const shot = async (name) => { const d = await mn.send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(OUT, name), Buffer.from(d.result.data, 'base64')); };
+
+    setCursor(at);
+    const s0 = await openMenu();
+    r.open = s0.vis;
+    r.labels = await mn.ev(`[...document.querySelectorAll('.mn:not([data-of]) > *')].map((n) => n.classList.contains('sep') ? '—' : n.textContent)`);
+    r.danger = await mn.ev(`[...document.querySelectorAll('.mn:not([data-of]) .it.dg')].map((n) => n.textContent)`);
+    r.nearCursor = s0.box && Math.abs(s0.box[1] + s0.box[3] - at.y) <= 1 && Math.abs(s0.box[0] - at.x) <= 1; // au-dessus du curseur (le dock est en bas)
+    r.aboveBar = s0.box && s0.box[1] < at.y - 100;
+    await mn.key('ArrowDown');
+    r.light = await colors();
+    await shot('menu-clair.png');
+    r.k1 = (await state()).on;
+    await mn.key('End'); r.kEnd = (await state()).on;
+    await mn.key('Home'); r.kHome = (await state()).on;
+    await mn.key('ArrowUp'); r.kUp = (await state()).on;
+    await mn.key('a'); r.kLetter = (await state()).on;
+    await mn.key('ArrowRight'); const sr = await state(); r.subOpen = sr.sub; r.subOn = sr.on;
+    await mn.key('ArrowLeft'); const sl = await state(); r.subBack = !sl.sub && sl.on;
+    await mn.key('Escape'); r.escClosed = !(await until((s) => !s.vis)).vis;
+    // survol : le sous-menu s'ouvre seul
+    await openMenu();
+    const subAt = await mn.ev(`(() => { const n = [...document.querySelectorAll('.it')].find((x) => x.getAttribute('aria-haspopup')); const b = n.getBoundingClientRect(); return [b.left + 20, b.top + b.height / 2]; })()`);
+    await mn.mouse('mouseMoved', subAt[0], subAt[1]);
+    r.hoverSub = !!(await until((s) => s.sub)).sub;
+    // clic dans la marge (à côté du menu) : fermé
+    await mn.mouse('mousePressed', 2, 2); await mn.mouse('mouseReleased', 2, 2);
+    r.clickAway = !(await until((s) => !s.vis)).vis;
+    // action au clavier : « Désépingler » (lettre d), Entrée
+    const before = JSON.stringify(await dk.ev(`window.ay.getConfig().then((c) => [c.pins, c.hiddenPins])`));
+    await openMenu();
+    await mn.key('d'); r.pick = (await state()).on;
+    await mn.key('Enter');
+    r.pickClosed = !(await until((s) => !s.vis)).vis;
+    await sleep(500);
+    r.pickDone = JSON.stringify(await dk.ev(`window.ay.getConfig().then((c) => [c.pins, c.hiddenPins])`)) !== before;
+    // sombre
+    await dk.ev(`window.ay.setConfig({ mode: 'dark' })`); await sleep(600);
+    await openMenu(); await mn.key('ArrowDown');
+    r.dark = await colors();
+    await shot('menu-sombre.png');
+    await mn.key('Escape'); await until((s) => !s.vis);
+    // près des bords : coin bas droit, puis coin haut gauche
+    for (const [k, q] of [['corner', { x: scr.w - 3, y: scr.h - 3 }], ['topLeft', { x: 2, y: 2 }]]) {
+      setCursor(q);
+      const s = await openMenu();
+      r[k] = s.box && s.win && s.box[0] >= 0 && s.box[1] >= 0 && s.box[0] + s.box[2] <= scr.w && s.box[1] + s.box[3] <= scr.h
+        && s.win[0] >= 0 && s.win[1] >= 0 && s.win[0] + s.win[2] <= scr.w && s.win[1] + s.win[3] <= scr.h
+        && Math.abs((k === 'corner' ? s.box[0] + s.box[2] : s.box[0]) - q.x) <= 1;
+      if (!r[k]) r[k + 'Box'] = s;
+      await mn.key('Escape'); await until((x) => !x.vis);
+    }
+  } catch (e) { r.error = e.message; }
+  if (dk) dk.close();
+  if (mn) mn.close();
+  clearTimeout(kill);
+  p.kill();
+  await sleep(500);
+  const L = log();
+  const rgb = (c) => (c || '').replace(/\s/g, '');
+  const checks = [
+    ['clic droit sur une app : menu ouvert, au-dessus du curseur et de la barre', r.open && r.nearCursor && r.aboveBar],
+    ['contenu : actions de l\'app, sous-menu « Ajouter à un dossier », « Forcer l\'arrêt… » en couleur danger',
+      Array.isArray(r.labels) && ['Nouvelle fenêtre', 'Désépingler', 'Ajouter à un dossier', 'Réduire', 'Fermer la fenêtre', 'Forcer l\'arrêt…'].every((l) => r.labels.includes(l)) && r.labels.includes('—')
+      && JSON.stringify(r.danger) === '["Forcer l\'arrêt…"]'],
+    ['clavier : flèches, Début, Fin, première lettre', r.k1 === r.labels[0] && r.kEnd === 'Forcer l\'arrêt…' && r.kHome === r.labels[0] && r.kUp === 'Forcer l\'arrêt…' && r.kLetter === 'Ajouter à un dossier'],
+    ['sous-menu : flèche droite l\'ouvre (1re entrée active), flèche gauche revient', Array.isArray(r.subOpen) && r.subOpen.includes('Nouveau dossier') && r.subOn === r.subOpen[0] && r.subBack === 'Ajouter à un dossier'],
+    ['sous-menu ouvert au survol', r.hoverSub],
+    ['Échap ferme le menu', r.escClosed],
+    ['clic à côté du menu : fermé', r.clickAway],
+    ['Entrée sur « Désépingler » : menu fermé, app désépinglée', r.pick === 'Désépingler' && r.pickClosed && r.pickDone],
+    ['style Ay clair : surface crème, survol corail doux, focus clavier corail, rayon 12, danger framboise', !!r.light && rgb(r.light.bg) === 'rgb(255,246,239)' && rgb(r.light.hover) === 'rgb(255,210,191)'
+      && /rgb\(255,107,69\).*inset/.test(rgb(r.light.ring)) && r.light.r === '12px' && rgb(r.light.danger) === 'rgb(180,35,79)' && rgb(r.light.fg) === 'rgb(43,27,20)'],
+    ['style Ay sombre : surface brune, survol corail sombre, texte crème', !!r.dark && rgb(r.dark.bg) === 'rgb(38,29,24)' && rgb(r.dark.hover) === 'rgb(74,37,25)' && rgb(r.dark.fg) === 'rgb(244,233,222)'],
+    ['près du coin bas droit : menu et fenêtre dans l\'écran, ouverts vers la gauche', r.corner],
+    ['près du coin haut gauche : menu et fenêtre dans l\'écran', r.topLeft],
+    ['journal sans erreur', !r.error && !L.split('\n').some((l) => BAD.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  console.log(`${bad.length ? '✗' : '✓'} menus du clic droit : ouverture, clavier, action, fermeture, couleurs Ay, bords de l'écran (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    ' + JSON.stringify(r).slice(0, 2000));
+  for (const l of L.split('\n').filter((x) => BAD.test(x)).slice(0, 8)) console.log('    ' + l.slice(0, 300));
+  return bad.length ? 1 : 0;
+}
+
 (async () => {
+  if (!WIN) failed += await menusTest();
   if (!WIN) failed += await deckTest();
   if (!WIN) failed += await troubleshootTest();
   if (!WIN) failed += await footTest();
