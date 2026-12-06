@@ -78,7 +78,7 @@ def menu_rect():
         k.QueryFullProcessImageNameW(hp, 0, buf, ctypes.byref(n)); k.CloseHandle(hp)
         r = W.RECT(); u.GetWindowRect(h, ctypes.byref(r))
         if os.path.basename(buf.value).lower() in ('electron.exe', 'aybar.exe') and u.IsWindowVisible(h) \
-                and 40 < r.right - r.left < 600 and 40 < r.bottom - r.top < 900 and r.top < SH - 80:
+                and 40 < r.right - r.left < 1000 and 40 < r.bottom - r.top < 900 and r.top < SH - 80:
             found.append((r.left, r.top, r.right, r.bottom))
         return True
     u.EnumWindows(ctypes.WINFUNCTYPE(ctypes.c_bool, W.HWND, W.LPARAM)(cb), 0)
@@ -108,8 +108,8 @@ def scenarios():
     click(1593, 1052); time.sleep(1.2); key(ESC); time.sleep(0.6); check('icones cachees + Echap')
     keyboard_scenario()
     win_keys_scenario()
-    # menu du clic droit (fenêtre d'AyBar au-dessus de la barre) : fermé par Échap, puis par un clic ailleurs
-    click(110, 1050, right=True)
+    # menu du clic droit sur le fond de la barre (fenêtre d'AyBar au-dessus de la barre ; 600 px de large avec l'ombre et la place du sous-menu) : fermé par Échap, puis par un clic ailleurs
+    click(1450, 1058, right=True)
     t0 = time.time(); menu = None
     while time.time() - t0 < 6 and not menu: time.sleep(0.2); menu = menu_rect()
     print(f'     menu vu apres {time.time() - t0:.1f} s', flush=True)
@@ -117,12 +117,9 @@ def scenarios():
         fail(f'menu clic droit : pas affiche au-dessus de la barre (fenetre {menu})')
         for w in windows_of_ours(0): print('     ' + w, flush=True)
         for l in open(LOG, encoding='utf8', errors='replace').read().splitlines()[-12:]: print('     journal : ' + l[:200], flush=True)
-        key(ESC); time.sleep(0.6)
-        click(1450, 1058, right=True); time.sleep(3)  # fond de la barre : menu du dock
-        print(f'     fond de la barre : menu {menu_rect()}', flush=True)
         for l in [l for l in open(LOG, encoding='utf8', errors='replace').read().splitlines() if 'UITEST_CLIC' in l or 'menu' in l][-10:]: print('     journal : ' + l[:200], flush=True)
     key(ESC); time.sleep(0.6); check('menu clic droit + Echap')
-    click(110, 1050, right=True)
+    click(1450, 1058, right=True)
     t0 = time.time()
     while time.time() - t0 < 6 and not menu_rect(): time.sleep(0.2)
     click(960, 700); time.sleep(0.6)
@@ -250,6 +247,13 @@ def apps_scenarios(x, y):
     if n >= 3 and len(seen & set(notepads())) < 3: fail(f'Ctrl+clic : {len(seen & set(notepads()))} fenetre(s) differente(s) sur 3')
     elif n >= 3: print('OK   Ctrl+clic passe par les 3 fenetres', flush=True)
     check('apres Maj+clic et Ctrl+clic')
+    # menu du clic droit d'une app (Fermer la fenêtre, Épingler…)
+    click(x, y, right=True)
+    t0 = time.time(); menu = None
+    while time.time() - t0 < 6 and not menu: time.sleep(0.2); menu = menu_rect()
+    if not menu: fail('menu clic droit d\'une app : pas affiche')
+    else: print(f'OK   menu clic droit d\'une app ({time.time() - t0:.1f} s)', flush=True)
+    key(ESC); time.sleep(0.6); check('menu d\'app + Echap')
 
 
 def main():
