@@ -43,11 +43,11 @@
       () => `<h2 tabindex="-1">Tes écrans</h2><p>Où la barre s'affiche.</p>` +
         field('Écrans', screens == null ? 'Recherche des écrans branchés…' : screens > 1 ? `${screens} écrans branchés` : 'Un seul écran branché : ce choix servira quand tu en brancheras un autre.',
           group('Écrans', opt('multiDock', 'true', 'Une barre sur chaque écran', 'Plus compacte sur les autres écrans') +
-            opt('multiDock', 'false', 'Seulement l\'écran principal', 'Les autres écrans restent sans barre'))) +
+            opt('multiDock', 'false', 'Seulement l\'écran principal', 'Les autres écrans restent sans barre'), 'wel-two')) +
         field('Côté de l\'écran', '', seg('position', 'Côté de l\'écran', [['bottom', 'En bas'], ['top', 'En haut']])) +
         (!AY.win ? '' : field('Barre Windows', 'Tu peux changer d\'avis à tout moment : Réglages, section Windows.',
           group('Barre Windows', opt('taskbarMode', 'hide', 'La masquer', 'AyBar prend sa place. Elle revient dès que tu quittes AyBar.', K.config.taskbarMode !== 'off') +
-            opt('taskbarMode', 'off', 'La garder visible', 'Les deux barres restent à l\'écran.')))),
+            opt('taskbarMode', 'off', 'La garder visible', 'Les deux barres restent à l\'écran.'), 'wel-two'))),
       () => `<h2 tabindex="-1">Tes widgets</h2><p>Un point de départ. Ensuite, clic droit sur la barre pour la changer.</p>` +
         group('Widgets de départ', packs.map((x) => {
           const on = packOf() === x;
