@@ -18,8 +18,10 @@ const UPDATES_ON = !!PKG.aybarUpdates;
 const DEB = process.platform === 'linux' && !process.env.APPIMAGE;
 const RELEASES = PKG.homepage + '/releases/latest';
 // news : bulle des nouveautés après une mise à jour (version installée ; AYBAR_TEST_NEWS=1 pour les tests)
+// welcome : accueil en trois étapes à l'installation neuve (version installée ; AYBAR_TEST_WELCOME=1 pour les tests).
+// Les lancements de développement et de test (npm start, smoke, ui-test, robust-test) ne le montrent jamais.
 let updateState = { status: 'idle', version: null, progress: 0, error: '', current: app.getVersion(), packaged: app.isPackaged, home: PKG.homepage,
-  news: app.isPackaged || !!process.env.AYBAR_TEST_NEWS };
+  news: app.isPackaged || !!process.env.AYBAR_TEST_NEWS, welcome: app.isPackaged || !!process.env.AYBAR_TEST_WELCOME };
 function setUpdate(patch) { updateState = { ...updateState, ...patch }; dock.send('update', updateState); }
 function initUpdater() {
   if (!app.isPackaged) return;

@@ -19,17 +19,17 @@
   const setBoost = (b) => { boost = !!b; AY.bus.emit('boost', boost); };
   window.ay.boostState().then(setBoost).catch(() => {});
   window.ay.onBoost(setBoost);
-  // Premier lancement de la version installée : les Réglages s'ouvrent sur un mot d'accueil (une seule fois)
-  let welcome = false;
+  // Installation neuve (version installée) : les Réglages s'ouvrent sur l'accueil en trois étapes (js/core/welcome.js), une seule fois.
+  // Fermé à n'importe quelle étape (Passer, Échap, Terminer, clic sur un autre widget) : vu, la barre garde ce qui est choisi.
+  let setupReq = false;
   AY.welcome = () => {
     const m = document.querySelector('.w-settings');
     if (!m) return;
-    welcome = true;
+    if (AY.openPanelId === 'settings') AY.closePanel();
+    setupReq = true;
     AY.togglePanel('settings', m, true);
-    // vu = resté ouvert 6 s (ou « Fermer l'accueil ») ; fermé tout de suite par un clic ailleurs : il revient au prochain lancement
-    setTimeout(() => { if (AY.openPanelId === 'settings') window.ay.setConfig({ welcomed: true }); }, 6000);
   };
-  window.ay.getUpdate().then((u) => setTimeout(() => { if (u.packaged && !AY.secondary && AY.config && !AY.config.welcomed) AY.welcome(); }, 2500)).catch(() => {}); // un seul accueil, sur l'écran principal
+  window.ay.getUpdate().then((u) => setTimeout(() => { if (u.welcome && !AY.secondary && AY.config && !AY.config.welcomed) AY.welcome(); }, 2500)).catch(() => {}); // un seul accueil, sur l'écran principal
   // ---------- Nouveautés (js/changelog.js) ----------
   // Après une mise à jour : une bulle sobre, une seule fois, sur l'écran principal ; le point reste sur l'engrenage
   // jusqu'à l'ouverture de la liste. Installation neuve : l'accueil suffit, la version est seulement retenue.
@@ -73,22 +73,6 @@
       (list.length && list[0].version === upd.current ? '' : `<p class="ay-news-none">Pas de note pour la version ${esc0(upd.current)}.${list.length ? ' Voici celles des versions précédentes.' : ''}</p>`) +
       `<div class="ay-news">${list.map(rel).join('')}</div>` + (gh ? `<div class="ay-news-f">${gh}</div>` : '');
   };
-  // Accueil : une ligne de bienvenue, deux ou trois réglages à décider tout de suite, les raccourcis en une ligne
-  const step = (n, label, sub, ctl = '') => `<div class="li ay-step"><i class="ay-n">${n}</i><span class="li-l">${label}<small>${sub}</small></span>${ctl ? `<span class="li-r">${ctl}</span>` : ''}</div>`;
-  const welcomeSection = (ui, c) => {
-    // hors Windows : pas de barre Windows à masquer, les raccourcis Win+… n'existent pas
-    const hide = AY.win && c.taskbarMode === 'hide';
-    const keys = hide ? 'Win+T ou Ctrl+Alt+Espace' : 'Ctrl+Alt+Espace';
-    const n0 = AY.win ? 1 : 0;
-    return `<div class="ay-hello">${Icons.aybar(32)}<span><b>${AY.fmt.greet()}, AyBar est prêt.</b><small>${AY.win ? 'Trois choses' : 'Deux choses'} à régler maintenant, le reste peut attendre.</small></span></div>` +
-      ui.sec('', (!AY.win ? '' : c.taskbarMode === 'off'
-        ? step(1, 'La barre Windows reste visible', 'AyBar s\'installe à côté', '<button class="btn small" data-k="taskbarMode" data-v="hide">La masquer</button>')
-        : step(1, 'La barre Windows est masquée', 'Elle revient dès que tu quittes AyBar', '<button class="btn small" data-k="taskbarMode" data-v="off">La garder</button>')) +
-        step(n0 + 1, 'Choisir les widgets', 'Clic droit sur le dock : widgets et modes Global, Dev, Jeu · Alt + glisser pour déplacer') +
-        step(n0 + 2, AY.win ? 'Démarrer avec Windows' : 'Démarrer avec la session', 'Ton dock est là dès l\'ouverture de session', `<button class="switch ${c.launchAtLogin ? 'on' : ''}" data-sw="launchAtLogin" role="switch" aria-checked="${!!c.launchAtLogin}" aria-label="${AY.win ? 'Démarrer avec Windows' : 'Démarrer avec la session'}"></button>`)) +
-      `<div class="pad ay-hello-f"><small class="muted">${keys} : le dock au clavier · Ctrl+Alt+B : le masquer${hide ? ' · Win+B : icônes cachées' : ''}</small>
-        <button class="btn small primary" data-act="welcome-ok">Fermer l'accueil</button></div>`;
-  };
   const ABOUT = 'Une barre des tâches pour Windows, faite par Ayman.';
   // À propos : logo, mot-symbole, ce que fait AyBar, version, nombre de widgets, liens du projet
   const about = () => {
@@ -100,7 +84,8 @@
   const newsRow = (ui) => {
     const e = entryOf(upd.current);
     return ui.row('Nouveautés', `<button class="btn small" data-act="news">Voir les nouveautés</button>`,
-      e ? `Version ${esc0(e.version)} · ${changes(e.items.length)}${e.date ? ' · ' + dayFr(e.date) : ''}` : 'Ce qui a changé, version par version');
+      e ? `Version ${esc0(e.version)} · ${changes(e.items.length)}${e.date ? ' · ' + dayFr(e.date) : ''}` : 'Ce qui a changé, version par version') +
+      ui.row('Accueil', '<button class="btn small" data-act="welcome">Revoir l\'accueil</button>', 'Clair ou sombre, style, écrans et widgets en trois étapes');
   };
   // Lignes « mises à jour » : dans À propos, ou en tête des Réglages quand une version est prête
   const updRows = (ui) => {
@@ -175,8 +160,9 @@
     panel(p, ctx) {
       const { ui, esc } = ctx;
       boostApps = null;
-      let news = newsReq;
-      newsReq = false;
+      let news = newsReq, setup = setupReq, wel = null;
+      newsReq = false; setupReq = false;
+      if (setup) ctx.keepPanelOnBlur('welcome', true); // l'accueil reste là si une autre fenêtre prend la main
       // Calendriers connectés, même forme pour tous : nom, service et accès, couleur (gérés dans la vue Calendriers de l'agenda)
       let icloud = { configured: false };
       window.ay.caldavState().then((s) => { icloud = s; if (p.isConnected && free()) draw(); }).catch(() => {});
@@ -194,6 +180,12 @@
         const accounts = (AY.claude && AY.claude.accounts) || [];
         const disks = (ctx.stats && ctx.stats.disks) || [];
         const pickDisks = c.disks || [];
+        if (setup) {
+          if (wel) wel.sync();
+          else wel = AY.welcomeView(p, { first: !c.welcomed, close: () => ctx.closePanel() });
+          return;
+        }
+        wel = null;
         if (news) {
           p.innerHTML = newsView(ui);
           p.querySelector('[data-act=news-back]').onclick = () => { news = false; draw(); };
@@ -203,9 +195,8 @@
         }
 
         p.innerHTML = ui.head(Icons.get('settings', 17), 'Réglages', 'AyBar ' + esc(upd.current || '')) +
-          (welcome ? welcomeSection(ui, c) : '') +
           (upd.status === 'ready' ? ui.sec('Mise à jour prête', updRows(ui)) : '') +
-          (newsUnread() && !welcome ? ui.sec('Nouvelle version', ui.row(`AyBar ${esc(upd.current)} installée`, '<button class="btn small primary" data-act="news">Voir les nouveautés</button>',
+          (newsUnread() ? ui.sec('Nouvelle version', ui.row(`AyBar ${esc(upd.current)} installée`, '<button class="btn small primary" data-act="news">Voir les nouveautés</button>',
             entryOf(upd.current) ? changes(entryOf(upd.current).items.length) : '')) : '') +
           ui.sec('Mode de la barre',
             ui.row('Mode', seg('profile', [['global', 'Global'], ['dev', 'Dev'], ['jeu', 'Jeu']]), 'Chaque mode garde ses propres widgets et son économie d\'énergie (aussi au clic droit sur le dock)')) +
@@ -331,7 +322,7 @@
         };
         p.querySelector('[data-act=edit]').onclick = () => AY.editDock(true);
         p.querySelectorAll('[data-act=news]').forEach((b) => (b.onclick = () => { news = true; draw(); p.scrollTop = 0; }));
-        const wok = p.querySelector('[data-act=welcome-ok]'); if (wok) wok.onclick = () => { welcome = false; window.ay.setConfig({ welcomed: true }); draw(); };
+        p.querySelector('[data-act=welcome]').onclick = () => { setup = true; ctx.keepPanelOnBlur('welcome', true); draw(); };
         const sa = p.querySelector('[data-act=startup-apps]'); if (sa) sa.onclick = (e) => { e.preventDefault(); window.ay.open('ms-settings:startupapps'); };
         const dataStatus = (text, bad) => { dataMsg = [text, bad]; const n = p.querySelector('.data-st'); if (n) { n.textContent = text; n.style.color = bad ? 'var(--bad)' : 'var(--good)'; } };
         p.querySelector('[data-act=export]').onclick = () => {
@@ -388,7 +379,10 @@
       // réglage changé ailleurs (Ctrl+Alt+B, mode choisi depuis l'icône AyBar…) : le panneau suit
       const off5 = ctx.bus.on('config', () => { if (free()) draw(); });
       const off6 = ctx.bus.on('boost', () => { if (free()) draw(); });
-      return () => { off(); off2(); off3(); off4(); off5(); off6(); };
+      return () => {
+        off(); off2(); off3(); off4(); off5(); off6();
+        if (setup && !ctx.config.welcomed) window.ay.setConfig({ welcomed: true });
+      };
     },
   });
 
@@ -417,16 +411,6 @@
     .sw-terminal::after { content: '>_'; font: 700 10px Consolas, monospace; color: #3dff8a; }
     .sw-clay { background: linear-gradient(135deg, #f4efe9 0 50%, #2a2731 50%); box-shadow: inset 0 2px 1px rgba(255,255,255,.7), inset 0 -2px 3px rgba(0,0,0,.2); border-radius: 9px !important; }
     .sw-pop { background: linear-gradient(90deg, #ffd447 0 25%, #ff8a65 25% 50%, #7cc6fe 50% 75%, #ffa8d5 75%); border: 2px solid #141414 !important; box-shadow: 2px 2px 0 #141414; }
-    .ay-hello { display: flex; align-items: center; gap: 12px; padding: 6px 14px 14px; }
-    .ay-hello > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-    .ay-hello b { font-family: var(--font-num); font-size: 16px; font-weight: 650; letter-spacing: -.2px; }
-    .ay-hello small { color: var(--fg2); font-size: 12px; }
-    .ay-step { justify-content: flex-start; }
-    .ay-step .li-l { flex: 1; }
-    .ay-n { width: 14px; flex: none; font: 700 15px/1 var(--font-num); font-style: normal; font-variant-numeric: tabular-nums; color: var(--accent); }
-    .ay-hello-f { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 10px; }
-    .ay-hello-f small { font-size: 11px; }
-    .ay-hello-f .btn { flex: none; }
     .ay-about { display: flex; align-items: flex-start; gap: 14px; padding: 14px; background: var(--row); }
     .ay-about-t { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
     .ay-about-t .ay-wordmark { margin: 2px 0 4px; }

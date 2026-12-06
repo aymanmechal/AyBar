@@ -118,7 +118,8 @@ Style Solide (et accent par défaut de Glass et Liquid Glass) :
 ## Mouvement
 
 - Peu et court. Panneau : fondu et 4 px de glissement en `--t-fast` (0,12 s), sans zoom. Changement d'état : `--t-base` (0,2 s).
-- `--spring` est réservé aux confirmations : case cochée, interrupteur. Rien d'autre ne rebondit.
+- `--spring` est réservé aux confirmations : case cochée, interrupteur. Seule autre exception, demandée par Ayman :
+  le passage d'une étape à l'autre de l'accueil (14 px, 0,22 s).
 - Pas de fondu sur les états vides, pas d'animation d'entrée sur l'accueil ni sur À propos.
 - Survol : changement de fond, anneau de la couleur du texte ou couleurs inversées (bouton principal). Jamais d'agrandissement
   ni d'ombre portée. `transition: all` interdit : on nomme les propriétés.

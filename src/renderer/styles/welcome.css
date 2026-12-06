@@ -1,0 +1,54 @@
+/* Accueil en trois étapes (js/core/welcome.js), dans le panneau Réglages.
+   Une colonne à lire de haut en bas ; numéros d'étape en chiffres de titre, couleur de l'accent, sans pastille ;
+   le choix actif porte un contour de l'accent ; seul le passage d'une étape à l'autre bouge (court, avec rebond). */
+.wel { display: flex; flex-direction: column; }
+.wel-top { display: flex; align-items: center; gap: 12px; padding: 14px 12px 2px 18px; }
+.wel-top .ay-logo { flex: none; }
+.wel-prog { display: flex; gap: 12px; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--fg3); min-width: 0; }
+.wel-prog li { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.wel-prog b { font: 700 15px/1 var(--font-num); font-variant-numeric: tabular-nums; }
+.wel-prog li.done { color: var(--fg2); }
+.wel-prog li.on { color: var(--fg); font-weight: 600; }
+.wel-prog li.on b { color: var(--p-accent-ink, var(--accent)); animation: wel-pop var(--t-base, .2s) var(--spring, ease-out); }
+.wel-skip { margin-left: auto; flex: none; }
+
+.wel-body { padding: 8px 18px 6px; }
+.wel-body.in-next { animation: wel-next var(--t-base, .2s) var(--spring, ease-out); }
+.wel-body.in-back { animation: wel-back var(--t-base, .2s) var(--spring, ease-out); }
+.wel h2 { margin: 2px 0 4px; font: 700 22px/1.15 var(--font-num); letter-spacing: -.025em; text-wrap: balance; outline: none; }
+.wel-body > p { margin: 0 0 14px; max-width: 60ch; color: var(--fg2); font-size: 13px; line-height: 1.45; }
+.wel-f + .wel-f { margin-top: 16px; }
+.wel-l { margin-bottom: 8px; font-size: 12.5px; font-weight: 600; }
+.wel-l small { display: block; margin-top: 2px; color: var(--fg2); font-size: 11.5px; font-weight: 400; }
+
+.wel-g { display: grid; gap: 6px; }
+.wel-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 8px 12px; border-radius: var(--r-ctl);
+  background: var(--row); border: 1.5px solid var(--sep); color: var(--fg); text-align: left; transition: border-color var(--t-fast, .12s), background var(--t-fast, .12s), scale var(--t-fast, .12s) var(--ease); }
+.wel-opt:hover { border-color: var(--fg3); }
+.wel-opt.on { border-color: var(--accent); }
+.wel-opt b { font-size: 13px; font-weight: 600; }
+.wel-opt small { color: var(--fg2); font-size: 11.5px; line-height: 1.35; }
+.wel-opt:active { scale: .97; }
+.wel-seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.wel-seg .wel-opt { align-items: center; padding: 7px 16px; }
+.wel-styles { grid-template-columns: repeat(3, 1fr); }
+.wel-styles .wel-opt { align-items: stretch; padding: 6px; }
+.wel-styles b { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 500; text-align: center; white-space: nowrap; }
+.wel-styles .on b { font-weight: 600; }
+.wel-styles i { height: 18px; border-radius: 6px; border: 1px solid rgba(128,128,128,.3); }
+
+.wel-pack b { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; }
+.wel-pack b span { color: var(--fg2); font-size: 11.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.wel-strip { display: flex; gap: 2px; margin-top: 6px; }
+.wel-strip i { display: grid; place-items: center; width: 19px; height: 19px; border-radius: 5px; background: var(--hover); color: var(--fg2); font: 600 10px var(--font); font-style: normal; font-variant-numeric: tabular-nums; }
+.wel-strip img, .wel-strip svg { max-width: 14px; max-height: 14px; }
+.wel-link { margin-top: 10px; padding: 4px 0; color: var(--p-accent-ink, var(--accent)); font-size: 12.5px; font-weight: 600; }
+.wel-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* pied collé en bas : « Continuer » reste visible si un petit écran fait défiler l'étape */
+.wel-foot { position: sticky; bottom: 0; display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 12px 18px 16px; border-top: 1px solid var(--sep); background: var(--panel); }
+.wel-st { flex: 1; min-width: 0; color: var(--bad); font-size: 11.5px; text-align: center; }
+
+@keyframes wel-next { from { opacity: 0; transform: translateX(14px); } }
+@keyframes wel-back { from { opacity: 0; transform: translateX(-14px); } }
+@keyframes wel-pop { from { transform: scale(.6); } }

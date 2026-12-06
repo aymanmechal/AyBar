@@ -124,7 +124,7 @@ body[data-style="peche"] .sl-ico:hover { background: var(--hover); }
 
 /* Corail utilisé comme texte ou icône : corail texte (#A4381A / #FF9A7A), lisible en AA */
 body[data-style="peche"] :is(.nd-ri a:hover, .nt-spark, .icon-btn.busy, .nt-msg a, .nt-foot a, .td-opt.set, .md-src.cur .md-st b, .dk-n,
-  .w-settings .boost-mark, .ay-n, .ay-news-f a, .li a, .w-awake.aw-on, .dc-setup a, .cl-star.on, .cl-main, .tl-nowrow .tl-t, .tl-nowrow b,
+  .w-settings .boost-mark, .ay-news-f a, .li a, .w-awake.aw-on, .dc-setup a, .cl-star.on, .cl-main, .tl-nowrow .tl-t, .tl-nowrow b,
   .bt-link, .bt-spin, .md-ctl .sp-shuf[aria-pressed="true"], .md-ctl .sp-rep[aria-pressed="true"], .cal-today,
   .w-timer[style*="--tm-c: var(--accent)"] .tm-l b) { color: var(--p-accent-ink); }
 body[data-style="peche"] #panel a[href] { color: var(--p-accent-ink); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
