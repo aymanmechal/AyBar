@@ -112,6 +112,8 @@ async function recentFiles() {
   recentIdx = { at: Date.now(), list: out };
   return out;
 }
+// Windows : 1re lecture des récents (et des associations, via l'hôte natif) faite au calme, pas au premier clic droit
+if (process.platform === 'win32') setTimeout(() => recentFiles().catch(() => {}), 20000);
 const menuIconCache = new Map();
 async function menuIcon(file, isDir) {
   const k = isDir ? '<dir>' : path.extname(file).toLowerCase() || file;
@@ -164,6 +166,7 @@ ipcMain.handle('apps:openWith', async (_e, it) => {
 });
 ipcMain.handle('file:info', (_e, files) => (files || []).map((f) => { try { return { path: f, dir: fs.statSync(f).isDirectory() }; } catch { return { path: f, dir: false }; } }));
 ipcMain.on('menu:pin', (_e, { id, appIndex, acts = [] }) => {
+  log('menu d\'épingle demandé', id);
   pinStore.setMenuSender(dock.senderWin(_e));
   const pins = config.pins || [];
   const p = pins.find((x) => x.id === id); if (!p) return;
@@ -192,6 +195,7 @@ ipcMain.on('menu:pin', (_e, { id, appIndex, acts = [] }) => {
   popupMenu(tpl, dock.senderWin(_e));
 });
 ipcMain.on('menu:app', async (_e, item) => {
+  log('menu d\'app demandé', item.appName || item.name || '');
   pinStore.setMenuSender(dock.senderWin(_e));
   const tpl = [];
   const sep = () => { if (tpl.length && tpl[tpl.length - 1].type !== 'separator') tpl.push({ type: 'separator' }); };
