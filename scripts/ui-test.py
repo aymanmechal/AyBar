@@ -114,6 +114,7 @@ def scenarios():
     if not menu or not ours((menu[0] + menu[2]) // 2, (menu[1] + menu[3]) // 2):
         fail(f'menu clic droit : pas affiche au-dessus de la barre (fenetre {menu})')
         for w in windows_of_ours(0): print('     ' + w, flush=True)
+        for l in [l for l in open(LOG, encoding='utf8', errors='replace').read().splitlines() if 'menu' in l][-8:]: print('     journal : ' + l[:200], flush=True)
     key(ESC); time.sleep(0.6); check('menu clic droit + Echap')
     click(110, 1050, right=True); time.sleep(1.2); click(960, 700); time.sleep(0.6)
     if menu_rect(): fail(f'menu clic droit : encore ouvert apres un clic ailleurs ({menu_rect()})')
