@@ -2,10 +2,6 @@
 // Un clic les copie ; l'historique de Windows (Win+V) reste à un clic. Gardés dans le stockage local (sauvegarde comprise).
 (() => {
   const { esc } = AY;
-  Icons.add({
-    clipList: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
-    clipPaste: '<path d="M11 14h10"/><path d="M16 4h2a2 2 0 0 1 2 2v1.344"/><path d="m17 18 4-4-4-4"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 1.793-1.113"/><rect x="8" y="2" width="8" height="4" rx="1"/>',
-  });
   const MAX = 30, MAX_LEN = 5000;
   const all = () => AY.store.get('snippets', []);
   const save = (l) => AY.store.set('snippets', l.slice(0, MAX));
@@ -40,7 +36,7 @@
         list.innerHTML = l.length ? l.map((x) => `<div class="sn" data-id="${x.id}">
             <button class="sn-t" title="Copier">${esc(x.text)}</button>
             <button class="icon-btn sn-del" title="Retirer">${Icons.get('trash', 13)}</button></div>`).join('')
-          : `<div class="sn-empty">${Icons.get('clipList', 26)}<span>Épingle ici les textes que tu colles souvent : adresse, IBAN, signature…</span></div>`;
+          : `<div class="sn-empty">${Icons.duo('clipList', 26)}<span>Épingle ici les textes que tu colles souvent : adresse, IBAN, signature…</span></div>`;
         list.querySelectorAll('.sn').forEach((row) => {
           const x = l.find((s) => s.id === row.dataset.id);
           row.querySelector('.sn-t').onclick = async () => {

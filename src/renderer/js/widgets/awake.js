@@ -2,9 +2,6 @@
 // (présentation, téléchargement, lecture). L'état vit dans le processus principal (un seul pour tous les écrans).
 (() => {
   const { fmt } = AY;
-  Icons.add({
-    coffee: '<path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/>',
-  });
   const CHOICES = [[30, '30 min'], [60, '1 h'], [120, '2 h'], [240, '4 h'], [-1, 'Sans limite']];
   let st = { on: false, minutes: 0, from: 0, until: 0 };
   window.ay.awake().then((s) => { st = s; AY.bus.emit('awake'); }).catch(() => {});

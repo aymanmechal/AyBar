@@ -172,7 +172,7 @@
   AY.register({
     id: 'battery', icon: 'battery', name: 'Batterie', category: 'Système', tile: true, panelWidth: 320,
     render(el, ctx) {
-      el.innerHTML = `<span class="batt"><i></i><svg class="batt-bolt" viewBox="0 0 24 24" width="11" height="11"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span><b class="num">--</b>`;
+      el.innerHTML = `<span class="batt"><i></i>${Icons.get('boltFill', 11, 'class="batt-bolt"')}</span><b class="num">--</b>`;
       const fill = el.querySelector('.batt i'), b = el.querySelector('b');
       const draw = () => {
         el.style.display = bat.charging && bat.level === 1 && bat.chargingTime === 0 ? 'none' : '';
@@ -194,7 +194,7 @@
       const draw = () => {
         const { pct, t, color } = batInfo();
         p.querySelector('.sy-bbody').innerHTML = `<div class="sy-bat">
-            <span class="sy-bcell"><i style="width:${pct}%;background:${color}"></i>${bat.charging ? `<svg viewBox="0 0 24 24" width="22" height="22"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>` : ''}</span>
+            <span class="sy-bcell"><i style="width:${pct}%;background:${color}"></i>${bat.charging ? Icons.get('boltFill', 22) : ''}</span>
             <span class="sy-binfo"><b class="num">${pct}\u202f%</b><small>${bat.charging ? (pct >= 100 ? 'Chargée' : 'En charge') : 'Sur batterie'}${t ? ` · ${t} ${bat.charging ? 'avant 100\u202f%' : 'restantes'}` : ''}</small></span></div>`;
       };
       const evs = ['levelchange', 'chargingchange', 'chargingtimechange', 'dischargingtimechange'];
@@ -213,7 +213,7 @@
     .batt { position: relative; display: block; width: 22px; height: 11px; border-radius: 3.5px; box-shadow: inset 0 0 0 1.2px color-mix(in srgb, var(--fg) 55%, transparent); padding: 2px; flex: none; }
     .batt::after { content: ''; position: absolute; right: -3px; top: 3.5px; width: 1.6px; height: 4px; border-radius: 0 1px 1px 0; background: color-mix(in srgb, var(--fg) 55%, transparent); }
     .batt i { display: block; height: 100%; border-radius: 1.6px; transition: width .4s var(--ease), background-color .3s; }
-    .batt-bolt { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); fill: var(--fg); stroke: var(--dock-bg); stroke-width: 2px; paint-order: stroke; display: none; }
+    .w-battery .batt-bolt { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); fill: var(--fg); stroke: var(--dock-bg); stroke-width: 46px; paint-order: stroke; display: none; }
     .w-battery.charging .batt-bolt { display: block; }
     .w-battery.low b { color: var(--bad); }
     body.ay-edit .w-battery { display: flex !important; }
@@ -251,7 +251,7 @@
     .sy-bcell { position: relative; width: 74px; height: 36px; border-radius: 9px; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--fg) 45%, transparent); padding: 4px; flex: none; display: block; }
     .sy-bcell::after { content: ''; position: absolute; right: -6px; top: 11px; width: 4px; height: 14px; border-radius: 0 3px 3px 0; background: color-mix(in srgb, var(--fg) 45%, transparent); }
     .sy-bcell i { display: block; height: 100%; border-radius: 5px; }
-    .sy-bcell svg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); fill: #fff; stroke: rgba(0,0,0,.35); stroke-width: 1.5px; }
+    .sy-bcell svg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #fff; stroke: rgba(0,0,0,.35); stroke-width: 18px; paint-order: stroke; }
     .sy-binfo { display: flex; flex-direction: column; gap: 3px; } .sy-binfo b { font-size: 24px; font-weight: 700; } .sy-binfo small { font-size: 12px; color: var(--fg2); }
   `;
   document.head.appendChild(css);

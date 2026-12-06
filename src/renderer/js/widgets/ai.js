@@ -2,11 +2,6 @@
 // (quota du jour via Gemini CLI sous la recherche, seulement quand il est lu : comptes Workspace)
 (() => {
   const { fmt, esc } = AY;
-  Icons.add({
-    star4: '<path d="M12 2c.6 5.4 4.6 9.4 10 10-5.4.6-9.4 4.6-10 10-.6-5.4-4.6-9.4-10-10 5.4-.6 9.4-4.6 10-10z"/>',
-    expand: '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/>',
-    cube: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5"/><path d="M12 22V12"/>',
-  });
   const AIS = [
     { id: 'chatgpt', src: 'codex', name: 'ChatGPT', label: 'ChatGPT (Codex)', icon: 'sparkles', color: '#10a37f', usage: 'https://chatgpt.com/codex/settings/usage',
       tool: 'Codex CLI',

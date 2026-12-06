@@ -4,12 +4,8 @@
 (() => {
   const { clamp } = AY;
   // ---------- Icônes et libellés ----------
-  // Wi-Fi avec force du signal (arcs inactifs estompés)
-  const wifiIcon = (level, size = 16) => {
-    const arc = (d, on) => `<path d="${d}" opacity="${on ? 1 : 0.28}"/>`;
-    return `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M12 20h.01"/>${arc('M8.5 16.429a5 5 0 0 1 7 0', level >= 1)}${arc('M5 12.859a10 10 0 0 1 14 0', level >= 2)}${arc('M2 8.82a15 15 0 0 1 20 0', level >= 3)}</svg>`;
-  };
+  // Wi-Fi avec force du signal (1 à 3 arcs)
+  const wifiIcon = (level, size = 16) => Icons.get('wifi' + level, size);
   const volIcon = (a, size = 16) => Icons.get(!a || a.mute || a.vol < 0.005 ? 'volx' : a.vol < 0.34 ? 'vol0' : a.vol < 0.67 ? 'vol1' : 'vol2', size);
   const formIcon = (f, size = 16) => Icons.get(f === 3 || f === 5 ? 'headphones' : f === 4 ? 'mic' : f === 2 || f === 9 ? 'desktop' : 'speaker', size); // casque / HDMI / haut-parleurs
   const devName = (n) => String(n || '').replace(/\s*\((.*)\)\s*$/, (m, inner) => (inner.length < 28 ? ` · ${inner}` : '')).trim();

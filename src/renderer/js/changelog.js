@@ -7,6 +7,7 @@ window.AyChangelog = [
     version: '1.0.27', date: '',
     items: [
       'Les menus du clic droit (apps, dossiers, dock, icône d\'AyBar dans la zone de notification) prennent les couleurs de ton style, en clair comme en sombre, au lieu du gris de Windows. Ils se pilotent aussi au clavier : flèches, Entrée, Échap.',
+      'Nouvelles icônes partout dans AyBar (dock, panneaux, Réglages, menus), plus fines et toutes du même dessin. Les logos des apps ne changent pas.',
     ],
   },
   {

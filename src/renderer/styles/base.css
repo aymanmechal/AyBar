@@ -13,6 +13,12 @@ select { background-color: var(--row); border: 1px solid var(--border); border-r
 body[data-scheme="light"] select { color-scheme: light; }
 select:disabled { opacity: .55; }
 .ico { display: block; flex: none; }
+/* Épaisseur des icônes Phosphor (stroke-width en unités du viewBox 256, voir icons.js) : 0 = Regular, 8 = Bold.
+   Bold sur les coches et dans les boutons pleins ; Terminal et Pop dessinent tout en Bold (sélecteur sans poids,
+   chaque règle d'un widget passe devant). Duotone des écrans vides à la couleur d'accent. */
+.check .ico, .btn.primary .ico { stroke-width: 8; }
+:where(body[data-style="terminal"], body[data-style="pop"]) :where(.ico:not(.duo)) { stroke-width: 8; }
+.ico.duo { color: var(--accent); }
 .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .small { font-size: 12px; }
 .muted { color: var(--fg2); }

@@ -3,8 +3,8 @@
 'use strict';
 (() => {
   const root = document.getElementById('menu-root');
-  const CHECK = '<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>';
-  const CARET = '<svg class="go" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>';
+  const CHECK = Icons.get('check', 14);
+  const CARET = Icons.get('chevR', 14, 'class="go"');
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   let main = null, open = null, subTimer = 0; // open : sous-menu affiché { panel, parent }
 

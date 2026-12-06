@@ -516,7 +516,7 @@
     .app.dragging .dots { opacity: 0; }
     .app.removing img { opacity: .45; transform: scale(.9) !important; }
     .app.removing::after { content: ''; position: absolute; top: 2px; right: 2px; width: 14px; height: 14px; border-radius: 50%;
-      background: #ff453a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M4 7h6' stroke='white' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center/14px no-repeat; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+      background: #ff453a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath fill='white' d='M228,128a12,12,0,0,1-12,12H40a12,12,0,0,1,0-24H216A12,12,0,0,1,228,128Z'/%3E%3C/svg%3E") center/9px no-repeat; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
     .app.poof { transition: opacity .18s, transform .18s !important; opacity: 0; transform: scale(.6) !important; }
     .app.focused { background: var(--hover); }
     .app-fallback { width: calc(var(--item-h) * .66); height: calc(var(--item-h) * .66); border-radius: 8px; background: linear-gradient(180deg, #5e8bff, #2f5bdc); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 14px; }

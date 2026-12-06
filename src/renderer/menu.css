@@ -44,10 +44,10 @@ body.kbd .it.on { box-shadow: inset 0 0 0 2px var(--accent); }
 .it .ac { color: var(--fg2); font-size: 12px; margin-left: 18px; font-variant-numeric: tabular-nums; }
 .it .ch { width: 16px; height: 16px; flex: none; display: grid; place-items: center; color: var(--mn-mark); }
 .it .ch img { width: 16px; height: 16px; }
-/* icônes Lucide (charte) : coche un peu plus épaisse, flèche du sous-menu au trait normal */
-.it .ch svg, .it .go { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+/* icônes Phosphor (stroke-width en unités du viewBox 256) : coche en Bold ; Terminal et Pop tout en Bold, comme le dock */
+.it .ch .ico, :where(body[data-style="terminal"], body[data-style="pop"]) :where(.ico) { stroke-width: 8; }
 .it .ch i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.it .go { flex: none; color: var(--fg2); stroke-width: 2; }
+.it .go { flex: none; color: var(--fg2); }
 /* action destructrice : la couleur d'alerte du style, rapprochée du texte pour rester lisible (contraste AA) */
 .it.dg { color: color-mix(in srgb, var(--bad) 75%, var(--fg)); }
 body[data-style="peche"] .it.dg { color: var(--bad); }

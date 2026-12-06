@@ -3,17 +3,6 @@
 // Le dessin en cours est gardé (stockage local ay.drawDraft) : fermer le panneau ne perd rien. Enregistrer écrit un PNG
 // dans le dossier des notes (features/notes) ; les derniers dessins se rouvrent d'un clic pour être continués.
 (() => {
-  Icons.add({
-    ndUndo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
-    ndRedo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
-    ndBrush: '<path d="M19 3 9.5 12.5"/><path d="M9.5 12.5c-2.5 0-4 1.6-4 4 0 1.7-1 2.8-2.5 3.5 4.6.9 8.5-.6 8.5-5.5Z"/>',
-    ndEraser: '<path d="m7 21-4-4L14 6l6 6-9 9Z"/><path d="M7 21h14"/><path d="m9 11 6 6"/>',
-    ndFill: '<path d="m4 11 7-7 8 8-7 7a1.5 1.5 0 0 1-2 0l-6-6a1.5 1.5 0 0 1 0-2Z"/><path d="M4.5 12h14"/><path d="M21 16c.8 1.2 1.2 2 1.2 2.6a1.2 1.2 0 0 1-2.4 0c0-.6.4-1.4 1.2-2.6Z"/>',
-    ndPick: '<path d="m14 7 3 3"/><path d="m16 5 1.5-1.5a2.1 2.1 0 0 1 3 3L19 8l1 1-2 2-6-6 2-2Z"/><path d="M13 8 5 16v3h3l8-8"/>',
-    ndLine: '<path d="M5 19 19 5"/>',
-    ndRect: '<rect x="4" y="6" width="16" height="12"/>',
-    ndEllipse: '<ellipse cx="12" cy="12" rx="9" ry="7"/>',
-  });
   // Toile en pixels fixes (2 × la taille affichée) : même rendu et même PNG quelle que soit l'échelle de l'écran
   const W = 744, H = 520, PAPER = '#ffffff';
   const COLORS = [['#141414', 'Noir'], ['#868e96', 'Gris'], ['#e03131', 'Rouge'], ['#f76707', 'Orange'], ['#ffcc00', 'Jaune'],

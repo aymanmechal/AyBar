@@ -101,7 +101,7 @@ const OUT = process.env.AYBAR_SMOKE_OUT || path.join(os.tmpdir(), 'aybar-smoke')
 fs.mkdirSync(OUT, { recursive: true });
 const panels = process.argv.slice(2).length ? process.argv.slice(2)
   : ['', 'agenda', 'claude', 'status', 'network', 'settings', 'timer', 'todos', 'brightness', 'screentime', 'chatgpt', 'gemini', 'cursor', 'timeline', 'recycle', 'awake', 'snippets', 'calc', 'media', 'discord', 'notes'];
-const BAD = /\bERR\b|uncaught|render-process-gone|renderer error|TypeError|ReferenceError|is not a function|is not defined|compilation impossible|illisible/i;
+const BAD = /\bERR\b|Icône inconnue|uncaught|render-process-gone|renderer error|TypeError|ReferenceError|is not a function|is not defined|compilation impossible|illisible/i;
 
 // Faux dossier Codex (limites ChatGPT) : un journal de session avec un relevé récent
 const CODEX = path.join(OUT, 'codex');
@@ -1016,6 +1016,111 @@ if (!WIN) {
   console.log(`${bad.length ? '✗' : '✓'} à propos : logo, mot-symbole, version, liens (${((Date.now() - t) / 1000).toFixed(1)} s)`);
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 600));
+}
+
+// Icônes Phosphor : toutes celles qu'AyBar nomme existent et ont un dessin ; rendu dans chaque panneau (sombre et clair),
+// la barre et le mode personnalisation, en 16 / 20 / 24 px ; épaisseur Regular / Bold ; licence jointe
+{
+  const dir = path.join(OUT, 'icones');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true }));
+  // noms écrits en dur dans le code : 1er argument de Icons.get / Icons.duo, « icon: '…' », « lib:… », bibliothèque des Raccourcis
+  const RJS = path.join(ROOT, 'src', 'renderer', 'js');
+  const jsFiles = fs.readdirSync(RJS, { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => path.join(RJS, f));
+  const sandbox = { window: {}, document: { body: { dataset: {} } }, console };
+  require('vm').runInNewContext(fs.readFileSync(path.join(RJS, 'icons.js'), 'utf8'), sandbox);
+  const I = sandbox.window.Icons, table = I.names.slice();
+  const used = new Map();
+  for (const f of jsFiles) {
+    const src = fs.readFileSync(f, 'utf8'), rel = path.relative(RJS, f);
+    for (const [, n] of src.matchAll(/Icons\.add\(\{\s*(\w+):/g)) I.add({ [n]: 'M0' });
+    const take = (n) => { if (!used.has(n)) used.set(n, rel); };
+    for (const m of src.matchAll(/Icons\.(?:get|duo)\(/g)) {
+      let i = m.index + m[0].length, depth = 0, arg = '';
+      for (; i < src.length; i++) { const c = src[i]; if ('([{'.includes(c)) depth++; else if (')]}'.includes(c)) { if (!depth) break; depth--; } else if (c === ',' && !depth) break; arg += c; }
+      for (const [, n] of arg.matchAll(/(?<!==\s*)'(\w+)'(?!\s*\+)/g)) take(n); // ni « x === 'a' », ni préfixe « 'wifi' + n »
+    }
+    for (const [, n] of src.matchAll(/\bicon: '(?:lib:)?(\w+)'/g)) take(n);
+    const lib = /const LIB = \[([^\]]*)\]/.exec(src);
+    if (lib) for (const [, n] of lib[1].matchAll(/'(\w+)'/g)) take(n);
+  }
+  const unknown = [...used].filter(([n]) => !I.has(n)).map(([n, f]) => `${n} (${f})`);
+  const P = fs.readFileSync(path.join(RJS, 'icons.js'), 'utf8');
+  const emptyData = table.filter((n) => !/^M[\d.,\sA-Za-z-]{20,}$/.test((/ d="([^"]+)"/.exec(I.get(n, 24)) || [])[1] || ''));
+  const JS2 = `(async () => {
+    const K = AY._, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const res = { panels: 0, icons: 0, empty: [], outside: [], bbox: [], sizes: {}, errs: [] };
+    // toutes les icônes du tableau : dessin non vide (au moins 64 sur 256) et dans le viewBox
+    const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:0;top:0;opacity:0;pointer-events:none';
+    document.body.append(box);
+    for (const n of Icons.names) {
+      box.innerHTML = Icons.get(n, 24);
+      const b = box.querySelector('svg').getBBox(), m = Math.max(b.width, b.height);
+      if (!(m >= 64 && b.x >= -0.5 && b.y >= -0.5 && b.x + b.width <= 256.5 && b.y + b.height <= 256.5)) res.bbox.push(n + ':' + [b.x, b.y, b.width, b.height].map(Math.round).join(','));
+    }
+    for (const s of [16, 20, 24]) { box.innerHTML = Icons.names.map((n) => Icons.get(n, s)).join(''); res.sizes[s] = [...box.children].filter((e) => { const r = e.getBoundingClientRect(); return r.width === s && r.height === s; }).length; }
+    box.remove();
+    const scan = (root, where) => {
+      const pr = root.getBoundingClientRect();
+      for (const svg of root.querySelectorAll('svg.ico')) {
+        if (!svg.getClientRects().length) continue;
+        res.icons++;
+        const p = svg.querySelector('path'), r = svg.getBoundingClientRect();
+        if (!p || !p.getAttribute('d') || !(p.getBBox().width > 0) || getComputedStyle(p).fill === 'none' || getComputedStyle(svg).opacity === '0') res.empty.push(where);
+        if (root.id === 'panel' && r.width && (r.left < pr.left - 1 || r.right > pr.right + 1)) res.outside.push(where);
+      }
+    };
+    const ids = [...AY.registry.keys()];
+    for (const id of ids) if (!document.querySelector('.w-' + id)) K.config.widgets.splice(-1, 0, id);
+    K.mountDock(); await wait(800);
+    scan(document.querySelector('#dock') || document.body, 'dock');
+    for (const scheme of ['dark', 'light']) {
+      document.body.dataset.scheme = scheme;
+      for (const [id, def] of AY.registry) {
+        if (!def.panel) continue;
+        const el = document.querySelector('.w-' + id);
+        try { AY.togglePanel(id, el, true); } catch (e) { res.errs.push(id + ' ' + e.message); continue; }
+        await wait(350);
+        const p = document.querySelector('#panel'); if (p) { res.panels++; scan(p, scheme + ':' + id); }
+        K.closePanel(); await wait(60);
+      }
+    }
+    K.setEdit(true); await wait(600); scan(document.body, 'perso'); K.setEdit(false);
+    // épaisseur : Regular (0) dans le style Ay, Bold (8) sur une coche et partout en Terminal
+    const probe = document.createElement('div'); probe.innerHTML = Icons.get('cpu', 18) + '<span class="check">' + Icons.get('check', 18) + '</span>';
+    document.body.append(probe);
+    const sw = () => [...probe.querySelectorAll('svg')].map((s) => getComputedStyle(s).strokeWidth).join(' ');
+    res.weight = { ay: sw() };
+    const st = document.body.dataset.style; document.body.dataset.style = 'terminal'; res.weight.terminal = sw(); document.body.dataset.style = st;
+    probe.remove();
+    res.missing = [...Icons.missing];
+    console.warn('ICONES ' + JSON.stringify(res));
+  })()`;
+  const t = Date.now();
+  spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+    cwd: ROOT, timeout: 150e3, windowsHide: true, encoding: 'utf8',
+    env: { ...process.env, ...(WIN ? {} : { AYBAR_FAKE: '1' }), AYBAR_SNAPSHOT: path.join(OUT, 'icones.png'), AYBAR_SNAPSHOT_JS2: JS2, AYBAR_SNAPSHOT_DELAY: '4000' },
+  });
+  const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+  let r = {};
+  try { r = JSON.parse(/ICONES (\{.*\})/.exec(log)[1]); } catch {}
+  const lic = path.join(RJS, 'LICENSE-phosphor.txt');
+  const checks = [
+    ['chaque icône nommée dans le code existe (' + used.size + ' noms)', !unknown.length],
+    ['chaque icône du tableau a un tracé Phosphor (' + I.names.length + ')', !emptyData.length],
+    ['licence MIT de Phosphor jointe, rien chargé sur Internet', fs.existsSync(lic) && /MIT License/.test(fs.readFileSync(lic, 'utf8')) && !/https?:\/\/(?!phosphoricons\.com)/.test(P.replace(/^\s*\/\/.*$/gm, ''))],
+    ['dessin non vide et dans le cadre, rendu en 16 / 20 / 24 px', Array.isArray(r.bbox) && !r.bbox.length && [16, 20, 24].every((s) => r.sizes[s] === I.names.length)],
+    ['tous les panneaux ouverts en sombre et en clair, aucune icône vide ni hors du panneau', r.panels >= 60 && r.icons > 300 && !r.empty.length && !r.outside.length && !r.errs.length],
+    ['aucun nom inconnu demandé pendant l\'essai', Array.isArray(r.missing) && !r.missing.length],
+    ['épaisseur : Regular dans le style Ay, Bold sur une coche et dans le style Terminal', !!r.weight && r.weight.ay === '0px 8px' && r.weight.terminal === '8px 8px'],
+    ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} icônes Phosphor : noms connus, dessins non vides, panneaux, épaisseurs (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    ' + JSON.stringify({ unknown, emptyData, ...r }).slice(0, 800));
 }
 // Style Ay (clé 'peche', style principal) : install neuve en Ay ; une ancienne config passe sur Ay une seule fois (mode et accent
 // gardés, retour à l'ancien style respecté à la relance) ; couleurs calculées du dock, du panneau et du bouton principal en

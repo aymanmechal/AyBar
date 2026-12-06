@@ -3,9 +3,6 @@
 // matchs, 5 derniers résultats, classement, et gestion des équipes (recherche, rappels, agenda, alertes « But ! »).
 (() => {
   const { esc, fmt } = AY;
-  Icons.add({
-    ball: '<circle cx="12" cy="12" r="10"/><path d="m12 7 4.8 3.5-1.8 5.6H9l-1.8-5.6z"/><path d="M12 2v5M21.6 9.4l-4.8 1.1M18 20.2l-3-4.1M6 20.2l3-4.1M2.4 9.4l4.8 1.1"/>',
-  });
   const FOTMOB = 'https://www.fotmob.com/fr';
   let st = { teams: [], problem: null };
   let loaded = false;

@@ -4,9 +4,6 @@
 (() => {
   const { fmt, esc } = AY;
   const C = window.AyCal;
-  Icons.add({
-    cake: '<path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v3"/><path d="M12 8v3"/><path d="M17 8v3"/><path d="M7 4h.01"/><path d="M12 4h.01"/><path d="M17 4h.01"/>',
-  });
   const KIND = {
     event: { label: 'AyBar', color: '#0a84ff', icon: 'calendar' },
     birthday: { label: 'Anniversaires', color: '#ff6482', icon: 'cake' },
@@ -323,7 +320,7 @@
           <button class="ag-plus" title="Ajouter">${Icons.get('plus', 16)}</button>
         </form>`;
       const box = right.querySelector('.ag-list');
-      ctx.set(box, (list.length ? list.map(row).join('') : `<div class="ag-empty">${Icons.get('calendar', 24)}<span>Journée libre</span><small>Écris un titre en bas pour ajouter un événement.</small></div>`)
+      ctx.set(box, (list.length ? list.map(row).join('') : `<div class="ag-empty">${Icons.duo('calendar', 26)}<span>Journée libre</span><small>Écris un titre en bas pour ajouter un événement.</small></div>`)
         + (loading && !remote.events.length && (ctx.config.calendars || []).length ? '<p class="ag-sub" style="padding:6px">Chargement des calendriers…</p>' : '') + syncNote());
       bindRows(box, list);
       const f = right.querySelector('.ag-add');
@@ -345,7 +342,7 @@
       all.forEach((e, i) => { if (e.key !== last) { html += `<div class="ag-day">${dayLabel(e.key)}</div>`; last = e.key; } html += row(e, i); });
       const bdays = withContacts().filter((e) => e.kind === 'birthday').map((ev) => ({ ev, k: C.next(ev, t) })).filter((x) => x.k).sort((a, b) => (a.k < b.k ? -1 : 1)).slice(0, 12);
       right.innerHTML = `<div class="ag-head"><span class="ag-title">7 prochains jours</span></div>
-        <div class="ag-list" data-keep-scroll>${html || `<div class="ag-empty">${Icons.get('calendar', 24)}<span>Rien de prévu cette semaine</span></div>`}
+        <div class="ag-list" data-keep-scroll>${html || `<div class="ag-empty">${Icons.duo('calendar', 26)}<span>Rien de prévu cette semaine</span></div>`}
           <div class="ag-day">Anniversaires à venir</div>
           ${bdays.length ? bdays.map(({ ev, k }) => `<div class="ag-bd"><span class="k-tile" style="background:${KIND.birthday.color}">${Icons.get('cake', 13)}</span><span class="ellipsis">${esc(C.birthdayLine(ev, k, t))}</span></div>`).join('')
             : '<p class="ag-sub" style="padding:2px 6px 8px">Aucun anniversaire. Ajoute-en un (bouton réglages à côté du titre) ou importe tes contacts.</p>'}

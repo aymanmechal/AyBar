@@ -125,7 +125,7 @@
         p.querySelector('.td-count').textContent = `${all.filter((x) => !x.done).length} à faire`;
         p.querySelector('[data-act=clear]').disabled = !all.some((x) => x.done);
         p.querySelectorAll('[data-f]').forEach((b) => b.classList.toggle('on', b.dataset.f === filter));
-        list.innerHTML = t.length ? '' : `<div class="td-empty">${Icons.get('checksq', 26)}<span>${filter === 'done' ? 'Rien de coché pour l\'instant' : 'Tout est fait, profite'}</span></div>`;
+        list.innerHTML = t.length ? '' : `<div class="td-empty">${Icons.duo('checksq', 26)}<span>${filter === 'done' ? 'Rien de coché pour l\'instant' : 'Tout est fait, profite'}</span></div>`;
         for (const todo of t) {
           if (editing === todo.id) {
             const row = ctx.h(`<form class="td-edit">

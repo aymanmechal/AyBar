@@ -6,12 +6,6 @@
   // sources (voir « Sources » ci-dessous) ; S.mix : dernier état du mélangeur, pour le son de l'app qui joue
   const S = { media: null, mediaList: null, mix: null };
 
-  Icons.add({
-    skipBack: '<polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/>',
-    music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
-    image: '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
-    monitorPlay: '<path d="M10 7.75a.75.75 0 0 1 1.142-.638l3.664 2.249a.75.75 0 0 1 0 1.278l-3.664 2.25a.75.75 0 0 1-1.142-.64z"/><path d="M12 17v4"/><path d="M8 21h8"/><rect x="2" y="3" width="20" height="14" rx="2"/>',
-  });
 
   // ================= Sources : une par app / onglet qui joue =================
   // S.media = la source suivie : celle choisie par l'utilisateur tant qu'elle existe, sinon celle qui joue
@@ -161,7 +155,7 @@
       <div class="md-times num"><span></span><span></span></div>
       <div class="md-ctl"><button data-c="prev" aria-label="Précédent" title="Précédent">${Icons.get('skipBack', 20)}</button><button data-c="toggle" class="md-play" aria-keyshortcuts="Space"></button><button data-c="next" aria-label="Suivant" title="Suivant">${Icons.get('skip', 20)}</button></div>
       <div class="md-vol" hidden>${sliderHtml('md-sl', volIcon(null, 17), '')}</div></div>
-      <div class="md-none" hidden>${Icons.get('music', 26)}<b>Rien ne joue</b><span>Lance une musique ou une vidéo : elle s'affichera ici</span></div>
+      <div class="md-none" hidden>${Icons.duo('music', 26)}<b>Rien ne joue</b><span>Lance une musique ou une vidéo : elle s'affichera ici</span></div>
       <div class="md-srcs" hidden><div class="sec-h">Sources</div><div class="md-list"></div></div>`;
     const $ = (s) => p.querySelector(s);
     const stage = $('.md-stage'), art = $('.md-art'), list = $('.md-list'), seek = $('.md-seek'), info = $('.md-info');

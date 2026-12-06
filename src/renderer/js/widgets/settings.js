@@ -10,7 +10,7 @@
   // vrai si l'état a changé depuis la dernière lecture
   const readLogin = () => window.ay.loginState().then((s) => { const was = loginBlocked; loginBlocked = s.blocked; return was !== loginBlocked; }).catch(() => false);
   readLogin();
-  let dataMsg = sessionStorage.getItem('ay-imported') ? ['✓ Compte importé', false] : null;
+  let dataMsg = sessionStorage.getItem('ay-imported') ? ['Compte importé', false] : null;
   sessionStorage.removeItem('ay-imported');
   window.ay.getUpdate().then((u) => { upd = u; AY.bus.emit('update', upd); }).catch(() => {});
   window.ay.onUpdate((u) => { upd = u; AY.bus.emit('update', upd); });
@@ -160,7 +160,7 @@
   AY.register({
     id: 'settings', icon: 'settings', name: 'Réglages', category: 'Système', panelWidth: 380, tip: 'Réglages AyBar', prewarm: true,
     render(el) {
-      el.innerHTML = Icons.get('settings', 17) + '<i class="upd-dot"></i><i class="boost-mark">' + Icons.get('bolt', 9) + '</i>';
+      el.innerHTML = Icons.get('settings', 17) + '<i class="upd-dot"></i><i class="boost-mark">' + Icons.get('boltFill', 9) + '</i>';
       const draw = () => {
         el.classList.toggle('has-update', upd.status === 'ready' || newsUnread());
         el.classList.toggle('boosted', boost);
@@ -323,7 +323,7 @@
           try {
             const g = await AY.weatherLocate(v);
             await set({ city: v });
-            const st = p.querySelector('.city-st'); if (st) st.textContent = `✓ ${g.name}${g.region ? ' · ' + g.region : ''}`;
+            const st = p.querySelector('.city-st'); if (st) st.textContent = `${g.name}${g.region ? ' · ' + g.region : ''}`;
           } catch (e) {
             cst.textContent = /introuvable/.test(e.message) ? 'Ville introuvable : vérifie l\'orthographe' : 'Hors ligne : ville non vérifiée';
             cst.style.color = 'var(--bad)';
@@ -337,7 +337,7 @@
         p.querySelector('[data-act=export]').onclick = () => {
           const local = {};
           for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('ay.') && !['ay.weather.loc', 'ay.pomo', 'ay.timer', 'ay.claude.alerts', 'ay.claude.chat', 'ay.claude.view', 'ay.agenda.snooze'].includes(k)) local[k] = localStorage.getItem(k); }
-          window.ay.exportData(local).then((r) => r && dataStatus(r.error || '✓ Compte exporté', !!r.error)).catch((e) => dataStatus(e.message, true));
+          window.ay.exportData(local).then((r) => r && dataStatus(r.error || 'Compte exporté', !!r.error)).catch((e) => dataStatus(e.message, true));
         };
         p.querySelector('[data-act=import]').onclick = async () => {
           const r = await window.ay.importData();
@@ -398,7 +398,6 @@
     .w-settings .upd-dot { display: none; position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--dock-bg); }
     .w-settings.has-update .upd-dot { display: block; }
     .w-settings .boost-mark { display: none; position: absolute; bottom: 5px; right: 5px; line-height: 0; color: var(--accent); }
-    .w-settings .boost-mark svg { fill: currentColor; }
     .w-settings.boosted .boost-mark { display: block; }
     .styles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%; }
     .style-pick { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 4px 5px; border-radius: 10px; font-size: 11px; white-space: nowrap; min-width: 0; color: var(--fg2); border: 1.5px solid transparent; transition: background .15s; }

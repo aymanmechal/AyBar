@@ -4,14 +4,6 @@
   let data = null; // { accounts: [...], at }
   const { fmt, esc } = AY;
 
-  Icons.add({
-    chat: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
-    send: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
-    stop: '<rect width="12" height="12" x="6" y="6" rx="2"/>',
-    compose: '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a1 1 0 0 1 3 3l-9 9a2 2 0 0 1-.85.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.85z"/>',
-    star: '<path d="M11.5 2.3a.6.6 0 0 1 1 0l2.6 5.3 5.8.9a.6.6 0 0 1 .3 1l-4.2 4.1 1 5.8a.6.6 0 0 1-.8.6L12 17.3l-5.2 2.7a.6.6 0 0 1-.8-.6l1-5.8L2.8 9.5a.6.6 0 0 1 .3-1l5.8-.9z"/>',
-    gauge2: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/>',
-  });
 
   const ERR = { nocreds: 'Pas connecté', expired: 'Connexion expirée', network: 'Hors ligne', ratelimit: 'En attente' };
   const errText = (a) => (a.error === 'ratelimit' && a.retryAt ? `Réessai à ${fmt.time(a.retryAt)}` : ERR[a.error] || 'Limites illisibles');
@@ -151,11 +143,11 @@
       chip = b ? `<span class="cl-chip bad">Bloqué · ${fmt.time(b)}</span>` : w >= 80 ? '<span class="cl-chip warn">Presque plein</span>' : '<span class="cl-chip good">Disponible</span>';
     } else chip = `<span class="cl-chip">${errText(a)}</span>`;
     const acts = `<span class="cl-acts">
-        ${many && a.session ? `<button class="icon-btn cl-star${main ? ' on' : ''}" data-main="${i}" aria-pressed="${main}" title="${main ? 'Compte principal (affiché dans le dock) · cliquer pour revenir à l’affichage de tous les comptes' : 'Afficher ce compte dans le dock'}">${Icons.get('star', 14)}</button>` : ''}
+        ${many && a.session ? `<button class="icon-btn cl-star${main ? ' on' : ''}" data-main="${i}" aria-pressed="${main}" title="${main ? 'Compte principal (affiché dans le dock) · cliquer pour revenir à l’affichage de tous les comptes' : 'Afficher ce compte dans le dock'}">${Icons.get(main ? 'starFill' : 'star', 14)}</button>` : ''}
         ${a.session ? `<button class="icon-btn" data-chat="${i}" title="Discuter avec ce compte">${Icons.get('chat', 14)}</button>` : ''}
         <button class="icon-btn" data-ren="${i}" title="Renommer">${Icons.get('edit', 14)}</button>
         ${many ? `<button class="icon-btn" data-rm="${i}" title="Retirer d'AyBar">${Icons.get('trash', 14)}</button>` : ''}</span>`;
-    const head = `<div class="cl-ch">${av}<span class="cl-who"><span class="cl-nm"><b class="ellipsis" data-name="${i}">${esc(name)}</b>${a.plan ? `<span class="cl-plan">${esc(a.plan)}</span>` : ''}${main ? `<span class="cl-main" title="Compte principal : affiché dans le dock">${Icons.get('star', 11)}</span>` : ''}</span>
+    const head = `<div class="cl-ch">${av}<span class="cl-who"><span class="cl-nm"><b class="ellipsis" data-name="${i}">${esc(name)}</b>${a.plan ? `<span class="cl-plan">${esc(a.plan)}</span>` : ''}${main ? `<span class="cl-main" title="Compte principal : affiché dans le dock">${Icons.get('starFill', 11)}</span>` : ''}</span>
         <small class="ellipsis">${esc(a.email || a.dir)}</small></span>${chip}${acts}</div>`;
     if (!a.session) {
       const why = a.error === 'network' ? 'Impossible de joindre Anthropic.' : a.error === 'ratelimit' ? 'Anthropic limite les requêtes, nouvel essai automatique.' : 'Reconnecte ce compte pour voir ses limites.';
@@ -447,7 +439,7 @@
     .cl-card:hover .cl-acts { display: flex; } .cl-card:hover .cl-chip { display: none; }
     body.kbd .cl-acts { display: flex; }
     .cl-acts .icon-btn { width: 26px; height: 26px; }
-    .cl-star.on { color: var(--accent); } .cl-star.on svg, .cl-main svg { fill: currentColor; }
+    .cl-star.on { color: var(--accent); }
     .cl-main { display: inline-flex; color: var(--accent); flex: none; }
     .cl-acts .icon-btn.sure { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
     .cl-ren { padding: 3px 7px; font-size: 13px; font-weight: 650; }

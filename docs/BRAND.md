@@ -112,7 +112,11 @@ Style Solide (et accent par défaut de Glass et Liquid Glass) :
 
 ## Icônes
 
-- Lucide (licence ISC), trait de 2 px (2,2 px en dessous de 14 px, 1,6 px au-dessus de 28 px).
+- Phosphor (licence MIT, `src/renderer/js/LICENSE-phosphor.txt`), embarquées en SVG dans `src/renderer/js/icons.js` : seules
+  les icônes utilisées, générées par `scripts/phosphor-icons.js`. Rien n'est chargé sur Internet.
+- Regular partout (un peu plus épais sous 16 px pour rester net). Bold sur les coches et dans les boutons pleins ;
+  les styles Terminal et Pop dessinent tout en Bold. Duotone à la couleur d'accent pour les icônes des états vides.
+- Une icône seule a une infobulle et un `aria-label`. Pas d'emoji ni de caractère Unicode à la place d'une icône.
 - Les logos d'autres services (Claude, Discord…) restent dans leurs couleurs et ne sont jamais mélangés au logo AyBar.
 
 ## Mouvement
