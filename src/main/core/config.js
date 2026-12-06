@@ -38,7 +38,7 @@ const DEFAULT_CONFIG = {
   eventReminder: 10,           // rappel des événements : minutes avant (0 = pas de rappel)
   nextEvent: 72,               // prochain événement sous l'heure et dans la tuile Agenda : jusqu'à N heures (0 = jamais)
   quietCals: [],               // calendriers « pas mis en avant » (adresse iCal ou iCloud, 'icloud-contacts') : jamais dans le prochain événement
-  welcomed: false,             // écran d'accueil déjà montré (version installée)
+  welcomed: false,             // accueil en trois étapes déjà montré (version installée, installation neuve seulement)
   seenVersion: '',             // dernière version dont la bulle « AyBar X installée » a été montrée (nouveautés)
   newsRead: '',                // dernière version dont les nouveautés ont été ouvertes (point sur Réglages d'ici là)
   clockSeconds: false,         // horloge du dock avec les secondes
@@ -164,6 +164,11 @@ function migrate(saved) {
   if (saved.deckBarSecondary === undefined && config.deckBar) { config.deckBarSecondary = config.deckBar; changed = true; }
   if (!Array.isArray(saved.iconWidgetsSecondary)) { config.iconWidgetsSecondary = [...(Array.isArray(config.iconWidgets) ? config.iconWidgets : [])]; changed = true; }
   if (saved.installedOnce && saved.welcomed === undefined) { config.welcomed = true; changed = true; } // déjà installé avant l'accueil
+  // Accueil en trois étapes : seulement pour une installation neuve (aucune config enregistrée), jamais à une mise à jour
+  if (!config.seenWidgets.includes('welcome@steps')) {
+    config.seenWidgets.push('welcome@steps'); changed = true;
+    if (Object.keys(saved).length) config.welcomed = true;
+  }
   // La batterie se place juste après le groupe son / Wi-Fi (comme Windows 11 et macOS), une seule fois
   if (!config.seenWidgets.includes('battery@tray')) {
     config.seenWidgets.push('battery@tray', 'battery@right'); changed = true;

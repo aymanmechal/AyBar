@@ -609,6 +609,146 @@ for (const panel of panels) {
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    résultats ' + JSON.stringify({ a, b }).slice(0, 800));
 }
+// Premier lancement (version installée simulée : AYBAR_TEST_WELCOME ; les autres tests ne le voient jamais) : accueil en
+// trois étapes à l'installation neuve. Chaque choix s'applique tout de suite à la barre (clair / sombre, style, écrans, côté,
+// barre Windows, pack de widgets) ; Retour, flèches au clavier ; Terminer, Passer et Échap le ferment et le notent vu ;
+// relançable depuis Réglages ; chaque étape tient dans le panneau, sans débordement, lisible en clair et en sombre.
+// Pas d'accueil pour une config existante (mise à jour), ni au lancement suivant, ni sans AYBAR_TEST_WELCOME.
+{
+  const t = Date.now();
+  const launch = (name, cfg, js, env = {}) => {
+    const dir = path.join(OUT, 'accueil-' + name);
+    if (cfg !== undefined) {
+      fs.rmSync(dir, { recursive: true, force: true });
+      fs.mkdirSync(dir, { recursive: true });
+      if (cfg) fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(cfg));
+    }
+    spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+      cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+      env: { ...process.env, ...(WIN ? {} : { AYBAR_FAKE: '1' }), AYBAR_SNAPSHOT: path.join(OUT, `accueil-${name}.png`), AYBAR_SNAPSHOT_JS2: js, AYBAR_SNAPSHOT_DELAY: '3000', ...env },
+    });
+    const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+    let c = {};
+    try { c = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8')); } catch {}
+    return { log, cfg: c };
+  };
+  const res = (re, log) => { try { return JSON.parse(re.exec(log)[1].replace(/ \S+:\d+$/, '')); } catch { return {}; } };
+  // hors Windows : un 2e écran simulé (une barre par écran, puis seulement le principal)
+  const scr = path.join(OUT, 'accueil-ecrans.json');
+  fs.writeFileSync(scr, JSON.stringify({ screens: [{ id: 901, at: 'right', w: 1920, h: 1080, s: 1 }] }));
+  const ON = { AYBAR_TEST_WELCOME: '1', ...(WIN ? {} : { AYBAR_FAKE_SCREENS: scr }) };
+  const FLOW = `(async () => {
+  const w = (ms) => new Promise((r) => setTimeout(r, ms)), K = AY._, out = { steps: [] };
+  for (let i = 0; i < 40 && !document.querySelector('.wel'); i++) await w(250);
+  const p = document.querySelector('#panel'), q = (s) => p.querySelector(s), click = async (s) => { const b = q(s); if (b) b.click(); await w(500); return !!b; };
+  const lum = (c) => { const v = c.match(/[\\d.]+/g).slice(0, 3).map((x) => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return +((Math.max(x, y) + .05) / (Math.min(x, y) + .05)).toFixed(2); };
+  const cs = (n) => getComputedStyle(n);
+  const spill = (n) => [...n.childNodes].some((c) => (c.nodeType === 3 && c.textContent.trim())
+    || (c.nodeType === 1 && !/absolute|fixed/.test(cs(c).position) && c.getBoundingClientRect().right > n.getBoundingClientRect().right + 1));
+  // une étape, en clair puis en sombre : dans la fenêtre, sans débordement, textes lisibles (AA)
+  const measure = async () => {
+    const r = { step: (q('.wel-prog li.on') || {}).textContent };
+    for (const mode of ['light', 'dark']) {
+      await window.ay.setConfig({ mode }); await w(500);
+      const pr = p.getBoundingClientRect();
+      const over = [...p.querySelectorAll('*')].filter((n) => n.clientWidth > 0 && n.scrollWidth > n.clientWidth + 2 && cs(n).overflowX === 'visible' && spill(n)).map((n) => String(n.className).slice(0, 24));
+      if (pr.left < 0 || pr.top < 0 || pr.right > innerWidth || pr.bottom > innerHeight || p.scrollWidth > p.clientWidth + 1) over.push('#panel');
+      const bg = cs(p).backgroundColor, opt = q('.wel-opt'), next = q('[data-wel=next]');
+      r[mode] = { over, scheme: document.body.dataset.scheme, title: ratio(cs(q('h2')).color, bg), text: ratio(cs(q('.wel-body > p')).color, bg),
+        opt: opt.querySelector('small') ? ratio(cs(opt.querySelector('small')).color, cs(opt).backgroundColor) : ratio(cs(opt.querySelector('b')).color, cs(opt).backgroundColor),
+        next: ratio(cs(next).color, cs(next).backgroundColor), fits: p.scrollHeight <= p.clientHeight + 1 };
+    }
+    await window.ay.setConfig({ mode: 'auto' }); await w(400);
+    out.steps.push(r);
+  };
+  out.shown = !!q('.wel'); out.first = (q('.wel-prog li.on') || {}).textContent;
+  out.buttons = ['skip', 'next'].every((k) => q(\`[data-wel=\${k}]\`)) && !q('[data-wel=back]');
+  out.logo = !!q('.wel-top img.ay-logo');
+  await measure();
+  // étape 1 : clair / sombre et style, appliqués à la barre
+  await click('[data-k=mode][data-v=dark]'); out.dark = document.body.dataset.scheme;
+  await click('[data-k=style][data-v=glass]'); out.glass = document.body.dataset.style;
+  // clavier : flèche dans le groupe = choix voisin
+  q('[data-k=style].on').focus(); q('[data-k=style].on').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); await w(500);
+  out.arrow = document.body.dataset.style; out.arrowFocus = document.activeElement.dataset.v;
+  await click('[data-k=mode][data-v=auto]');
+  await click('[data-wel=next]');
+  out.second = (q('.wel-prog li.on') || {}).textContent; out.focusTitle = document.activeElement.tagName;
+  await w(600);
+  out.screensBefore = (await window.ay.screens()).length;
+  out.screensHint = q('.wel-l small').textContent;
+  await measure();
+  await click('[data-k=multiDock][data-v=false]'); await w(1500); out.screensAfter = (await window.ay.screens()).length;
+  await click('[data-k=position][data-v=top]'); out.top = document.body.dataset.position;
+  await click('[data-k=position][data-v=bottom]');
+  out.taskbarRow = !!q('[data-k=taskbarMode]');
+  if (out.taskbarRow) { await click('[data-k=taskbarMode][data-v=off]'); out.tbOff = K.config.taskbarMode; await click('[data-k=taskbarMode][data-v=hide]'); out.tbHide = K.config.taskbarMode; }
+  await click('[data-wel=back]'); out.back = (q('.wel-prog li.on') || {}).textContent;
+  await click('[data-wel=next]'); await click('[data-wel=next]');
+  out.third = (q('.wel-prog li.on') || {}).textContent;
+  out.packs = [...p.querySelectorAll('.wel-pack')].map((b) => [b.dataset.pack, b.getAttribute('aria-checked'), b.querySelectorAll('.wel-strip i').length]);
+  await measure();
+  await click('[data-pack=jeu]'); await w(500);
+  out.dock = [...document.querySelectorAll('#dock > [data-id]')].map((n) => n.dataset.id).filter((x) => x !== 'sep');
+  out.packOn = (q('.wel-pack.on') || {}).dataset && q('.wel-pack.on').dataset.pack;
+  out.last = q('[data-wel=next]').textContent;
+  await click('[data-wel=next]'); await w(400);
+  out.closed = !K.openPanel && !document.querySelector('.wel');
+  // relance depuis Réglages, puis Échap = passer
+  AY.togglePanel('settings', document.querySelector('.w-settings')); await w(1200);
+  out.again = await click('[data-act=welcome]');
+  out.againShown = !!q('.wel'); out.againLabel = (q('.wel-prog li.on') || {}).textContent;
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await w(500);
+  out.escClosed = !K.openPanel && !document.querySelector('.wel');
+  const c = await window.ay.getConfig();
+  out.cfg = { welcomed: c.welcomed, style: c.style, mode: c.mode, multiDock: c.multiDock, position: c.position, widgets: c.widgets };
+  console.warn('WEL-1 ' + JSON.stringify(out));
+})()`;
+  const AGAIN = `(async () => { await new Promise((r) => setTimeout(r, 4000)); console.warn('WEL-2 ' + JSON.stringify({ shown: !!document.querySelector('.wel') })); })()`;
+  const SKIP = `(async () => {
+  const w = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (let i = 0; i < 40 && !document.querySelector('.wel'); i++) await w(250);
+  const shown = !!document.querySelector('.wel'), b = document.querySelector('[data-wel=skip]');
+  if (b) b.click();
+  await w(800);
+  console.warn('WEL-3 ' + JSON.stringify({ shown, skip: b ? b.textContent : '', closed: !AY.openPanelOpen && !document.querySelector('.wel') }));
+})()`;
+  const flow = launch('neuve', null, FLOW, ON), again = launch('neuve', undefined, AGAIN, ON);
+  const skip = launch('passer', null, SKIP, ON);
+  const upd = launch('maj', { style: 'solid', mode: 'dark', seenWidgets: ['claude', 'timer'] }, AGAIN, ON);
+  const dev = launch('dev', null, AGAIN);
+  const a = res(/WEL-1 (\{.*\})/, flow.log), b = res(/WEL-2 (\{.*\})/, again.log), s = res(/WEL-3 (\{.*\})/, skip.log);
+  const u = res(/WEL-2 (\{.*\})/, upd.log), d = res(/WEL-2 (\{.*\})/, dev.log);
+  const jeu = ['start', 'apps', 'media', 'discord', 'cpu', 'ram', 'status', 'battery', 'clock', 'settings'];
+  const steps = a.steps || [];
+  const stepOk = (r) => ['light', 'dark'].every((m) => r[m] && r[m].scheme === m && !r[m].over.length && r[m].fits && ['title', 'text', 'opt', 'next'].every((k) => r[m][k] >= 4.5));
+  const checks = [
+    ['installation neuve : accueil visible à l\'étape 1, logo, Passer et Continuer (pas de Retour)', a.shown === true && /^1/.test(a.first) && a.buttons === true && a.logo === true],
+    ['étape 1 : sombre et style appliqués à la barre, flèches au clavier dans un groupe', a.dark === 'dark' && a.glass === 'glass' && a.arrow === 'peche' && a.arrowFocus === 'peche'],
+    ['étape 2 : focus sur le titre, une barre par écran puis seulement le principal, côté de l\'écran', /^2/.test(a.second) && a.focusTitle === 'H2' && a.top === 'top'
+      && (WIN ? a.screensAfter === 1 : a.screensBefore === 2 && a.screensHint === '2 écrans branchés' && a.screensAfter === 1)],
+    [WIN ? 'étape 2 : barre Windows visible puis masquée' : 'étape 2 : pas de choix « barre Windows » hors Windows', WIN ? a.tbOff === 'off' && a.tbHide === 'hide' : a.taskbarRow === false],
+    ['Retour, puis étape 3 : barre actuelle et packs Essentiel, Travail, Jeu avec aperçu', /^1/.test(a.back) && /^3/.test(a.third)
+      && JSON.stringify((a.packs || []).map((x) => x[0])) === '["mine","essentiel","travail","jeu"]' && (a.packs || [])[0][1] === 'true' && (a.packs || []).every((x) => x[2] > 0)],
+    ['pack Jeu appliqué : la barre montre ses widgets', JSON.stringify(a.dock) === JSON.stringify(jeu) && a.packOn === 'jeu' && a.last === 'Terminer'],
+    ['Terminer ferme l\'accueil ; réglages gardés', a.closed === true && a.cfg && a.cfg.welcomed === true && a.cfg.multiDock === false && a.cfg.position === 'bottom'
+      && JSON.stringify(a.cfg.widgets) === JSON.stringify(jeu) && flow.cfg.welcomed === true],
+    ['relance depuis Réglages (« Revoir l\'accueil »), Échap = Passer', a.again === true && a.againShown === true && /^1/.test(a.againLabel) && a.escClosed === true],
+    ['chaque étape dans le panneau, sans débordement, textes AA, en clair et en sombre', steps.length === 3 && steps.every(stepOk)],
+    ['relancé : pas d\'accueil', b.shown === false],
+    ['Passer : fermé et noté vu, la barre garde les réglages par défaut', s.shown === true && s.skip === 'Passer' && s.closed === true && skip.cfg.welcomed === true
+      && skip.cfg.style === 'peche' && skip.cfg.widgets && JSON.stringify(skip.cfg.widgets) === JSON.stringify(dev.cfg.widgets)],
+    ['mise à jour d\'une config existante : pas d\'accueil, noté vu', u.shown === false && upd.cfg.welcomed === true],
+    ['lancement de développement ou de test (sans AYBAR_TEST_WELCOME) : pas d\'accueil', d.shown === false && dev.cfg.welcomed === false],
+    ['journal sans erreur', ![flow, again, skip, upd, dev].some((x) => x.log.split('\n').some((l) => BAD.test(l)))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} premier lancement : accueil en trois étapes (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    résultats ' + JSON.stringify({ a, b, s, u, d }).slice(0, 1500));
+}
 // Plein écran sur l'écran principal (simulé, hors Windows) : son dock est rangé et dort, mais le minuteur lancé depuis
 // l'écran 2 avance sur les docks des écrans 2 et 3 ; la fin du minuteur est notifiée une seule fois et s'affiche partout.
 if (!WIN) {
