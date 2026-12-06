@@ -4,7 +4,7 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
-    version: '1.0.27', date: '',
+    version: '1.0.27', date: '2026-12-06',
     items: [
       'Les menus du clic droit (apps, dossiers, dock, icône d\'AyBar dans la zone de notification) prennent les couleurs de ton style, en clair comme en sombre, au lieu du gris de Windows. Ils se pilotent aussi au clavier : flèches, Entrée, Échap.',
       'Nouvelles icônes partout dans AyBar (dock, panneaux, Réglages, menus), plus fines et toutes du même dessin. Les logos des apps ne changent pas.',
