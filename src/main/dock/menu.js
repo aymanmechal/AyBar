@@ -25,7 +25,7 @@ function create() {
   win.setAlwaysOnTop(true, 'screen-saver'); // au-dessus du dock, qui est à ce niveau
   ready = new Promise((r) => win.webContents.once('did-finish-load', r));
   win.loadFile(paths.MENU_HTML);
-  win.on('blur', close);
+  win.on('blur', () => { if (cur) log('menu : perte du focus', Date.now() - cur.shownAt, 'ms après affichage'); close(); });
   win.webContents.on('console-message', (e) => { if (e.level !== 'info' && e.level !== 'debug') log('menu', e.level, e.message, e.sourceId + ':' + e.lineNumber); });
   // rendu planté : fenêtre jetée, recréée au prochain clic droit
   win.webContents.on('render-process-gone', (_e, d) => { log('menu render-process-gone', d); close(); if (!win.isDestroyed()) win.destroy(); });
@@ -58,12 +58,13 @@ function serialize(tpl, acts) {
 function popup(tpl, onClose) {
   close();
   const acts = [], items = serialize(tpl, acts);
-  if (!items.some((i) => i.type !== 'separator' && i.type !== 'header')) return false;
+  if (!items.some((i) => i.type !== 'separator' && i.type !== 'header')) { log('menu : gabarit vide'); return false; }
+  log('menu demandé', items.length, 'entrées');
   if (!win || win.isDestroyed()) create();
   const at = screen.getCursorScreenPoint(), area = screen.getDisplayNearestPoint(at).bounds;
   const me = cur = { acts, onClose };
   ready.then(() => {
-    if (cur !== me || !win) return;
+    if (cur !== me || !win) { log('menu : remplacé avant le chargement'); return; }
     win.webContents.send('menu:show', { items, at, area, theme: { style: config.style, scheme: theme.scheme(), accent: config.accent || '' } });
   });
   return true;
@@ -85,6 +86,8 @@ ipcMain.on('menu:open', (e, b) => {
   const got = win.getBounds();
   if (got.x !== r.x || got.y !== r.y || got.width !== r.width || got.height !== r.height) win.setBounds(r); // écran d'une autre échelle : 2e essai
   win.show(); win.moveTop(); win.focus(); win.webContents.focus();
+  cur.shownAt = Date.now();
+  log('menu affiché', JSON.stringify(r), 'visible', win.isVisible(), 'focus', win.isFocused());
   // Windows peut refuser le premier plan : on le redemande comme pour le clavier du dock
   const me = cur;
   setTimeout(() => {

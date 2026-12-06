@@ -50,7 +50,7 @@ def fail(name):
     fails.append(name); print('FAIL ' + name, flush=True)
 
 
-def windows_of_ours():
+def windows_of_ours(min_w=300):
     """Diagnostic : fenêtres d'AyBar (visible, rectangle, WS_EX_TRANSPARENT)."""
     found = []
     def cb(h, _):
@@ -60,12 +60,29 @@ def windows_of_ours():
         k.QueryFullProcessImageNameW(hp, 0, buf, ctypes.byref(n)); k.CloseHandle(hp)
         if os.path.basename(buf.value).lower() in ('electron.exe', 'aybar.exe'):
             r = W.RECT(); u.GetWindowRect(h, ctypes.byref(r))
-            if r.right - r.left > 300:
+            if r.right - r.left > min_w:
                 ex = u.GetWindowLongW(h, -20)
                 found.append(f'vis={bool(u.IsWindowVisible(h))} rect=({r.left},{r.top},{r.right},{r.bottom}) transparent={bool(ex & 0x20)}')
         return True
     u.EnumWindows(ctypes.WINFUNCTYPE(ctypes.c_bool, W.HWND, W.LPARAM)(cb), 0)
     return found or ['aucune fenêtre AyBar']
+
+
+def menu_rect():
+    """Fenêtre du menu : visible, à nous, plus petite qu'un écran et au-dessus du bas de l'écran ; rectangle (g, h, d, b) ou None."""
+    found = []
+    def cb(h, _):
+        pid = W.DWORD(); u.GetWindowThreadProcessId(h, ctypes.byref(pid))
+        hp = k.OpenProcess(0x1000, False, pid.value)
+        buf = ctypes.create_unicode_buffer(260); n = W.DWORD(260)
+        k.QueryFullProcessImageNameW(hp, 0, buf, ctypes.byref(n)); k.CloseHandle(hp)
+        r = W.RECT(); u.GetWindowRect(h, ctypes.byref(r))
+        if os.path.basename(buf.value).lower() in ('electron.exe', 'aybar.exe') and u.IsWindowVisible(h) \
+                and 40 < r.right - r.left < 600 and 40 < r.bottom - r.top < 900 and r.top < SH - 80:
+            found.append((r.left, r.top, r.right, r.bottom))
+        return True
+    u.EnumWindows(ctypes.WINFUNCTYPE(ctypes.c_bool, W.HWND, W.LPARAM)(cb), 0)
+    return found[0] if found else None
 
 
 def check(name):
@@ -93,10 +110,14 @@ def scenarios():
     win_keys_scenario()
     # menu du clic droit (fenêtre d'AyBar au-dessus de la barre) : fermé par Échap, puis par un clic ailleurs
     click(110, 1050, right=True); time.sleep(1.2)
-    if not ours(200, 1000): fail('menu clic droit : pas affiche au-dessus de la barre')
+    menu = menu_rect()
+    if not menu or not ours((menu[0] + menu[2]) // 2, (menu[1] + menu[3]) // 2):
+        fail(f'menu clic droit : pas affiche au-dessus de la barre (fenetre {menu})')
+        for w in windows_of_ours(0): print('     ' + w, flush=True)
+        for l in [l for l in open(LOG, encoding='utf8', errors='replace').read().splitlines() if 'menu' in l][-8:]: print('     journal : ' + l[:200], flush=True)
     key(ESC); time.sleep(0.6); check('menu clic droit + Echap')
     click(110, 1050, right=True); time.sleep(1.2); click(960, 700); time.sleep(0.6)
-    if ours(200, 1000): fail('menu clic droit : encore ouvert apres un clic ailleurs')
+    if menu_rect(): fail(f'menu clic droit : encore ouvert apres un clic ailleurs ({menu_rect()})')
     check('menu clic droit + clic ailleurs')
     drag(110, 1050, 150, 1050); time.sleep(0.6); drag(150, 1050, 110, 1050); time.sleep(0.8); check('glisser app aller-retour')
     drag(110, 1050, 110, 900); time.sleep(1.0); check('glisser app hors barre')
