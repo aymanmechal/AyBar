@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 
+// headoff (casque barré) est dessiné à la main dans icons.js, après le bloc généré.
 const ICONS = {
   // Barre, panneaux et réglages
   search: 'magnifying-glass', settings: 'gear-six', plus: 'plus', minus: 'minus', x: 'x', check: 'check',
@@ -21,7 +22,7 @@ const ICONS = {
   cpu: 'cpu', ram: 'memory', disk: 'hard-drive', battery: 'battery-empty', bolt: 'lightning', boltFill: 'lightning-fill',
   gauge: 'gauge', activity: 'pulse', thermo: 'thermometer-simple', vol0: 'speaker-none', vol1: 'speaker-low',
   vol2: 'speaker-high', volx: 'speaker-x', mic: 'microphone', micoff: 'microphone-slash', headphones: 'headphones',
-  headoff: 'ear-slash', speaker: 'speaker-hifi', ethernet: 'network', wifi1: 'wifi-low', wifi2: 'wifi-medium',
+  speaker: 'speaker-hifi', ethernet: 'network', wifi1: 'wifi-low', wifi2: 'wifi-medium',
   wifi3: 'wifi-high', wifioff: 'wifi-slash', bluetooth: 'bluetooth', plane: 'airplane', mouse: 'mouse', keyboard: 'keyboard',
   gamepad: 'game-controller', phone: 'device-mobile', watch: 'watch',
   // Temps, agenda et météo
