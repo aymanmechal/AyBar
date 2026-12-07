@@ -4,7 +4,7 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
-    version: '1.0.29', date: '',
+    version: '1.0.29', date: '2026-12-07',
     items: [
       'Réglages → À propos : « Site » ouvre maintenant le site d\'AyBar.',
     ],
