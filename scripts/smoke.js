@@ -1124,7 +1124,7 @@ if (!WIN) {
     a.scrollIntoView(); await new Promise((r) => setTimeout(r, 300));
     const img = (s) => { const i = a.querySelector(s); return !!i && i.complete && i.naturalWidth > 0 && i.getBoundingClientRect().height > 0; };
     const mark = getComputedStyle(document.querySelector('.w-settings.active'), '::after');
-    // style par défaut : Ay (clé 'peche', corail) ; Solide, Glass et Liquid Glass portent le jaune
+    // style par défaut : Ay (clé 'peche', corail) ; Solide, Givre et Eau portent le jaune
     const MARK = { peche: { light: 'rgb(255, 107, 69)', dark: 'rgb(255, 118, 80)' }, solid: { light: 'rgb(107, 80, 0)', dark: 'rgb(255, 204, 0)' } }[document.body.dataset.style][document.body.dataset.scheme];
     console.warn('A-PROPOS ' + JSON.stringify({ logo: img('.ay-logo'), wordmark: img('.ay-wordmark'), text: a.innerText,
       style: (document.querySelector('#panel .style-pick[data-v=peche]') || {}).textContent,

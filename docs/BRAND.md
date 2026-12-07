@@ -16,7 +16,7 @@ Violations délibérées (ce qu'on refuse de faire « comme tout le monde ») :
 2. **Le caractère est dans les titres, pas dans les décorations.** Titres et gros chiffres en Bricolage Grotesque 700,
    le reste en Instrument Sans. Pas d'icône décorative, pas d'emoji.
 3. **Opaque par défaut.** Le dock et les panneaux du style Ay sont pleins ; le verre dépoli est réservé aux bulles.
-   Glass et Liquid Glass restent proposés pour ceux qui veulent voir leur fond d'écran.
+   Givre et Eau restent proposés pour ceux qui veulent voir leur fond d'écran.
 4. **La barre de l'accent apparaît sans animation.** Le widget dont le panneau est ouvert porte une barre de 16 × 3 px,
    collée au bord de l'écran, qui s'affiche d'un coup (0 ms). C'est la barre corail du logo.
 
@@ -62,7 +62,7 @@ Marque (logo, mot-symbole, style Ay) :
 | Crème encre : mot-symbole sur fond sombre | `#F4E9DE` |
 | Corail : barre du logo, accent du style Ay (`#FF7650` en sombre) | `#FF6B45` |
 
-Style Solide (et accent par défaut de Glass et Liquid Glass) :
+Style Solide (et accent par défaut de Givre et Eau) :
 
 | Rôle | Valeur | Token (`src/renderer/styles/tokens.css`) |
 |---|---|---|
@@ -72,7 +72,7 @@ Style Solide (et accent par défaut de Glass et Liquid Glass) :
 | Jaune assombri : accent et texte sur fond clair | `#6b5000` | `--brand-light` |
 | États (sombre) | `#30d158` / `#ff9f0a` / `#ff453a` | `--good` / `--warn` / `--bad` |
 
-- Le jaune n'est plus la couleur de la marque : c'est l'accent par défaut de Solide, Glass et Liquid Glass.
+- Le jaune n'est plus la couleur de la marque : c'est l'accent par défaut de Solide, Givre et Eau.
   Le style Ay redéfinit `--brand` en corail. Les autres styles gardent leur accent.
 - Neutres : ceux de chaque style (`--fg`, `--fg2`, `--fg3`, `--panel`, `--row`). Pas de gris « en dur ».
 - Contrastes vérifiés (WCAG 2.1, calculés sur les tokens, ligne de panneau sur fond d'écran noir puis blanc) :
@@ -81,12 +81,12 @@ Style Solide (et accent par défaut de Glass et Liquid Glass) :
 |---|---|---|---|---|---|
 | Solide · sombre | 14,3 / 14,3 | 7,0 / 7,0 | 4,8 / 4,8 | 11,7 / 11,7 | 12,2 / 12,2 |
 | Solide · clair | 18,4 / 18,4 | 6,8 / 6,8 | 5,2 / 5,2 | 7,0 / 7,0 | 7,6 / 7,6 |
-| Glass · sombre | 15,2 / 10,7 | 7,1 / 5,5 | 5,8 / 4,6 | 11,4 / 8,2 | 12,2 / 12,2 |
-| Glass · clair | 17,2 / 18,5 | 5,5 / 5,6 | 4,8 / 4,9 | 5,4 / 7,1 | 7,6 / 7,6 |
-| Liquid Glass · sombre | 16,5 / 3,0 | 9,1 / 2,3 | 4,5 / 1,7 | 12,8 / 2,2 | 12,2 / 12,2 |
-| Liquid Glass · clair | 11,1 / 19,4 | 4,5 / 5,5 | 2,5 / 2,7 | 2,4 / 7,4 | 7,6 / 7,6 |
+| Givre · sombre | 15,2 / 10,7 | 7,1 / 5,5 | 5,8 / 4,6 | 11,4 / 8,2 | 12,2 / 12,2 |
+| Givre · clair | 17,2 / 18,5 | 5,5 / 5,6 | 4,8 / 4,9 | 5,4 / 7,1 | 7,6 / 7,6 |
+| Eau · sombre | 16,5 / 3,0 | 9,1 / 2,3 | 4,5 / 1,7 | 12,8 / 2,2 | 12,2 / 12,2 |
+| Eau · clair | 11,1 / 19,4 | 4,5 / 5,5 | 2,5 / 2,7 | 2,4 / 7,4 | 7,6 / 7,6 |
 
-  AA demande 4,5 pour le texte. Glass et surtout Liquid Glass sont translucides : sur un fond d'écran clair en mode sombre
+  AA demande 4,5 pour le texte. Givre et surtout Eau sont translucides : sur un fond d'écran clair en mode sombre
   (ou l'inverse), leur texte secondaire passe sous 4,5. C'est le prix du verre, et la raison pour laquelle le style par
   défaut (Ay) est opaque. Ay : tous les textes passent AA en clair comme en sombre (voir la DA d'Ayman).
 
@@ -106,7 +106,7 @@ Style Solide (et accent par défaut de Glass et Liquid Glass) :
   pas de bouton en pilule (pilule réservée aux étiquettes et pastilles).
 - Style Solide : dock `--radius` (6 px), tuiles `--tile-r` (4 px), panneaux `--r-panel` (4 px), boutons et champs `--r-ctl`
   (3 px), infobulles `--r-sm` (2 px). Ronds : interrupteurs, pastilles d'accent, bouton de lecture, anneaux de mesure.
-  Liquid Glass, Catppuccin, Pop et Clay gardent leurs formes rondes (16 / 9 / 7 px).
+  Eau, Catppuccin, Pop et Clay gardent leurs formes rondes (16 / 9 / 7 px).
 - Ombres : Ay, brunes et décalées vers le bas, seulement pour ce qui flotte ; Solide, une seule courte sous les panneaux
   (`0 12px 32px`). Jamais d'ombre colorée ni de halo derrière le logo.
 

@@ -35,7 +35,7 @@ unused memory goes back to Windows. Alarms (timer, Pomodoro, reminders) keep run
 | <img src="docs/img/network.png" width="380" alt="Network panel: live rates, Wi-Fi, Bluetooth and airplane toggles"> | **System corner.** Mixer per app, network with live rates, Bluetooth devices with battery, Wi-Fi and airplane toggles, hidden tray icons, keyboard language, notifications. Extra screens get a compact dock with their own windows. |
 
 Default look: the **Ay** style, peach (or ink brown in dark mode) with one coral accent and two bundled fonts.
-Eight other styles (Solide, Glass, Liquid Glass, Midnight, Pop, Catppuccin, Terminal, Clay), light and dark, 3 sizes, bottom or top. Right-click the dock → **Customize**
+Eight other styles (Solide, Givre, Eau, Nuit, Pop, Catppuccin, Terminal, Clay), light and dark, 3 sizes, bottom or top. Right-click the dock → **Customize**
 to drag widgets in and out.
 
 ## Install
@@ -79,7 +79,7 @@ and gives it back when AyBar quits, even after a crash (`npm run restore-taskbar
 ## Everything it does
 
 - Dock with compact tiles of fixed width (nothing shifts when values change),
-  8 styles (Glass, Liquid Glass, Solid, Midnight, Pop, Catppuccin, Terminal, Clay), each in light and dark,
+  8 styles (Givre, Eau, Solide, Nuit, Pop, Catppuccin, Terminal, Clay), each in light and dark,
   Auto / Light / Dark mode (Auto follows the Windows system theme live), accent colour (the style's own, Iris or 9 others), 3 sizes, bottom or top, pill or full width
 - **Reserved space** (Windows AppBar): maximized windows stop above the dock
 - **Expands with a maximized window**: the pill becomes a full-width bar (Windows apps on the left, system items on the right, other widgets centered on screen), and shrinks back when nothing is maximized (option)
