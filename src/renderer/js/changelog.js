@@ -4,7 +4,7 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
-    version: '1.0.28', date: '',
+    version: '1.0.28', date: '2026-12-07',
     items: [
       'Trois styles changent de nom : Glass devient Givre, Liquid Glass devient Eau, Midnight devient Nuit. Ton style reste le même.',
       'Discord : la sourdine montre un casque barré, comme dans Discord.',
