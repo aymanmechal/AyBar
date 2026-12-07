@@ -1139,7 +1139,7 @@ if (!WIN) {
   const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
   let r = {};
   try { r = JSON.parse(/A-PROPOS (\{.*\})/.exec(log)[1]); } catch {}
-  const { version, homepage } = require('../package.json');
+  const { version, homepage, aybarSite } = require('../package.json');
   const asset = (f) => fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8');
   const checks = [
     ['logo et mot-symbole affichés', r.logo === true && r.wordmark === true],
@@ -1147,7 +1147,7 @@ if (!WIN) {
       && ['wordmark.svg', 'wordmark-on-dark.svg'].every((f) => !/<text|font-family/.test(asset(f)))],
     ['style principal affiché sous le nom « Ay »', r.style === 'Ay'],
     ['texte, version et nombre de widgets', /faite par Ayman\./.test(r.text) && String(r.text).includes('Version ' + version) && / \d{2} widgets /.test(r.text)],
-    ['liens Site, Signaler un souci ; ligne Nouveautés', JSON.stringify(r.links) === JSON.stringify([homepage, homepage + '/issues']) && r.news === true],
+    ['liens Site, Signaler un souci ; ligne Nouveautés', JSON.stringify(r.links) === JSON.stringify([aybarSite, homepage + '/issues']) && r.news === true],
     ['barre plate sous le widget ouvert, couleur de l\'accent du style (corail du style Ay)', r.mark === true],
     ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
   ];

@@ -5,6 +5,7 @@
   "version": "1.0.28",
   "description": "Le dock qui remplace la barre des tâches de Windows",
   "homepage": "https://github.com/aymanmechal/AyBar",
+  "aybarSite": "https://aymanmechal.github.io/aybar-site/",
   "main": "src/main/main.js",
   "private": true,
   "aybarUpdates": true,

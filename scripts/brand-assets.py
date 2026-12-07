@@ -3,7 +3,7 @@
 # Outil de marque, hors dépendances du projet. Lancement (Linux) :
 #   uv venv /tmp/venv-marque && VIRTUAL_ENV=/tmp/venv-marque uv pip install cairosvg pillow fonttools brotli uharfbuzz
 #   cd / && /tmp/venv-marque/bin/python <dépôt>/scripts/brand-assets.py
-# Charte : docs/BRAND.md. Couleurs plates, aucun dégradé.
+# Couleurs plates, aucun dégradé.
 import io
 import os
 
@@ -17,7 +17,7 @@ from PIL import Image
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 ASSETS = os.path.join(ROOT, 'assets')
 FONT = os.path.join(ROOT, 'src', 'renderer', 'fonts', 'BricolageGrotesque-latin.woff2')
-BROWN, PEACH, CORAL = '#2B1B14', '#FBE2D3', '#FF6B45'  # DA Ay : encre, fond pêche, corail
+BROWN, PEACH, CORAL = '#2B1B14', '#FBE2D3', '#FF6B45'  # encre, fond pêche, corail
 INK_LIGHT, INK_DARK = '#2B1B14', '#F4E9DE'  # encre du mot-symbole sur fond clair / sombre
 
 

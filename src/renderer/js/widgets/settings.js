@@ -76,7 +76,7 @@
   const ABOUT = 'Une barre des tâches pour Windows, faite par Ayman.';
   // À propos : logo, mot-symbole, ce que fait AyBar, version, nombre de widgets, liens du projet
   const about = () => {
-    const links = upd.home ? [['Site', upd.home], ['Signaler un souci', upd.home + '/issues']] : [];
+    const links = upd.home ? [['Site', upd.site], ['Signaler un souci', upd.home + '/issues']] : [];
     return `<div class="ay-about">${Icons.aybar(40)}<div class="ay-about-t">${Icons.wordmark(18)}<span>${ABOUT}</span>` +
       `<small>Version ${esc0(upd.current)}${upd.packaged ? '' : ' (développement)'} · ${AY.registry.size} widgets · données sur ce PC, sans compte</small>` +
       (links.length ? `<nav>${links.map(([l, u]) => `<a href="#" data-url="${esc0(u)}">${l}</a>`).join('')}</nav>` : '') + '</div></div>';

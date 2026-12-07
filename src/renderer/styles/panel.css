@@ -96,7 +96,7 @@ body[data-scheme="light"] .seg button.on { background: #fff; }
 .check:active { transform: scale(.85); }
 
 /* ================= Retour au clic =================
-   Tout ce qui se clique s'enfonce dès l'appui (docs/BRAND.md : --t-fast, courbe --ease). La propriété `scale` s'ajoute
+   Tout ce qui se clique s'enfonce dès l'appui (--t-fast, courbe --ease). La propriété `scale` s'ajoute
    aux transformations propres à chaque élément. Les boutons larges et les lignes s'enfoncent moins ; les tuiles du dock,
    les apps et les éléments qui ont déjà leur propre appui (.check, .td-plus…) gardent le leur. */
 :where(#panel, #edit-tray, #dock) :where(button, [role="button"], a, label, .li.click, .md-src, .au-ic):where(:not(.w, .app, .et-w, .check, .td-plus, .md-spp, .cc-send, .tr-ic, :disabled)):active { scale: .94; }

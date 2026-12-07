@@ -1,5 +1,5 @@
 /* Variables communes (tailles, couleurs d'état, polices, rayons, mouvement). Les styles (themes/) redéfinissent les couleurs.
-   Valeurs de base du style Solide (encre, papier, accent jaune) ; le style principal Ay les redéfinit. Charte : docs/BRAND.md */
+   Valeurs de base du style Solide (encre, papier, accent jaune) ; le style principal Ay les redéfinit. */
 /* ================= Thèmes ================= */
 :root {
   --dock-h: 46px;          /* doit suivre DOCK_H de main.js */
