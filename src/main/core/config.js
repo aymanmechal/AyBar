@@ -52,6 +52,10 @@ const DEFAULT_CONFIG = {
   deckBarScreens: {},          // clé de l'écran secondaire -> nombre de boutons dans sa barre
   footTeams: [],               // widget Foot : [{ id, name, abbr, league, color, logo, remind (min, 0 = non), agenda, goals, final, nospoil, fotmob }] (ESPN)
   footNoSpoil: false,          // widget Foot : anti-spoil pour toutes les équipes (scores masqués, alertes « But ! » et score final coupées)
+  moveOn: true,                // widget Bouger : rappel de se lever (notification douce)
+  moveEvery: 50,               // widget Bouger : rappel après N minutes assis (20 à 180)
+  moveFrom: 8,                 // widget Bouger : heures actives, de moveFrom h à moveTo h (pas de rappel en dehors)
+  moveTo: 22,
   screenDayEnd: 0,             // Temps d'écran : heure où finit la journée (0 = minuit, 1 à 6 : la nuit compte pour la veille)
   screenLateAsked: false,      // Temps d'écran : la proposition « finir la journée à 4 h » a déjà eu une réponse
   screenCats: {},              // Temps d'écran : exe (nom en minuscules, sans .exe) -> catégorie choisie à la main

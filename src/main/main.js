@@ -77,6 +77,8 @@ require('./features/ai');
 require('./features/discord');
 require('./features/notes');
 require('./features/foot');
+require('./features/lueur');
+require('./features/move');
 require('./features/deck');
 require('./app/backup');
 require('./app/settings');
