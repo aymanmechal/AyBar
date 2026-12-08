@@ -41,6 +41,7 @@ AyBar = un processus principal Electron (Node) + une fenêtre de rendu par écra
 | `media/` | sessions de lecture, commandes, aperçu en direct (`index`) ; images fixes et aperçu Twitch (`images`) |
 | `system/` | un fichier par sujet : `status` (son, clavier, réseau), `tray` (icônes cachées), `bluetooth`, `radios`, `stats`, `boost`, `brightness`, `awake`, `clip`, `shell` (touches Windows, ouvrir), `extras` (corbeille, thème, processus) |
 | `claude/`, `ai/`, `discord/`, `notes/`, `calendar/`, `screentime/` | une fonctionnalité chacun |
+| `notifications/` | messages de WhatsApp et de Lien avec le mobile lus dans le centre de notifications de Windows (commande native `notifs`), en mémoire seulement |
 | `foot/` | équipes suivies (widget Foot) : ESPN sans clé (`espn`), cache disque, direct, rappels ; ses matchs sont ajoutés à l'agenda par `calendar/` |
 | `deck/` | boutons du widget Raccourcis : exécution des actions d'un bouton (`index`), noms de touches → codes Windows (`keys`) |
 
@@ -146,7 +147,7 @@ Pas de framework ni de bundler : des scripts classiques chargés **dans l'ordre*
 - **`scripts/smoke.js`** :
   - lance l'app ;
   - capture le dock et les panneaux agenda, claude, status, network, settings, timer, todos, brightness, screentime,
-    chatgpt, gemini, cursor, timeline, recycle, awake, snippets, calc, media, discord et notes
+    chatgpt, gemini, cursor, timeline, recycle, awake, snippets, calc, media, discord, whatsapp, phone et notes
     (un widget absent du dock y est ajouté en mémoire pour la capture ; faux journal Codex dans `CODEX_HOME`,
     fausse base Cursor avec un jeton expiré, aucun appel réseau) ;
   - échoue si le journal contient une erreur.

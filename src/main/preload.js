@@ -170,6 +170,8 @@ contextBridge.exposeInMainWorld('ay', {
   discordVoiceLogout: () => invoke('discord:voiceLogout'),
   discordVoiceCmd: (o) => invoke('discord:voiceCmd', o),
   onDiscordVoice: (cb) => on('discord:voice', cb),
+  msgNotifs: (ask) => invoke('notif:get', ask),
+  msgOpen: (app) => invoke('notif:open', app),
   boostState: () => invoke('boost:state'),
   setBoost: (on) => invoke('boost:set', on),
   boostSuggest: () => invoke('boost:suggest'),
