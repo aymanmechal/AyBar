@@ -22,7 +22,7 @@ AyBar = un processus principal Electron (Node) + une fenêtre de rendu par écra
 |---|---|---|
 | `core/` | socle sans métier : `log`, `config` (+ `cfg.events`), `state`, `constants`, `paths`, `util`, `timers`, `bus`, `proc`, `profile`, `modes` | `core` |
 | `platform/` | pont Windows : `native.js` (hôtes `helper` et `sys`), `taskbar.js`, `shortcut.js` (.lnk en cache), scripts `.ps1`, `native/host.cs`, faux helper et helper Linux | `core`, `platform` (journal : `console.error`, jamais `core/log`) |
-| `dock/` | la fenêtre du dock : écrans, AppBar (espace réservé), plein écran, souris, maximisé, thème, veille ; `menu` : menu du clic droit (fenêtre `renderer/menu.html` réutilisée, au style actif) | `core`, `platform`, `dock` |
+| `dock/` | la fenêtre du dock : écrans, AppBar (espace réservé), plein écran, souris, maximisé, veille ; `theme` : seul à décider du mode clair / sombre (Windows, forcé, heures saisies ou lever / coucher du soleil calculé par `sun`) ; `menu` : menu du clic droit (fenêtre `renderer/menu.html` réutilisée, au style actif) | `core`, `platform`, `dock` |
 | `features/` | **une fonctionnalité = un dossier** (ou un fichier de `features/system/`), qui déclare elle-même ses canaux IPC | tout sauf `app` |
 | `app/` | réglages (`config:get/set`), démarrage avec la session, sauvegarde, icône de notification, mises à jour | tout sauf `features` |
 | `main.js` | démarrage, arrêt et branchements entre couches (événements des helpers, barre Windows) **uniquement** | tout |

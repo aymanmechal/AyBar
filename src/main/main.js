@@ -118,8 +118,8 @@ app.whenReady().then(async () => {
   }
   theme.readSysTheme();
   nativeTheme.on('updated', theme.readSysTheme);
-  // filet de sécurité (l'événement « updated » couvre la plupart des bascules) : pas de reg.exe en jeu, dock rangé ou thème forcé
-  timers.every(60e3, () => { if (!S.sleeping && config.mode !== 'light' && config.mode !== 'dark') theme.readSysTheme(); });
+  // filet de sécurité (l'événement « updated » couvre la plupart des bascules) : pas de reg.exe en jeu, dock rangé ou hors mode Auto
+  timers.every(60e3, () => { if (!S.sleeping && config.mode === 'auto') theme.readSysTheme(); });
   dock.createWindow();
   // Arrêt, redémarrage ou déconnexion de Windows : « before-quit » n'arrive pas, on rend la barre tout de suite
   S.win.on('session-end', () => { log('fin de session Windows'); screentime.save(); taskbar.restoreSync(); flushData(); });

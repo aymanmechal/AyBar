@@ -155,11 +155,11 @@
     requestAnimationFrame(() => { K.fitDock(); K.positionPanel(); });
   }
 
-  // Mode clair / sombre : choisi, ou celui de Windows (« auto »), transmis par le processus principal
-  let sysScheme = 'dark';
+  // Mode clair / sombre : choisi, ou décidé par le processus principal (Auto : celui de Windows ; Heures, Soleil : selon l'heure)
+  let mainScheme = 'dark';
   function applyScheme() {
     const m = K.config && K.config.mode;
-    const sc = m === 'light' || m === 'dark' ? m : sysScheme;
+    const sc = m === 'light' || m === 'dark' ? m : mainScheme;
     if (document.body.dataset.scheme === sc) return;
     // pas de transitions parasites pendant la bascule (couleurs qui « glissent »)
     document.body.classList.add('ay-noanim');
@@ -170,8 +170,8 @@
 
   async function boot() {
     initEvents();
-    try { sysScheme = (await window.ay.getScheme()).system; } catch {}
-    window.ay.onScheme((x) => { sysScheme = x.system; applyScheme(); });
+    try { mainScheme = (await window.ay.getScheme()).scheme; } catch {}
+    window.ay.onScheme((x) => { mainScheme = x.scheme; applyScheme(); });
     const setEco = (e) => { K.eco = e || { on: false }; document.body.dataset.eco = K.eco.on ? '1' : '0'; bus.emit('eco', K.eco); };
     try { setEco(await window.ay.getEco()); } catch {}
     window.ay.onEco(setEco);
