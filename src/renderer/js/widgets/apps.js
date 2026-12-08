@@ -13,12 +13,17 @@
   let windows = [];
   const winListeners = new Set();
   // ordre d'apparition des fenêtres (stable, contrairement à l'ordre de premier plan) : sert au Ctrl+clic
+  // la liste arrive dans l'ordre de premier plan : triée ici, une app lancée s'ajoute à la fin sans déplacer les autres
   const seen = new Map(); let seq = 0;
+  const appSeen = new Map(); // clé d'app -> ordre d'apparition (place des apps non épinglées dans la rangée)
   window.ay.onWindows((list) => {
-    windows = list;
     const live = new Set(list.map((w) => w.hwnd));
     for (const h of seen.keys()) if (!live.has(h)) { seen.delete(h); thumbCache.delete(String(h)); }
     for (const w of list) if (!seen.has(w.hwnd)) seen.set(w.hwnd, seq++);
+    windows = [...list].sort((x, z) => seen.get(x.hwnd) - seen.get(z.hwnd));
+    const keys = new Set(windows.map(winKey));
+    for (const k of appSeen.keys()) if (!keys.has(k)) appSeen.delete(k);
+    for (const k of keys) if (!appSeen.has(k)) appSeen.set(k, seq++);
     winListeners.forEach((f) => f());
   });
   // Fermeture demandée : les fenêtres quittent tout de suite l'état « ouverte » ; si l'une refuse
@@ -166,7 +171,7 @@
           if (ctx.config.folderAppsOutside) continue;
           for (const a of f.apps) if (a.key && groups.has(a.key)) { f.wins.push(...groups.get(a.key)); groups.delete(a.key); }
         }
-        for (const [, wins] of groups) {
+        for (const [, wins] of [...groups].sort((x, z) => appSeen.get(x[0]) - appSeen.get(z[0]))) {
           const w = wins[0];
           const name = w.path && !/ApplicationFrameHost/i.test(w.path) ? w.path.split(/[\\/]/).pop().replace(/\.exe$/i, '') : w.title;
           items.push({ name: wins.length === 1 ? w.title : name, appName: name, icon: w.icon, path: w.path, aumid: w.aumid, wins });

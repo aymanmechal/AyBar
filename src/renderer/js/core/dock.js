@@ -22,6 +22,7 @@
     for (const [k, m] of K.mounted) {
       if (want.has(k)) continue;
       try { m.cleanup && m.cleanup(); } catch {}
+      sizeObs.unobserve(m.el);
       if (K.openPanel && K.openPanel.anchor && m.el.contains(K.openPanel.anchor)) K.closePanel();
       m.el.remove(); K.mounted.delete(k);
     }
@@ -42,6 +43,7 @@
           if (!def.panelManual) el.addEventListener('click', (e) => { if (!e.defaultPrevented && (e.detail === 0 || el.contains(K.pressAt))) K.togglePanel(id, el); });
         }
         if (K.editing) el.classList.add('fresh');
+        sizeObs.observe(el);
         m = { id, el, cleanup };
         K.mounted.set(k, m);
       }
@@ -185,6 +187,15 @@
     window.ay.setConfig(SCREEN_KEY ? { iconWidgetsScreens: { ...K.config.iconWidgetsScreens, [SCREEN_KEY]: l } } : { iconWidgets: l });
   }
   window.addEventListener('resize', () => fitDock());
+  // un widget change de largeur (app lancée ou fermée, titre…) : le groupe du milieu de la barre pleine largeur est recentré
+  // avant l'affichage (sinon il se décale, puis revient au centre au tour suivant) ; le reste de l'ajustement à la frame suivante
+  let fitQueued = false;
+  const sizeObs = new ResizeObserver(() => {
+    layoutMax();
+    if (fitQueued) return;
+    fitQueued = true;
+    requestAnimationFrame(() => { fitQueued = false; if (needsFit()) fitDock(); });
+  });
   setInterval(() => { if (!document.hidden && needsFit()) fitDock(); else reportDockRect(); }, 2000);
   Object.assign(K, { mountDock, fitDock, layoutMax, reportDockRect, wIcon, iconable, setIconOnly });
 })();
