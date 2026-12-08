@@ -113,10 +113,14 @@
       if (order.some((v, i) => v !== i)) save({ apps: order.map((i) => f.apps[i]) });
     }
     // point « ouverte » et croix, tenus à jour avec les fenêtres
+    // « Noms des fenêtres » : le titre de sa fenêtre remplace le nom de l'app ouverte
     const sync = () => p.querySelectorAll('.fd-app[data-i]').forEach((b) => {
-      const n = winsOf(f.apps[+b.dataset.i]).length;
-      b.classList.toggle('run', n > 0);
-      b.querySelector('.fd-x').title = xTitle(n);
+      const a = f.apps[+b.dataset.i], wins = winsOf(a), w = wins.find((x) => x.active) || wins[0];
+      b.classList.toggle('run', wins.length > 0);
+      b.querySelector('.fd-x').title = xTitle(wins.length);
+      const t = ctx.config.appLabels && w && w.title ? w.title : a.name;
+      b.querySelector('.ellipsis').textContent = t;
+      b.title = t === a.name ? '' : `${a.name} · ${t}`;
     });
     const close = (b, wins) => { s.closeWindows(wins.map((w) => w.hwnd)); sync(); };
     sync();
