@@ -63,7 +63,7 @@ const DEFAULT_CONFIG = {
   claudeMain: '',              // dossier du compte montré dans la tuile ('' : les deux plus disponibles)
   disks: [],                   // lettres affichées ([] = toutes)
   notesDir: '',                // dossier où les notes (.md) et dessins (.png) sont enregistrés ('' = Documents)
-  pins: [],                    // apps épinglées dans AyBar : { id, type:'app', path, name } | { id, type:'folder', name, apps:[{ path, name }] }
+  pins: [],                    // apps épinglées dans AyBar : { id, type:'app', path, name } | { id, type:'folder', name, color, apps:[{ path, name } | sous-dossier] }
   hiddenPins: [],              // épingles de la barre Windows retirées depuis AyBar (.lnk)
   pinOrder: [],                // ordre de la rangée d'apps épinglées
   // Ordre par défaut (conventions Windows 11 / macOS) :

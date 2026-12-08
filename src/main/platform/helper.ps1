@@ -510,7 +510,21 @@ public static class AyNative {
     keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero);
     SetForegroundWindow(h);
   }
-  public static void Close(long hwnd) { PostMessage((IntPtr)hwnd, 0x0010, IntPtr.Zero, IntPtr.Zero); }
+  [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr h);
+  [DllImport("user32.dll")] static extern bool EndTask(IntPtr h, bool shutDown, bool force);
+  // Fermer comme la croix de la fenêtre (menu système, même réduite) : certaines apps ignorent un WM_CLOSE seul.
+  // Boîte de dialogue ouverte (document non enregistré…) : elle est montrée. Message refusé (app lancée en
+  // administrateur) : la demande passe par le système (EndTask sans forcer, jamais d'arrêt du processus).
+  public static string Close(long hwnd) {
+    IntPtr h = (IntPtr)hwnd;
+    if (!IsWindow(h)) return "\"gone\"";
+    IntPtr pop = GetLastActivePopup(h);
+    if (!IsWindowEnabled(h) && pop != IntPtr.Zero && pop != h) { Focus(hwnd, false); SetForegroundWindow(pop); return "\"dialog\""; }
+    if (PostMessage(h, 0x0112, (IntPtr)0xF060, IntPtr.Zero)) return "\"ok\"";
+    ThreadPool.QueueUserWorkItem(delegate { EndTask(h, false, false); });
+    return "\"system\"";
+  }
 
   // ---------- AppBar : réserve une bande d'écran (les fenêtres maximisées s'arrêtent au-dessus du dock) ----------
   [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint a, uint b, ref RECT r, uint f);
@@ -710,7 +724,7 @@ while ($true) {
       'minimize'     { [AyNative]::Minimize([long]$a.hwnd) }
       'toggle-group' { $res = [AyNative]::ToggleGroup([long[]]@($a.hwnds)) }
       'maximize'     { [AyNative]::MaximizeToggle([long]$a.hwnd) }
-      'close'        { [AyNative]::Close([long]$a.hwnd) }
+      'close'        { $res = [AyNative]::Close([long]$a.hwnd) }
       'key'          { [AyNative]::Key([byte]$a.vk) }
       'combo'        { [AyNative]::Combo([byte]$a.a, [byte]$a.b) }
       'keys'         { [AyNative]::KeyChord([int[]]@($a.vks)) }

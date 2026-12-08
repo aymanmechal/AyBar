@@ -43,8 +43,9 @@ ipcMain.handle('data:import', async (e) => {
   const mine = Object.fromEntries(LOCAL.filter((k) => k in cfg.config).map((k) => [k, cfg.config[k]]));
   const next = cfg.migrate({ ...strip(j.config), ...mine }).config;   // une sauvegarde d'une ancienne version passe par les mêmes migrations
   const exists = (p) => !p || /^shell:|^[a-z]+:\/\//i.test(p) || fs.existsSync(expandEnv(p));
-  const keep = (l) => l.filter((p) => !p || typeof p !== 'object' || exists(p.path));       // apps absentes de ce PC : retirées
-  if (Array.isArray(next.pins)) next.pins = keep(next.pins).map((p) => (p && Array.isArray(p.apps) ? { ...p, apps: keep(p.apps) } : p));
+  // apps absentes de ce PC : retirées (aussi dans les dossiers et sous-dossiers)
+  const keep = (l) => l.filter((p) => !p || typeof p !== 'object' || exists(p.path)).map((p) => (p && Array.isArray(p.apps) ? { ...p, apps: keep(p.apps) } : p));
+  if (Array.isArray(next.pins)) next.pins = keep(next.pins);
   // mode d'abord : le changement de mode remet la barre enregistrée de ce mode, que la sauvegarde remplace ensuite
   if (next.profile && next.profile !== cfg.config.profile) cfg.update({ profile: next.profile });
   // seulement ce qui change (sinon « démarrage avec Windows » ou la barre Windows seraient réappliqués pour rien)

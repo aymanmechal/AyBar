@@ -163,7 +163,7 @@ const helper = {
     g.forEach((w) => { w.minimized = false; }); fg = g[0].hwnd; return true;
   },
   maximize: (a) => { const w = win(a.hwnd); if (w) { w.maximized = !w.maximized; w.minimized = false; fg = w.hwnd; } return null; },
-  close: (a) => { const i = wins.findIndex((w) => w.hwnd === Number(a.hwnd)); if (i >= 0) wins.splice(i, 1); return null; },
+  close: (a) => { const i = wins.findIndex((w) => w.hwnd === Number(a.hwnd)); if (i >= 0) wins.splice(i, 1); return i >= 0 ? 'ok' : 'gone'; },
   key: () => null,
   combo: () => null,
   keys: () => null,

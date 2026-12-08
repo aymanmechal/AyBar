@@ -17,7 +17,7 @@ const bus = require('../../core/bus');
 const mouse = require('../../dock/mouse');
 const ctxMenu = require('../../dock/menu');
 const pinStore = require('./pins');
-const { splitArgs } = require('../../core/util');
+const { splitArgs, uid } = require('../../core/util');
 const appsWin = require('./windows');
 const WIN = process.platform === 'win32';
 // « Ouvrir » au clic droit : même retour qu'un clic sur l'icône si l'app a disparu (sinon rien ne se passe)
@@ -169,7 +169,11 @@ ipcMain.on('menu:pin', (_e, { id, appIndex, acts = [] }) => {
   log('menu d\'épingle demandé', id);
   pinStore.setMenuSender(dock.senderWin(_e));
   const pins = config.pins || [];
-  const p = pins.find((x) => x.id === id); if (!p) return;
+  const found = pinStore.findFolder(id);
+  let p = found ? found.f : pins.find((x) => x.id === id); if (!p) return;
+  let depth = found ? found.depth : 1;
+  // sous-dossier d'un dossier : son propre menu
+  if (appIndex != null && found && pinStore.isSub(p.apps[appIndex])) { p = p.apps[appIndex]; id = p.id; depth++; appIndex = null; }
   const tpl = [];
   if (appIndex != null && p.type === 'folder') {
     const a = p.apps[appIndex]; if (!a) return;
@@ -177,13 +181,15 @@ ipcMain.on('menu:pin', (_e, { id, appIndex, acts = [] }) => {
     if (!/^shell:/i.test(a.path)) tpl.push({ label: 'Ouvrir l\'emplacement', click: () => shell.showItemInFolder(pinStore.targetOf(a.path) || a.path) });
     tpl.push({ type: 'separator' });
     if (acts.length) tpl.push(...actItems(dock.senderWin(_e), acts), { type: 'separator' }); // app ouverte : Fermer…
+    if (depth < pinStore.FOLDER_DEPTH) tpl.push({ label: 'Nouveau dossier avec cette app', click: () => { const nid = uid(); if (pinStore.folderAdd({ id: nid, apps: [a], parent: id, at: a.path })) pinStore.openFolderIn(nid + '#rename'); } });
     tpl.push({ label: 'Remettre dans le dock', click: () => pinStore.folderRemoveApp(id, appIndex) });
   } else if (p.type === 'folder') {
     tpl.push({ label: 'Ouvrir le dossier', click: () => pinStore.openFolderIn(id) });
     tpl.push({ label: 'Renommer…', click: () => pinStore.openFolderIn(id + '#rename') });
     tpl.push({ label: 'Couleur', submenu: pinStore.FOLDER_COLORS.map(([c, l]) => ({ label: l, type: 'radio', checked: (p.color || '') === c, icon: pinStore.dotIcon(c),
-      click: () => pinStore.setPins((config.pins || []).map((x) => (x.id === id ? { ...x, color: c } : x))) })) });
-    tpl.push({ label: 'Tout ouvrir', enabled: p.apps.length > 0, click: () => p.apps.forEach((a) => open(a.path, a.name)) });
+      click: () => pinStore.folderUpdate({ id, color: c }) })) });
+    const apps = p.apps.filter((a) => !pinStore.isSub(a));
+    tpl.push({ label: 'Tout ouvrir', enabled: apps.length > 0, click: () => apps.forEach((a) => open(a.path, a.name)) });
     tpl.push({ type: 'separator' });
     tpl.push({ label: 'Supprimer le dossier (garder les apps)', danger: true, click: () => pinStore.folderDelete(id) });
   } else {
@@ -215,7 +221,7 @@ ipcMain.on('menu:app', async (_e, item) => {
     sep();
     tpl.push({ label: 'Réduire', click: () => native.call('minimize', { hwnd: item.hwnd || hwnds[0] }) });
     tpl.push({ label: hwnds.length > 1 ? `Fermer les ${hwnds.length} fenêtres` : 'Fermer la fenêtre',
-      click: async () => { for (const h of hwnds) await native.call('close', { hwnd: h }).catch(() => {}); setTimeout(appsWin.pollWindows, 400); } });
+      click: () => hwnds.forEach((h) => appsWin.closeWindow(h)) });
     // Forcer l'arrêt : tue le processus (jamais l'explorateur, qui porte aussi le bureau et la barre)
     const isShell = /\\explorer\.exe$/i.test(item.path || '');
     if (pids.length && !isShell) {

@@ -13,12 +13,17 @@
   let windows = [];
   const winListeners = new Set();
   // ordre d'apparition des fenêtres (stable, contrairement à l'ordre de premier plan) : sert au Ctrl+clic
+  // la liste arrive dans l'ordre de premier plan : triée ici, une app lancée s'ajoute à la fin sans déplacer les autres
   const seen = new Map(); let seq = 0;
+  const appSeen = new Map(); // clé d'app -> ordre d'apparition (place des apps non épinglées dans la rangée)
   window.ay.onWindows((list) => {
-    windows = list;
     const live = new Set(list.map((w) => w.hwnd));
     for (const h of seen.keys()) if (!live.has(h)) { seen.delete(h); thumbCache.delete(String(h)); }
     for (const w of list) if (!seen.has(w.hwnd)) seen.set(w.hwnd, seq++);
+    windows = [...list].sort((x, z) => seen.get(x.hwnd) - seen.get(z.hwnd));
+    const keys = new Set(windows.map(winKey));
+    for (const k of appSeen.keys()) if (!keys.has(k)) appSeen.delete(k); // app fermée : relancée, elle repart à la fin
+    for (const k of keys) if (!appSeen.has(k)) appSeen.set(k, seq++);
     winListeners.forEach((f) => f());
   });
   // Fermeture demandée : les fenêtres quittent tout de suite l'état « ouverte » ; si l'une refuse
@@ -31,6 +36,9 @@
   // Raccourcis d'apps acceptés à l'épinglage (comme le bouton « Ajouter »)
   const APP_RE = /\.(exe|lnk|url|appref-ms|bat|cmd)$/i;
   let lastPinned = []; // dernière rangée épinglée (le panneau d'un dossier y lit les clés de ses apps)
+  // apps d'un dossier, sous-dossiers compris ; dossier `id` à toute profondeur
+  const flat = (l) => l.flatMap((a) => (a.folder ? flat(a.apps) : [a]));
+  const findIn = (l, id) => { for (const x of l) if (x.folder) { const r = x.id === id ? x : findIn(x.apps, id); if (r) return r; } return null; };
 
   const appIcon = (ctx, icon, name) => (icon ? `<img src="${icon}" draggable="false">` : `<span class="app-fallback">${ctx.esc((name || '?')[0].toUpperCase())}</span>`);
   const { esc } = AY;
@@ -136,10 +144,12 @@
       const offCfg = ctx.bus.on('config', onConfig);
       const offOpen = window.ay.onFolderOpen((v) => { const [id, mode] = String(v).split('#'); pendingOpen = id; pendingRename = mode === 'rename'; draw(); });
 
-      const openFolderPanel = (b, rename) => {
-        openFolder = b._it.id; pendingRename = !!rename;
-        if (ctx.panelAnchor === b && !rename) return ctx.closePanel();
-        ctx.openPanel(b);
+      // id : le dossier du dock ou l'un de ses sous-dossiers
+      const openFolderPanel = (b, rename, id = b._it.id) => {
+        const same = ctx.panelAnchor === b;
+        if (same && !rename && id === b._it.id && openFolder === id) return ctx.closePanel(); // second clic : referme
+        openFolder = id; pendingRename = !!rename;
+        if (same) ctx.refreshPanel(); else ctx.openPanel(b);
       };
 
       function draw() {
@@ -162,11 +172,11 @@
         // un dossier montre un point si une de ses apps est ouverte ; ses fenêtres restent dans le dossier
         // (sauf réglage « Apps d'un dossier ouvertes : aussi dans le dock »), sinon Spotify apparaîtrait deux fois
         for (const f of folders) {
-          f.run = f.apps.some((a) => a.key && groups.has(a.key));
+          f.run = flat(f.apps).some((a) => a.key && groups.has(a.key));
           if (ctx.config.folderAppsOutside) continue;
-          for (const a of f.apps) if (a.key && groups.has(a.key)) { f.wins.push(...groups.get(a.key)); groups.delete(a.key); }
+          for (const a of flat(f.apps)) if (a.key && groups.has(a.key)) { f.wins.push(...groups.get(a.key)); groups.delete(a.key); }
         }
-        for (const [, wins] of groups) {
+        for (const [, wins] of [...groups].sort((x, z) => appSeen.get(x[0]) - appSeen.get(z[0]))) {
           const w = wins[0];
           const name = w.path && !/ApplicationFrameHost/i.test(w.path) ? w.path.split(/[\\/]/).pop().replace(/\.exe$/i, '') : w.title;
           items.push({ name: wins.length === 1 ? w.title : name, appName: name, icon: w.icon, path: w.path, aumid: w.aumid, wins });
@@ -182,7 +192,7 @@
           const sig = it.folder ? 'F' : (it.icon || '').length + '|' + (it.icon ? '' : it.name);
           if (!b || b.dataset.sig !== sig) {
             const nb = it.folder
-              ? ctx.h('<button class="app folder"><span class="fd-tile"><span class="fd-grid"></span></span><span class="dots"></span></button>')
+              ? ctx.h('<button class="app folder"><span class="fd-tile"><span class="fd-grid"></span></span><span class="app-lbl"></span><span class="dots"></span></button>')
               : ctx.h(`<button class="app"><span class="app-ic">${appIcon(ctx, it.icon, it.appName || it.name)}</span><span class="app-lbl"></span><span class="dots"></span></button>`);
             nb.dataset.key = key; nb.dataset.sig = sig;
             if (b) { if (ctx.panelAnchor === b) ctx.closePanel(); b.replaceWith(nb); }
@@ -223,12 +233,12 @@
           b.classList.remove('poof', 'merge-target', 'drop-into');
           if (it.folder) {
             // mini-icônes mises à jour sur place (le bouton, et donc le panneau ouvert, reste le même)
-            ctx.set(b.querySelector('.fd-grid'), it.apps.slice(0, 4).map((a) => (a.icon ? `<img src="${a.icon}" draggable="false">` : '<i></i>')).join(''));
+            ctx.set(b.querySelector('.fd-grid'), it.apps.slice(0, 4).map((a) => (a.folder ? flat(a.apps)[0] || {} : a).icon).map((ic) => (ic ? `<img src="${ic}" draggable="false">` : '<i></i>')).join(''));
             b.style.setProperty('--fc', it.color || 'var(--fg3)');
             b.classList.toggle('tinted', !!it.color);
             b.classList.toggle('running', !!it.run);
             ctx.set(b.querySelector('.dots'), it.run ? '<i></i>' : '');
-            b.dataset.tip = `${it.name} · ${it.apps.length} app${it.apps.length > 1 ? 's' : ''}`;
+            b.dataset.tip = `${it.name} · ${flat(it.apps).length} app${flat(it.apps).length > 1 ? 's' : ''}`;
           } else {
             const active = it.wins.some((w) => w.active);
             b.classList.toggle('running', !!it.wins.length);
@@ -241,10 +251,11 @@
             ctx.set(b.querySelector('.dots'), it.wins.slice(0, 3).map(() => '<i></i>').join(''));
             // avec des fenêtres ouvertes, l'aperçu remplace l'infobulle (comme Windows)
             if (it.wins.length) delete b.dataset.tip; else b.dataset.tip = it.name;
-            const lw = it.wins.find((w) => w.active) || it.wins[0];
-            const lb = b.querySelector('.app-lbl');
-            if (lb) ctx.set(lb, lw ? ctx.esc(lw.title || it.appName || it.name || '') : '');
           }
+          // « Noms des fenêtres » : titre de la fenêtre au premier plan de l'app (ou des apps du dossier)
+          const lw = it.wins.find((w) => w.active) || it.wins[0];
+          b.classList.toggle('lbl', !!lw);
+          ctx.set(b.querySelector('.app-lbl'), lw ? ctx.esc(lw.title || it.appName || it.name || '') : '');
           const label = it.folder ? b.dataset.tip : (it.appName || it.name) + (it.wins.length ? ` · ${it.wins.length} fenêtre${it.wins.length > 1 ? 's' : ''}` : '');
           if (b.getAttribute('aria-label') !== label) b.setAttribute('aria-label', label); // Narrateur
           if (el.children[i] !== b) el.insertBefore(b, el.children[i] || null);
@@ -252,8 +263,8 @@
         for (const n of old.values()) { if (ctx.panelAnchor === n) ctx.closePanel(); n.remove(); }
         // dossier tout juste créé : on l'ouvre (nom à saisir)
         if (pendingOpen) {
-          const fb = [...el.children].find((n) => n._it && n._it.folder && n._it.id === pendingOpen);
-          if (fb) { pendingOpen = null; const r = pendingRename; requestAnimationFrame(() => fb.isConnected && openFolderPanel(fb, r)); }
+          const id = pendingOpen, fb = [...el.children].find((n) => n._it && n._it.folder && (n._it.id === id || findIn(n._it.apps, id)));
+          if (fb) { pendingOpen = null; const r = pendingRename; requestAnimationFrame(() => fb.isConnected && openFolderPanel(fb, r, id)); }
         }
       }
 
@@ -349,7 +360,7 @@
             drag.inZone = drag.wasPinned || c < zoneEnd + drag.w * 0.5;
             if (!drag.wasPinned && !drag.inZone) ref = drag.origNext;
           } else if (!drag.wasPinned) { drag.inZone = false; ref = drag.origNext; }
-          if (ref !== undefined && b.nextSibling !== ref && ref !== b) flip(() => el.insertBefore(b, ref));
+          if (ref !== undefined && b.nextSibling !== ref && ref !== b) { flip(() => el.insertBefore(b, ref)); try { b.setPointerCapture(e.pointerId); } catch {} }
         }
         b.style.transform = `translate(${drag.left0 + dx - b.offsetLeft}px, ${drag.removing ? dy : dy * 0.18}px)`;
       }
@@ -483,7 +494,8 @@
     // ---------- Panneau d'un dossier (widgets/apps-folders.js) ----------
     panel(p, ctx) {
       return AY.folderPanel(p, ctx, {
-        id: openFolder, apps: (lastPinned.find((x) => x.folder && x.id === openFolder) || {}).apps || [],
+        id: openFolder, apps: (findIn(lastPinned, openFolder) || {}).apps || [],
+        go: (id, rename) => { openFolder = id; pendingRename = !!rename; ctx.refreshPanel(); },
         windows: () => windows, winKey, launchApp, closeWindows,
         onWindows: (fn) => { winListeners.add(fn); return () => winListeners.delete(fn); },
         takeRename: () => { const r = pendingRename; pendingRename = false; return r; },
@@ -500,11 +512,11 @@
     .app:hover { background: var(--hover); }
     .app-lbl { display: none; }
     /* largeur fixe : le dock ne bouge pas quand un titre change (onglet, morceau…) */
-    body.app-labels .app.running { width: calc(var(--item-h) * var(--lbl-w, 4.2)); grid-template-columns: auto minmax(0, 1fr); grid-auto-flow: column; justify-content: stretch; gap: 7px; padding: 0 8px 0 calc(var(--item-h) * .13); }
-    body.app-labels #dock:not(.lbl-off) .app.running .dots { left: calc(var(--item-h) * .13 + 13.5px); transform: translateX(-50%); }
-    body.app-labels #dock.lbl-off .app.running { width: var(--item-h); grid-template-columns: auto; justify-content: center; padding: 0; gap: 0; }
-    body.app-labels #dock.lbl-off .app.running .app-lbl { display: none; }
-    body.app-labels .app.running .app-lbl { display: block; justify-self: stretch; text-align: left; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; color: var(--fg); }
+    body.app-labels .app.lbl { width: calc(var(--item-h) * var(--lbl-w, 4.2)); grid-template-columns: auto minmax(0, 1fr); grid-auto-flow: column; justify-content: stretch; gap: 7px; padding: 0 8px 0 calc(var(--item-h) * .13); }
+    body.app-labels #dock:not(.lbl-off) .app.lbl .dots { left: calc(var(--item-h) * .5); transform: translateX(-50%); }
+    body.app-labels #dock.lbl-off .app.lbl { width: var(--item-h); grid-template-columns: auto; justify-content: center; padding: 0; gap: 0; }
+    body.app-labels #dock.lbl-off .app.lbl .app-lbl { display: none; }
+    body.app-labels .app.lbl .app-lbl { display: block; justify-self: stretch; text-align: left; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; color: var(--fg); }
     .app-ic { display: grid; place-items: center; transform: translateY(-1px); }
     .app img { width: calc(var(--item-h) * .74); height: calc(var(--item-h) * .74); object-fit: contain; transition: transform .25s var(--spring); }
     .app:hover img { transform: scale(1.07); }

@@ -1,5 +1,5 @@
 // Widget Apps : panneau d'un dossier d'apps (grille façon Launchpad)
-// nom modifiable, couleur, apps réorganisables par glisser ; tirer une app hors du panneau la remet dans le dock ;
+// nom modifiable, couleur, apps et sous-dossiers réorganisables par glisser ; tirer une app hors de la grille la remet dans le dock ;
 // une app ouverte se ferme d'ici (croix au survol, clic droit)
 (() => {
   const norm = (p) => (p || '').toLowerCase();
@@ -10,30 +10,48 @@
   };
   const FOLDER_COLORS = ['', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff', '#8e8e93'];
 
+  const MAX_DEPTH = 3; // même limite que FOLDER_DEPTH (features/apps/pins.js)
+  const HOLD_MS = 420;  // maintien d'une app sur une autre avant de créer un sous-dossier
+  const isSub = (a) => a && a.type === 'folder';
+  const flat = (l) => l.flatMap((a) => (isSub(a) || a.folder ? flat(a.apps || []) : [a]));
+  // dossier `id` à toute profondeur, et le chemin qui y mène (dossier du dock d'abord)
+  const findPath = (l, id, trail = []) => {
+    for (const x of l) if (isSub(x)) { const t = [...trail, x]; if (x.id === id) return t; const r = findPath(x.apps || [], id, t); if (r) return r; }
+    return null;
+  };
+
   // s : état partagé par le widget Apps (id du dossier, ses apps avec leur clé de fenêtre, fenêtres ouvertes…)
   AY.folderPanel = (p, ctx, s) => {
-    const f = (ctx.config.pins || []).find((x) => x.id === s.id && x.type === 'folder');
+    const trail = findPath(ctx.config.pins || [], s.id) || [];
+    const f = trail[trail.length - 1], parent = trail[trail.length - 2];
     if (!f) {
       // dossier tout juste créé : la config arrive dans un instant
       p.innerHTML = ctx.ui.head(Icons.get('folder', 16), 'Dossier');
-      return ctx.bus.on('config', () => { if ((ctx.config.pins || []).some((x) => x.id === s.id)) ctx.refreshPanel(); });
+      return ctx.bus.on('config', () => { if (findPath(ctx.config.pins || [], s.id)) ctx.refreshPanel(); });
     }
-    const save = (patch) => window.ay.setConfig({ pins: (ctx.config.pins || []).map((x) => (x.id === f.id ? { ...x, ...patch } : x)) });
-    const keys = new Map(s.apps.map((a) => [norm(a.path), a.key]));
-    const winsOf = (a) => { const k = keys.get(norm(a.path)) || norm(a.path); return s.windows().filter((w) => s.winKey(w) === k); };
+    const save = (patch) => window.ay.folderUpdate({ id: f.id, ...patch });
+    const keys = new Map(flat(s.apps).map((a) => [norm(a.path), a.key]));
+    const winsOf = (a) => (isSub(a) ? flat(a.apps).flatMap(winsOf) : s.windows().filter((w) => s.winKey(w) === (keys.get(norm(a.path)) || norm(a.path))));
     const xTitle = (n) => (n > 1 ? `Fermer les ${n} fenêtres` : 'Fermer la fenêtre');
-    p.innerHTML = `<div class="ph fd-head"><span class="fd-swatch" style="--fc:${f.color || 'var(--fg3)'}">${Icons.get('folder', 15)}</span><input class="fd-name" value="${ctx.esc(f.name)}" maxlength="30" spellcheck="false"><span class="ph-act"><button class="icon-btn" data-close title="Fermer">${Icons.get('x', 16)}</button></span></div>
+    const cell = (a, i) => (isSub(a)
+      ? `<button class="fd-app fd-sub ${a.color ? 'tinted' : ''}" data-i="${i}" style="--fc:${a.color || 'var(--fg3)'}"><span class="fd-tile"><span class="fd-grid">${flat(a.apps).slice(0, 4).map(() => '<img draggable="false">').join('')}</span></span><span class="ellipsis">${ctx.esc(a.name)}</span><i class="fd-dot"></i></button>`
+      : `<button class="fd-app" data-i="${i}"><img draggable="false"><span class="ellipsis">${ctx.esc(a.name)}</span><i class="fd-dot"></i><span class="fd-x">${Icons.get('x', 11)}</span></button>`);
+    p.innerHTML = `<div class="ph fd-head">${parent ? `<button class="icon-btn fd-back" title="Retour à « ${ctx.esc(parent.name)} »">${Icons.get('chevL', 16)}</button>` : ''}<span class="fd-swatch" style="--fc:${f.color || 'var(--fg3)'}">${Icons.get('folder', 15)}</span><input class="fd-name" value="${ctx.esc(f.name)}" maxlength="30" spellcheck="false"><span class="ph-act"><button class="icon-btn" data-close title="Fermer">${Icons.get('x', 16)}</button></span></div>
       <div class="fd-colors">${FOLDER_COLORS.map((c) => `<button class="fd-c ${(f.color || '') === c ? 'on' : ''}" data-c="${c}" style="--c:${c || 'transparent'}" title="${c ? 'Couleur' : 'Aucune couleur'}">${c ? '' : Icons.get('x', 10)}</button>`).join('')}</div>
-      <div class="fd-apps">${f.apps.map((a, i) => `<button class="fd-app" data-i="${i}"><img draggable="false"><span class="ellipsis">${ctx.esc(a.name)}</span><i class="fd-dot"></i><span class="fd-x">${Icons.get('x', 11)}</span></button>`).join('')}
+      <div class="fd-apps">${f.apps.map(cell).join('')}
         <button class="fd-app add" data-add><span class="fd-plus">${Icons.get('plus', 20)}</span><span>Ajouter</span></button></div>
-      <div class="pf"><span>Glisse une app hors du panneau pour la remettre dans le dock</span></div>`;
+      <div class="pf"><span>${trail.length < MAX_DEPTH ? 'Maintiens une app sur une autre pour créer un dossier · ' : ''}Glisse hors de la grille pour remettre dans le dock</span></div>`;
     const grid = p.querySelector('.fd-apps');
     grid.style.position = 'relative'; // offsetLeft/Top des apps relatifs à la grille
+    const back = p.querySelector('.fd-back');
+    if (back) back.onclick = () => s.go(parent.id);
     p.querySelectorAll('.fd-app[data-i]').forEach((b) => {
       const a = f.apps[+b.dataset.i];
-      getIcon(a.path).then((u) => { if (u) b.querySelector('img').src = u; });
+      const imgs = [...b.querySelectorAll('img')];
+      (isSub(a) ? flat(a.apps).slice(0, 4) : [a]).forEach((x, k) => getIcon(x.path).then((u) => { if (u) imgs[k].src = u; }));
       b.addEventListener('click', (e) => {
         if (sup) return;
+        if (isSub(a)) return s.go(a.id);
         const wins = winsOf(a);
         // croix : ferme toutes ses fenêtres, le panneau reste ouvert
         if (e.target.closest('.fd-x')) return close(b, wins);
@@ -44,7 +62,7 @@
       // clic droit : « Fermer » (une fenêtre au choix s'il y en a plusieurs) et « Fermer toutes les fenêtres »
       b.addEventListener('contextmenu', (e) => {
         e.preventDefault();
-        const wins = winsOf(a), acts = [];
+        const wins = isSub(a) ? [] : winsOf(a), acts = [];
         if (wins.length === 1) acts.push({ label: 'Fermer', run: () => close(b, wins) });
         else if (wins.length) {
           for (const w of wins) acts.push({ group: 'Fermer', label: w.title || a.name, run: () => close(b, [w]) });
@@ -57,66 +75,120 @@
       b.addEventListener('pointerup', (e) => up(e, b));
       b.addEventListener('pointercancel', (e) => up(e, b, true));
     });
-    // glisser une app dans la grille
+    // glisser dans la grille : ranger, maintenir sur une app (nouveau dossier), lâcher sur un dossier (y entrer)
     let dg = null, sup = false;
+    // lâchée sur la rangée du dock : épingle devant laquelle elle se range ('' : à la fin ; null : juste après le dossier)
+    const dockSlot = (e) => {
+      const row = ctx.panelAnchor && ctx.panelAnchor.parentElement; if (!row) return null;
+      const r = row.getBoundingClientRect();
+      if (e.clientY < r.top - 8 || e.clientY > r.bottom + 8) return null;
+      const next = [...row.children].find((n) => n._it && n._it.pinned && n.getBoundingClientRect().left + n.getBoundingClientRect().width / 2 > e.clientX);
+      return next ? next._it.lnk : '';
+    };
     const cells = () => [...grid.querySelectorAll('.fd-app[data-i]')];
+    const itemOf = (n) => f.apps[+n.dataset.i];
+    function setMerge(n, mode) {
+      if (dg.mergeOn === n && dg.mergeMode === mode) return;
+      clearMerge();
+      dg.mergeOn = n; dg.mergeMode = mode;
+      n.classList.add(mode === 'into' ? 'drop-into' : 'merge-target');
+    }
+    function clearMerge() {
+      clearTimeout(dg.holdT); dg.holdOn = null;
+      if (dg.mergeOn) dg.mergeOn.classList.remove('drop-into', 'merge-target');
+      dg.mergeOn = null; dg.mergeMode = null;
+    }
     function move(e, b) {
       if (!dg || dg.b !== b) return;
       if (!dg.on) {
         if (Math.hypot(e.clientX - dg.x0, e.clientY - dg.y0) < 5) return;
         dg.on = true; b.setPointerCapture(e.pointerId); b.classList.add('dragging'); document.body.classList.add('ay-drag');
-        const r = b.getBoundingClientRect(); dg.ox = e.clientX - r.left; dg.oy = e.clientY - r.top;
         // copie de l'icône sous le curseur, hors du panneau : elle n'est jamais coupée par ses bords
         // (sous Windows, la souris traverse les pixels transparents de la fenêtre)
-        dg.ghost = Object.assign(document.createElement('div'), { id: 'fd-ghost', innerHTML: b.querySelector('img').outerHTML });
+        dg.ghost = Object.assign(document.createElement('div'), { id: 'fd-ghost', innerHTML: b.querySelector('.fd-tile, img').outerHTML });
         document.getElementById('root').appendChild(dg.ghost);
       }
       dg.ghost.style.transform = `translate(${e.clientX - 26}px, ${e.clientY - 26}px)`;
-      const pr = p.getBoundingClientRect();
-      dg.out = e.clientX < pr.left - 16 || e.clientX > pr.right + 16 || e.clientY < pr.top - 16 || e.clientY > pr.bottom + 16;
+      const me = itemOf(b);
+      // sur le bouton retour : l'app monte dans le dossier parent
+      const br = back && !isSub(me) && back.getBoundingClientRect();
+      dg.back = !!br && e.clientX >= br.left - 6 && e.clientX <= br.right + 6 && e.clientY >= br.top - 6 && e.clientY <= br.bottom + 6;
+      if (back) back.classList.toggle('drop-into', dg.back);
+      // hors de la grille (vers le dock ou ailleurs) : l'app sortira du dossier
+      const g = grid.getBoundingClientRect();
+      const x = e.clientX - g.left, y = e.clientY - g.top;
+      dg.out = !dg.back && (x < -12 || y < -12 || x > g.width + 12 || y > g.height + 12);
       b.classList.toggle('out', dg.out);
-      if (!dg.out) {
-        // cellule sous le curseur, d'après sa place « au repos » (pas sa position animée : sinon l'ordre oscille)
-        const g = grid.getBoundingClientRect();
-        const x = e.clientX - g.left, y = e.clientY - g.top;
-        let best = null;
-        for (const n of cells()) { if (n === b) continue; if (x >= n.offsetLeft && x <= n.offsetLeft + n.offsetWidth && y >= n.offsetTop && y <= n.offsetTop + n.offsetHeight) { best = n; break; } }
-        const bd = best ? 0 : 1e9;
-        if (best && bd === 0) {
-          const all = cells(), bi = all.indexOf(b), ti = all.indexOf(best);
-          const ref = bi < ti ? best.nextSibling : best;
-          if (ref !== b && b.nextSibling !== ref) {
-            const before = new Map(all.map((n) => [n, n.getBoundingClientRect()]));
-            grid.insertBefore(b, ref);
-            for (const [n, r0] of before) {
-              if (n === b) continue;
-              const r1 = n.getBoundingClientRect(); const dx = r0.left - r1.left, dy = r0.top - r1.top; if (!dx && !dy) continue;
-              n.style.transition = 'none'; n.style.transform = `translate(${dx}px,${dy}px)`; n.getBoundingClientRect();
-              n.style.transition = 'transform .22s var(--ease)'; n.style.transform = '';
-            }
-          }
-        }
-      }
       dg.ghost.classList.toggle('out', dg.out);
+      if (dg.out || dg.back) return clearMerge();
+      // case visée en 2D : la plus proche du curseur, d'après sa place « au repos » (pas sa position animée : sinon l'ordre oscille)
+      const all = cells();
+      let best = b, bd = Infinity;
+      for (const n of all) { const dd = Math.hypot(x - n.offsetLeft - n.offsetWidth / 2, y - n.offsetTop - n.offsetHeight / 2); if (dd < bd) { bd = dd; best = n; } }
+      if (best === b) return clearMerge();
+      const r = (x - best.offsetLeft) / best.offsetWidth, inside = y >= best.offsetTop && y <= best.offsetTop + best.offsetHeight;
+      const t = itemOf(best);
+      // milieu d'une case : entrer dans un dossier, ou (après un maintien) créer un dossier avec l'app visée
+      if (inside && r > 0.25 && r < 0.75 && !isSub(me) && (isSub(t) || trail.length < MAX_DEPTH)) {
+        if (isSub(t)) setMerge(best, 'into');
+        else if (dg.mergeOn !== best && dg.holdOn !== best) {
+          clearMerge();
+          dg.holdOn = best;
+          dg.holdT = setTimeout(() => { if (dg && dg.holdOn === best) setMerge(best, 'merge'); }, HOLD_MS);
+        }
+        return;
+      }
+      clearMerge();
+      const ref = r < 0.5 ? best : best.nextSibling;
+      if (ref === b || b.nextSibling === ref) return;
+      const before = new Map(all.map((n) => [n, n.getBoundingClientRect()]));
+      grid.insertBefore(b, ref);
+      try { b.setPointerCapture(e.pointerId); } catch {} // déplacer l'élément dans la page lui fait perdre la souris
+      for (const [n, r0] of before) {
+        if (n === b) continue;
+        const r1 = n.getBoundingClientRect(); const dx = r0.left - r1.left, dy = r0.top - r1.top; if (!dx && !dy) continue;
+        n.style.transition = 'none'; n.style.transform = `translate(${dx}px,${dy}px)`; n.getBoundingClientRect();
+        n.style.transition = 'transform .22s var(--ease)'; n.style.transform = '';
+      }
     }
     function up(e, b, cancel) {
       if (!dg || dg.b !== b) return;
-      const d = dg; dg = null;
-      if (!d.on) return;
+      const d = dg;
+      if (!d.on) { dg = null; return; }
+      const merge = !cancel && d.mergeOn ? { n: d.mergeOn, mode: d.mergeMode } : null;
+      clearMerge(); dg = null;
       sup = true; setTimeout(() => (sup = false), 0);
       document.body.classList.remove('ay-drag');
       b.classList.remove('dragging', 'out');
-      if (d.ghost) { d.ghost.classList.add(d.out && !cancel ? 'drop' : 'back'); setTimeout(() => d.ghost.remove(), 180); }
+      if (back) back.classList.remove('drop-into');
+      const gone = !cancel && (d.out || d.back || merge);
+      if (d.ghost) { d.ghost.classList.add(gone ? 'drop' : 'back'); setTimeout(() => d.ghost.remove(), 180); }
       if (cancel) return ctx.refreshPanel();
-      if (d.out) { b.classList.add('gone'); return window.ay.folderRemoveApp(f.id, +b.dataset.i); }
+      const me = itemOf(b);
+      if (gone) b.classList.add('gone');
+      if (d.back) return window.ay.folderAdd({ id: parent.id, apps: [me] });
+      if (d.out) return window.ay.folderRemoveApp(f.id, +b.dataset.i, dockSlot(e));
+      if (merge) {
+        const t = itemOf(merge.n);
+        if (merge.mode === 'into') { merge.n.classList.add('drop-done'); return window.ay.folderAdd({ id: t.id, apps: [me] }); }
+        // nouveau sous-dossier à la place de l'app visée, les deux apps dans leur ordre de la grille
+        const id = AY.uid(), all = cells();
+        const pair = all.indexOf(b) < all.indexOf(merge.n) ? [me, t] : [t, me];
+        return window.ay.folderAdd({ id, apps: pair, parent: f.id, at: t.path }).then((ok) => ok && s.go(id, true));
+      }
       const order = cells().map((n) => +n.dataset.i);
-      if (order.some((v, i) => v !== i)) save({ apps: order.map((i) => f.apps[i]) });
+      if (order.some((v, i) => v !== i)) save({ order });
     }
     // point « ouverte » et croix, tenus à jour avec les fenêtres
+    // « Noms des fenêtres » : le titre de sa fenêtre remplace le nom de l'app ouverte
     const sync = () => p.querySelectorAll('.fd-app[data-i]').forEach((b) => {
-      const n = winsOf(f.apps[+b.dataset.i]).length;
-      b.classList.toggle('run', n > 0);
-      b.querySelector('.fd-x').title = xTitle(n);
+      const a = f.apps[+b.dataset.i], wins = winsOf(a), w = wins.find((x) => x.active) || wins[0];
+      b.classList.toggle('run', wins.length > 0);
+      if (isSub(a)) return;
+      b.querySelector('.fd-x').title = xTitle(wins.length);
+      const t = ctx.config.appLabels && w && w.title ? w.title : a.name;
+      b.querySelector('.ellipsis').textContent = t;
+      b.title = t === a.name ? '' : `${a.name} · ${t}`;
     });
     const close = (b, wins) => { s.closeWindows(wins.map((w) => w.hwnd)); sync(); };
     sync();
@@ -133,11 +205,13 @@
     name.onkeydown = (e) => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (e.key === 'Escape') name.value = f.name; commit(); p.tabIndex = -1; p.focus({ preventScroll: true }); } };
     if (s.takeRename()) setTimeout(() => { name.focus(); name.select(); }, 60);
     const off = ctx.bus.on('config', () => {
-      const nf = (ctx.config.pins || []).find((x) => x.id === f.id);
-      if (!nf) return ctx.closePanel();
+      const nt = findPath(ctx.config.pins || [], f.id);
+      // dossier supprimé ou vidé : retour au dossier parent s'il existe encore
+      if (!nt) return parent && findPath(ctx.config.pins || [], parent.id) ? s.go(parent.id) : ctx.closePanel();
+      const nf = nt[nt.length - 1];
       if (JSON.stringify(nf) !== JSON.stringify(f) && document.activeElement !== name) ctx.refreshPanel();
     });
-    return () => { off(); offWins(); };
+    return () => { off(); offWins(); clearTimeout(dg && dg.holdT); };
   };
 
   const css = document.createElement('style');
@@ -168,6 +242,16 @@
     #fd-ghost.out img { transform: scale(.88); }
     #fd-ghost.drop, #fd-ghost.back { transition: opacity .16s; opacity: 0; }
     .fd-app.gone { opacity: 0; }
+    /* sous-dossier dans la grille, cases visées en glissant */
+    .fd-app .fd-tile { width: 40px; height: 40px; border-radius: 11px; flex: none; }
+    .fd-sub.tinted .fd-tile { background: linear-gradient(180deg, color-mix(in srgb, var(--fc) 48%, transparent), color-mix(in srgb, var(--fc) 30%, transparent)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fc) 60%, transparent); }
+    .fd-sub .fd-grid img { width: 100%; height: 100%; }
+    .fd-app.drop-into .fd-tile { transform: scale(1.15); box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); }
+    .fd-app.merge-target { background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
+    .fd-app.merge-target img { transform: scale(.86); transition: transform .2s var(--ease); }
+    .fd-app.drop-done .fd-tile { animation: ay-bounce .6s cubic-bezier(.3,.7,.4,1) 1; }
+    .fd-back.drop-into { background: color-mix(in srgb, var(--accent) 25%, transparent); color: var(--fg); box-shadow: inset 0 0 0 1.5px var(--accent); }
+    #fd-ghost .fd-tile { width: 46px; height: 46px; border-radius: 13px; }
     .fd-plus { width: 40px; height: 40px; border-radius: 11px; border: 1.5px dashed var(--border); display: grid; place-items: center; }
     .fd-x { position: absolute; top: 4px; right: 6px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; color: var(--fg2);
       background: var(--panel); box-shadow: 0 0 0 1px var(--border), 0 2px 6px rgba(0,0,0,.25); opacity: 0; pointer-events: none; transition: opacity .12s, background .12s, color .12s; }
