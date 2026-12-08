@@ -4,6 +4,14 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.31', date: '2026-12-09',
+    items: [
+      'Widget Lueur refait : un aperçu en direct de tes bandes LED autour de l\'écran, le mode (écran, couleur fixe, éteint), l\'ambiance, Ciné tout seul en plein écran, la source (PC ou vidéo TikTok), la couleur avec des pastilles ou ta propre teinte, et la luminosité.',
+      'Lueur : choisis pour chaque appareil (souris, manette, bandes…) s\'il suit l\'écran, prend la couleur fixe ou reste éteint, et active ou coupe les notifications lumineuses.',
+      'Lueur : la tuile montre en petit les couleurs de tes LED, et un point rouge si OpenRGB est déconnecté. Les effets ne sont plus dans le widget.',
+    ],
+  },
+  {
     version: '1.0.30', date: '2026-12-08',
     items: [
       'Une app que tu lances s\'ajoute à la fin de la barre : les autres icônes ne bougent plus.',

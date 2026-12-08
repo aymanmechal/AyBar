@@ -43,7 +43,7 @@ AyBar = un processus principal Electron (Node) + une fenêtre de rendu par écra
 | `claude/`, `ai/`, `discord/`, `notes/`, `calendar/`, `screentime/` | une fonctionnalité chacun |
 | `notifications/` | messages de WhatsApp et de Lien avec le mobile lus dans le centre de notifications de Windows (commande native `notifs`), en mémoire seulement |
 | `foot/` | équipes suivies (widget Foot) : ESPN sans clé (`espn`), cache disque, direct, rappels ; ses matchs sont ajoutés à l'agenda par `calendar/` |
-| `lueur/` | widget Lueur (LED RGB) : API locale de l'app Lueur (`127.0.0.1:6743` seulement), sondage en pause pendant la veille du dock, lancement de `Lueur.exe` |
+| `lueur/` | widget Lueur (LED RGB) : API locale de l'app Lueur (`127.0.0.1:6743` seulement) : état, mode, ambiance, couleur, luminosité, rôle des appareils, aperçu des LED ; commandes en liste fermée ; sondage en pause pendant la veille du dock, lancement de `Lueur.exe` |
 | `move/` | widget Bouger : temps assis (inactivité de Windows), rappel doux hors plein écran et dans les heures actives, pauses du jour |
 | `deck/` | boutons du widget Raccourcis : exécution des actions d'un bouton (`index`), noms de touches → codes Windows (`keys`) |
 

@@ -1,7 +1,9 @@
 'use strict';
-// Lueur (app de l'utilisateur qui pilote les LED RGB par OpenRGB) : état, ambiance, luminosité et effets par son API
-// locale. Requêtes du processus principal seulement, vers 127.0.0.1:6743 seulement, avec des délais courts.
-// Sondage léger tant que le widget est dans une barre, en pause pendant la veille du dock (power.idle).
+// Lueur (app de l'utilisateur qui pilote les LED RGB par OpenRGB) : état, mode, ambiance, couleur, luminosité, appareils
+// et aperçu des LED par son API locale. Requêtes du processus principal seulement, vers 127.0.0.1:6743 seulement, avec
+// des délais courts ; les commandes passent par une liste fermée avec des valeurs vérifiées. Sondage tant que le
+// widget est dans une barre (plus rapide quand les LED sont allumées, pour la bande de la tuile), en pause pendant la
+// veille du dock (power.idle).
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
@@ -17,25 +19,33 @@ const power = require('../../dock/power');
 const APP = 'Lueur'; // nom de l'app, de son dossier d'installation, de son .exe et de son raccourci
 const PORT = 6743;
 const PROFILES = ['leger', 'equilibre', 'cine'];
+const MODES = ['ambilight', 'static', 'off'];
+const ROLES = ['sync', 'color', 'off'];
+const SOURCES = ['pc', 'tiktok'];
 const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+const hex6 = (v) => (typeof v === 'string' && /^[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : '');
+const hexes = (v) => (typeof v === 'string' && v.length <= 6 * 2000 && /^[0-9a-f]*$/i.test(v) ? v.slice(0, v.length - (v.length % 6)).toLowerCase() : '');
+const pct = (v) => Math.max(0, Math.min(100, Math.round(Number(v)) || 0));
 
-// GET sur l'API locale -> JSON ; erreur avec le message de Lueur (« un effet plus prioritaire joue déjà »…)
-function get(p) {
+// Requête sur l'API locale -> JSON ; erreur avec le message de Lueur
+function call(p, body) {
   return new Promise((resolve, reject) => {
-    const req = http.request({ host: '127.0.0.1', port: PORT, path: p, timeout: 1500, agent: false }, (res) => {
-      let body = '';
+    const data = body ? JSON.stringify(body) : '';
+    const req = http.request({ host: '127.0.0.1', port: PORT, path: p, method: body ? 'POST' : 'GET', timeout: 1500, agent: false,
+      headers: body ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) } : {} }, (res) => {
+      let txt = '';
       res.setEncoding('utf8');
-      res.on('data', (c) => { body += c; if (body.length > 256e3) req.destroy(new Error('réponse trop grosse')); });
+      res.on('data', (c) => { txt += c; if (txt.length > 256e3) req.destroy(new Error('réponse trop grosse')); });
       res.on('end', () => {
         let j = null;
-        try { j = JSON.parse(body || '{}'); } catch { return reject(new Error('réponse illisible')); }
+        try { j = JSON.parse(txt || '{}'); } catch { return reject(new Error('réponse illisible')); }
         if (res.statusCode >= 400) reject(new Error(str(j && j.error, 200) || 'erreur ' + res.statusCode));
         else resolve(j);
       });
     });
     req.on('timeout', () => req.destroy(new Error('pas de réponse')));
     req.on('error', reject);
-    req.end();
+    req.end(data);
   });
 }
 
@@ -48,36 +58,49 @@ function exe() {
   return t && path.basename(t.target || '').toLowerCase() === APP.toLowerCase() + '.exe' && fs.existsSync(t.target) ? t.target : '';
 }
 
-let st = { up: false, installed: null, status: null, effects: [] };
+const status = (s) => {
+  const n = s.notifications || {}, u = s.update || {};
+  return {
+    version: str(s.version, 20),
+    mode: str(s.mode, 20),
+    profile: str(s.profile, 20),
+    active: str(s.active_profile, 20),
+    auto: !!s.auto_cine,
+    video: !!s.video_fullscreen,
+    source: str(s.source, 10),
+    brightness: pct(s.brightness),
+    color: hex6(s.static_color) || 'ffffff',
+    openrgb: !!s.connected,
+    devices: pct(s.devices), leds: Math.max(0, Math.round(Number(s.leds)) || 0),
+    fps: Math.round(Number(s.fps) || 0), cpu: Math.round((Number(s.cpu) || 0) * 10) / 10,
+    notif: !!n.enabled,
+    notifApps: Object.values(n.apps && typeof n.apps === 'object' ? n.apps : {}).slice(0, 20).map((a) => ({ label: str(a && a.label, 40), color: hex6(a && a.color) })),
+    update: u.status === 'available' ? str(u.latest, 20) : '',
+  };
+};
+const devices = (r) => (Array.isArray(r && r.devices) ? r.devices : []).slice(0, 40).filter((d) => d && typeof d.key === 'string' && d.key.length <= 200)
+  .map((d) => ({ key: d.key, name: str(d.alias, 40) || str(d.name, 60), type: str(d.type, 20), role: str(d.role, 10), n: Math.max(0, Math.round(Number(d.n)) || 0) }));
+const preview = (r) => ({ all: hexes(r && r.colors), outer: hexes(r && r.outer), inner: hexes(r && r.inner) });
+
+let st = { up: false, installed: null, status: null, devices: [], preview: null };
 let sent = '', busy = null, downTicks = 0;
-
-const status = (s) => ({
-  version: str(s.version, 20),
-  mode: str(s.mode, 20),
-  profile: str(s.profile, 20),
-  active: str(s.active_profile, 20),
-  brightness: Math.max(0, Math.min(100, Math.round(Number(s.brightness)) || 0)),
-  openrgb: !!s.connected,
-  playing: (Array.isArray(s.playing) ? s.playing : []).slice(0, 20).map((x) => ({ channel: str(x && x.channel, 60), name: str(x && x.name, 60) })),
-});
-const effects = (r) => (Array.isArray(r && r.effects) ? r.effects : []).filter((e) => e && typeof e.name === 'string' && e.name.length <= 60)
-  .slice(0, 100).map((e) => ({ name: e.name, label: str(e.label, 60) || e.name, description: str(e.description, 200) }));
-
 function push() {
   const j = JSON.stringify(st);
   if (j !== sent) { sent = j; dock.send('lueur', st); }
 }
 
-function poll(withEffects) {
+// full : avec la liste des appareils (panneau ouvert, ou Lueur qui revient)
+function poll(full) {
   if (busy) return busy;
   busy = (async () => {
     try {
-      const s = status(await get('/status'));
-      const fx = withEffects || !st.up ? effects(await get('/effects').catch(() => null)) : st.effects;
-      st = { up: true, installed: true, status: s, effects: fx };
+      const s = status(await call('/status'));
+      const devs = full || !st.up ? devices(await call('/layout').catch(() => null)) : st.devices;
+      const pv = s.mode !== 'off' ? preview(await call('/preview').catch(() => null)) : null;
+      st = { up: true, installed: true, status: s, devices: devs, preview: pv };
       downTicks = 0;
     } catch {
-      st = { up: false, installed: st.up || withEffects || st.installed == null ? !!exe() : st.installed, status: null, effects: [] };
+      st = { up: false, installed: st.up || full || st.installed == null ? !!exe() : st.installed, status: null, devices: [], preview: null };
     }
     push();
     busy = null;
@@ -87,41 +110,53 @@ function poll(withEffects) {
 }
 
 const wanted = () => [config.widgets, config.widgetsSecondary, ...Object.values(config.widgetsScreens || {})].some((l) => Array.isArray(l) && l.includes('lueur'));
-// toutes les 5 s quand Lueur répond, toutes les 30 s sinon
-timers.every(5000, () => {
+// LED allumées : toutes les 3 s (bande de couleurs de la tuile) ; éteintes : 6 s ; Lueur fermé : 30 s
+let tick = 0;
+timers.every(3000, () => {
+  tick++;
   if (power.idle() || !wanted()) return;
-  if (!st.up && downTicks++ % 6) return;
+  if (!st.up) { if (downTicks++ % 10) return; } else if (st.status.mode === 'off' && tick % 2) return;
   poll(false);
 });
 
-// Commandes : seulement celles-ci, avec des valeurs vérifiées (effet et canal : pris dans ce que Lueur a envoyé)
-function route(cmd, value) {
-  if (cmd === 'toggle') return '/toggle';
-  if (cmd === 'profile' && PROFILES.includes(value)) return '/profile?name=' + value;
-  if (cmd === 'brightness' && typeof value === 'number' && Number.isFinite(value)) return '/brightness?v=' + Math.max(0, Math.min(100, Math.round(value)));
-  if (cmd === 'play' && typeof value === 'string' && st.effects.some((e) => e.name === value)) return '/play?name=' + encodeURIComponent(value);
-  if (cmd === 'stop' && typeof value === 'string' && st.status && st.status.playing.some((p) => p.channel === value)) return '/stop?channel=' + encodeURIComponent(value);
+// Commandes : seulement celles-ci, avec des valeurs vérifiées (appareil : pris dans ce que Lueur a envoyé)
+function route(cmd, v) {
+  if (cmd === 'toggle') return ['/toggle'];
+  if (cmd === 'mode' && MODES.includes(v)) return ['/mode?name=' + v];
+  if (cmd === 'profile' && PROFILES.includes(v)) return ['/profile?name=' + v];
+  if (cmd === 'auto' && typeof v === 'boolean') return ['/auto?on=' + (v ? 1 : 0)];
+  if (cmd === 'source' && SOURCES.includes(v)) return ['/source?name=' + v];
+  if (cmd === 'notif' && typeof v === 'boolean') return ['/notif/enable?on=' + (v ? 1 : 0)];
+  if (cmd === 'color' && hex6(v)) return ['/color?hex=' + hex6(v)];
+  if (cmd === 'brightness' && typeof v === 'number' && Number.isFinite(v)) return ['/brightness?v=' + pct(v)];
+  if (cmd === 'device' && v && st.devices.some((d) => d.key === v.key) && ROLES.includes(v.role)) return ['/device/set', { key: v.key, role: v.role }];
   return null;
 }
 
-ipcMain.handle('lueur:get', (_e, withEffects) => poll(!!withEffects));
-// Luminosité : une requête à la fois, la dernière valeur demandée gagne (le curseur en envoie ~25 par seconde)
-let next = null, sending = false;
+ipcMain.handle('lueur:get', (_e, full) => poll(!!full));
+// Aperçu en direct, panneau ouvert seulement
+ipcMain.handle('lueur:preview', async () => {
+  if (!st.up || !st.status || st.status.mode === 'off') return null;
+  try { return preview(await call('/preview')); } catch { return null; }
+});
+// Luminosité et couleur : une requête à la fois, la dernière valeur demandée gagne (curseur et pipette en envoient
+// des dizaines par seconde)
+const latest = {}, sending = {};
 ipcMain.handle('lueur:cmd', async (_e, o) => {
-  const p = route(o && o.cmd, o && o.value);
-  if (!p) return 'Commande refusée';
-  const bright = o.cmd === 'brightness';
-  if (bright) {
-    next = p;
-    if (sending) return '';
-    sending = true;
-  }
+  const r = route(o && o.cmd, o && o.value);
+  if (!r) return 'Commande refusée';
+  const live = o.cmd === 'brightness' || o.cmd === 'color';
   let err = '';
   try {
-    if (!bright) await get(p);
-    else while (next) { const q = next; next = null; await get(q); }
-  } catch (e) { err = e.message; } finally { if (bright) { sending = false; next = null; } }
-  await poll(false);
+    if (!live) await call(r[0], r[1]);
+    else {
+      latest[o.cmd] = r;
+      if (sending[o.cmd]) return '';
+      sending[o.cmd] = true;
+      while (latest[o.cmd]) { const q = latest[o.cmd]; latest[o.cmd] = null; await call(q[0], q[1]); }
+    }
+  } catch (e) { err = e.message; } finally { if (live) { sending[o.cmd] = false; latest[o.cmd] = null; } }
+  await poll(o.cmd === 'device');
   return err;
 });
 // open : la fenêtre de Lueur (elle démarre aussi le moteur) ; start : le moteur seul, icône près de l'horloge
