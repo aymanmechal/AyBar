@@ -4,6 +4,20 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.30', date: '2026-12-08',
+    items: [
+      'Une app que tu lances s\'ajoute à la fin de la barre : les autres icônes ne bougent plus.',
+      '« Noms des fenêtres » marche aussi pour les apps rangées dans un dossier.',
+      'Glisser une app dans un dossier de plusieurs lignes est fluide, et tu peux la sortir directement vers la barre.',
+      'La croix de la barre ferme aussi les apps réduites ou têtues. Si une app refuse, AyBar te le dit et propose « Forcer l\'arrêt ».',
+      'Des dossiers dans les dossiers : dans un dossier ouvert, maintiens une app sur une autre (3 niveaux au plus).',
+      'Nouveau mode Jour / nuit : clair le jour et sombre la nuit, selon tes heures (07:00 et 20:00 par défaut) ou selon le lever et le coucher du soleil, calculés sur ton PC.',
+      'Nouveau widget Lueur : allume ou éteins tes LED, change l\'ambiance et la luminosité, lance ou arrête un effet. Si Lueur est fermé, un bouton le lance.',
+      'Nouveau widget Bouger : il montre depuis combien de temps tu es assis et te rappelle doucement de te lever (toutes les 50 min, réglable), jamais la nuit ni en plein écran. Tu peux noter tes pas du jour.',
+      'Nouveaux widgets WhatsApp et Téléphone (Lien avec le mobile, iPhone ou Android) : non-lus, derniers messages et appels manqués lus dans les notifications de Windows. Rien n\'est enregistré ni envoyé, et tu peux masquer le texte des messages.',
+    ],
+  },
+  {
     version: '1.0.29', date: '2026-12-07',
     items: [
       'Réglages → À propos : « Site » ouvre maintenant le site d\'AyBar.',
