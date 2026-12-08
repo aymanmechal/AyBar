@@ -275,14 +275,16 @@ function backToDock(apps) {
     if (!ay && !winPinned(a.path)) config.pins = [...config.pins, { id: uid(), type: 'app', path: a.path, name: a.name }];
   }
 }
-function folderRemoveApp(id, index) {
+// before : épingle devant laquelle la ranger ('' : à la fin ; sinon juste après le dossier)
+function folderRemoveApp(id, index, before) {
   const f = (config.pins || []).find((p) => p.id === id && p.type === 'folder'); if (!f || !f.apps[index]) return;
   const a = f.apps[index];
   config.pins = config.pins.map((p) => (p.id === id ? { ...p, apps: p.apps.filter((_, i) => i !== index) } : p)).filter((p) => p.type !== 'folder' || p.apps.length);
   backToDock([a]);
-  // l'app reprend la place du dossier (juste après lui)
-  const keys = lastPinned.map((x) => x.pkey); const i = keys.indexOf('folder:' + id);
-  keys.splice(i < 0 ? keys.length : i + 1, 0, pinKey(a.path));
+  const keys = lastPinned.map((x) => x.pkey).filter((k) => k !== pinKey(a.path));
+  const at = typeof before === 'string' && before ? keys.indexOf(pinKey(before)) : -1;
+  const i = keys.indexOf('folder:' + id);
+  keys.splice(at >= 0 ? at : before === '' || i < 0 ? keys.length : i + 1, 0, pinKey(a.path));
   config.pinOrder = keys;
   cfg.save();
 }
@@ -298,7 +300,7 @@ function folderDelete(id) {
 let menuSender = null;
 const openFolderIn = (id) => setTimeout(() => { const w = menuSender && !menuSender.isDestroyed() ? menuSender : S.win; w && !w.isDestroyed() && w.webContents.send('folder:open', id); }, 50);
 ipcMain.handle('folder:add', (_e, o) => folderAdd(o || {}));
-ipcMain.handle('folder:removeApp', (_e, { id, index }) => folderRemoveApp(id, index));
+ipcMain.handle('folder:removeApp', (_e, { id, index, before }) => folderRemoveApp(id, index, before));
 ipcMain.handle('folder:delete', (_e, id) => folderDelete(id));
 let lastPinned = [];
 ipcMain.handle('apps:unpin', (_e, lnk) => unpinApp({ lnk }));

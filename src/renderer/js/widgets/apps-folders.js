@@ -26,7 +26,7 @@
       <div class="fd-colors">${FOLDER_COLORS.map((c) => `<button class="fd-c ${(f.color || '') === c ? 'on' : ''}" data-c="${c}" style="--c:${c || 'transparent'}" title="${c ? 'Couleur' : 'Aucune couleur'}">${c ? '' : Icons.get('x', 10)}</button>`).join('')}</div>
       <div class="fd-apps">${f.apps.map((a, i) => `<button class="fd-app" data-i="${i}"><img draggable="false"><span class="ellipsis">${ctx.esc(a.name)}</span><i class="fd-dot"></i><span class="fd-x">${Icons.get('x', 11)}</span></button>`).join('')}
         <button class="fd-app add" data-add><span class="fd-plus">${Icons.get('plus', 20)}</span><span>Ajouter</span></button></div>
-      <div class="pf"><span>Glisse une app hors du panneau pour la remettre dans le dock</span></div>`;
+      <div class="pf"><span>Glisse une app hors de la grille pour la remettre dans le dock</span></div>`;
     const grid = p.querySelector('.fd-apps');
     grid.style.position = 'relative'; // offsetLeft/Top des apps relatifs à la grille
     p.querySelectorAll('.fd-app[data-i]').forEach((b) => {
@@ -59,6 +59,14 @@
     });
     // glisser une app dans la grille
     let dg = null, sup = false;
+    // lâchée sur la rangée du dock : épingle devant laquelle elle se range ('' : à la fin ; null : juste après le dossier)
+    const dockSlot = (e) => {
+      const row = ctx.panelAnchor && ctx.panelAnchor.parentElement; if (!row) return null;
+      const r = row.getBoundingClientRect();
+      if (e.clientY < r.top - 8 || e.clientY > r.bottom + 8) return null;
+      const next = [...row.children].find((n) => n._it && n._it.pinned && n.getBoundingClientRect().left + n.getBoundingClientRect().width / 2 > e.clientX);
+      return next ? next._it.lnk : '';
+    };
     const cells = () => [...grid.querySelectorAll('.fd-app[data-i]')];
     function move(e, b) {
       if (!dg || dg.b !== b) return;
@@ -72,28 +80,27 @@
         document.getElementById('root').appendChild(dg.ghost);
       }
       dg.ghost.style.transform = `translate(${e.clientX - 26}px, ${e.clientY - 26}px)`;
-      const pr = p.getBoundingClientRect();
-      dg.out = e.clientX < pr.left - 16 || e.clientX > pr.right + 16 || e.clientY < pr.top - 16 || e.clientY > pr.bottom + 16;
+      // hors de la grille (vers le dock ou ailleurs) : l'app sortira du dossier
+      const g = grid.getBoundingClientRect();
+      const x = e.clientX - g.left, y = e.clientY - g.top;
+      dg.out = x < -12 || y < -12 || x > g.width + 12 || y > g.height + 12;
       b.classList.toggle('out', dg.out);
       if (!dg.out) {
-        // cellule sous le curseur, d'après sa place « au repos » (pas sa position animée : sinon l'ordre oscille)
-        const g = grid.getBoundingClientRect();
-        const x = e.clientX - g.left, y = e.clientY - g.top;
-        let best = null;
-        for (const n of cells()) { if (n === b) continue; if (x >= n.offsetLeft && x <= n.offsetLeft + n.offsetWidth && y >= n.offsetTop && y <= n.offsetTop + n.offsetHeight) { best = n; break; } }
-        const bd = best ? 0 : 1e9;
-        if (best && bd === 0) {
-          const all = cells(), bi = all.indexOf(b), ti = all.indexOf(best);
+        // case visée en 2D : la plus proche du curseur, d'après sa place « au repos » (pas sa position animée : sinon l'ordre oscille)
+        const all = cells();
+        let best = b, bd = Infinity;
+        for (const n of all) { const dd = Math.hypot(x - n.offsetLeft - n.offsetWidth / 2, y - n.offsetTop - n.offsetHeight / 2); if (dd < bd) { bd = dd; best = n; } }
+        if (best !== b) {
+          const bi = all.indexOf(b), ti = all.indexOf(best);
           const ref = bi < ti ? best.nextSibling : best;
-          if (ref !== b && b.nextSibling !== ref) {
-            const before = new Map(all.map((n) => [n, n.getBoundingClientRect()]));
-            grid.insertBefore(b, ref);
-            for (const [n, r0] of before) {
-              if (n === b) continue;
-              const r1 = n.getBoundingClientRect(); const dx = r0.left - r1.left, dy = r0.top - r1.top; if (!dx && !dy) continue;
-              n.style.transition = 'none'; n.style.transform = `translate(${dx}px,${dy}px)`; n.getBoundingClientRect();
-              n.style.transition = 'transform .22s var(--ease)'; n.style.transform = '';
-            }
+          const before = new Map(all.map((n) => [n, n.getBoundingClientRect()]));
+          grid.insertBefore(b, ref);
+          try { b.setPointerCapture(e.pointerId); } catch {} // déplacer l'élément dans la page lui fait perdre la souris
+          for (const [n, r0] of before) {
+            if (n === b) continue;
+            const r1 = n.getBoundingClientRect(); const dx = r0.left - r1.left, dy = r0.top - r1.top; if (!dx && !dy) continue;
+            n.style.transition = 'none'; n.style.transform = `translate(${dx}px,${dy}px)`; n.getBoundingClientRect();
+            n.style.transition = 'transform .22s var(--ease)'; n.style.transform = '';
           }
         }
       }
@@ -108,7 +115,7 @@
       b.classList.remove('dragging', 'out');
       if (d.ghost) { d.ghost.classList.add(d.out && !cancel ? 'drop' : 'back'); setTimeout(() => d.ghost.remove(), 180); }
       if (cancel) return ctx.refreshPanel();
-      if (d.out) { b.classList.add('gone'); return window.ay.folderRemoveApp(f.id, +b.dataset.i); }
+      if (d.out) { b.classList.add('gone'); return window.ay.folderRemoveApp(f.id, +b.dataset.i, dockSlot(e)); }
       const order = cells().map((n) => +n.dataset.i);
       if (order.some((v, i) => v !== i)) save({ apps: order.map((i) => f.apps[i]) });
     }

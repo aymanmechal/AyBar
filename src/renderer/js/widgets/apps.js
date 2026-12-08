@@ -355,7 +355,7 @@
             drag.inZone = drag.wasPinned || c < zoneEnd + drag.w * 0.5;
             if (!drag.wasPinned && !drag.inZone) ref = drag.origNext;
           } else if (!drag.wasPinned) { drag.inZone = false; ref = drag.origNext; }
-          if (ref !== undefined && b.nextSibling !== ref && ref !== b) flip(() => el.insertBefore(b, ref));
+          if (ref !== undefined && b.nextSibling !== ref && ref !== b) { flip(() => el.insertBefore(b, ref)); try { b.setPointerCapture(e.pointerId); } catch {} }
         }
         b.style.transform = `translate(${drag.left0 + dx - b.offsetLeft}px, ${drag.removing ? dy : dy * 0.18}px)`;
       }
