@@ -53,7 +53,7 @@ async function shellHookInit() {
     });
     // Explorer redémarré (plantage, mise à jour…) : il a oublié l'espace réservé, le crochet du shell et la barre cachée
     if (r.taskbarCreated) S.win.hookWindowMessage(r.taskbarCreated, () => {
-      log('Explorer redémarré');
+      log('Explorer redémarré ? (message TaskbarCreated)');
       native.call('shellhook', { hwnd: S.hwnd }).catch(() => {});
       bus.emit('explorer:restarted');
     });

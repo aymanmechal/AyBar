@@ -46,9 +46,11 @@ async function appbarDo() {
     if (got !== appbarLast) { appbarLast = got; log('espace réservé', got); }
   } catch (e) { log('appbar', e.message); }
 }
-// Explorer redémarré : il a oublié toutes les AppBars, on les redéclare
+// « TaskbarCreated » : Explorer a peut-être redémarré, mais n'importe quelle app peut diffuser ce message (une autre
+// instance d'AyBar, un gestionnaire d'icônes). Redéclarer à l'aveugle déplace la bande et toutes les fenêtres maximisées :
+// on redéclare seulement si la bande a vraiment été perdue (appbarCheck, qui tourne aussi toutes les 10 s).
 bus.on('explorer:restarted', () => {
-  appbarOn = false; appbarLast = ''; appbarApply();
+  setTimeout(() => appbarCheck().catch(() => {}), 2000);
   for (const d of S.secondary.values()) { d.appbar = false; secAppbarApply(d); }
 });
 // Filet : bande réservée perdue sans message d'Explorer, ou déclarée trop tôt à un Explorer qui redémarre (démarrage de

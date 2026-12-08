@@ -7,6 +7,7 @@ window.AyChangelog = [
     version: '1.0.30', date: '2026-12-08',
     items: [
       'Une app que tu lances s\'ajoute à la fin de la barre : les autres icônes ne bougent plus.',
+      'La barre ne saute plus quand une autre app fait croire à un redémarrage d\'Explorer : l\'espace réservé n\'est refait que s\'il a vraiment été perdu.',
       '« Noms des fenêtres » marche aussi pour les apps rangées dans un dossier.',
       'Glisser une app dans un dossier de plusieurs lignes est fluide, et tu peux la sortir directement vers la barre.',
       'La croix de la barre ferme aussi les apps réduites ou têtues. Si une app refuse, AyBar te le dit et propose « Forcer l\'arrêt ».',
