@@ -80,7 +80,7 @@ public static class AyHost {
       case "minimize": AyNative.Minimize(L(a, "hwnd")); return null;
       case "toggle-group": return AyNative.ToggleGroup(Arr(a, "hwnds").Select(x => Convert.ToInt64(x, Inv)).ToArray());
       case "maximize": AyNative.MaximizeToggle(L(a, "hwnd")); return null;
-      case "close": AyNative.Close(L(a, "hwnd")); return null;
+      case "close": return AyNative.Close(L(a, "hwnd"));
       case "key": AyNative.Key((byte)I(a, "vk")); return null;
       case "combo": AyNative.Combo((byte)I(a, "a"), (byte)I(a, "b")); return null;
       case "keys": AyNative.KeyChord(Arr(a, "vks").Select(x => Convert.ToInt32(x, Inv)).ToArray()); return null;

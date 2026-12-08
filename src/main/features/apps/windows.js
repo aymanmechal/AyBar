@@ -1,5 +1,5 @@
 'use strict';
-const { ipcMain, screen, desktopCapturer } = require('electron');
+const { ipcMain, screen, desktopCapturer, Notification } = require('electron');
 const { log } = require('../../core/log');
 const cfg = require('../../core/config');
 const { config } = cfg;
@@ -88,8 +88,21 @@ ipcMain.handle('win:peek', (_e, h) => native.call('peek', { hwnd: h }).then(poll
 // Clic sur une icône : réduit l'app si elle est au premier plan, sinon la ramène (décidé côté natif, état réel)
 ipcMain.handle('win:toggle', (_e, hwnds) => native.call('toggle-group', { hwnds }).then((r) => { pollWindows(); return r; }));
 ipcMain.handle('win:maximize', (_e, h) => native.call('maximize', { hwnd: h }).then(pollWindows));
-// le dock retire tout de suite la fenêtre fermée : relevé renvoyé même inchangé, pour la remettre si elle a refusé
-ipcMain.handle('win:close', (_e, h) => native.call('close', { hwnd: h }).then(() => { setTimeout(() => { resetWindows(); pollWindows(); }, 400); }));
+// le dock retire tout de suite la fenêtre fermée : relevé renvoyé même inchangé, pour la remettre si elle a refusé.
+// Toujours là quelques secondes plus tard : on le dit (sinon la croix semble sans effet) ; forcer reste un choix de l'utilisateur.
+async function closeWindow(h) {
+  const w = (S.windows || []).find((x) => x.hwnd === h);
+  const r = await native.call('close', { hwnd: h }).catch(() => null);
+  setTimeout(() => { resetWindows(); pollWindows(); }, 400);
+  if (r === 'gone' || r === 'dialog') return;
+  setTimeout(() => {
+    if (!(S.windows || []).some((x) => x.hwnd === h)) return;
+    log('fenêtre pas fermée', r, w && w.path);
+    const name = (w && w.title) || 'La fenêtre';
+    try { new Notification({ title: 'AyBar', body: `« ${name} » ne s'est pas fermée (une question est peut-être ouverte dans l'app). Pour l'arrêter quand même : clic droit sur son icône, puis « Forcer l'arrêt ».` }).show(); } catch {}
+  }, 4000);
+}
+ipcMain.handle('win:close', (_e, h) => closeWindow(h));
 ipcMain.handle('win:minimize', (_e, h) => native.call('minimize', { hwnd: h }).then(pollWindows));
 
 function resetWindows() { lastWindowsJson = ''; }
@@ -98,4 +111,4 @@ cfg.events.on('change', (p) => { if ('appsPerScreen' in p || 'multiDock' in p) {
 bus.on('dock:loaded', () => { resetWindows(); setTimeout(pollWindows, 300); });
 bus.on('wake', () => pollWindows());
 
-Object.assign(module.exports, { pollWindows, shellHookInit });
+Object.assign(module.exports, { pollWindows, shellHookInit, closeWindow });

@@ -215,7 +215,7 @@ ipcMain.on('menu:app', async (_e, item) => {
     sep();
     tpl.push({ label: 'Réduire', click: () => native.call('minimize', { hwnd: item.hwnd || hwnds[0] }) });
     tpl.push({ label: hwnds.length > 1 ? `Fermer les ${hwnds.length} fenêtres` : 'Fermer la fenêtre',
-      click: async () => { for (const h of hwnds) await native.call('close', { hwnd: h }).catch(() => {}); setTimeout(appsWin.pollWindows, 400); } });
+      click: () => hwnds.forEach((h) => appsWin.closeWindow(h)) });
     // Forcer l'arrêt : tue le processus (jamais l'explorateur, qui porte aussi le bureau et la barre)
     const isShell = /\\explorer\.exe$/i.test(item.path || '');
     if (pids.length && !isShell) {
