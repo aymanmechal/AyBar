@@ -42,10 +42,10 @@ async function buildNative(outDir, log = () => {}) {
       '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', '/r:System.Core.dll', '/r:System.Management.dll',
       // UI Automation (bouton de lecture de Spotify) : assemblys WPF du .NET Framework
       `/r:${path.join(fw, 'WPF', 'UIAutomationClient.dll')}`, `/r:${path.join(fw, 'WPF', 'UIAutomationTypes.dll')}`];
-    // média en cours et Bluetooth (WinRT) : références Windows ; sans elles, version sans média ni Bluetooth
+    // média en cours, Bluetooth et notifications (WinRT) : références Windows ; sans elles, version sans média, Bluetooth ni notifications
     const sys32 = path.join(process.env.WINDIR || 'C:\\Windows', 'System32', 'WinMetadata');
     const winrt = [path.join(fw, 'System.Runtime.dll'),
-      path.join(sys32, 'Windows.Foundation.winmd'), path.join(sys32, 'Windows.Media.winmd'), path.join(sys32, 'Windows.Storage.winmd'), path.join(sys32, 'Windows.Devices.winmd')];
+      ...['Foundation', 'Media', 'Storage', 'Devices', 'UI', 'ApplicationModel'].map((n) => path.join(sys32, `Windows.${n}.winmd`))];
     // événements WinRT (DeviceWatcher de la recherche Bluetooth) : abonnement via WindowsRuntimeMarshal
     const marshal = path.join(fw, 'System.Runtime.InteropServices.WindowsRuntime.dll');
     if (fs.existsSync(marshal)) winrt.push(marshal);

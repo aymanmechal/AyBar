@@ -268,6 +268,17 @@ const system = {
     d.connected = !!a.on;
     return null;
   },
+  notifs: (a) => {
+    const ago = (min) => Date.now() - min * 60e3;
+    const all = [
+      { id: 1, app: '5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App', time: ago(3), texts: ['Léa', 'On se retrouve à 19 h devant le cinéma ?'] },
+      { id: 2, app: '5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App', time: ago(26), texts: ['Famille', 'Maman : Photo'] },
+      { id: 3, app: 'Microsoft.YourPhone_8wekyb3d8bbwe!App', time: ago(8), texts: ['Paul Martin', 'Je suis en bas, tu descends ?'] },
+      { id: 4, app: 'Microsoft.YourPhone_8wekyb3d8bbwe!App', time: ago(52), texts: ['Appel manqué', 'Maman'] },
+    ];
+    const apps = [].concat(a.apps || []).map(String).filter(Boolean);
+    return { access: 'Allowed', items: all.filter((n) => apps.some((p) => n.app.toLowerCase().startsWith(p.toLowerCase()))) };
+  },
   'bt-forget': (a) => { const i = bt.devices.findIndex((d) => d.id === a.id); if (i < 0) throw new Error('appareil inconnu'); bt.devices.splice(i, 1); return 'Unpaired'; },
   gc: () => null,
   ping: () => 'pong',

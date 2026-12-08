@@ -17,6 +17,8 @@ using Windows.Storage.Streams;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Enumeration;
 using Windows.Devices.Radios;
+using Windows.UI.Notifications;
+using Windows.UI.Notifications.Management;
 #endif
 
 public static class AyHost {
@@ -132,6 +134,7 @@ public static class AyHost {
       case "bt-pair": BtPair(S(a, "id")); return null;
       case "bt-connect": BtConnect(S(a, "id"), Bo(a, "on")); return null;
       case "bt-forget": return BtForget(S(a, "id"));
+      case "notifs": return Notifs(Strs(a, "apps"), Bo(a, "ask"));
       case "gc": Collect(); return null;
       case "ping": return "\"pong\"";
     }
@@ -162,6 +165,7 @@ public static class AyHost {
   static void BtPair(string id) { throw new Exception("Bluetooth indisponible"); }
   static void BtConnect(string id, bool on) { throw new Exception("Bluetooth indisponible"); }
   static string BtForget(string id) { throw new Exception("Bluetooth indisponible"); }
+  static string Notifs(string[] apps, bool ask) { return "null"; }
 #else
   static GlobalSystemMediaTransportControlsSessionManager mgr;
   static Dictionary<string, string[]> arts = new Dictionary<string, string[]>(); // session -> { titre|artiste, image }
@@ -357,6 +361,29 @@ public static class AyHost {
   }
   static void BtConnect(string id, bool on) { AySys.BtAudioConnect(Container(BtById(id)), on); }
   static string BtForget(string id) { return J(Await(BtById(id).Pairing.UnpairAsync(), 15000).Status.ToString()); }
+
+  // ---------- Notifications des autres apps (lecture seule, centre de notifications) ----------
+  // Même contrat que system.ps1 (NotifGet) : seules les apps demandées (WhatsApp, Lien avec le mobile) sortent de l'hôte.
+  // Sans paquet, Windows refuse l'événement NotificationChanged : AyBar sonde.
+  static string Notifs(string[] apps, bool ask) {
+    var l = UserNotificationListener.Current;
+    var st = l.GetAccessStatus();
+    if (st == UserNotificationListenerAccessStatus.Unspecified && ask) try { st = Await(l.RequestAccessAsync(), 10000); } catch { }
+    var parts = new List<string>();
+    if (st == UserNotificationListenerAccessStatus.Allowed) {
+      foreach (var n in Await(l.GetNotificationsAsync(NotificationKinds.Toast), 5000)) {
+        try {
+          string app = n.AppInfo != null ? n.AppInfo.AppUserModelId ?? "" : "";
+          if (!apps.Any(p => p != "" && app.StartsWith(p, StringComparison.OrdinalIgnoreCase))) continue;
+          var b = n.Notification.Visual.GetBinding(KnownNotificationBindings.ToastGeneric);
+          var texts = new List<string>();
+          if (b != null) foreach (var t in b.GetTextElements()) { string s = t.Text ?? ""; texts.Add(J(s.Length > 300 ? s.Substring(0, 300) : s)); }
+          parts.Add("{\"id\":" + n.Id.ToString(Inv) + ",\"app\":" + J(app) + ",\"time\":" + n.CreationTime.ToUnixTimeMilliseconds().ToString(Inv) + ",\"texts\":[" + string.Join(",", texts) + "]}");
+        } catch { }
+      }
+    }
+    return "{\"access\":" + J(st.ToString()) + ",\"items\":[" + string.Join(",", parts) + "]}";
+  }
 #endif
 
   // ---------- Arguments (mêmes conversions que PowerShell : absent = 0 / "" / false) ----------
