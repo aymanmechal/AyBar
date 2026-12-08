@@ -104,7 +104,7 @@
         ${others.map((s) => `<button class="btn small" data-copy="${esc(s.key)}">${esc(screenLabel(s))}</button>`).join('')}</div>` : ''}
       <div class="et-bars" id="et-bars" role="group" aria-label="Barres enregistrées"${barsOpen ? '' : ' hidden'}></div>
       <div class="et-gal">${all.length ? Object.entries(cats).map(([cat, l]) => `<div class="et-cat">${esc(cat)}</div>` + l.map((d) => `<button class="et-w" data-add="${d.id}" title="${esc(d.name)}"><span class="et-ic">${K.wIcon(d.id, 18)}</span><span class="ellipsis">${esc(d.name)}</span></button>`).join('')).join('') : '<p class="muted small">Tous les widgets sont déjà dans le dock.</p>'}</div>
-      <div class="et-opts"><span>Taille</span>${seg('size', [['small', 'S'], ['medium', 'M'], ['large', 'L']])}<span>Position</span>${seg('position', [['bottom', 'Bas'], ['top', 'Haut']])}<span>Forme</span>${seg('layout', AY.LAYOUTS)}<span>Clair / sombre</span>${seg('mode', [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']])}<span>Style</span>${seg('style', AY.STYLES)}</div>`;
+      <div class="et-opts"><span>Taille</span>${seg('size', [['small', 'S'], ['medium', 'M'], ['large', 'L']])}<span>Position</span>${seg('position', [['bottom', 'Bas'], ['top', 'Haut']])}<span>Forme</span>${seg('layout', AY.LAYOUTS)}<span>Clair / sombre</span>${seg('mode', [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre'], [c.mode === 'sun' ? 'sun' : 'hours', 'Jour / nuit']])}<span>Style</span>${seg('style', AY.STYLES)}</div>`;
     tray.querySelector('.et-done').onclick = () => setEdit(false);
     if (undoBar) tray.appendChild(undoBar);
     const barsBtn = tray.querySelector('.et-bars-btn'), barsBox = tray.querySelector('.et-bars');

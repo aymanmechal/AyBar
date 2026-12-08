@@ -14,7 +14,10 @@ const DEFAULT_CONFIG = {
   appLabels: false,            // titre de la fenêtre à côté de l'icône (Windows : « Ne jamais combiner »)
   layout: 'pill',              // 'pill' (centrée) | 'left' (pilule à gauche) | 'full'
   style: 'peche',              // 'peche' (style Ay) | 'glass' | 'liquid' | 'solid' | 'midnight' | 'pop' | 'mocha' | 'terminal' | 'clay'
-  mode: 'auto',                // 'auto' (suit Windows) | 'light' | 'dark'
+  mode: 'auto',                // 'auto' (suit Windows) | 'light' | 'dark' | 'hours' (clair de dayStart à nightStart) | 'sun' (clair du lever au coucher)
+  dayStart: '07:00',           // mode 'hours' : début du jour (HH:MM)
+  nightStart: '20:00',         // mode 'hours' : début de la nuit (HH:MM)
+  sunPos: null,                // mode 'sun' : { lat, lon, name } arrondis au centième (sans position : les heures ci-dessus)
   size: 'medium',              // 'small' | 'medium' | 'large'
   accent: '',                  // couleur d'accent ('' = celle du style)
   taskbarMode: 'hide',         // 'hide' | 'autohide' | 'off'
@@ -84,6 +87,14 @@ const DEFAULT_CONFIG = {
   savedBars: [],               // barres enregistrées (mode personnalisation) : [{ id, title, created (ms), widgets, iconWidgets, deckBar }]
 };
 const STYLES = ['peche', 'glass', 'liquid', 'solid', 'midnight', 'pop', 'mocha', 'terminal', 'clay'];
+const MODES = ['auto', 'light', 'dark', 'hours', 'sun'];
+const isTime = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+function cleanPos(p) {
+  if (!p || typeof p !== 'object') return null;
+  const lat = Number(p.lat), lon = Number(p.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  return { lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100, name: typeof p.name === 'string' ? p.name.slice(0, 60) : '' };
+}
 // Barre enregistrée : seulement des identifiants de widgets et le nombre de boutons Raccourcis (aucune donnée privée)
 function cleanBar(b) {
   if (!b || typeof b !== 'object' || !Array.isArray(b.widgets)) return null;
@@ -108,7 +119,11 @@ function save() {
   events.emit('saved', config);
 }
 function update(patch) {
-  if ('style' in patch && !STYLES.includes(patch.style)) { patch = { ...patch }; delete patch.style; } // style inconnu : ignoré (pas de dock sans thème)
+  patch = { ...patch };
+  if ('style' in patch && !STYLES.includes(patch.style)) delete patch.style; // style inconnu : ignoré (pas de dock sans thème)
+  if ('mode' in patch && !MODES.includes(patch.mode)) delete patch.mode;
+  for (const k of ['dayStart', 'nightStart']) if (k in patch && !isTime(patch[k])) delete patch[k];
+  if ('sunPos' in patch && patch.sunPos !== null) { const p = cleanPos(patch.sunPos); if (p) patch.sunPos = p; else delete patch.sunPos; }
   const prev = { ...config };
   Object.assign(config, patch);
   try { write(); } catch (e) { console.error('config', e); }
@@ -126,7 +141,9 @@ function migrate(saved) {
   // White / Black sont devenus le style « Solide » en clair / sombre
   if (config.style === 'white' || config.style === 'black') { config.mode = config.style === 'white' ? 'light' : 'dark'; config.style = 'solid'; }
   if (!STYLES.includes(config.style)) config.style = 'peche';
-  if (!['auto', 'light', 'dark'].includes(config.mode)) config.mode = 'auto';
+  if (!MODES.includes(config.mode)) config.mode = 'auto';
+  for (const k of ['dayStart', 'nightStart']) if (!isTime(config[k])) config[k] = DEFAULT_CONFIG[k];
+  config.sunPos = cleanPos(config.sunPos);
   if (!['pill', 'left', 'full'].includes(config.layout)) config.layout = 'pill';
   let changed = false;
   // Ay (clé 'peche') devient le style principal : chaque config passe dessus une seule fois (mode clair / sombre et accent gardés ;

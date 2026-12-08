@@ -109,6 +109,13 @@
       (s === 'ready' ? ui.row('Sans rien perdre', '', 'Réglages, dossiers, tâches et comptes sont gardés. AyBar redémarre en quelques secondes.') : '');
   };
   const esc0 = (s) => AY.esc(s == null ? '' : s);
+  // Mode Soleil : lever et coucher du jour, calculés par le processus principal (dock/theme.js)
+  let sch = {};
+  window.ay.getScheme().then((x) => { sch = x; }).catch(() => {});
+  window.ay.onScheme((x) => { sch = x; });
+  const sunHint = (c) => !c.sunPos ? 'Position inconnue : heures ci-dessus en attendant'
+    : sch.polar ? `${sch.polar === 'day' ? 'Jour' : 'Nuit'} polaire · ${esc0(c.sunPos.name)}`
+    : sch.rise ? `Lever ${AY.fmt.time(sch.rise)} · coucher ${AY.fmt.time(sch.set)}${c.sunPos.name ? ' · ' + esc0(c.sunPos.name) : ''}` : '';
   // Dépannage : se sortir d'une barre mal placée ou d'un AyBar coincé sans rien y connaître, et de quoi signaler un souci.
   // fixMsg : dernier résultat [texte, échec], gardé tant que le panneau se redessine
   let fixMsg = null;
@@ -202,7 +209,13 @@
             ui.row('Mode', seg('profile', [['global', 'Global'], ['dev', 'Dev'], ['jeu', 'Jeu']]), 'Chaque mode garde ses propres widgets et son économie d\'énergie (aussi au clic droit sur le dock)')) +
           ui.sec('Apparence',
             `<div class="li"><div class="styles">${STYLES.map(([v, l]) => `<button class="style-pick ${c.style === v ? 'on' : ''}" data-k="style" data-v="${v}"><i class="sw-${v}"></i>${l}</button>`).join('')}</div></div>` +
-            ui.row('Clair / sombre', seg('mode', [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']]), c.mode === 'auto' || !c.mode ? `Suit ${AY.win ? 'Windows' : 'le système'} · ${AY.scheme === 'light' ? 'clair' : 'sombre'} en ce moment` : '') +
+            ui.row('Clair / sombre', seg('mode', [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre'], [c.mode === 'sun' ? 'sun' : 'hours', 'Jour / nuit']]),
+              c.mode === 'light' || c.mode === 'dark' ? '' : `${c.mode === 'hours' || c.mode === 'sun' ? 'Clair le jour, sombre la nuit' : `Suit ${AY.win ? 'Windows' : 'le système'}`} · ${AY.scheme === 'light' ? 'clair' : 'sombre'} en ce moment`) +
+            (c.mode !== 'hours' && c.mode !== 'sun' ? '' : ui.row('Jour et nuit selon', seg('mode', [['hours', 'Les heures'], ['sun', 'Le soleil']]))) +
+            (c.mode !== 'hours' && !(c.mode === 'sun' && !c.sunPos) ? '' :
+              ui.row('Jour à partir de', `<input class="input" type="time" data-time="dayStart" value="${esc(c.dayStart)}">`) +
+              ui.row('Nuit à partir de', `<input class="input" type="time" data-time="nightStart" value="${esc(c.nightStart)}">`)) +
+            (c.mode !== 'sun' ? '' : ui.row('Position du soleil', `<input class="input sun-city" style="width:140px;padding:5px 9px" placeholder="${c.sunPos ? 'Autre ville' : 'Ville'}">`, `<span class="sun-st">${sunHint(c)}</span>`)) +
             ui.row('Accent', `<div class="accents">${ACCENTS.map((a) => `<button data-accent="${a}" class="${(c.accent || '') === a ? 'on' : ''}" style="--a:${a || 'linear-gradient(135deg, var(--brand) 0 50%, var(--fg3) 50%)'}" title="${a === '#8470ff' ? 'Iris' : a || 'Selon le style (corail pour Ay, jaune pour Solide, Givre et Eau)'}"></button>`).join('')}</div>`) +
             ui.row('Taille', seg('size', [['small', 'S'], ['medium', 'M'], ['large', 'L']])) +
             ui.row('Position', seg('position', [['bottom', 'Bas'], ['top', 'Haut']])) +
@@ -279,6 +292,20 @@
         p.querySelectorAll('.li.click').forEach((b) => (b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(); } }));
         p.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => { pick(b); set({ [b.dataset.k]: /^\d+$/.test(b.dataset.v) ? +b.dataset.v : b.dataset.v }); }));
         p.querySelectorAll('[data-accent]').forEach((b) => (b.onclick = () => { pick(b); set({ accent: b.dataset.accent }); }));
+        p.querySelectorAll('[data-time]').forEach((t) => (t.onchange = () => { if (/^\d\d:\d\d$/.test(t.value)) set({ [t.dataset.time]: t.value }); }));
+        // Soleil : position de la météo (ville des Réglages ou position approximative déjà connue), ou ville saisie ici
+        const locateSun = async (v) => {
+          const st = p.querySelector('.sun-st'); if (st) st.textContent = 'Recherche…';
+          try {
+            const g = await AY.weatherLocate(v || AY.config.city);
+            await set({ sunPos: { lat: g.lat, lon: g.lon, name: g.name || v } });
+          } catch {
+            const s = p.querySelector('.sun-st'); if (s) s.textContent = v ? 'Ville introuvable ou hors ligne' : 'Position inconnue (hors ligne) : saisis une ville';
+          }
+        };
+        const sunCity = p.querySelector('.sun-city');
+        if (sunCity) sunCity.onchange = () => locateSun(sunCity.value.trim());
+        if (!c.sunPos) p.querySelectorAll('[data-k=mode][data-v=sun]').forEach((b) => b.addEventListener('click', () => locateSun('')));
         p.querySelectorAll('[data-sw]').forEach((b) => (b.onclick = () => {
           b.classList.toggle('on', !c[b.dataset.sw]); b.setAttribute('aria-checked', !c[b.dataset.sw]);
           set({ [b.dataset.sw]: !c[b.dataset.sw] });

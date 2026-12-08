@@ -1158,6 +1158,49 @@ if (!WIN) {
   if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 600));
 }
 
+// Clair le jour, sombre la nuit : heures saisies, soleil (calcul local), valeurs refusées, lignes des Réglages
+{
+  const dir = path.join(OUT, 'jour-nuit');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true }));
+  const JS2 = `(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms)), h = (n) => new Date(Date.now() + n * 3600e3).toTimeString().slice(0, 5);
+    const sc = () => document.body.dataset.scheme, q = (s) => document.querySelector('#panel ' + s), r = {};
+    await window.ay.setConfig({ mode: 'hours', dayStart: h(-1), nightStart: h(1) }); await w(500);
+    r.day = sc(); r.rows = document.querySelectorAll('#panel [data-time]').length;
+    await window.ay.setConfig({ dayStart: h(1), nightStart: h(2) }); await w(500);
+    r.night = sc();
+    const c = await window.ay.setConfig({ mode: 'nuit', dayStart: '25:00', nightStart: 7, sunPos: { lat: 300, lon: 2 } });
+    r.bad = [c.mode, c.dayStart === h(1), c.nightStart === h(2), c.sunPos];
+    await window.ay.setConfig({ mode: 'sun', sunPos: { lat: 48.8566, lon: 2.3522, name: 'Paris' } }); await w(500);
+    const s = await window.ay.getScheme(), now = Date.now();
+    r.sun = { pos: (await window.ay.getConfig()).sunPos, ok: s.set - s.rise > 7 * 3600e3 && s.set - s.rise < 17 * 3600e3, scheme: sc() === (now >= s.rise && now < s.set ? 'light' : 'dark'), hint: (q('.sun-st') || {}).textContent };
+    console.warn('JOUR-NUIT ' + JSON.stringify(r));
+    return 1;
+  })()`;
+  const t = Date.now();
+  spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+    cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+    env: { ...process.env, AYBAR_FAKE: '1', AYBAR_SNAPSHOT: path.join(OUT, 'jour-nuit.png'), AYBAR_SNAPSHOT_PANEL: 'settings', AYBAR_SNAPSHOT_JS2: JS2, AYBAR_SNAPSHOT_DELAY: '5000' },
+  });
+  const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+  let r = {};
+  try { r = JSON.parse(/JOUR-NUIT (\{.*\})/.exec(log)[1]); } catch {}
+  const checks = [
+    ['heures : clair entre le début du jour et celui de la nuit, sombre ensuite ; deux champs heure', r.day === 'light' && r.night === 'dark' && r.rows === 2],
+    ['valeurs invalides ignorées', JSON.stringify(r.bad) === JSON.stringify(['hours', true, true, null])],
+    ['soleil : position arrondie, lever et coucher plausibles, mode du moment, ligne des Réglages', !!r.sun && r.sun.ok && r.sun.scheme
+      && JSON.stringify(r.sun.pos) === JSON.stringify({ lat: 48.86, lon: 2.35, name: 'Paris' }) && /^Lever .* · coucher .* · Paris$/.test(r.sun.hint)],
+    ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} clair le jour, sombre la nuit : heures, soleil, validation (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 600));
+}
+
 // Icônes Phosphor : toutes celles qu'AyBar nomme existent et ont un dessin ; rendu dans chaque panneau (sombre et clair),
 // la barre et le mode personnalisation, en 16 / 20 / 24 px ; épaisseur Regular / Bold ; licence jointe
 {
