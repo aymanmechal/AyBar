@@ -17,7 +17,7 @@ const bus = require('../../core/bus');
 const mouse = require('../../dock/mouse');
 const ctxMenu = require('../../dock/menu');
 const pinStore = require('./pins');
-const { splitArgs, uid } = require('../../core/util');
+const { splitArgs, uid, ownsId } = require('../../core/util');
 const appsWin = require('./windows');
 const WIN = process.platform === 'win32';
 // « Ouvrir » au clic droit : même retour qu'un clic sur l'icône si l'app a disparu (sinon rien ne se passe)
@@ -210,7 +210,7 @@ ipcMain.on('menu:app', async (_e, item) => {
   sep();
   const hwnds = item.hwnds || (item.hwnd ? [item.hwnd] : []);
   const pids = [...new Set(item.pids || [])].filter((p) => p && p !== process.pid);
-  const store = item.aumid && /ApplicationFrameHost|\\WindowsApps\\/i.test(item.path || '');
+  const store = ownsId(item);
   const launch = item.lnk || item.target || (store ? 'shell:AppsFolder\\' + item.aumid : item.path);
   if (launch) tpl.push({ label: hwnds.length ? 'Nouvelle fenêtre' : 'Ouvrir', click: () => open(launch, item.appName || item.name) });
   sep();

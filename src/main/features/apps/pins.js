@@ -7,7 +7,7 @@ const { log } = require('../../core/log');
 const cfg = require('../../core/config');
 const { config } = cfg;
 const S = require('../../core/state');
-const { norm2, uid, expandEnv } = require('../../core/util');
+const { norm2, uid, expandEnv, isWebApp, ownsId } = require('../../core/util');
 const proc = require('../../core/proc');
 const native = require('../../platform/native');
 const { readLink } = require('../../platform/shortcut');
@@ -29,9 +29,9 @@ async function iconFor(p, size = 64) {
   iconCache.set(k, job); // une seule demande à la fois par icône
   return job;
 }
-// Source d'icône d'une fenêtre : les apps du Store passent par leur AppUserModelID
+// Source d'icône d'une fenêtre : les apps du Store et les applis web passent par leur AppUserModelID
 function iconSource(w) {
-  if (w.aumid && /ApplicationFrameHost|\\WindowsApps\\/i.test(w.path || '')) return 'shell:AppsFolder\\' + w.aumid;
+  if (ownsId(w)) return 'shell:AppsFolder\\' + w.aumid;
   return w.path || (w.aumid ? 'shell:AppsFolder\\' + w.aumid : '');
 }
 
@@ -46,8 +46,14 @@ function targetOf(p) {
   const d = readLink(p);
   return d ? d.target || expandEnv((d.icon || '').replace(/,-?\d+$/, '')) || '' : '';
 }
-// Clé de correspondance avec les fenêtres ouvertes (même logique que winKey côté dock)
-const matchKey = (p, target) => (/^shell:appsfolder\\/i.test(p) ? 'aumid:' + p.slice(17).toLowerCase() : norm2(target));
+// Clé de correspondance avec les fenêtres ouvertes (même logique que winKey côté dock).
+// Un raccourci d'appli web (Instagram installé depuis Chrome…) vise chrome_proxy.exe : on le reconnaît
+// à son AppUserModelID, sinon toute fenêtre Chrome allumerait son point.
+function matchKey(p, target) {
+  if (/^shell:appsfolder\\/i.test(p)) return 'aumid:' + p.slice(17).toLowerCase();
+  if (/\.lnk$/i.test(p)) { const d = readLink(p); if (d && isWebApp(d.appUserModelId)) return 'aumid:' + d.appUserModelId.toLowerCase(); }
+  return norm2(target);
+}
 const pinKey = (p) => norm2(p);
 
 
@@ -140,7 +146,7 @@ async function seedPins(list) {
   if (list.some((w) => w.aumid)) await loadStartApps();   // vrais noms des apps du Store
   const add = [];
   for (const w of list) {
-    const store = w.aumid && /ApplicationFrameHost|\\WindowsApps\\/i.test(w.path || '');
+    const store = ownsId(w);
     const p = store ? 'shell:AppsFolder\\' + w.aumid : w.path;
     if (!p || /ApplicationFrameHost|\\(explorer|electron)\.exe$/i.test(p)) continue;
     // fenêtres de passage (installeur d'AyBar encore ouvert, setup téléchargé…) : jamais épinglées d'office
@@ -192,7 +198,7 @@ async function pinsAdd({ files, before }) {
   return added;
 }
 ipcMain.handle('pins:add', (_e, o) => pinsAdd(o || {}));
-const pinOf = (item) => ({ path: item.lnk || (item.aumid && /ApplicationFrameHost|\\WindowsApps\\/i.test(item.path || '') ? 'shell:AppsFolder\\' + item.aumid : item.path), name: item.name || '' });
+const pinOf = (item) => ({ path: item.lnk || (ownsId(item) ? 'shell:AppsFolder\\' + item.aumid : item.path), name: item.name || '' });
 function pinMenuItems(item) {
   const pin = pinOf(item);
   if (!pin.path) return [];

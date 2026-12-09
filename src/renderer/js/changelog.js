@@ -4,6 +4,12 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.35', date: '2026-12-09',
+    items: [
+      'Applis web installées (Instagram, TikTok, YouTube… depuis Chrome, Edge ou Brave) : elles ont leur propre icône dans la barre. Le point ne s\'allume plus quand Chrome est ouvert sur un autre site, et un clic ramène bien leur fenêtre au lieu de Chrome.',
+    ],
+  },
+  {
     version: '1.0.34', date: '2026-12-09',
     items: [
       'Lueur : le bouton « Ouvrir Lueur » n\'ouvre plus plusieurs fenêtres. Chaque ouverture du panneau ajoutait un écouteur de clic en plus ; et AyBar ne relance plus Lueur s\'il vient d\'être lancé.',

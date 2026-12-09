@@ -8,6 +8,11 @@ const norm2 = (p) => String(p || '').toLowerCase();        // texte comparable
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const expandEnv = (s) => (s || '').replace(/%([^%]+)%/g, (_, k) => process.env[k] || process.env[k.toUpperCase()] || '');
 const timeout = (ms) => new Promise((r) => setTimeout(r, ms));
+// Appli web installée (Chrome, Edge, Brave… : AppUserModelID « Chrome._crx_<id> »)
+const isWebApp = (aumid) => /\._crx_/i.test(aumid || '');
+// Fenêtre qui a sa propre identité Windows : app du Store ou appli web installée.
+// Elle se range sous son AppUserModelID, pas sous l'exécutable qui l'héberge (ApplicationFrameHost, chrome.exe…).
+const ownsId = (w) => !!(w && w.aumid) && (/ApplicationFrameHost|\\WindowsApps\\/i.test(w.path || '') || isWebApp(w.aumid));
 // Arguments d'une ligne de commande : un argument peut contenir un morceau entre guillemets (--profile-directory="Profile 1")
 const splitArgs = (s) => (String(s || '').match(/(?:[^\s"]+|"[^"]*")+/g) || []).map((a) => a.replace(/"/g, ''));
 
@@ -39,4 +44,4 @@ function readJson(file) {
   try { return JSON.parse(fs.readFileSync(file + '.bak', 'utf8')); } catch { return null; }
 }
 
-module.exports = { norm, norm2, uid, expandEnv, timeout, splitArgs, writeJson, readJson, renameRetry };
+module.exports = { norm, norm2, uid, expandEnv, timeout, isWebApp, ownsId, splitArgs, writeJson, readJson, renameRetry };

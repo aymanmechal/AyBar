@@ -8,8 +8,8 @@
     if (r === 'introuvable') AY.notify('AyBar', `${name} est introuvable (désinstallée ou déplacée). Clic droit pour la désépingler.`);
     else if (r) AY.notify('AyBar', `${AY.win ? 'Windows n\'a' : 'Le système n\'a'} pas pu ouvrir ${name}.`);
   }).catch(() => {});
-  // Clé de regroupement d'une fenêtre : les apps du Store (hébergées) par AppUserModelID, les autres par exécutable
-  const winKey = (w) => (w.aumid && /ApplicationFrameHost|\\WindowsApps\\/i.test(w.path || '') ? 'aumid:' + norm(w.aumid) : norm(w.path) || 'hwnd:' + w.hwnd);
+  const ownsId = (w) => !!w.aumid && (/ApplicationFrameHost|\\WindowsApps\\/i.test(w.path || '') || /\._crx_/i.test(w.aumid)); // Store + applis web (cf. core/util.js)
+  const winKey = (w) => (ownsId(w) ? 'aumid:' + norm(w.aumid) : norm(w.path) || 'hwnd:' + w.hwnd);
   let windows = [];
   const winListeners = new Set();
   // ordre d'apparition des fenêtres (stable, contrairement à l'ordre de premier plan) : sert au Ctrl+clic
@@ -278,7 +278,7 @@
       const pinPathOf = (it) => {
         if (it.pinned) return it.lnk;
         const w = it.wins[0]; if (!w) return it.path || '';
-        return w.aumid && /ApplicationFrameHost|\\WindowsApps\\/i.test(w.path || '') ? 'shell:AppsFolder\\' + w.aumid : w.path;
+        return ownsId(w) ? 'shell:AppsFolder\\' + w.aumid : w.path;
       };
       const appOf = (it) => ({ path: pinPathOf(it), name: it.appName || it.name, icon: it.icon });
       function flip(move) {
