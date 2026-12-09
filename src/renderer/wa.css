@@ -1,0 +1,18 @@
+/* Barre de la fenêtre WhatsApp (wa.html) : glisser pour déplacer, épingler, recharger, cacher. Couleurs du style actif. */
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body {
+  --wb-base: #1c1c1f; --wb-bg: var(--panel);
+  background: linear-gradient(var(--wb-bg), var(--wb-bg)), var(--wb-base);
+  font: 13px/1.25 var(--font); color: var(--fg); user-select: none; cursor: default; -webkit-font-smoothing: antialiased;
+}
+body[data-scheme="light"] { --wb-base: #f6f5f1; }
+body[data-style="peche"] { --wb-bg: var(--p-surface); }
+#bar { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 6px 0 12px; box-sizing: border-box;
+  border-bottom: 1px solid var(--border); -webkit-app-region: drag; }
+.wb-logo { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: #25D366; color: #fff; flex: none; }
+.wb-title { font-weight: 600; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-title small { margin-left: 8px; padding: 1px 7px; border-radius: 10px; background: #25D366; color: #fff; font-size: 11px; font-weight: 700; }
+#bar button { -webkit-app-region: no-drag; display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px;
+  background: none; color: var(--fg2); cursor: pointer; }
+#bar button:hover { background: var(--hover); color: var(--fg); }
+#bar button.on { color: var(--accent); }

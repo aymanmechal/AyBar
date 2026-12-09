@@ -4,6 +4,13 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.33', date: '2026-12-09',
+    items: [
+      'WhatsApp refait : une vraie fenêtre au-dessus de la barre, avec sa barre de titre aux couleurs d\'AyBar (déplacer, garder au-dessus, recharger, cacher). La page s\'adapte à la taille de la fenêtre : plus de zoom trop gros ni de défilement sur les côtés.',
+      'WhatsApp : redimensionne la fenêtre et déplace-la où tu veux, elle y reste jusqu\'au prochain redémarrage d\'AyBar.',
+    ],
+  },
+  {
     version: '1.0.32', date: '2026-12-09',
     items: [
       'Mini WhatsApp : un clic sur la tuile ouvre WhatsApp au-dessus de la barre, pour lire et répondre sans quitter ce que tu fais. Connecte-toi une fois avec le QR code ; la pastille compte les discussions non lues.',

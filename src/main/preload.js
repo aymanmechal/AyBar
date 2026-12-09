@@ -184,6 +184,7 @@ contextBridge.exposeInMainWorld('ay', {
   waToggle: (x) => invoke('wa:toggle', x),
   waGet: () => invoke('wa:get'),
   waQuit: () => invoke('wa:quit'),
+  waCmd: (c) => invoke('wa:cmd', c),
   waLogout: () => invoke('wa:logout'),
   onWa: (cb) => on('wa', cb),
   boostState: () => invoke('boost:state'),
