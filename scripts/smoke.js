@@ -1172,8 +1172,9 @@ if (!WIN) {
     r.day = sc(); r.rows = document.querySelectorAll('#panel [data-time]').length;
     await window.ay.setConfig({ dayStart: h(1), nightStart: h(2) }); await w(500);
     r.night = sc();
+    const was = await window.ay.getConfig(); // pas h() à nouveau : la minute peut avoir changé entre-temps
     const c = await window.ay.setConfig({ mode: 'nuit', dayStart: '25:00', nightStart: 7, sunPos: { lat: 300, lon: 2 } });
-    r.bad = [c.mode, c.dayStart === h(1), c.nightStart === h(2), c.sunPos];
+    r.bad = [c.mode, c.dayStart === was.dayStart, c.nightStart === was.nightStart, c.sunPos];
     await window.ay.setConfig({ mode: 'sun', sunPos: { lat: 48.8566, lon: 2.3522, name: 'Paris' } }); await w(500);
     const s = await window.ay.getScheme(), now = Date.now();
     r.sun = { pos: (await window.ay.getConfig()).sunPos, ok: s.set - s.rise > 7 * 3600e3 && s.set - s.rise < 17 * 3600e3, scheme: sc() === (now >= s.rise && now < s.set ? 'light' : 'dark'), hint: (q('.sun-st') || {}).textContent };
