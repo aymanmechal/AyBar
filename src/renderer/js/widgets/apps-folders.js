@@ -196,6 +196,7 @@
     const close = (b, wins) => { s.closeWindows(wins.map((w) => w.hwnd)); sync(); };
     sync();
     const offWins = s.onWindows(sync);
+    const names = JSON.stringify(ctx.config.appNames); // noms choisis (Renommer…) : le panneau se redessine s'ils changent
     p.querySelector('[data-add]').onclick = async () => {
       const l = await window.ay.pickApps();
       if (l.length) window.ay.folderAdd({ id: f.id, apps: l });
@@ -212,7 +213,7 @@
       // dossier supprimé ou vidé : retour au dossier parent s'il existe encore
       if (!nt) return parent && findPath(ctx.config.pins || [], parent.id) ? s.go(parent.id) : ctx.closePanel();
       const nf = nt[nt.length - 1];
-      if (JSON.stringify(nf) !== JSON.stringify(f) && document.activeElement !== name) ctx.refreshPanel();
+      if ((JSON.stringify(nf) !== JSON.stringify(f) || JSON.stringify(ctx.config.appNames) !== names) && document.activeElement !== name) ctx.refreshPanel();
     });
     return () => { off(); offWins(); clearTimeout(dg && dg.holdT); };
   };

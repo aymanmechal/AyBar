@@ -1659,9 +1659,16 @@ if (!WIN) {
     r.run1 = run(); r.open1 = !!q('#panel:not([hidden]) .fd-apps');
     await w(1500); r.after1 = last;
     cell('Chrome').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-    r.menu = AY._.menuActs.map((a) => (a.group ? a.group + ' > ' : '') + a.label);
+    const labels = () => AY._.menuActs.filter((a) => !a.sep).map((a) => (a.group ? a.group + ' > ' : '') + a.label);
+    r.menu = labels();
     cell('Bloc-notes').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-    r.menuClosed = AY._.menuActs.length;
+    r.menuClosed = labels();
+    // Renommer… : sous Windows le panneau s'est fermé avec le menu (perte du focus), il se rouvre sur le nom à saisir
+    AY._.closePanel(); await w(300);
+    AY._.menuActs.find((a) => a.label === 'Renommer…').run(); await w(500);
+    r.ren0 = (q('#panel:not([hidden]) .ar-name') || {}).value;
+    q('#panel .ar-name').value = 'Notes'; q('#panel .ar-form').requestSubmit(); await w(800);
+    r.ren1 = !!cell('Notes') && !cell('Bloc-notes');
     cell('Chrome').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     AY._.menuActs.find((a) => a.label === 'Fermer toutes les fenêtres').run();
     r.run2 = run(); r.dot2 = q('#dock .app.folder').classList.contains('running');
@@ -1682,15 +1689,16 @@ if (!WIN) {
     ['Spotify et Chrome ouverts dans le dossier, croix « Fermer les 2 fenêtres »', JSON.stringify(r.run0) === '["Spotify","Chrome"]' && r.x0 === 'Fermer les 2 fenêtres'],
     ['croix : Spotify n\'est plus ouverte tout de suite, le panneau reste ouvert', JSON.stringify(r.run1) === '["Chrome"]' && r.open1],
     ['croix : fenêtre fermée (absente du relevé suivant)', Array.isArray(r.after1) && !has(r.after1, 1004) && has(r.after1, 1003)],
-    ['clic droit : Fermer (une fenêtre au choix) et Fermer toutes les fenêtres', JSON.stringify(r.menu) === JSON.stringify(['Fermer > GitHub — Google Chrome', 'Fermer > Lofi Girl - radio en direct - YouTube — Google Chrome', 'Fermer toutes les fenêtres'])],
-    ['clic droit sur une app fermée : rien à fermer', r.menuClosed === 0],
+    ['clic droit : Fermer (une fenêtre au choix) et Fermer toutes les fenêtres', JSON.stringify(r.menu) === JSON.stringify(['Fermer > GitHub — Google Chrome', 'Fermer > Lofi Girl - radio en direct - YouTube — Google Chrome', 'Fermer toutes les fenêtres', 'Renommer…'])],
+    ['clic droit sur une app fermée : rien à fermer, seulement Renommer…', JSON.stringify(r.menuClosed) === '["Renommer…"]'],
+    ['Renommer… : panneau rouvert sur le nom, nouveau nom montré dans le dossier', r.ren0 === 'Bloc-notes' && r.ren1],
     ['Fermer toutes les fenêtres : plus ouverte tout de suite, point du dossier éteint', JSON.stringify(r.run2) === '[]' && r.dot2 === false],
     ['fenêtres de Chrome fermées, état stable', Array.isArray(r.after2) && !has(r.after2, 1003) && !has(r.after2, 1005) && JSON.stringify(r.run3) === '[]'],
     ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
   ];
   const bad = checks.filter(([, ok]) => !ok);
   if (bad.length) failed++;
-  console.log(`${bad.length ? '✗' : '✓'} dossier d'apps : fermer une app depuis le panneau (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  console.log(`${bad.length ? '✗' : '✓'} dossier d'apps : fermer et renommer une app depuis le panneau (${((Date.now() - t) / 1000).toFixed(1)} s)`);
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 800));
 }

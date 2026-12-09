@@ -500,7 +500,7 @@
 
     // ---------- Panneau d'un dossier (widgets/apps-folders.js) ----------
     panel(p, ctx) {
-      const r = renaming, back = !!openFolder && ctx.panelAnchor && ctx.panelAnchor._it && ctx.panelAnchor._it.folder;
+      const r = renaming, anchor = ctx.panelAnchor, back = !!openFolder && anchor && anchor._it && anchor._it.folder;
       if (r) return AY.appRenamePanel(p, ctx, { ...r, back, done: () => { renaming = null; if (back) ctx.refreshPanel(); else ctx.closePanel(); } });
       return AY.folderPanel(p, ctx, {
         id: openFolder, apps: (findIn(lastPinned, openFolder) || {}).apps || [],
@@ -508,7 +508,8 @@
         windows: () => windows, winKey, launchApp, closeWindows,
         onWindows: (fn) => { winListeners.add(fn); return () => winListeners.delete(fn); },
         takeRename: () => { const r = pendingRename; pendingRename = false; return r; },
-        rename: (r) => { renaming = r; ctx.refreshPanel(); }, nameOf,
+        // après le menu du clic droit, le panneau s'est souvent fermé (perte du focus) : on le rouvre sur le dossier
+        rename: (r) => { renaming = r; if (ctx.panelOpen) ctx.refreshPanel(); else if (anchor.isConnected) ctx.openPanel(anchor); }, nameOf,
       });
     },
   });
