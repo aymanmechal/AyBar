@@ -137,10 +137,11 @@
         draw();
       }
       let pinSig = '';
-      let shown = '';
+      const shownOf = (c) => JSON.stringify([c.folderAppsOutside, c.appNames]);
+      let shown = shownOf(ctx.config); // pas de draw() ici : `drag` n'est déclaré que plus bas
       const onConfig = (c) => {
         const s = JSON.stringify([c.pins, c.hiddenPins, c.pinOrder]); if (s !== pinSig) { const first = !pinSig; pinSig = s; if (!first) loadPinned(); }
-        const names = JSON.stringify([c.folderAppsOutside, c.appNames]); if (names !== shown) { shown = names; draw(); }
+        if (shownOf(c) !== shown) { shown = shownOf(c); draw(); }
       };
       onConfig(ctx.config);
       const offCfg = ctx.bus.on('config', onConfig);

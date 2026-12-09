@@ -4,6 +4,12 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.37', date: '2026-12-09',
+    items: [
+      'Les apps et les dossiers de la barre sont revenus : en 1.0.36, une erreur au démarrage empêchait leur affichage (rien n\'était effacé).',
+    ],
+  },
+  {
     version: '1.0.36', date: '2026-12-09',
     items: [
       'Renommer une app : clic droit sur son icône dans la barre ou dans un dossier, puis « Renommer… ». Le nouveau nom s\'affiche partout (infobulle, dossier, menus). « Remettre » redonne le nom d\'origine.',
