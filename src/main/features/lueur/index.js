@@ -160,9 +160,15 @@ ipcMain.handle('lueur:cmd', async (_e, o) => {
   return err;
 });
 // open : la fenêtre de Lueur (elle démarre aussi le moteur) ; start : le moteur seul, icône près de l'horloge
+let launchedAt = 0;
 ipcMain.handle('lueur:launch', (_e, open) => {
   const file = exe();
   if (!file) return false;
+  // déjà lancé il y a moins de 15 s : il démarre encore, ne pas en ouvrir un autre
+  if (Date.now() - launchedAt < 15000) return true;
+  // moteur seul demandé alors qu'il tourne déjà : rien à faire (la fenêtre, elle, est ramenée par Lueur lui-même)
+  if (!open && st.up) return true;
+  launchedAt = Date.now();
   log('lueur : lancement', open ? 'fenêtre' : 'moteur');
   const p = spawn(file, open ? [] : ['--background'], { detached: true, stdio: 'ignore' });
   p.on('error', (e) => log('lueur', e.message));

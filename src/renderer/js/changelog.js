@@ -4,6 +4,12 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.34', date: '2026-12-09',
+    items: [
+      'Lueur : le bouton « Ouvrir Lueur » n\'ouvre plus plusieurs fenêtres. Chaque ouverture du panneau ajoutait un écouteur de clic en plus ; et AyBar ne relance plus Lueur s\'il vient d\'être lancé.',
+    ],
+  },
+  {
     version: '1.0.33', date: '2026-12-09',
     items: [
       'WhatsApp refait : une vraie fenêtre au-dessus de la barre, avec sa barre de titre aux couleurs d\'AyBar (déplacer, garder au-dessus, recharger, cacher). La page s\'adapte à la taille de la fenêtre : plus de zoom trop gros ni de défilement sur les côtés.',

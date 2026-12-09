@@ -96,6 +96,8 @@
       sl.querySelector('[data-mute]').removeAttribute('title');
       AY.slider(sl, { get: () => (st.status ? st.status.brightness / 100 : 0), onSet: (v) => cmd('brightness', Math.round(v * 100)) });
       q('.lu-pick input').addEventListener('input', (e) => cmd('color', e.target.value.slice(1)));
+      // #panel est permanent : l'écouteur part avec le panneau, sinon chaque ouverture en ajoutait un (Lueur lancé 6 fois)
+      const ac = new AbortController();
       p.addEventListener('click', (e) => {
         const b = e.target.closest('button');
         if (!b || !p.contains(b)) return;
@@ -110,7 +112,7 @@
         else if (d.role) cmd('device', { key: b.closest('[data-key]').dataset.key, role: d.role });
         else if (d.launch) launch(d.launch === 'open');
         else if ('get' in d) { window.ay.open(RELEASES); ctx.closePanel(); }
-      });
+      }, { signal: ac.signal });
       const scr = { l: q('.lu-l'), t: q('.lu-t'), r: q('.lu-r'), box: q('.lu-scr') };
       const paint = (pv) => {
         const s = sides(lit() ? pv : null);
@@ -166,7 +168,7 @@
       };
       setTimeout(live, 700);
       const off = ctx.bus.on('lueur', draw);
-      return () => { alive = false; off(); };
+      return () => { alive = false; off(); ac.abort(); };
     },
   });
 
