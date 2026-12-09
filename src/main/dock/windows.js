@@ -89,6 +89,19 @@ function newDockWindow(query, bounds) {
   return { w, h };
 }
 
+
+// AYBAR_SNAPSHOT_SCALE=2 (captures du site) : rendu net à cette échelle, quelle que soit celle de l'écran, fond transparent
+async function captureScaled(wc, scale) {
+  const d = wc.debugger;
+  d.attach('1.3');
+  try {
+    await d.sendCommand('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
+    const [width, height] = await wc.executeJavaScript('[innerWidth, innerHeight]');
+    const r = await d.sendCommand('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width, height, scale } });
+    return Buffer.from(r.data, 'base64');
+  } finally { d.detach(); }
+}
+
 function createWindow() {
   ({ w: S.win, h: S.hwnd } = newDockWindow(null, homeOf(screen.getPrimaryDisplay().bounds, config.position === 'top')));
   placeWindow();
@@ -111,8 +124,12 @@ function createWindow() {
         for (const d of S.secondary.values()) log('snapshot écran', d.key, JSON.stringify(await d.win.webContents.executeJavaScript(process.env.AYBAR_SNAPSHOT_SEC_JS).catch((e) => 'échec : ' + e.message)));
       }
       // la capture échoue parfois sous un écran virtuel (UnknownVizError) : un 2e essai un peu plus tard
-      const img = await S.win.webContents.capturePage().catch(() => new Promise((r) => setTimeout(r, 1500)).then(() => S.win.webContents.capturePage()));
-      fs.writeFileSync(process.env.AYBAR_SNAPSHOT, img.toPNG());
+      const scale = Number(process.env.AYBAR_SNAPSHOT_SCALE || 0);
+      if (scale) fs.writeFileSync(process.env.AYBAR_SNAPSHOT, await captureScaled(S.win.webContents, scale));
+      else {
+        const img = await S.win.webContents.capturePage().catch(() => new Promise((r) => setTimeout(r, 1500)).then(() => S.win.webContents.capturePage()));
+        fs.writeFileSync(process.env.AYBAR_SNAPSHOT, img.toPNG());
+      }
       log('snapshot', process.env.AYBAR_SNAPSHOT);
       if (process.env.AYBAR_SNAPSHOT_QUIT !== '0') app.quit();
     }, Number(process.env.AYBAR_SNAPSHOT_DELAY || 5000)));
