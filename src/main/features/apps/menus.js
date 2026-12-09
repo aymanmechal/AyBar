@@ -215,6 +215,7 @@ ipcMain.on('menu:app', async (_e, item) => {
   if (launch) tpl.push({ label: hwnds.length ? 'Nouvelle fenêtre' : 'Ouvrir', click: () => open(launch, item.appName || item.name) });
   sep();
   tpl.push(...pinStore.pinMenuItems(item));
+  if (item.acts && item.acts.length) tpl.push(...actItems(dock.senderWin(_e), item.acts)); // Renommer…
   const loc = item.target || item.path;
   if (loc && !/^shell:/i.test(loc) && !/ApplicationFrameHost/i.test(loc)) { sep(); tpl.push({ label: 'Ouvrir l\'emplacement du fichier', click: () => shell.showItemInFolder(loc) }); }
   if (hwnds.length) {

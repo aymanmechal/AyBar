@@ -2,7 +2,7 @@
   "name": "aybar",
   "productName": "AyBar",
   "desktopName": "aybar.desktop",
-  "version": "1.0.35",
+  "version": "1.0.36",
   "description": "Le dock qui remplace la barre des tâches de Windows",
   "homepage": "https://github.com/aymanmechal/AyBar",
   "aybarSite": "https://aymanmechal.github.io/aybar-site/",

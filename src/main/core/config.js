@@ -73,6 +73,7 @@ const DEFAULT_CONFIG = {
   pins: [],                    // apps épinglées dans AyBar : { id, type:'app', path, name } | { id, type:'folder', name, color, apps:[{ path, name } | sous-dossier] }
   hiddenPins: [],              // épingles de la barre Windows retirées depuis AyBar (.lnk)
   pinOrder: [],                // ordre de la rangée d'apps épinglées
+  appNames: {},                // clé de l'app (exe en minuscules ou « aumid:… ») -> nom choisi (clic droit > Renommer…)
   // Ordre par défaut (conventions Windows 11 / macOS) :
   //  gauche  : Démarrer, Recherche, Vue des tâches, apps (comme la barre Windows)
   //  milieu  : infos et outils (météo, Claude, CPU, RAM, disques, focus, lecture, todos)

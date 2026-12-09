@@ -148,6 +148,7 @@ const SERVICES = {
   agendaEditor: 'agenda-edit.js', agendaCalendars: 'agenda-edit.js', agendaImportVcf: 'agenda-edit.js', // éditeur et vue Calendriers (agenda)
   weatherNow: 'weather.js', weatherLocate: 'weather.js',      // météo (horloge, réglages)
   folderPanel: 'apps-folders.js',                             // panneau d'un dossier d'apps (Apps)
+  appRenamePanel: 'apps-rename.js',                           // renommer une app (Apps)
   spotify: 'media-spotify.js', spotifyView: 'media-spotify.js', // mode Spotify du panneau Média (Média)
   speedtestView: 'speedtest.js', speedtestSummary: 'speedtest.js', // test de débit (Réseau)
   deckEditor: 'deck-edit.js',                                 // éditeur et modèles des boutons (Raccourcis)

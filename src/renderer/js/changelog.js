@@ -4,6 +4,12 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.36', date: '2026-12-09',
+    items: [
+      'Renommer une app : clic droit sur son icône dans la barre ou dans un dossier, puis « Renommer… ». Le nouveau nom s\'affiche partout (infobulle, dossier, menus). « Remettre » redonne le nom d\'origine.',
+    ],
+  },
+  {
     version: '1.0.35', date: '2026-12-09',
     items: [
       'Applis web installées (Instagram, TikTok, YouTube… depuis Chrome, Edge ou Brave) : elles ont leur propre icône dans la barre. Le point ne s\'allume plus quand Chrome est ouvert sur un autre site, et un clic ramène bien leur fenêtre au lieu de Chrome.',

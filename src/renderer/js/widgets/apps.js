@@ -1,5 +1,4 @@
-// Widget Apps : applications épinglées de la barre Windows + fenêtres ouvertes
-// Widget Épingles : apps et dossiers d'apps épinglés dans AyBar
+// Widget Apps : applications épinglées de la barre Windows + fenêtres ouvertes, apps et dossiers épinglés dans AyBar
 (() => {
   const norm = (p) => (p || '').toLowerCase();
   // lancement qui échoue (app désinstallée ou déplacée) : on le dit, au lieu d'un clic sans effet
@@ -42,6 +41,8 @@
 
   const appIcon = (ctx, icon, name) => (icon ? `<img src="${icon}" draggable="false">` : `<span class="app-fallback">${ctx.esc((name || '?')[0].toUpperCase())}</span>`);
   const { esc } = AY;
+  // nom choisi par l'utilisateur (widgets/apps-rename.js), sinon celui d'origine
+  const nameOf = (key, def) => ((AY.config || {}).appNames || {})[key] || def;
 
   // ---------- Aperçu des fenêtres au survol (comme la barre Windows, en plus propre) ----------
   const pv = document.createElement('div');
@@ -120,6 +121,7 @@
   let openFolder = null;      // id du dossier affiché dans le panneau
   let pendingOpen = null;     // dossier à ouvrir dès qu'il apparaît dans la rangée (création)
   let pendingRename = false;  // et son nom à éditer tout de suite
+  let renaming = null;        // app en cours de renommage (panneau widgets/apps-rename.js)
   const HOLD_MS = 420;        // maintien d'une icône sur une autre avant de créer un dossier
 
   AY.register({
@@ -135,10 +137,10 @@
         draw();
       }
       let pinSig = '';
-      let outside = !!ctx.config.folderAppsOutside;
+      let shown = '';
       const onConfig = (c) => {
         const s = JSON.stringify([c.pins, c.hiddenPins, c.pinOrder]); if (s !== pinSig) { const first = !pinSig; pinSig = s; if (!first) loadPinned(); }
-        if (!!c.folderAppsOutside !== outside) { outside = !!c.folderAppsOutside; draw(); }
+        const names = JSON.stringify([c.folderAppsOutside, c.appNames]); if (names !== shown) { shown = names; draw(); }
       };
       onConfig(ctx.config);
       const offCfg = ctx.bus.on('config', onConfig);
@@ -148,9 +150,10 @@
       const openFolderPanel = (b, rename, id = b._it.id) => {
         const same = ctx.panelAnchor === b;
         if (same && !rename && id === b._it.id && openFolder === id) return ctx.closePanel(); // second clic : referme
-        openFolder = id; pendingRename = !!rename;
+        openFolder = id; pendingRename = !!rename; renaming = null;
         if (same) ctx.refreshPanel(); else ctx.openPanel(b);
       };
+      const openRename = (b, r) => { renaming = r; if (ctx.panelAnchor === b) ctx.refreshPanel(); else ctx.openPanel(b); };
 
       function draw() {
         if (drag && drag.on) return; // pas de réorganisation pendant un glisser-déposer
@@ -167,7 +170,8 @@
           const k = p.key || norm(p.target);
           const wins = (k && groups.get(k)) || [];
           if (k) groups.delete(k);
-          items.push({ name: p.name, icon: p.icon, lnk: p.lnk, target: p.target, wins, pinned: true });
+          const nk = k || norm(p.lnk);
+          items.push({ name: nameOf(nk, p.name), def: p.name, nk, icon: p.icon, lnk: p.lnk, target: p.target, wins, pinned: true });
         }
         // un dossier montre un point si une de ses apps est ouverte ; ses fenêtres restent dans le dossier
         // (sauf réglage « Apps d'un dossier ouvertes : aussi dans le dock »), sinon Spotify apparaîtrait deux fois
@@ -178,8 +182,9 @@
         }
         for (const [, wins] of [...groups].sort((x, z) => appSeen.get(x[0]) - appSeen.get(z[0]))) {
           const w = wins[0];
-          const name = w.path && !/ApplicationFrameHost/i.test(w.path) ? w.path.split(/[\\/]/).pop().replace(/\.exe$/i, '') : w.title;
-          items.push({ name: wins.length === 1 ? w.title : name, appName: name, icon: w.icon, path: w.path, aumid: w.aumid, wins });
+          const def = w.path && !/ApplicationFrameHost/i.test(w.path) ? w.path.split(/[\\/]/).pop().replace(/\.exe$/i, '') : w.title;
+          const name = nameOf(winKey(w), def);
+          items.push({ name: wins.length === 1 ? w.title : name, appName: name, def, nk: winKey(w), icon: w.icon, path: w.path, aumid: w.aumid, wins });
         }
 
         // Mise à jour clé par clé : les icônes existantes ne sont pas recréées (pas de clignotement)
@@ -226,7 +231,8 @@
               const cur = b._it;
               if (cur.folder) return window.ay.pinMenu(cur.id);
               const w = cur.wins.find((x) => x.active) || cur.wins[0];
-              window.ay.appMenu({ pinned: !!cur.pinned, lnk: cur.lnk, target: cur.target, path: cur.path || (w && w.path), aumid: cur.aumid || (w && w.aumid), name: cur.appName || cur.name, hwnd: w && w.hwnd, hwnds: cur.wins.map((x) => x.hwnd), pids: cur.wins.map((x) => x.pid) });
+              window.ay.appMenu({ pinned: !!cur.pinned, lnk: cur.lnk, target: cur.target, path: cur.path || (w && w.path), aumid: cur.aumid || (w && w.aumid), name: cur.appName || cur.name, hwnd: w && w.hwnd, hwnds: cur.wins.map((x) => x.hwnd), pids: cur.wins.map((x) => x.pid),
+                acts: AY.menuActs([{ label: 'Renommer…', run: () => openRename(b, { key: cur.nk, def: cur.def, icon: cur.icon }) }]) });
             });
           }
           b._it = it;
@@ -493,12 +499,15 @@
 
     // ---------- Panneau d'un dossier (widgets/apps-folders.js) ----------
     panel(p, ctx) {
+      const r = renaming, back = !!openFolder && ctx.panelAnchor && ctx.panelAnchor._it && ctx.panelAnchor._it.folder;
+      if (r) return AY.appRenamePanel(p, ctx, { ...r, back, done: () => { renaming = null; if (back) ctx.refreshPanel(); else ctx.closePanel(); } });
       return AY.folderPanel(p, ctx, {
         id: openFolder, apps: (findIn(lastPinned, openFolder) || {}).apps || [],
         go: (id, rename) => { openFolder = id; pendingRename = !!rename; ctx.refreshPanel(); },
         windows: () => windows, winKey, launchApp, closeWindows,
         onWindows: (fn) => { winListeners.add(fn); return () => winListeners.delete(fn); },
         takeRename: () => { const r = pendingRename; pendingRename = false; return r; },
+        rename: (r) => { renaming = r; ctx.refreshPanel(); }, nameOf,
       });
     },
   });
@@ -552,25 +561,6 @@
     @keyframes ay-bounce { 0%, 100% { transform: none; } 30% { transform: translateY(-7px); } 55% { transform: translateY(0); } 70% { transform: translateY(-2.5px); } 82% { transform: none; } }
     body[data-position="top"] .app.attn.bounce .app-ic { animation-name: ay-bounce-down; }
     @keyframes ay-bounce-down { 0%, 100% { transform: none; } 30% { transform: translateY(7px); } 55% { transform: none; } 70% { transform: translateY(2.5px); } 82% { transform: none; } }
-    /* dossier d'apps : tuile teintée (couleur au choix) avec 4 mini-icônes, comme l'iPhone */
-    .app.folder { --fc: var(--fg3); }
-    .fd-tile { width: calc(var(--item-h) * .78); height: calc(var(--item-h) * .78); border-radius: calc(var(--item-h) * .22); display: grid; place-items: center;
-      background: color-mix(in srgb, var(--fc) 16%, var(--tile)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fc) 30%, var(--tile-line)), inset 0 1px 0 rgba(255,255,255,.08);
-      transition: transform .25s var(--spring), background .2s, box-shadow .2s; }
-    .app.folder.tinted .fd-tile { background: linear-gradient(180deg, color-mix(in srgb, var(--fc) 48%, transparent), color-mix(in srgb, var(--fc) 30%, transparent)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fc) 60%, transparent), inset 0 1px 0 rgba(255,255,255,.18); }
-    .app.folder:hover .fd-tile { transform: scale(1.05); }
-    .app.folder.active { background: var(--hover); }
-    .fd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--item-h) * .045); width: 72%; height: 72%; }
-    .fd-grid img, .fd-grid i { width: 100% !important; height: 100% !important; object-fit: contain; transform: none !important; }
-    .fd-grid i { border-radius: 3px; background: var(--hover); }
-    /* glisser une app sur un dossier / maintenir sur une autre app */
-    .app.drop-into .fd-tile { transform: scale(1.22); box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); }
-    .app.merge-target { z-index: 1; }
-    .app.merge-target .app-ic { transform: scale(.82); transition: transform .2s var(--ease); }
-    .app.merge-target::before { content: ''; position: absolute; inset: 1px; border-radius: calc(var(--item-h) * .26); background: color-mix(in srgb, var(--accent) 22%, var(--tile)); box-shadow: inset 0 0 0 2px var(--accent); animation: ay-merge .3s var(--spring); z-index: -1; }
-    @keyframes ay-merge { from { transform: scale(.6); opacity: 0; } }
-    .app.dragging.merging img { transform: scale(.8) !important; opacity: .85; }
-    .app.folder.drop-done .fd-tile { animation: ay-bounce .6s cubic-bezier(.3,.7,.4,1) 1; }
     /* aperçu des fenêtres */
     #win-preview { position: absolute; z-index: 9; display: flex; gap: 8px; padding: 8px; border-radius: 16px; max-width: calc(100vw - 16px); overflow-x: auto;
       background: var(--panel); border: 1px solid var(--dock-border); box-shadow: var(--dock-hl), 0 18px 50px rgba(0,0,0,.4); backdrop-filter: blur(40px) saturate(1.9);

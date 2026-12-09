@@ -1,4 +1,4 @@
-// Widget Apps : panneau d'un dossier d'apps (grille façon Launchpad)
+// Widget Apps : dossiers d'apps, tuile dans le dock (CSS) et panneau (grille façon Launchpad)
 // nom modifiable, couleur, apps et sous-dossiers réorganisables par glisser ; tirer une app hors de la grille la remet dans le dock ;
 // une app ouverte se ferme d'ici (croix au survol, clic droit)
 (() => {
@@ -31,11 +31,13 @@
     }
     const save = (patch) => window.ay.folderUpdate({ id: f.id, ...patch });
     const keys = new Map(flat(s.apps).map((a) => [norm(a.path), a.key]));
-    const winsOf = (a) => (isSub(a) ? flat(a.apps).flatMap(winsOf) : s.windows().filter((w) => s.winKey(w) === (keys.get(norm(a.path)) || norm(a.path))));
+    const keyOf = (a) => keys.get(norm(a.path)) || norm(a.path);
+    const nm = (a) => s.nameOf(keyOf(a), a.name);
+    const winsOf = (a) => (isSub(a) ? flat(a.apps).flatMap(winsOf) : s.windows().filter((w) => s.winKey(w) === keyOf(a)));
     const xTitle = (n) => (n > 1 ? `Fermer les ${n} fenêtres` : 'Fermer la fenêtre');
     const cell = (a, i) => (isSub(a)
       ? `<button class="fd-app fd-sub ${a.color ? 'tinted' : ''}" data-i="${i}" style="--fc:${a.color || 'var(--fg3)'}"><span class="fd-tile"><span class="fd-grid">${flat(a.apps).slice(0, 4).map(() => '<img draggable="false">').join('')}</span></span><span class="ellipsis">${ctx.esc(a.name)}</span><i class="fd-dot"></i></button>`
-      : `<button class="fd-app" data-i="${i}"><img draggable="false"><span class="ellipsis">${ctx.esc(a.name)}</span><i class="fd-dot"></i><span class="fd-x">${Icons.get('x', 11)}</span></button>`);
+      : `<button class="fd-app" data-i="${i}"><img draggable="false"><span class="ellipsis">${ctx.esc(nm(a))}</span><i class="fd-dot"></i><span class="fd-x">${Icons.get('x', 11)}</span></button>`);
     p.innerHTML = `<div class="ph fd-head">${parent ? `<button class="icon-btn fd-back" title="Retour à « ${ctx.esc(parent.name)} »">${Icons.get('chevL', 16)}</button>` : ''}<span class="fd-swatch" style="--fc:${f.color || 'var(--fg3)'}">${Icons.get('folder', 15)}</span><input class="fd-name" value="${ctx.esc(f.name)}" maxlength="30" spellcheck="false"><span class="ph-act"><button class="icon-btn" data-close title="Fermer">${Icons.get('x', 16)}</button></span></div>
       <div class="fd-colors">${FOLDER_COLORS.map((c) => `<button class="fd-c ${(f.color || '') === c ? 'on' : ''}" data-c="${c}" style="--c:${c || 'transparent'}" title="${c ? 'Couleur' : 'Aucune couleur'}">${c ? '' : Icons.get('x', 10)}</button>`).join('')}</div>
       <div class="fd-apps">${f.apps.map(cell).join('')}
@@ -56,7 +58,7 @@
         // croix : ferme toutes ses fenêtres, le panneau reste ouvert
         if (e.target.closest('.fd-x')) return close(b, wins);
         // ouverte : ramène ses fenêtres (Maj+clic : nouvelle fenêtre), comme une icône du dock
-        if (wins.length && !e.shiftKey) window.ay.toggleApp(wins.map((w) => w.hwnd)); else s.launchApp(a.path, a);
+        if (wins.length && !e.shiftKey) window.ay.toggleApp(wins.map((w) => w.hwnd)); else s.launchApp(a.path, { name: nm(a) });
         ctx.closePanel();
       });
       // clic droit : « Fermer » (une fenêtre au choix s'il y en a plusieurs) et « Fermer toutes les fenêtres »
@@ -65,9 +67,10 @@
         const wins = isSub(a) ? [] : winsOf(a), acts = [];
         if (wins.length === 1) acts.push({ label: 'Fermer', run: () => close(b, wins) });
         else if (wins.length) {
-          for (const w of wins) acts.push({ group: 'Fermer', label: w.title || a.name, run: () => close(b, [w]) });
+          for (const w of wins) acts.push({ group: 'Fermer', label: w.title || nm(a), run: () => close(b, [w]) });
           acts.push({ label: 'Fermer toutes les fenêtres', run: () => close(b, wins) });
         }
+        if (!isSub(a)) acts.push(...(acts.length ? [{ sep: true }] : []), { label: 'Renommer…', run: () => s.rename({ key: keyOf(a), def: a.name, icon: imgs[0].src }) });
         window.ay.pinMenu(f.id, +b.dataset.i, AY.menuActs(acts));
       });
       b.addEventListener('pointerdown', (e) => { if (e.button === 0 && !e.target.closest('.fd-x')) dg = { b, x0: e.clientX, y0: e.clientY, on: false }; });
@@ -186,9 +189,9 @@
       b.classList.toggle('run', wins.length > 0);
       if (isSub(a)) return;
       b.querySelector('.fd-x').title = xTitle(wins.length);
-      const t = ctx.config.appLabels && w && w.title ? w.title : a.name;
+      const n = nm(a), t = ctx.config.appLabels && w && w.title ? w.title : n;
       b.querySelector('.ellipsis').textContent = t;
-      b.title = t === a.name ? '' : `${a.name} · ${t}`;
+      b.title = t === n ? '' : `${n} · ${t}`;
     });
     const close = (b, wins) => { s.closeWindows(wins.map((w) => w.hwnd)); sync(); };
     sync();
@@ -216,6 +219,25 @@
 
   const css = document.createElement('style');
   css.textContent = `
+    /* dossier d'apps : tuile teintée (couleur au choix) avec 4 mini-icônes, comme l'iPhone */
+    .app.folder { --fc: var(--fg3); }
+    .fd-tile { width: calc(var(--item-h) * .78); height: calc(var(--item-h) * .78); border-radius: calc(var(--item-h) * .22); display: grid; place-items: center;
+      background: color-mix(in srgb, var(--fc) 16%, var(--tile)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fc) 30%, var(--tile-line)), inset 0 1px 0 rgba(255,255,255,.08);
+      transition: transform .25s var(--spring), background .2s, box-shadow .2s; }
+    .app.folder.tinted .fd-tile { background: linear-gradient(180deg, color-mix(in srgb, var(--fc) 48%, transparent), color-mix(in srgb, var(--fc) 30%, transparent)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fc) 60%, transparent), inset 0 1px 0 rgba(255,255,255,.18); }
+    .app.folder:hover .fd-tile { transform: scale(1.05); }
+    .app.folder.active { background: var(--hover); }
+    .fd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--item-h) * .045); width: 72%; height: 72%; }
+    .fd-grid img, .fd-grid i { width: 100% !important; height: 100% !important; object-fit: contain; transform: none !important; }
+    .fd-grid i { border-radius: 3px; background: var(--hover); }
+    /* glisser une app sur un dossier / maintenir sur une autre app */
+    .app.drop-into .fd-tile { transform: scale(1.22); box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); }
+    .app.merge-target { z-index: 1; }
+    .app.merge-target .app-ic { transform: scale(.82); transition: transform .2s var(--ease); }
+    .app.merge-target::before { content: ''; position: absolute; inset: 1px; border-radius: calc(var(--item-h) * .26); background: color-mix(in srgb, var(--accent) 22%, var(--tile)); box-shadow: inset 0 0 0 2px var(--accent); animation: ay-merge .3s var(--spring); z-index: -1; }
+    @keyframes ay-merge { from { transform: scale(.6); opacity: 0; } }
+    .app.dragging.merging img { transform: scale(.8) !important; opacity: .85; }
+    .app.folder.drop-done .fd-tile { animation: ay-bounce .6s cubic-bezier(.3,.7,.4,1) 1; }
     /* panneau d'un dossier */
     .fd-head { gap: 8px; }
     #panel[data-panel="apps"]:focus, #panel:focus { outline: none; }

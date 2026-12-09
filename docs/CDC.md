@@ -22,6 +22,7 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 | 1.12 | Glisser un fichier sur une icône : l'ouvre avec cette app ; rester dessus ramène sa fenêtre devant ; lâcher un .exe / .lnk à côté des icônes l'épingle | ✅ · 🟡 épingler par dépôt |
 | 1.13 | Dock personnalisable : clic droit sur le dock > « Personnaliser le dock… » (widgets qui frémissent, glisser pour déplacer, tirer hors du dock ou « − » pour retirer, galerie pour ajouter par glisser ou clic, taille / position / forme / style) ; Alt + glisser à tout moment ; widgets « Espace » et « Séparateur » | ✅ |
 | 1.16 | Menu contextuel qui se ferme avec Échap ou un clic ailleurs | ✅ |
+| 1.17 | Renommer une app (clic droit > « Renommer… », dans la barre ou dans un dossier) : un seul nom par app (`config.appNames`, clé = exe ou AppUserModelID, comme le regroupement des fenêtres), montré dans l'infobulle, le dossier, les menus et le Narrateur ; « Remettre » = nom d'origine (ex. WhatsApp.Root → WhatsApp) | 🟡 eslint + check-arch ✅ local ; smoke CI |
 | 1.13 | Icône qui demande l'attention : rebond façon Dock, halo et point orange jusqu'à l'ouverture de l'app (signal `HSHELL_FLASH`, le même que la barre Windows) | ✅ |
 | 1.14 | Barre de progression et badges dans l'icône (téléchargement, messages non lus) | ❌ API réservée à la barre Windows |
 | 1.15 | Win+1…9 | 🟡 géré par Windows, suit l'ordre de la barre Windows |
