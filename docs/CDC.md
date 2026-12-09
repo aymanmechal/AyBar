@@ -325,3 +325,4 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 | 8.279 | Version 1.0.32 publiée (mini WhatsApp dans une fenêtre au-dessus de la barre ; widget Téléphone retiré ; contient aussi le Lueur refait de 1.0.31). CI 48195156996, Publication 48200477155 | ✅ CI Windows réel |
 | 8.280 | Version 1.0.33 publiée (WhatsApp refait : fenêtre avec barre AyBar, page réduite au zoom, plus de défilement de côté). CI 48212886645, Publication 48216495613 | ✅ CI Windows réel |
 | 8.281 | Version 1.0.34 publiée (Lueur : « Ouvrir Lueur » n'ouvre plus plusieurs fenêtres). CI 48216959228, Publication 48220723843 | ✅ CI Windows réel |
+| 8.282 | Version 1.0.35 publiée (applis web installées depuis Chrome / Edge / Brave rangées par AppUserModelID : plus confondues avec Chrome). Publication 48383523606, mise à jour réelle 48384103813 | ✅ |
