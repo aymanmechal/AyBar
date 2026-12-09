@@ -20,7 +20,7 @@
       el.classList.add('clickable');
       // comme les autres tuiles (core/dock) : seulement si l'appui a commencé sur elle ; un relâchement venu d'ailleurs
       // (bouton d'un panneau qui se ferme, tuile voisine qui bouge) n'ouvre rien
-      el.addEventListener('click', (e) => { if (e.detail === 0 || el.contains(AY._.pressAt)) toggle(el); });
+      el.addEventListener('click', (e) => { if (e.detail === 0 || AY.pressedOn(el)) toggle(el); });
       const draw = () => {
         const n = st.unread;
         ctx.set(el, `<span class="wa-ic${st.shown ? ' on' : ''}"><span class="wa-logo">${Icons.get('whatsapp', 15)}</span>${n ? `<i class="wa-badge">${n > 99 ? '99+' : n}</i>` : ''}</span>`);

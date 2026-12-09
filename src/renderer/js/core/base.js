@@ -191,6 +191,8 @@ window.AY = (() => {
   const STYLES = [['peche', 'Ay'], ['glass', 'Givre'], ['liquid', 'Eau'], ['solid', 'Solide'], ['midnight', 'Nuit'], ['pop', 'Pop'], ['mocha', 'Catppuccin'], ['terminal', 'Terminal'], ['clay', 'Clay']];
   const LAYOUTS = [['pill', 'Centrée'], ['left', 'À gauche'], ['full', 'Pleine largeur']]; // même liste que core/config.js
   const AY = { _: K, STYLES, LAYOUTS, undo, md, register, registry, store, bus, fmt, ring, updateRing, mini, h, esc, set, ui, notify, uid, clamp, levelColor, secondary: SECONDARY, screenKey: SCREEN_KEY, win: WIN };
+  // tuile sans panneau qui gère son clic : vrai seulement si l'appui de la souris a commencé sur el (core/pointer)
+  AY.pressedOn = (el) => el.contains(K.pressAt);
   Object.defineProperties(AY, {
     config: { get: () => K.config },
     stats: { get: () => K.stats },
