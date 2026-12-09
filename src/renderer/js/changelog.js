@@ -4,6 +4,13 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.32', date: '2026-12-09',
+    items: [
+      'Mini WhatsApp : un clic sur la tuile ouvre WhatsApp au-dessus de la barre, pour lire et répondre sans quitter ce que tu fais. Connecte-toi une fois avec le QR code ; la pastille compte les discussions non lues.',
+      'Widget Téléphone retiré.',
+    ],
+  },
+  {
     version: '1.0.31', date: '2026-12-09',
     items: [
       'Widget Lueur refait : un aperçu en direct de tes bandes LED autour de l\'écran, le mode (écran, couleur fixe, éteint), l\'ambiance, Ciné tout seul en plein écran, la source (PC ou vidéo TikTok), la couleur avec des pastilles ou ta propre teinte, et la luminosité.',

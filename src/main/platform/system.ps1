@@ -1380,36 +1380,6 @@ function BtConnect($id, [bool]$on) {
   [AySys]::BtAudioConnect([string]$d.Properties['System.Devices.Aep.ContainerId'], $on)
 }
 
-# ================= Notifications des autres apps (WinRT, lecture seule) =================
-# Seules les apps demandées sortent d'ici (WhatsApp, Lien avec le mobile). Sans paquet, Windows n'envoie pas d'événement : AyBar sonde.
-$script:notifOk = $false
-try {
-  $null = [Windows.UI.Notifications.Management.UserNotificationListener, Windows.UI.Notifications, ContentType = WindowsRuntime]
-  $null = [Windows.UI.Notifications.UserNotification, Windows.UI.Notifications, ContentType = WindowsRuntime]
-  $null = [Windows.UI.Notifications.KnownNotificationBindings, Windows.UI.Notifications, ContentType = WindowsRuntime]
-  $script:notifOk = $null -ne $script:asTaskGen
-} catch { }
-function NotifGet([string[]]$apps, [bool]$ask) {
-  if (-not $script:notifOk) { return 'null' }
-  $l = [Windows.UI.Notifications.Management.UserNotificationListener]::Current
-  $st = [string]$l.GetAccessStatus()
-  if ($st -eq 'Unspecified' -and $ask) { try { $st = [string](Await ($l.RequestAccessAsync()) ([Windows.UI.Notifications.Management.UserNotificationListenerAccessStatus]) 10000) } catch { } }
-  $items = New-Object System.Collections.ArrayList
-  if ($st -eq 'Allowed') {
-    $all = Await ($l.GetNotificationsAsync([Windows.UI.Notifications.NotificationKinds]::Toast)) ([System.Collections.Generic.IReadOnlyList[Windows.UI.Notifications.UserNotification]]) 5000
-    foreach ($n in $all) {
-      try {
-        $app = [string]$n.AppInfo.AppUserModelId
-        if (-not ($apps | Where-Object { $_ -and $app.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) })) { continue }
-        $b = $n.Notification.Visual.GetBinding([Windows.UI.Notifications.KnownNotificationBindings]::ToastGeneric)
-        $texts = @(if ($b) { foreach ($t in $b.GetTextElements()) { $s = [string]$t.Text; if ($s.Length -gt 300) { $s.Substring(0, 300) } else { $s } } })
-        $null = $items.Add([ordered]@{ id = $n.Id; app = $app; time = $n.CreationTime.ToUnixTimeMilliseconds(); texts = $texts })
-      } catch { }
-    }
-  }
-  return (ConvertTo-Json -InputObject ([ordered]@{ access = $st; items = @($items) }) -Compress -Depth 4)
-}
-
 function Reply($id, $ok, $payload) {
   if ($ok) { $line = '{"id":' + $id + ',"ok":true,"result":' + $payload + '}' }
   else { $msg = ($payload -replace '\\', '\\' -replace '"', '\"' -replace "[\r\n]+", ' '); $line = '{"id":' + $id + ',"ok":false,"error":"' + $msg + '"}' }
@@ -1461,7 +1431,6 @@ while ($true) {
       'bt-pair'      { BtPair ([string]$a.id) }
       'bt-connect'   { BtConnect ([string]$a.id) ([bool]$a.on) }
       'bt-forget'    { $res = BtForget ([string]$a.id) }
-      'notifs'       { $res = NotifGet ([string[]]@($a.apps)) ([bool]$a.ask) }
       'gc'           { [GC]::Collect(); [GC]::WaitForPendingFinalizers() }
       'ping'         { $res = '"pong"' }
       default        { throw "Commande inconnue: $($req.cmd)" }

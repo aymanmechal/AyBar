@@ -75,7 +75,7 @@ require('./features/system/awake');
 require('./features/system/clip');
 require('./features/ai');
 require('./features/discord');
-require('./features/notifications');
+require('./features/whatsapp');
 require('./features/notes');
 require('./features/foot');
 require('./features/lueur');

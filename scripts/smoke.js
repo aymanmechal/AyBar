@@ -100,7 +100,7 @@ const ARGS = WIN ? ['.'] : ['.', '--no-sandbox'];
 const OUT = process.env.AYBAR_SMOKE_OUT || path.join(os.tmpdir(), 'aybar-smoke');
 fs.mkdirSync(OUT, { recursive: true });
 const panels = process.argv.slice(2).length ? process.argv.slice(2)
-  : ['', 'agenda', 'claude', 'status', 'network', 'settings', 'timer', 'todos', 'brightness', 'screentime', 'chatgpt', 'gemini', 'cursor', 'timeline', 'recycle', 'awake', 'snippets', 'calc', 'media', 'discord', 'whatsapp', 'phone', 'notes', 'lueur', 'move'];
+  : ['', 'agenda', 'claude', 'status', 'network', 'settings', 'timer', 'todos', 'brightness', 'screentime', 'chatgpt', 'gemini', 'cursor', 'timeline', 'recycle', 'awake', 'snippets', 'calc', 'media', 'discord', 'notes', 'lueur', 'move'];
 const BAD = /\bERR\b|Icône inconnue|uncaught|render-process-gone|renderer error|TypeError|ReferenceError|is not a function|is not defined|compilation impossible|illisible/i;
 
 // Faux dossier Codex (limites ChatGPT) : un journal de session avec un relevé récent
@@ -555,6 +555,7 @@ for (const panel of panels) {
     const w = (ms) => new Promise((r) => setTimeout(r, ms)), K = AY._, out = {};
     for (let i = 0; i < 40 && !document.querySelector('.ay-news-toast'); i++) await w(250);
     const t = document.querySelector('.ay-news-toast'), dot = () => document.querySelector('.w-settings').classList.contains('has-update');
+    for (let i = 0; i < 12 && !dot(); i++) await w(250); // le point suit la relecture de la config, un peu après la bulle
     out.toasts = document.querySelectorAll('.ay-news-toast').length; out.dot = dot();
     if (t) {
       const r = t.getBoundingClientRect();
