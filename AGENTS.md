@@ -1,7 +1,7 @@
 # Travailler sur AyBar (pour une IA ou un dev)
 
 AyBar remplace la barre des tâches de Windows (Electron, sans framework). Dépôt public :
-`github.com/aymanmechal/AyBar`. Le site est dans un autre dossier : `../aybar-site`.
+`github.com/aymanmechal/AyBar`. Le site est à côté : `../aybar-site` (dossier `Bureau\Projets\AyBar\`).
 
 ## À lire d'abord
 
@@ -19,7 +19,7 @@ AyBar remplace la barre des tâches de Windows (Electron, sans framework). Dép�
 ## Règles
 
 - **Interface en français**, tutoiement, boutons qui disent leur action, pas d'émoji.
-- **DA « Ay »** (`../ma-da/DA.md`) : fond pêche `#FBE2D3`, corail `#FF6B45` en accent, jamais de texte blanc sur le corail.
+- **DA « Ay »** (`../../ma-da/DA.md`) : fond pêche `#FBE2D3`, corail `#FF6B45` en accent, jamais de texte blanc sur le corail.
 - **Léger avant tout** : AyBar tourne pendant les jeux. Rien de bloquant dans le fil principal, minuteries par
   `timers.every`, commandes par `core/proc.js` (voir ARCHITECTURE).
 - **Aucune fenêtre de console visible** : toute commande lancée a `windowsHide: true`.
