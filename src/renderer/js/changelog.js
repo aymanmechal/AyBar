@@ -4,6 +4,14 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.40', date: '2026-12-11',
+    items: [
+      'Lueur : chaque appareil a son interrupteur Allumé / Éteint. Un clic l\'éteint vraiment (LED noires, ampoule éteinte) ; il faut Lueur 1.3.0.',
+      'Lueur : un appareil éteint par ses horaires l\'indique (« Éteint jusqu\'à 20:00 »).',
+      'Lueur : le choix « Éteint » du rôle s\'appelle maintenant « Lueur n\'y touche pas » : l\'appareil garde sa dernière couleur, il ne s\'éteint pas.',
+    ],
+  },
+  {
     version: '1.0.39', date: '2026-12-11',
     items: [
       'Une app réduite revient à sa taille d\'avant quand tu cliques dessus, en grand si elle était agrandie (certaines apps revenaient en petit).',

@@ -79,7 +79,9 @@ const status = (s) => {
   };
 };
 const devices = (r) => (Array.isArray(r && r.devices) ? r.devices : []).slice(0, 40).filter((d) => d && typeof d.key === 'string' && d.key.length <= 200)
-  .map((d) => ({ key: d.key, name: str(d.alias, 40) || str(d.name, 60), type: str(d.type, 20), role: str(d.role, 10), n: Math.max(0, Math.round(Number(d.n)) || 0) }));
+  .map((d) => ({ key: d.key, name: str(d.alias, 40) || str(d.name, 60), type: str(d.type, 20), role: str(d.role, 10), n: Math.max(0, Math.round(Number(d.n)) || 0),
+    // on : l'interrupteur de l'utilisateur ; dark : éteint en ce moment (interrupteur ou horaires) ; from : allumage
+    on: d.on !== false, dark: !!d.dark_now, from: str(d.hours && d.hours.from, 5) }));
 const preview = (r) => ({ all: hexes(r && r.colors), outer: hexes(r && r.outer), inner: hexes(r && r.inner) });
 
 let st = { up: false, installed: null, status: null, devices: [], preview: null };
@@ -129,6 +131,7 @@ function route(cmd, v) {
   if (cmd === 'notif' && typeof v === 'boolean') return ['/notif/enable?on=' + (v ? 1 : 0)];
   if (cmd === 'color' && hex6(v)) return ['/color?hex=' + hex6(v)];
   if (cmd === 'brightness' && typeof v === 'number' && Number.isFinite(v)) return ['/brightness?v=' + pct(v)];
+  if (cmd === 'device-on' && v && st.devices.some((d) => d.key === v.key) && typeof v.on === 'boolean') return ['/device/set', { key: v.key, on: v.on }];
   if (cmd === 'device' && v && st.devices.some((d) => d.key === v.key) && ROLES.includes(v.role)) return ['/device/set', { key: v.key, role: v.role }];
   return null;
 }
@@ -156,7 +159,7 @@ ipcMain.handle('lueur:cmd', async (_e, o) => {
       while (latest[o.cmd]) { const q = latest[o.cmd]; latest[o.cmd] = null; await call(q[0], q[1]); }
     }
   } catch (e) { err = e.message; } finally { if (live) { sending[o.cmd] = false; latest[o.cmd] = null; } }
-  await poll(o.cmd === 'device');
+  await poll(o.cmd === 'device' || o.cmd === 'device-on');
   return err;
 });
 // open : la fenêtre de Lueur (elle démarre aussi le moteur) ; start : le moteur seul, icône près de l'horloge
