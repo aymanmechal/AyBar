@@ -10,7 +10,7 @@
   window.ay.footState().then(set).catch((e) => console.error('foot', e));
   window.ay.onFoot(set);
   // alertes du processus principal (rappel, but, score final) : bulle de l'agenda, à la couleur de l'équipe
-  window.ay.onFootAlert((a) => AY.agendaToast({ title: a.title, body: a.body }, { color: a.color ? '#' + a.color : '', crest: a.crest }));
+  window.ay.onFootAlert((a) => AY.toast({ title: a.title, body: a.body, color: a.color ? '#' + a.color : '#7d7aff', img: a.crest }));
   window.ay.onFootShow(() => { const el = document.querySelector('.w-foot'); if (el) AY.togglePanel('foot', el, true); });
 
   const DAY = 864e5;

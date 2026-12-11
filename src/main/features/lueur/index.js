@@ -10,7 +10,7 @@ const http = require('http');
 const { spawn } = require('child_process');
 const { ipcMain } = require('electron');
 const { log } = require('../../core/log');
-const { config } = require('../../core/config');
+const { barsInUse } = require('../../core/config');
 const timers = require('../../core/timers');
 const { readLink } = require('../../platform/shortcut');
 const dock = require('../../dock/windows');
@@ -109,7 +109,7 @@ function poll(full) {
   return busy;
 }
 
-const wanted = () => [config.widgets, config.widgetsSecondary, ...Object.values(config.widgetsScreens || {})].some((l) => Array.isArray(l) && l.includes('lueur'));
+const wanted = () => barsInUse().some((l) => l.includes('lueur'));
 // LED allumées : toutes les 3 s (bande de couleurs de la tuile) ; éteintes : 6 s ; Lueur fermé : 30 s
 let tick = 0;
 timers.every(3000, () => {
@@ -176,3 +176,17 @@ ipcMain.handle('lueur:launch', (_e, open) => {
   for (const ms of [1500, 4000, 9000]) setTimeout(() => poll(true), ms);
   return true;
 });
+
+// Sonnerie d'AyBar (minuteur, réveil) : les LED respirent doucement en corail jusqu'à « Arrêter ». Canal à part :
+// l'ambiance de Lueur reprend d'elle-même après le fondu de sortie.
+const ALARM = { name: 'aybar-alarme', label: 'Alarme AyBar', base: 'dim', priority: 5, fade_in: 800, fade_out: 1200,
+  steps: [{ ms: 0, type: 'pulse', color: 'ff6b45', period: 2400, min: 0.15 }] };
+let glowing = false;
+function alarmGlow(on) {
+  if (on === glowing) return;
+  glowing = on;
+  call(on ? '/play?channel=aybar-alarme&force=1' : '/stop?channel=aybar-alarme', on ? { effect: ALARM } : undefined)
+    .catch((e) => log('lueur : alarme', e.message));
+}
+
+Object.assign(module.exports, { alarmGlow });

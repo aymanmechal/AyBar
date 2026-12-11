@@ -389,10 +389,24 @@ public static class AyNative {
     }, IntPtr.Zero);
     return "[" + string.Join(",", mons.ConvertAll(m => "\"" + m + "\"")) + "]";
   }
+  [StructLayout(LayoutKind.Sequential)] struct WINDOWPLACEMENT { public int length, flags, showCmd; public int minX, minY, maxX, maxY; public RECT normal; }
+  [DllImport("user32.dll")] static extern bool GetWindowPlacement(IntPtr h, ref WINDOWPLACEMENT wp);
+  [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, IntPtr l, uint flags, uint ms, out IntPtr res);
+  // Fenêtre réduite ramenée comme le fait la barre Windows : l'app reçoit « Restaurer » (WM_SYSCOMMAND) et revient
+  // d'elle-même à sa taille d'avant, agrandie comprise. ShowWindow seul ramenait certaines apps (sans cadre, Electron…)
+  // en petit. App qui ne répond pas ou qui ignore la demande : ShowWindow, agrandie si elle l'était avant d'être réduite.
+  static void Restore(IntPtr h) {
+    IntPtr res;
+    SendMessageTimeout(h, 0x0112, (IntPtr)0xF120, IntPtr.Zero, 0x0002, 500, out res); // SC_RESTORE, SMTO_ABORTIFHUNG
+    if (!IsIconic(h)) return;
+    var wp = new WINDOWPLACEMENT(); wp.length = Marshal.SizeOf(typeof(WINDOWPLACEMENT));
+    bool max = GetWindowPlacement(h, ref wp) && (wp.flags & 2) != 0; // WPF_RESTORETOMAXIMIZED
+    ShowWindow(h, max ? 3 : 9); // SW_SHOWMAXIMIZED : SW_RESTORE
+  }
   public static void Focus(long hwnd, bool toggle) {
     IntPtr h = (IntPtr)hwnd;
     if (toggle && GetForegroundWindow() == h && !IsIconic(h)) { ShowWindow(h, 6); return; } // SW_MINIMIZE
-    if (IsIconic(h)) ShowWindow(h, 9); // SW_RESTORE
+    if (IsIconic(h)) Restore(h);
     keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero); // astuce ALT pour SetForegroundWindow
     SetForegroundWindow(h);
   }

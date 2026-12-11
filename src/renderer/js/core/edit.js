@@ -1,7 +1,7 @@
 // Personnaliser le dock (comme l'écran d'accueil de l'iPhone / la barre de menus du Mac).
 (() => {
   const K = AY._;
-  const { $, h, esc, SCREEN_KEY, listOf, widgetsOf } = K;
+  const { $, h, esc, listOf, widgetsOf } = K;
   let badgeRaf = 0;
   // • clic droit sur le dock > « Personnaliser le dock… » (ou Réglages) : les widgets frémissent
   // • glisser un widget : le déplace ; le tirer hors du dock : le retire ; pastille « − » : le retire
@@ -15,7 +15,7 @@
   function saveWidgets(list) {
     if (!list.includes('settings') && widgetsOf(K.config).includes('settings')) list.push('settings');
     if (list.join(',') === widgetsOf(K.config).join(',')) return;
-    window.ay.setConfig(SCREEN_KEY ? { widgetsScreens: { ...K.config.widgetsScreens, [SCREEN_KEY]: list } } : { widgets: list });
+    K.saveList('widgets', list);
   }
   // « Copier la barre de… » : la liste de cet écran est remplacée par celle d'un autre écran (Annuler pendant 5 s)
   const screenLabel = (s) => [s.name, s.where, s.size].filter(Boolean).join(' · ');

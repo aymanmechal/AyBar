@@ -81,6 +81,8 @@ require('./features/foot');
 require('./features/lueur');
 require('./features/move');
 require('./features/deck');
+require('./features/alarm');
+require('./dock/toasts');
 require('./app/backup');
 require('./app/settings');
 require('./app/troubleshoot');

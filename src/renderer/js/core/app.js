@@ -79,6 +79,16 @@
     window.addEventListener('resize', K.positionPanel);
     window.ay.onDockLeave(() => K.hideTip()); // la souris a quitté le dock (même sans événement « mouseout »)
     window.ay.onPower((v) => K.setAsleep(!!v));
+    // écran principal en plein écran (ou de retour) : cette barre secondaire passe à sa barre « plein écran » s'il y en a une
+    window.ay.onMainFs((v) => {
+      const sig = () => (K.config ? widgetsOf(K.config).join(',') + '|' + K.iconsOf(K.config).join(',') : '');
+      const before = sig();
+      K.mainFs = !!v;
+      if (sig() === before) return;
+      K.setEdit(false); K.closePanel();
+      K.mountDock();
+      requestAnimationFrame(() => K.fitDock());
+    });
     window.ay.onAway((v) => {
       document.body.dataset.away = v ? '1' : '0';
       if (v) { K.closePanel(); K.hideTip(); K.setEdit(false); }

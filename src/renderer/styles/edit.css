@@ -64,3 +64,6 @@ body.ay-edit #dock > .w.space { min-width: 14px; }
 .eb-empty, .eb-msg { margin: 0; font-size: 11.5px; color: var(--fg2); line-height: 1.4; }
 .eb-msg { color: var(--fg); }
 .eb-msg.bad { color: var(--bad); }
+.eb-fs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--sep); }
+.eb-fs small { width: 100%; font-size: 11.5px; color: var(--fg2); line-height: 1.35; }
+.eb-fs select { flex: 1; min-width: 160px; }

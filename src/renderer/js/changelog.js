@@ -4,6 +4,17 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.39', date: '2026-12-11',
+    items: [
+      'Une app réduite revient à sa taille d\'avant quand tu cliques dessus, en grand si elle était agrandie (certaines apps revenaient en petit).',
+      'Dossiers : un clic molette sur une app l\'ouvre et le dossier reste ouvert, pour en lancer plusieurs. Il se ferme quand la souris le quitte.',
+      'Minuteur : à la fin, une alarme douce sonne et revient jusqu\'à ce que tu cliques sur « Arrêter » (ou « +5 min »). Bulle sur l\'écran visible, notification Windows, tuile qui respire, et les LED Lueur qui respirent aussi si tu le veux.',
+      'Nouveau mode Réveil dans le widget minuteur : choisis une heure (une fois, chaque jour ou en semaine), AyBar sonne avec la même alarme douce.',
+      'Bulles d\'AyBar (rappels, alarmes, alertes) : choisis leur écran dans Réglages → Écrans. Si l\'écran principal est en plein écran (jeu, film), elles vont toutes seules sur un autre écran.',
+      'Barre plein écran : sur un autre écran, personnalise la barre puis « Barres enregistrées » → « Créer une barre plein écran ». Quand l\'écran principal reste en plein écran plus de 3 s, cette barre prend la place de l\'habituelle (mets-y tous tes widgets), puis revient à la sortie.',
+    ],
+  },
+  {
     version: '1.0.38', date: '2026-12-09',
     items: [
       'Renommer une app dans un dossier marche : « Renommer… » ouvre bien le champ du nom, et le nouveau nom s\'affiche tout de suite dans le dossier.',

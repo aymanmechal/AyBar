@@ -1,5 +1,6 @@
-// Focus (Pomodoro), minuteur et chronomètre : une tuile, trois modes.
+// Focus (Pomodoro), minuteur, chronomètre et réveil : une tuile, quatre modes. Sonnerie et réveils : timer-alarm.js.
 (() => {
+  const A = AY.timerAlarm;
   // =============== Pomodoro : le mode Focus de la tuile ===============
   const Pomo = (() => {
     const POMO = { work: 25 * 60, short: 5 * 60, long: 15 * 60 };
@@ -68,20 +69,6 @@
   };
   const swFmt = (ms) => `${AY.fmt.clock(ms / 1000)}<small>.${String(Math.floor((ms % 1000) / 10)).padStart(2, '0')}</small>`;
 
-  function chime() {
-    try {
-      const ac = new AudioContext();
-      [0, 0.18, 0.36, 0.9, 1.08, 1.26].forEach((t, i) => {
-        const o = ac.createOscillator(), g = ac.createGain();
-        o.type = 'sine'; o.frequency.value = i % 3 === 2 ? 1320 : 990; o.connect(g); g.connect(ac.destination);
-        g.gain.setValueAtTime(0.0001, ac.currentTime + t);
-        g.gain.exponentialRampToValueAtTime(0.22, ac.currentTime + t + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + t + 0.16);
-        o.start(ac.currentTime + t); o.stop(ac.currentTime + t + 0.18);
-      });
-    } catch {}
-  }
-
   const T = {
     set(sec) { st.timer = { total: sec, left: sec, running: false, endAt: 0 }; save(); },
     toggle() {
@@ -109,8 +96,7 @@
   AY.alarm(() => {
     if (st.timer.running && tLeft() <= 0 && !AY.secondary) {
       st.timer.running = false; st.timer.left = 0; save();
-      chime();
-      AY.notify('AyBar · Minuteur', `Minuteur de ${durLabel(st.timer.total)} terminé`);
+      A.start('Minuteur terminé', `${durLabel(st.timer.total)} écoulées`);
     }
     if (!AY.asleep) AY.bus.emit('timer');
   }, 500);
@@ -120,10 +106,10 @@
   window.addEventListener('storage', (e) => { if (e.key === 'ay.timer' && e.newValue) { try { Object.assign(st, JSON.parse(e.newValue)); AY.bus.emit('timer'); } catch {} } });
 
   const P = () => Pomo;
-  const MODES = [['focus', 'Focus'], ['timer', 'Minuteur'], ['sw', 'Chrono']];
+  const MODES = [['focus', 'Focus'], ['timer', 'Minuteur'], ['sw', 'Chrono'], ['alarm', 'Réveil']];
   if (!MODES.some(([m]) => m === st.mode)) st.mode = 'timer';
-  // Mode affiché dans la tuile : celui qui tourne, sinon le dernier choisi
-  const shown = () => (P() && P().state.running ? 'focus' : st.timer.running ? 'timer' : st.sw.running ? 'sw' : st.mode);
+  // Mode affiché dans la tuile : l'alarme qui sonne (ou reportée), celui qui tourne, sinon le dernier choisi
+  const shown = () => (A.ring() ? 'ring' : P() && P().state.running ? 'focus' : st.timer.running ? 'timer' : st.sw.running ? 'sw' : st.mode);
   const setMode = (m) => { st.mode = m; save(); AY.bus.emit('timer'); };
 
   AY.register({
@@ -134,9 +120,11 @@
         <button class="tm-skip" aria-label="Passer">${Icons.get('skip', 11)}</button><button class="t-play tm-p"></button>`;
       const lb = el.querySelector('.tm-l b'), k = el.querySelector('.tm-k'), v = el.querySelector('.tm-v'), b = el.querySelector('.tm-p'), sk = el.querySelector('.tm-skip');
       b.addEventListener('click', (e) => {
-        e.preventDefault(); e.stopPropagation();
         const m = shown();
-        if (m === 'focus') P().toggle();
+        if (m === 'alarm') return; // la cloche ouvre le panneau, comme un clic sur la tuile
+        e.preventDefault(); e.stopPropagation();
+        if (m === 'ring') A.stop();
+        else if (m === 'focus') P().toggle();
         else if (m === 'sw') SW.toggle();
         else if (!st.timer.running && st.timer.left <= 0) T.set(st.timer.total);
         else T.toggle();
@@ -151,15 +139,21 @@
       let last = '';
       const draw = () => {
         const m = shown();
-        let label, val, running, done = false, color = 'var(--accent)', extra = '';
+        let label, val, running, done = false, alert = false, color = 'var(--accent)', extra = '';
         if (m === 'focus' && P()) {
           const ps = P().state; label = P().LABEL[ps.mode]; val = ctx.fmt.duration(P().remaining()); running = ps.running;
           color = ps.mode === 'work' ? 'var(--bad)' : 'var(--good)';
           extra = ps.mode === 'work' ? `${(ps.done % 4) + 1}/4` : '';
+        } else if (m === 'ring') {
+          const r = A.ring(), on = A.ringing();
+          label = r.title.split(' · ')[0]; val = on ? 'Ça sonne' : ctx.fmt.clock((r.at - Date.now()) / 1000); running = true; alert = on; extra = on ? '' : 'reportée';
+        } else if (m === 'alarm') {
+          const n = A.next();
+          label = 'Réveil'; val = n ? n.time : 'Aucun'; running = false; extra = n ? A.when(n.next) : '';
         } else if (m === 'sw') { label = 'Chrono'; val = ctx.fmt.clock(swElapsed() / 1000); running = st.sw.running; }
         else { label = 'Minuteur'; val = ctx.fmt.clock(tLeft()); running = st.timer.running; done = !running && st.timer.left <= 0; }
         // rien n'a changé : on ne touche pas au DOM (pas de redessin de la barre)
-        const sig = [m, label, val, running, done, color, extra].join('|');
+        const sig = [m, label, val, running, done, alert, color, extra].join('|');
         if (sig === last) return;
         last = sig;
         lb.textContent = label; k.textContent = extra;
@@ -168,7 +162,8 @@
         el.classList.toggle('running', !!running);
         el.classList.toggle('done', done);
         sk.classList.toggle('on', m === 'focus');
-        ctx.set(b, Icons.get(done ? 'reset' : running ? 'pauseFill' : 'playFill', 12));
+        el.classList.toggle('ringing', alert);
+        ctx.set(b, Icons.get(m === 'ring' ? 'stop' : m === 'alarm' ? 'bell' : done ? 'reset' : running ? 'pauseFill' : 'playFill', 12));
         el.dataset.tip = `${label} · ${val}  (molette : changer de mode)`;
         // replié : anneau du temps restant tant qu'un décompte est en cours (ou en pause), sinon l'icône
         let pct = null;
@@ -182,6 +177,7 @@
       return () => offs.forEach((o) => o());
     },
     panel(p, ctx) {
+      let rvTime = '08:00', rvRep = 'once'; // formulaire du réveil, gardé entre deux dessins
       const draw = () => {
         const mode = st.mode;
         let body;
@@ -208,6 +204,17 @@
               <button class="btn primary" data-act="toggle" style="min-width:120px">${t.running ? 'Pause' : l > 0 && l < t.total ? 'Reprendre' : 'Démarrer'}</button>
               <button class="btn" data-act="plus1">+1 min</button>
             </div>`;
+        } else if (mode === 'alarm') {
+          const l = A.reveils();
+          body = `
+            <form class="tm-rv-add"><input class="input" type="time" name="t" value="${rvTime}" required aria-label="Heure du réveil">
+              <div class="seg">${A.REPEAT.map(([k, lb]) => `<button type="button" data-rep="${k}" class="${k === rvRep ? 'on' : ''}">${lb}</button>`).join('')}</div>
+              <button class="btn primary">Ajouter</button></form>
+            ${l.length ? `<div class="tm-rv-list">${l.map((rv) => `<div class="li tm-rv${rv.on ? '' : ' off'}" data-rv="${rv.id}"><span class="li-l"><b class="num">${rv.time}</b>
+              <small>${A.repeatLabel(rv.repeat)}${rv.on ? ' · ' + A.when(rv.next) : ''}</small></span><span class="li-r">
+              <button class="switch ${rv.on ? 'on' : ''}" data-rvon role="switch" aria-checked="${rv.on}" aria-label="Réveil de ${rv.time}"></button>
+              <button class="icon-btn" data-rvdel title="Supprimer ce réveil">${Icons.get('x', 14)}</button></span></div>`).join('')}</div>`
+              : '<p class="muted small tm-rv-empty">Aucun réveil. Choisis une heure, puis Ajouter : AyBar sonne doucement à cette heure, jusqu\'à ce que tu l\'arrêtes.</p>'}`;
         } else {
           const s = st.sw;
           body = `
@@ -219,10 +226,14 @@
             </div>
             ${s.laps.length ? `<div class="laps" data-keep-scroll>${s.laps.map((ms, i) => `<div class="row" style="justify-content:space-between"><span class="muted">Tour ${s.laps.length - i}</span><span class="muted">+${ctx.fmt.clock((ms - (s.laps[i + 1] || 0)) / 1000)}</span><b class="num">${swFmt(ms)}</b></div>`).join('')}</div>` : ''}`;
         }
-        const ico = { focus: 'timer', timer: 'timer', sw: 'stopwatch' }[mode];
+        const ico = { focus: 'timer', timer: 'timer', sw: 'stopwatch', alarm: 'bell' }[mode];
+        const r = A.ring();
+        const ringBox = r ? `<div class="tm-ring${A.ringing() ? ' on' : ''}"><span><b>${ctx.esc(r.title)}</b><small>${A.ringing() ? ctx.esc(r.body) : 'Reportée : sonne ' + A.when(r.at)}</small></span>
+          ${A.ringing() ? '<button class="btn small" data-act="snooze">+5 min</button>' : ''}<button class="btn small primary" data-act="stop">Arrêter</button></div>` : '';
+        const lueurRow = mode === 'timer' || mode === 'alarm' ? `<div class="tm-opt">${ctx.ui.row('LED Lueur pendant l\'alarme', `<button class="switch ${A.lueur() ? 'on' : ''}" data-act="leds" role="switch" aria-checked="${A.lueur()}"></button>`, 'Elles respirent doucement jusqu\'à Arrêter')}</div>` : '';
         p.innerHTML = ctx.ui.head(Icons.get(ico, 17), MODES.find(([m]) => m === mode)[1]) + `
-          <div class="pad"><div class="seg tm-modes" style="display:flex">${MODES.map(([m, l]) => `<button style="flex:1" data-mode="${m}" class="${m === mode ? 'on' : ''}">${l}</button>`).join('')}</div>
-          ${body}</div>`;
+          <div class="pad">${ringBox}<div class="seg tm-modes" style="display:flex">${MODES.map(([m, l]) => `<button style="flex:1" data-mode="${m}" class="${m === mode ? 'on' : ''}">${l}</button>`).join('')}</div>
+          ${body}${lueurRow}</div>`;
         p.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => { setMode(b.dataset.mode); draw(); }));
         const on = (sel, fn) => { const n = p.querySelector(sel); if (n) n.onclick = () => { fn(); draw(); AY.bus.emit('timer'); AY.bus.emit('pomo'); }; };
         on('[data-act=toggle]', T.toggle);
@@ -236,6 +247,16 @@
         on('[data-act=pskip]', () => P().skip());
         p.querySelectorAll('[data-pm]').forEach((b) => (b.onclick = () => { P().setMode(b.dataset.pm); draw(); AY.bus.emit('pomo'); }));
         p.querySelectorAll('[data-min]').forEach((b) => (b.onclick = () => { T.set(+b.dataset.min * 60); T.toggle(); draw(); }));
+        on('[data-act=stop]', A.stop);
+        on('[data-act=snooze]', A.snooze);
+        on('[data-act=leds]', () => A.setLueur(!A.lueur()));
+        p.querySelectorAll('[data-rep]').forEach((b) => (b.onclick = () => { rvRep = b.dataset.rep; rvTime = p.querySelector('.tm-rv-add input').value || rvTime; draw(); }));
+        p.querySelectorAll('[data-rv]').forEach((row) => {
+          row.querySelector('[data-rvon]').onclick = () => { A.toggle(row.dataset.rv); draw(); };
+          row.querySelector('[data-rvdel]').onclick = () => { A.remove(row.dataset.rv); draw(); };
+        });
+        const rf = p.querySelector('.tm-rv-add');
+        if (rf) rf.onsubmit = (e) => { e.preventDefault(); if (/^\d\d:\d\d$/.test(rf.t.value)) { rvTime = rf.t.value; A.add(rvTime, rvRep); draw(); } };
         const f = p.querySelector('.tm-custom');
         if (f) f.onsubmit = (e) => { e.preventDefault(); const m = +f.m.value; if (m > 0) { T.set(Math.round(m * 60)); T.toggle(); draw(); } };
       };
@@ -243,7 +264,7 @@
       // compteurs mis à jour sans reconstruire le panneau
       let sig = '';
       const iv = setInterval(() => {
-        const now = JSON.stringify([st.mode, st.timer.running, P() && P().state.mode, P() && P().state.running]);
+        const now = JSON.stringify([st.mode, st.timer.running, P() && P().state.mode, P() && P().state.running, A.ring(), A.ringing(), A.reveils(), A.lueur()]);
         if (sig && now !== sig) { sig = now; return draw(); }
         sig = now;
         if (st.mode === 'timer') {
@@ -280,6 +301,27 @@
     .tm-custom { margin-top: 10px; gap: 6px; }
     .sw-big { font-size: 46px; text-align: center; margin: 26px 0 22px; }
     .sw-big small, .laps small { font-size: .55em; color: var(--fg2); }
+    /* alarme qui sonne : tuile et bulle qui respirent doucement (pas de clignotement brutal) */
+    @keyframes tm-breathe { 0%, 100% { box-shadow: inset 0 0 0 1.5px #ff6b45; background-color: color-mix(in srgb, #ff6b45 10%, transparent); }
+      50% { box-shadow: inset 0 0 0 2px #ff6b45, 0 0 14px color-mix(in srgb, #ff6b45 45%, transparent); background-color: color-mix(in srgb, #ff6b45 26%, transparent); } }
+    .w-timer.ringing { animation: tm-breathe 2.4s ease-in-out infinite; --tm-c: #ff6b45; }
+    .w-timer.ringing .t-val { font-size: 12.5px; }
+    .ag-toast.tm-ring-toast { animation: tm-breathe 2.4s ease-in-out infinite; }
+    body[data-eco="1"] :is(.w-timer.ringing, .ag-toast.tm-ring-toast) { animation: none; box-shadow: inset 0 0 0 2px #ff6b45; }
+    .tm-ring { display: flex; align-items: center; gap: 6px; padding: 10px 12px; margin-bottom: 10px; border-radius: 12px; background: color-mix(in srgb, #ff6b45 14%, transparent); }
+    .tm-ring.on { animation: tm-breathe 2.4s ease-in-out infinite; }
+    .tm-ring > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .tm-ring small { color: var(--fg2); font-size: 11.5px; }
+    .tm-rv-add { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 10px; align-items: center; }
+    .tm-rv-add input { flex: 1; min-width: 110px; font-size: 18px; font-variant-numeric: tabular-nums; }
+    .tm-rv-add .seg { width: 100%; display: flex; order: 3; }
+    .tm-rv-add .seg button { flex: 1; }
+    .tm-rv-list { display: flex; flex-direction: column; max-height: 220px; overflow: auto; }
+    .tm-rv b { font-size: 22px; font-weight: 650; }
+    .tm-rv.off b { color: var(--fg2); }
+    .tm-rv .li-r { display: flex; align-items: center; gap: 6px; }
+    .tm-rv-empty { margin: 6px 2px 0; line-height: 1.45; }
+    .tm-opt { margin-top: 10px; border-top: 1px solid var(--sep); padding-top: 4px; }
     .laps { margin-top: 14px; max-height: 150px; overflow: auto; display: flex; flex-direction: column; gap: 6px; font-variant-numeric: tabular-nums; border-top: 1px solid var(--sep); padding-top: 10px; }
   `;
   document.head.appendChild(css);

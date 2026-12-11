@@ -149,35 +149,13 @@
     AY.store.set('agenda.checked', now);
   }
 
-  // Bulle de rappel au-dessus du dock : OK, « Rappeler dans 1 h » ou « Demain » (9 h). Reste jusqu'au clic.
-  // Autre source (look : { color, crest, action }, ex. widget Foot, nouveautés) : sa couleur ou son image, sans report ;
-  // action { label, run } : bouton principal à côté de « Fermer ». Renvoie la bulle.
-  const box = document.createElement('div');
-  box.id = 'ag-toasts';
-  box.className = 'interactive';
-  document.body.appendChild(box);
-  function toast(t, kind, look) {
-    const n = document.createElement('div');
-    n.className = 'ag-toast';
-    n.innerHTML = `${look && look.crest ? `<img class="k-tile" src="${esc(look.crest)}" alt="">` : `<span class="k-tile" style="background:${(look && look.color) || KIND[kind].color}">${Icons.get(KIND[kind].icon, 16)}</span>`}
-      <div class="ag-body"><b class="ellipsis">${esc(t.title)}</b><span class="ellipsis">${esc(t.body)}</span></div>
-      <div class="ag-tact">${look ? (look.action ? `<button class="btn small" data-ok>Fermer</button><button class="btn small primary" data-go>${esc(look.action.label)}</button>` : '<button class="btn small primary" data-ok>Fermer</button>') : '<button class="btn small" data-snooze="1h">Rappeler dans 1 h</button><button class="btn small" data-snooze="tomorrow">Demain</button><button class="btn small primary" data-ok>OK</button>'}</div>`;
-    n.onclick = (e) => {
-      const b = e.target.closest('button');
-      if (!b) return;
-      if (b.dataset.snooze) {
-        const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0);
-        const at = b.dataset.snooze === '1h' ? Date.now() + 36e5 : d.getTime();
-        AY.store.set('agenda.snooze', [...AY.store.get('agenda.snooze', []), { id: 'snooze:' + AY.uid(), at, title: t.title, body: 'Rappel reporté' }].slice(-50));
-      }
-      n.remove();
-      if (b.dataset.go !== undefined) look.action.run();
-    };
-    box.appendChild(n);
-    while (box.children.length > 3) box.firstChild.remove();
-    return n;
+  // Bulle de rappel au-dessus du dock (core/toast.js) : OK, « Rappeler dans 1 h » ou « Demain » (9 h). Reste jusqu'au clic.
+  function toast(t, kind) {
+    const snooze = (at) => AY.store.set('agenda.snooze', [...AY.store.get('agenda.snooze', []), { id: 'snooze:' + AY.uid(), at, title: t.title, body: 'Rappel reporté' }].slice(-50));
+    const tomorrow = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d.getTime(); };
+    AY.toast({ title: t.title, body: t.body, color: KIND[kind].color, icon: KIND[kind].icon, buttons: [
+      { label: 'Rappeler dans 1 h', run: () => snooze(Date.now() + 36e5) }, { label: 'Demain', run: () => snooze(tomorrow()) }, { label: 'OK', primary: true }] });
   }
-  AY.agendaToast = (t, look) => toast(t, 'ical', look);
 
   // Une seule minuterie, calée sur la minute : rappels + tuile. Premier passage après la lecture des calendriers en ligne.
   function tick() {

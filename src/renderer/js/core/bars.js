@@ -122,11 +122,40 @@
   const nameForm = (value, label) => `<form class="eb-name"><input class="input" maxlength="40" value="${esc(value)}" placeholder="Nom court, ex. Jeu ou Travail" aria-label="${label}">
     <button class="btn small primary">Enregistrer</button><button type="button" class="btn small" data-b="cancel">Annuler</button></form>`;
 
+  // ---------- Barre « plein écran » (écrans secondaires) ----------
+  // Quand l'écran principal est en plein écran depuis plus de 3 s (jeu, film), cette barre est remplacée par une barre
+  // enregistrée (base.js fsBarOf). « Modifier » la montre tout de suite : les widgets ajoutés ou retirés vont dans elle.
+  const fsId = () => ((K.config && K.config.fsBarScreens) || {})[SCREEN_KEY] || '';
+  const setFs = (id) => { const m = { ...(K.config.fsBarScreens || {}) }; if (id) m[SCREEN_KEY] = id; else delete m[SCREEN_KEY]; window.ay.setConfig({ fsBarScreens: m }); };
+  function preview(on) {
+    if (!!K.fsPreview === on) return;
+    K.fsPreview = on;
+    K.mountDock(); if (K.editing) K.renderTray();
+    requestAnimationFrame(() => K.fitDock());
+  }
+  function newFsBar() {
+    const l = saved();
+    let title = 'Plein écran';
+    for (let i = 2; l.some((b) => b.title.toLowerCase() === title.toLowerCase()); i++) title = `Plein écran (${i})`;
+    const id = AY.uid();
+    window.ay.setConfig({ savedBars: [...l, { id, title, created: Date.now(), ...current() }], fsBarScreens: { ...(K.config.fsBarScreens || {}), [SCREEN_KEY]: id } });
+    K.fsPreview = true; // même contenu que la barre actuelle : rien à redessiner, les modifications iront dans la nouvelle barre
+    say(`« ${title} » créée. Ajoute ou retire des widgets : ils vont dans cette barre, montrée quand l'écran principal est en plein écran.`);
+  }
+  function fsSection(l) {
+    const id = fsId(), has = l.some((b) => b.id === id);
+    return `<div class="eb-fs"><small>Écran principal en plein écran (jeu, film) depuis plus de 3 s : cette barre devient</small>
+      <select class="input eb-fs-sel" aria-label="Barre quand l'écran principal est en plein écran"><option value="">Cette barre (rien ne change)</option>
+        ${l.map((b) => `<option value="${esc(b.id)}"${b.id === id ? ' selected' : ''}>${esc(b.title)}</option>`).join('')}</select>
+      ${has ? `<button class="btn small" data-b="fsedit">${K.fsPreview ? 'Revenir à la barre habituelle' : 'Modifier cette barre'}</button>`
+        : '<button class="btn small" data-b="fsnew">Créer une barre plein écran</button>'}</div>`;
+  }
+
   // contenu de la section (dans #edit-tray, redessinée seule)
   function render() {
     const box = document.querySelector('#edit-tray .et-bars'); if (!box) return;
     const l = saved(), cur = current().widgets.join(',');
-    shown = JSON.stringify(l);
+    shown = JSON.stringify([l, fsId()]);
     const fa = document.activeElement, keep = fa && box.contains(fa) && fa.dataset.b ? [fa.dataset.b, (fa.closest('[data-id]') || {}).dataset?.id] : null;
     box.innerHTML = `<div class="eb-top"><small>Garde les widgets de cette barre sous un nom, pour la remettre en un clic ici ou sur un autre écran.</small>
         <button class="btn small primary" data-b="new"${naming === 'new' ? ' hidden' : ''}>Enregistrer cette barre…</button>
@@ -137,7 +166,8 @@
         <button class="btn small" data-b="apply">Appliquer</button><button class="btn small" data-b="rename">Renommer</button>
         <button class="btn small" data-b="export"${busy === b.id ? ' disabled' : ''}>${busy === b.id ? 'Export…' : 'Exporter'}</button><button class="btn small danger" data-b="del">Supprimer</button>`}</li>`).join('')}</ul>`
         : naming === 'new' ? '' : '<p class="eb-empty">Aucune barre enregistrée pour l\'instant. Exemple : enregistre celle-ci sous « Travail », compose une barre « Jeu », puis passe de l\'une à l\'autre avec Appliquer.</p>'}
-      ${msg ? `<p class="eb-msg${msg.bad ? ' bad' : ''}" role="${msg.bad ? 'alert' : 'status'}">${esc(msg.text)}</p>` : ''}`;
+      ${msg ? `<p class="eb-msg${msg.bad ? ' bad' : ''}" role="${msg.bad ? 'alert' : 'status'}">${esc(msg.text)}</p>` : ''}
+      ${SCREEN_KEY ? fsSection(l) : ''}`;
     const byId = (n) => l.find((b) => b.id === (n.closest('[data-id]') || {}).dataset?.id);
     box.querySelectorAll('[data-b]').forEach((n) => (n.onclick = () => {
       const b = byId(n), act = n.dataset.b;
@@ -148,8 +178,12 @@
       else if (act === 'del') remove(b);
       else if (act === 'export') return exportBar(b);
       else if (act === 'import') return importBar();
+      else if (act === 'fsnew') newFsBar();
+      else if (act === 'fsedit') { preview(!K.fsPreview); msg = null; }
       render();
     }));
+    const sel = box.querySelector('.eb-fs-sel');
+    if (sel) sel.onchange = () => { setFs(sel.value); if (!sel.value) preview(false); msg = null; };
     const form = box.querySelector('.eb-name');
     if (form) {
       const input = form.querySelector('input');
@@ -169,7 +203,7 @@
     }
   }
   // la liste a changé ailleurs (autre écran, Annuler, import d'une sauvegarde) : redessinée
-  AY.bus.on('config', (c) => { if (K.editing && JSON.stringify(c.savedBars || []) !== shown) render(); });
-  const resetBars = () => { naming = null; msg = null; busy = ''; };
+  AY.bus.on('config', (c) => { if (K.editing && JSON.stringify([c.savedBars || [], (c.fsBarScreens || {})[SCREEN_KEY] || '']) !== shown) render(); });
+  const resetBars = () => { naming = null; msg = null; busy = ''; preview(false); };
   Object.assign(K, { renderBars: render, resetBars, barFile, parseBarFile });
 })();

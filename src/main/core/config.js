@@ -90,6 +90,8 @@ const DEFAULT_CONFIG = {
   widgetsSecondary: ['start', 'search', 'taskview', 'apps', 'clock', 'settings'], // barre d'un écran secondaire qui n'a pas encore la sienne
   widgetsScreens: {},          // barre propre à chaque écran secondaire : clé de l'écran (« 1920,0 », voir dock/windows.js monKey) -> widgets
   savedBars: [],               // barres enregistrées (mode personnalisation) : [{ id, title, created (ms), widgets, iconWidgets, deckBar }]
+  fsBarScreens: {},            // clé de l'écran secondaire -> id d'une barre enregistrée, montrée quand l'écran principal est en plein écran
+  toastScreen: 'auto',         // bulles d'AyBar : 'auto' (écran principal, un autre s'il est en plein écran), '' (principal) ou clé d'écran
 };
 const STYLES = ['peche', 'glass', 'liquid', 'solid', 'midnight', 'pop', 'mocha', 'terminal', 'clay'];
 const MODES = ['auto', 'light', 'dark', 'hours', 'sun'];
@@ -180,6 +182,7 @@ function migrate(saved) {
   config.widgetsScreens = byScreen(config.widgetsScreens);
   config.iconWidgetsScreens = byScreen(config.iconWidgetsScreens);
   config.savedBars = (Array.isArray(config.savedBars) ? config.savedBars : []).map(cleanBar).filter(Boolean);
+  if (!config.fsBarScreens || typeof config.fsBarScreens !== 'object' || Array.isArray(config.fsBarScreens)) config.fsBarScreens = {};
   // L'icône seule était commune à toutes les barres : les écrans secondaires gardent ce qu'ils montraient (une seule fois)
   if (!config.deckBarScreens || typeof config.deckBarScreens !== 'object' || Array.isArray(config.deckBarScreens)) config.deckBarScreens = {};
   // Les boutons Raccourcis dans la barre étaient communs à tous les écrans : les écrans secondaires gardent ce qu'ils montraient
@@ -224,4 +227,10 @@ function load() {
   if (r.changed) { try { write(); } catch {} }
 }
 
-module.exports = { config, events, load, migrate, save, update, DEFAULT_CONFIG, STYLES };
+// Toutes les listes de widgets qui peuvent être à l'écran : barre principale, écrans secondaires et leurs barres « plein écran »
+function barsInUse() {
+  const fs = Object.values(config.fsBarScreens || {}).map((id) => (config.savedBars || []).find((b) => b.id === id)).filter(Boolean).map((b) => b.widgets);
+  return [config.widgets, config.widgetsSecondary, ...Object.values(config.widgetsScreens || {}), ...fs].filter(Array.isArray);
+}
+
+module.exports = { config, events, load, migrate, save, update, barsInUse, DEFAULT_CONFIG, STYLES };

@@ -61,6 +61,17 @@
         if (wins.length && !e.shiftKey) window.ay.toggleApp(wins.map((w) => w.hwnd)); else s.launchApp(a.path, { name: nm(a) });
         ctx.closePanel();
       });
+      // clic molette : ouvre l'app (ou ramène sa fenêtre) et le dossier reste ouvert, pour en lancer plusieurs ;
+      // il se ferme quand la souris quitte le panneau
+      b.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }); // pas de défilement automatique
+      b.addEventListener('auxclick', (e) => {
+        if (e.button !== 1 || sup || isSub(a)) return;
+        e.preventDefault();
+        ctx.keepPanelOnBlur('folder-middle', true);
+        p.addEventListener('mouseleave', () => { ctx.keepPanelOnBlur('folder-middle', false); if (!document.hasFocus()) ctx.closePanel(); }, { once: true });
+        const wins = winsOf(a);
+        if (wins.length) window.ay.raiseWindow(wins[0].hwnd); else s.launchApp(a.path, { name: nm(a) });
+      });
       // clic droit : « Fermer » (une fenêtre au choix s'il y en a plusieurs) et « Fermer toutes les fenêtres »
       b.addEventListener('contextmenu', (e) => {
         e.preventDefault();

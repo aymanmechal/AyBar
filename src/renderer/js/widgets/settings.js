@@ -55,10 +55,9 @@
     if (AY.asleep) { const off = AY.bus.on('asleep', (v) => { if (!v) { off(); setTimeout(() => newsToast(u), 3000); } }); return; }
     window.ay.setConfig({ seenVersion: u.current });
     const e = entryOf(u.current);
-    const n = AY.agendaToast({ title: `AyBar ${u.current} installée`, body: e ? e.items[0] : 'Ce qui a changé : Réglages → À propos' },
-      { crest: '../../assets/logo.svg', action: { label: 'Voir les nouveautés', run: AY.showNews } });
-    n.classList.add('ay-news-toast');
-    setTimeout(() => n.remove(), 45e3); // le point sur l'engrenage prend le relais
+    const id = AY.toast({ title: `AyBar ${u.current} installée`, body: e ? e.items[0] : 'Ce qui a changé : Réglages → À propos', img: '../../assets/logo.svg',
+      cls: 'ay-news-toast', buttons: [{ label: 'Fermer' }, { label: 'Voir les nouveautés', primary: true, run: AY.showNews }] });
+    setTimeout(() => AY.toast.close(id), 45e3); // le point sur l'engrenage prend le relais
   }
   window.ay.getUpdate().then((u) => setTimeout(() => newsToast(u), 4000)).catch(() => {});
   // Liste : version installée dépliée en tête, les précédentes repliées ; texte sélectionnable
@@ -173,6 +172,8 @@
       // Calendriers connectés, même forme pour tous : nom, service et accès, couleur (gérés dans la vue Calendriers de l'agenda)
       let icloud = { configured: false };
       window.ay.caldavState().then((s) => { icloud = s; if (p.isConnected && free()) draw(); }).catch(() => {});
+      let screens = []; // écrans branchés : choix de l'écran des bulles
+      window.ay.screens().then((l) => { screens = l; if (p.isConnected && free()) draw(); }).catch(() => {});
       const calendarRows = (c) => [
         ...(c.calendars || []).map((cal) => ({ name: cal.name, color: cal.color, svc: AY.calendarService(cal.url), sub: `${AY.calendarService(cal.url)} · lecture seule${cal.off ? ' · décoché' : ''}` })),
         ...(icloud.configured ? [{ name: icloud.user, color: (icloud.calendars.find((x) => x.on) || icloud.calendars[0]).color, svc: 'iCloud',
@@ -249,7 +250,9 @@
               ? '<span style="color:var(--bad)">Désactivé dans Windows</span> · <a href="#" data-act="startup-apps">Paramètres → Applications de démarrage</a>' : '')) +
           ui.sec('Écrans',
             ui.row('Dock sur chaque écran', sw('multiDock'), 'Un dock compact sur les autres écrans') +
-            ui.row('Apps de l\'écran seulement', sw('appsPerScreen'), 'Chaque dock montre les fenêtres de son écran')) +
+            ui.row('Apps de l\'écran seulement', sw('appsPerScreen'), 'Chaque dock montre les fenêtres de son écran') +
+            (c.multiDock === false || screens.length < 2 ? '' : ui.row('Bulles d\'AyBar', seg('toastScreen', screens.map((s) => [s.key || 'auto', s.key ? `${s.name}${s.where ? ' · ' + s.where : ''}` : 'Principal'])),
+              'Rappels, alarmes, alertes. Écran principal en plein écran (jeu, film) : elles vont sur un autre écran'))) +
           ui.sec('Horloge, agenda et météo',
             ui.row('Rappel des événements', seg('eventReminder', [[0, 'Non'], [5, '5'], [10, '10'], [15, '15'], [30, '30']]), 'Minutes avant le début') +
             ui.row('Prochain événement', seg('nextEvent', [[0, 'Non'], [12, '12 h'], [72, '3 jours'], [168, '7 jours']]),

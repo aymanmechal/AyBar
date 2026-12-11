@@ -11,6 +11,7 @@ const power = require('./power');
 const appbar = require('./appbar');
 const maximize = require('./maximize');
 const mouse = require('./mouse');
+const bus = require('../core/bus');
 
 function setSecAway(d, v) {
   if (d.away === v || d.win.isDestroyed()) return;
@@ -45,7 +46,24 @@ async function checkSecondaryFullscreen() {
     if (d.votes >= 2) d.fsAway = true; else if (!hit) d.fsAway = false;
     secSync(d);
   }
+  syncMainFs(covered.includes(dock.monKey(screen.getPrimaryDisplay())));
 }
+
+// Écran principal en plein écran (jeu, film) depuis plus de 3 s : chaque barre secondaire peut prendre sa barre
+// « plein écran » (une barre enregistrée, choisie en personnalisant cette barre). Un plein écran bref (vidéo ouverte par
+// erreur) ne change rien ; à la sortie, 2 s de marge (Alt+Tab, clic sur l'autre écran).
+const FS_BAR_ON = 3000, FS_BAR_OFF = 2000;
+let fsSince = 0, fsOffSince = 0;
+function syncMainFs(covered) {
+  const on = S.fullscreen || covered, now = Date.now();
+  if (on) { fsOffSince = 0; fsSince = fsSince || now; } else { fsSince = 0; fsOffSince = fsOffSince || now; }
+  const want = S.mainFs ? !fsOffSince || now - fsOffSince < FS_BAR_OFF : !!fsSince && now - fsSince >= FS_BAR_ON;
+  if (want === S.mainFs) return;
+  S.mainFs = want;
+  log(want ? 'plein écran principal : barres « plein écran » des autres écrans' : 'plein écran principal fini : barres habituelles');
+  for (const d of S.secondary.values()) if (!d.win.isDestroyed()) d.win.webContents.send('dock:mainfs', want);
+}
+bus.on('dock:loaded', (w) => { if (w !== S.win && S.mainFs) w.webContents.send('dock:mainfs', true); });
 
 // ---------------- Verrou de chaque barre secondaire : masquage automatique propre à son écran ----------------
 // Même comportement que la barre principale : rangée hors de l'écran, révélée en touchant le bord, rangée quand la souris part

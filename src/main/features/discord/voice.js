@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const { app, ipcMain, net, safeStorage } = require('electron');
 const { log } = require('../../core/log');
-const { config } = require('../../core/config');
+const { barsInUse } = require('../../core/config');
 const timers = require('../../core/timers');
 const dock = require('../../dock/windows');
 const rpcClient = require('./rpc');
@@ -35,8 +35,7 @@ const pub = () => ({ ...state, configured: !!creds });
 const push = () => dock.send('discord:voice', pub());
 const set = (o) => { Object.assign(state, o); push(); };
 const fail = (error, status = 'error') => Object.assign(new Error(error), { ui: { status, error } });
-const inDock = () => [config.widgets, config.widgetsSecondary, ...Object.values(config.widgetsScreens || {})]
-  .some((l) => Array.isArray(l) && l.some((id) => String(id).split('@')[0] === 'discord'));
+const inDock = () => barsInUse().some((l) => l.some((id) => String(id).split('@')[0] === 'discord'));
 
 async function save() { fs.writeFileSync(file(), await safeStorage.encryptStringAsync(JSON.stringify(creds)), { mode: 0o600 }); }
 async function load() {

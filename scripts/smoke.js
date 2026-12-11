@@ -1114,6 +1114,55 @@ if (!WIN) {
   if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 600));
 }
 
+// Minuteur : alarme douce jusqu'à « Arrêter » (bulle, tuile qui respire, +5 min) et mode Réveil
+{
+  const dir = path.join(OUT, 'alarme');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ widgets: ['start', 'apps', 'timer', 'clock', 'settings'], welcomed: true }));
+  const JS2 = `(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const p = document.querySelector('#panel'), r = {};
+    p.querySelector('[data-mode=alarm]').click(); await wait(200);
+    p.querySelector('.tm-rv-add').t.value = '07:30'; p.querySelector('[data-rep=weekdays]').click(); await wait(100);
+    p.querySelector('.tm-rv-add').requestSubmit(); await wait(200);
+    r.list = [...p.querySelectorAll('.tm-rv')].map((n) => n.querySelector('b').textContent + ' ' + n.querySelector('small').textContent.split(' · ')[0]);
+    r.leds = !!p.querySelector('[data-act=leds].on');
+    AY.timerAlarm.start('Minuteur terminé', '5 min écoulées'); await wait(1800);
+    const toast = () => document.querySelector('.ag-toast.tm-ring-toast');
+    r.toast = toast() ? [...toast().querySelectorAll('button')].map((b) => b.textContent) : null;
+    r.ringing = !!document.querySelector('.w-timer.ringing');
+    r.panelRing = !!p.querySelector('.tm-ring.on');
+    toast().querySelector('button').click(); await wait(1500);
+    r.snoozed = !AY.timerAlarm.ringing() && !!AY.timerAlarm.ring() && !toast() && !document.querySelector('.w-timer.ringing');
+    AY.timerAlarm.stop(); await wait(600);
+    r.stopped = !AY.timerAlarm.ring() && !p.querySelector('.tm-ring');
+    console.warn('ALARME ' + JSON.stringify(r));
+    return 1;
+  })()`;
+  const t = Date.now();
+  spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+    cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+    env: { ...process.env, ...(WIN ? {} : { AYBAR_FAKE: '1' }), AYBAR_SNAPSHOT: path.join(OUT, 'alarme.png'), AYBAR_SNAPSHOT_PANEL: 'timer', AYBAR_SNAPSHOT_JS2: JS2, AYBAR_SNAPSHOT_DELAY: '4000' },
+  });
+  const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+  let r = {};
+  try { r = JSON.parse(/ALARME (\{.*\})/.exec(log)[1]); } catch {}
+  const checks = [
+    ['réveil ajouté : 07:30, en semaine', JSON.stringify(r.list) === JSON.stringify(['07:30 En semaine'])],
+    ['LED Lueur cochées par défaut', r.leds === true],
+    ['alarme : bulle +5 min / Arrêter, tuile et panneau qui respirent', JSON.stringify(r.toast) === '["+5 min","Arrêter"]' && r.ringing === true && r.panelRing === true],
+    ['+5 min : se tait et reste reportée', r.snoozed === true],
+    ['Arrêter : plus d\'alarme', r.stopped === true],
+    ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} minuteur : alarme douce et réveil (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 600));
+}
+
 // À propos (Réglages) : logo et mot-symbole chargés depuis assets/, promesse, version, liens, ligne Nouveautés ; barre de marque sous le widget ouvert
 {
   const dir = path.join(OUT, 'a-propos');

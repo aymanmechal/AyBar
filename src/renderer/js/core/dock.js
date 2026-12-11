@@ -2,7 +2,7 @@
 // pleine largeur (fenêtre maximisée), position envoyée au processus principal.
 (() => {
   const K = AY._;
-  const { $, h, widgetsOf, iconsOf, SCREEN_KEY } = K;
+  const { $, h, widgetsOf, iconsOf } = K;
   // icône d'un widget : celle déclarée par le widget (AY.register({ icon })), sinon une grille
   const iconOf = (id) => { const n = (K.registry.get(id) || {}).icon; return n && Icons.has(n) ? n : 'grid'; };
 
@@ -184,7 +184,7 @@
   function setIconOnly(id, on) {
     const l = iconsOf(K.config).filter((x) => x !== id);
     if (on) l.push(id);
-    window.ay.setConfig(SCREEN_KEY ? { iconWidgetsScreens: { ...K.config.iconWidgetsScreens, [SCREEN_KEY]: l } } : { iconWidgets: l });
+    K.saveList('iconWidgets', l);
   }
   window.addEventListener('resize', () => fitDock());
   // un widget change de largeur (app lancée ou fermée, titre…) : le groupe du milieu de la barre pleine largeur est recentré

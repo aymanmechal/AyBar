@@ -14,7 +14,7 @@
   window.ay.onMove(set);
   const toastIcon = `data:image/svg+xml,${encodeURIComponent(Icons.get('walk', 32).replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"').replace(/currentColor/g, GREEN))}`;
   const stood = () => window.ay.moveBreak().then(set).catch(() => {});
-  window.ay.onMoveAlert((a) => AY.agendaToast({ title: a.title, body: a.body }, { crest: toastIcon, action: { label: 'Je me suis levé', run: stood } }));
+  window.ay.onMoveAlert((a) => AY.toast({ title: a.title, body: a.body, img: toastIcon, buttons: [{ label: 'Fermer' }, { label: 'Je me suis levé', primary: true, run: stood }] }));
   window.ay.onMoveShow(() => { const el = document.querySelector('.w-move'); if (el) AY.togglePanel('move', el, true); });
 
   const sat = () => (st.since ? Math.max(0, Math.floor((Date.now() - st.since) / 60e3)) : 0);
