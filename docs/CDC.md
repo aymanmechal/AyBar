@@ -330,3 +330,4 @@ Légende : ✅ fait et testé · 🟡 fait mais pas testé en réel, ou partiel 
 | 8.283 | Version 1.0.36 publiée (renommer une app) ; erreur au démarrage du widget Apps (apps et dossiers invisibles, rien d'effacé), corrigée en 1.0.37 | ✅ |
 | 8.284 | Version 1.0.37 publiée (apps et dossiers de nouveau affichés). Publication 48389702853, mise à jour réelle 48390394491 | ✅ |
 | 8.285 | Version 1.0.38 publiée (Renommer… dans un dossier rouvre le panneau, nom à jour dans la grille). CI 48396244535, publication 48407370201 | ✅ |
+| 8.286 | Version 1.0.40 publiée (Lueur : interrupteur Allumé / Éteint par appareil, « Éteint jusqu'à 20:00 », rôle « Lueur n'y touche pas »). CI 48787839250 (Windows OK ; Linux : 2 échecs déjà présents en 1.0.39, plein écran et agenda), publication 48792474101 | ✅ |
