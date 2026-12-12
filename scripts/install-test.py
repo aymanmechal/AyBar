@@ -4,6 +4,7 @@ la ferme comme le fait l'installeur (« AyBar.exe --quit »), puis désinstalle.
 Lancé après « electron-builder --win nsis ». Rien à faire à la main."""
 import ctypes, glob, json, os, subprocess, sys, time, winreg
 
+sys.stdout.reconfigure(encoding='utf-8')  # le journal contient des symboles (⚠) que cp1252 ne sait pas écrire
 u = ctypes.windll.user32
 APPDATA = os.environ['APPDATA']
 DATA = os.path.join(APPDATA, 'AyBar')
