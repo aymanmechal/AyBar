@@ -92,6 +92,9 @@ const DEFAULT_CONFIG = {
   savedBars: [],               // barres enregistrées (mode personnalisation) : [{ id, title, created (ms), widgets, iconWidgets, deckBar }]
   fsBarScreens: {},            // clé de l'écran secondaire -> id d'une barre enregistrée, montrée quand l'écran principal est en plein écran
   toastScreen: 'auto',         // bulles d'AyBar : 'auto' (écran principal, un autre s'il est en plein écran), '' (principal) ou clé d'écran
+  cinema: false,               // mode cinéma : écran principal en plein écran depuis 3 s -> les autres écrans passent au noir (features/cinema)
+  cinemaShade: 'black',        // 'black' (noir complet) | 'dim' (assombris, on devine encore leur contenu)
+  cinemaWake: 'click',         // les écrans se rallument : 'click' (clic dessus) | 'mouse' (dès que la souris arrive dessus)
 };
 const STYLES = ['peche', 'glass', 'liquid', 'solid', 'midnight', 'pop', 'mocha', 'terminal', 'clay'];
 const MODES = ['auto', 'light', 'dark', 'hours', 'sun'];
@@ -129,6 +132,8 @@ function update(patch) {
   patch = { ...patch };
   if ('style' in patch && !STYLES.includes(patch.style)) delete patch.style; // style inconnu : ignoré (pas de dock sans thème)
   if ('mode' in patch && !MODES.includes(patch.mode)) delete patch.mode;
+  if ('cinemaShade' in patch && !['black', 'dim'].includes(patch.cinemaShade)) delete patch.cinemaShade;
+  if ('cinemaWake' in patch && !['click', 'mouse'].includes(patch.cinemaWake)) delete patch.cinemaWake;
   for (const k of ['dayStart', 'nightStart']) if (k in patch && !isTime(patch[k])) delete patch[k];
   if ('sunPos' in patch && patch.sunPos !== null) { const p = cleanPos(patch.sunPos); if (p) patch.sunPos = p; else delete patch.sunPos; }
   const prev = { ...config };

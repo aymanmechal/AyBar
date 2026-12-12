@@ -7,14 +7,17 @@ const { ipcMain, webContents } = require('electron');
 const { config } = require('../core/config');
 const S = require('../core/state');
 const dock = require('./windows');
+const { log } = require('../core/log');
 
 function target() {
   const main = { key: '', win: S.win, shown: !S.parked && !S.fullscreen };
-  const docks = [main, ...[...S.secondary.values()].filter((d) => !d.display.fake).map((d) => ({ key: d.key, win: d.win, shown: !d.away }))]
+  const docks = [main, ...[...S.secondary.values()].map((d) => ({ key: d.key, win: d.win, shown: !d.away }))]
     .filter((d) => d.win && !d.win.isDestroyed());
   const want = config.toastScreen === 'auto' || config.toastScreen == null ? '' : config.toastScreen;
   const order = [...docks.filter((d) => d.key === want), ...docks.filter((d) => d.key !== want)];
-  return (order.find((d) => d.shown) || order[0] || {}).win;
+  const d = order.find((x) => x.shown) || order[0] || {};
+  if (d.key) log('bulle sur l\'écran ' + d.key);
+  return d.win;
 }
 
 ipcMain.handle('toast:show', (e, t) => {

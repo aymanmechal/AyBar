@@ -252,7 +252,11 @@
             ui.row('Dock sur chaque écran', sw('multiDock'), 'Un dock compact sur les autres écrans') +
             ui.row('Apps de l\'écran seulement', sw('appsPerScreen'), 'Chaque dock montre les fenêtres de son écran') +
             (c.multiDock === false || screens.length < 2 ? '' : ui.row('Bulles d\'AyBar', seg('toastScreen', screens.map((s) => [s.key || 'auto', s.key ? `${s.name}${s.where ? ' · ' + s.where : ''}` : 'Principal'])),
-              'Rappels, alarmes, alertes. Écran principal en plein écran (jeu, film) : elles vont sur un autre écran'))) +
+              'Rappels, alarmes, alertes. Écran principal en plein écran (jeu, film) : elles vont sur un autre écran')) +
+            (screens.length < 2 ? '' : ui.row('Mode cinéma', sw('cinema'), c.hideOnFullscreen === false ? 'Active d\'abord « Masquer en plein écran » (Dock)'
+              : 'Film ou jeu en plein écran depuis 3 s : les autres écrans passent au noir') +
+            (screens.length < 2 || !c.cinema ? '' : ui.row('Autres écrans', seg('cinemaShade', [['black', 'Noirs'], ['dim', 'Assombris']])) +
+              ui.row('Les rallumer', seg('cinemaWake', [['click', 'Clic dessus'], ['mouse', 'Souris dessus']]), 'Ils restent allumés jusqu\'au prochain plein écran')))) +
           ui.sec('Horloge, agenda et météo',
             ui.row('Rappel des événements', seg('eventReminder', [[0, 'Non'], [5, '5'], [10, '10'], [15, '15'], [30, '30']]), 'Minutes avant le début') +
             ui.row('Prochain événement', seg('nextEvent', [[0, 'Non'], [12, '12 h'], [72, '3 jours'], [168, '7 jours']]),

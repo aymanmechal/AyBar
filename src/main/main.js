@@ -82,6 +82,7 @@ require('./features/lueur');
 require('./features/move');
 require('./features/deck');
 require('./features/alarm');
+require('./features/cinema');
 require('./dock/toasts');
 require('./app/backup');
 require('./app/settings');

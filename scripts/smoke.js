@@ -751,12 +751,13 @@ for (const panel of panels) {
   if (bad.length) console.log('    résultats ' + JSON.stringify({ a, b, s, u, d }).slice(0, 1500));
 }
 // Plein écran sur l'écran principal (simulé, hors Windows) : son dock est rangé et dort, mais le minuteur lancé depuis
-// l'écran 2 avance sur les docks des écrans 2 et 3 ; la fin du minuteur est notifiée une seule fois et s'affiche partout.
+// l'écran 2 avance sur les docks des écrans 2 et 3 ; la fin du minuteur sonne partout, avec une seule bulle, sur un autre écran.
+// Mode cinéma coché : voile noir après 3 s de plein écran, retiré par la sonnerie.
 if (!WIN) {
   const dir = path.join(OUT, 'plein-ecran');
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ widgetsSecondary: ['start', 'apps', 'timer', 'clock'], welcomed: true }));
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ widgetsSecondary: ['start', 'apps', 'timer', 'clock'], cinema: true, welcomed: true }));
   const NOTIF = `const n0 = AY.notify; AY.notify = (t, b) => { console.warn('NOTIF-TEST ' + t); return n0(t, b); };`;
   const SEC_JS = `(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -788,7 +789,9 @@ if (!WIN) {
     ['dock principal rangé et en veille', /plein écran : dock masqué/.test(log) && /PRINCIPAL-ASLEEP true/.test(log)],
     ['écran 2 : minuteur lancé, la tuile avance', moves(e2)],
     ['écran 3 : même minuteur, la tuile avance', moves(e3)],
-    ['fin affichée sur l\'écran 3, notifiée une seule fois', e3.end === 'Terminé' && (log.match(/NOTIF-TEST AyBar · Minuteur/g) || []).length === 1],
+    ['fin : « Ça sonne » sur l\'écran 3, une seule bulle, sur un écran secondaire', e3.end === 'Ça sonne' && (log.match(/bulle sur l'écran -?\d+,\d+/g) || []).length === 1],
+    ['mode cinéma : écran voilé après 3 s de plein écran, rallumé par l\'alarme', /plein écran principal : barres/.test(log) && /mode cinéma : 1 écran\(s\) en noir/.test(log)
+      && log.indexOf('mode cinéma : écrans rallumés') > log.indexOf('mode cinéma : 1 écran')],
     ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
   ];
   const bad = checks.filter(([, ok]) => !ok);
@@ -2295,7 +2298,7 @@ async function agendaTest() {
     r.events = AY.store.get('events', []).length;
     r.remote = AY.calendarItems().some((e) => e.title === 'Rendez-vous banque');
     const meet = () => [...document.querySelectorAll('.ag-toast')].filter((n) => /Réunion manquée/.test(n.textContent));
-    const b = meet()[0] && meet()[0].querySelector('[data-snooze="1h"]');
+    const b = meet()[0] && [...meet()[0].querySelectorAll('button')].find((x) => x.textContent === 'Rappeler dans 1 h');
     if (b) { b.click(); await w(200); }
     r.snooze = AY.store.get('agenda.snooze', []).map((s) => Math.round((s.at - Date.now()) / 60e3));
     r.toastsAfter = meet().length;

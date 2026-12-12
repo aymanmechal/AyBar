@@ -4,6 +4,13 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.41', date: '2026-12-12',
+    items: [
+      'Mode cinéma (Réglages → Écrans, désactivé par défaut) : quand l\'écran principal est en plein écran depuis 3 s (film, jeu), les autres écrans passent au noir. Un clic dessus les rallume jusqu\'au prochain plein écran.',
+      'Mode cinéma : au choix, écrans noirs ou juste assombris, et rallumés au clic ou dès que la souris arrive dessus. Une alarme du minuteur les rallume.',
+    ],
+  },
+  {
     version: '1.0.40', date: '2026-12-11',
     items: [
       'Lueur : chaque appareil a son interrupteur Allumé / Éteint. Un clic l\'éteint vraiment (LED noires, ampoule éteinte) ; il faut Lueur 1.3.0.',

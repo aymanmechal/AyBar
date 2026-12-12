@@ -26,7 +26,7 @@ function setSecAway(d, v) {
 }
 // Plein écran sur un écran secondaire : le dock de cet écran s'efface (pas de révélation au bord ici)
 async function checkSecondaryFullscreen() {
-  if (!S.secondary.size) return;
+  if (!S.secondary.size) return syncMainFs(false); // mode cinéma sans barre sur les autres écrans
   syncSecAuto(); // docks secondaires recréés (écran branché, déplacé) : leur verrou est réappliqué
   let mon = '', state = 0, sure = false, covered = [];
   if (config.hideOnFullscreen) {
@@ -62,6 +62,7 @@ function syncMainFs(covered) {
   S.mainFs = want;
   log(want ? 'plein écran principal : barres « plein écran » des autres écrans' : 'plein écran principal fini : barres habituelles');
   for (const d of S.secondary.values()) if (!d.win.isDestroyed()) d.win.webContents.send('dock:mainfs', want);
+  bus.emit('dock:mainfs', want);
 }
 bus.on('dock:loaded', (w) => { if (w !== S.win && S.mainFs) w.webContents.send('dock:mainfs', true); });
 
