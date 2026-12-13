@@ -13,6 +13,7 @@ const paths = require('../../core/paths');
 const timers = require('../../core/timers');
 const { writeJson, readJson } = require('../../core/util');
 const dock = require('../../dock/windows');
+const lueur = require('../lueur');
 
 const STEP = 30e3;
 const BREAK_S = 300;
@@ -63,6 +64,7 @@ function remind(now) {
   if (Notification.isSupported()) {
     const n = new Notification({ title, body, icon: paths.TRAY_ICON, silent: true });
     n.on('click', () => dock.sendPrimary('move:show'));
+    lueur.notifFrom('aybar:bouger', 'AyBar · Bouger', '3fb27f');
     n.show();
   }
   dock.sendPrimary('move:alert', { title, body });

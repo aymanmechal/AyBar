@@ -192,4 +192,11 @@ function alarmGlow(on) {
     .catch((e) => log('lueur : alarme', e.message));
 }
 
-Object.assign(module.exports, { alarmGlow });
+// Origine d'une notification Windows montrée par AyBar (WhatsApp Web, Foot, agenda…) : Lueur la fait respirer dans la
+// couleur de l'appli d'origine au lieu de celle d'AyBar (Lueur 1.3.2 ; avant, la requête échoue sans rien changer).
+// Toutes les notifications d'AyBar ont le même identifiant Windows : sans cette annonce, Lueur ne peut pas les distinguer.
+function notifFrom(app, label, color = '') {
+  call(`/notif/from?app=${encodeURIComponent(app)}&label=${encodeURIComponent(label)}${color ? '&color=' + color : ''}`).catch(() => {});
+}
+
+Object.assign(module.exports, { alarmGlow, notifFrom });

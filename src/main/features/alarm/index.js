@@ -18,6 +18,7 @@ ipcMain.handle('alarm:ring', (_e, { title, body, lueur: glow }) => {
   hide();
   shown = new Notification({ title: String(title || 'AyBar'), body: String(body || ''), icon: paths.TRAY_ICON, silent: true });
   shown.on('click', () => dock.sendPrimary('alarm:clicked'));
+  lueur.notifFrom('aybar:alarme', 'AyBar · Alarme', 'ff6b45');
   shown.show();
 });
 ipcMain.handle('alarm:stop', () => { hide(); lueur.alarmGlow(false); });

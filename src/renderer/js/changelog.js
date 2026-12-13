@@ -4,6 +4,13 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.42', date: '2026-12-13',
+    items: [
+      'Lueur : un message reçu dans le mini WhatsApp fait respirer les LED en vert WhatsApp (ta règle WhatsApp dans Lueur), plus dans la couleur d\'AyBar. Il faut Lueur 1.3.2.',
+      'Lueur : les autres notifications d\'AyBar ont leur couleur (Foot : celle de l\'équipe ; Agenda, Bouger, Alarme). Dans Lueur → Notifications, « Ajouter une appli » les propose à part (« AyBar · Foot »…) pour changer leur couleur ou les couper.',
+    ],
+  },
+  {
     version: '1.0.41', date: '2026-12-12',
     items: [
       'Mode cinéma (Réglages → Écrans, désactivé par défaut) : quand l\'écran principal est en plein écran depuis 3 s (film, jeu), les autres écrans passent au noir. Un clic dessus les rallume jusqu\'au prochain plein écran.',

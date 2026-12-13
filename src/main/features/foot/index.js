@@ -13,6 +13,7 @@ const timers = require('../../core/timers');
 const paths = require('../../core/paths');
 const { writeJson, readJson } = require('../../core/util');
 const dock = require('../../dock/windows');
+const lueur = require('../lueur');
 const espn = require('./espn');
 
 const MIN = 60e3;
@@ -99,6 +100,7 @@ function alert(key, t, title, body) {
   if (Notification.isSupported()) {
     const n = new Notification({ title, body, icon: paths.TRAY_ICON });
     n.on('click', () => dock.sendPrimary('foot:show'));
+    lueur.notifFrom('aybar:foot', 'AyBar · Foot', t.color || '');
     n.show();
   }
   dock.sendPrimary('foot:alert', { title, body, color: t.color, crest: cache.logos[t.id] || '' });

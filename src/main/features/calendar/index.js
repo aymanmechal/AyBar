@@ -10,6 +10,7 @@ const cfg = require('../../core/config');
 const { config } = cfg;
 const paths = require('../../core/paths');
 const dock = require('../../dock/windows');
+const lueur = require('../lueur');
 const ical = require('./ical');
 const caldav = require('./caldav');
 const foot = require('../foot');
@@ -88,6 +89,7 @@ ipcMain.handle('calendar:remind', (_e, { title, body }) => {
   if (!Notification.isSupported()) return;
   const n = new Notification({ title, body, icon: paths.TRAY_ICON });
   n.on('click', () => dock.sendPrimary('calendar:show'));
+  lueur.notifFrom('aybar:agenda', 'AyBar · Agenda', '0a84ff');
   n.on('show', () => log('rappel : notification Windows affichée'));
   n.on('failed', (_e, err) => log('rappel : notification refusée par Windows', err));
   n.show();

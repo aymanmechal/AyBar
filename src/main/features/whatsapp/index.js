@@ -12,6 +12,20 @@ const { log } = require('../../core/log');
 const { config } = require('../../core/config');
 const dock = require('../../dock/windows');
 const theme = require('../../dock/theme');
+const lueur = require('../lueur');
+
+// Notifications de WhatsApp Web : Windows les montre au nom d'AyBar. La page signale chacune (console) pour que Lueur
+// les fasse respirer en vert WhatsApp, comme l'appli WhatsApp, et non dans la couleur d'AyBar.
+const WA_APP = '5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App'; // identifiant Windows de l'appli WhatsApp (sa règle dans Lueur)
+const MARK = 'aybar:wa-notif';
+const SPY = `(() => {
+  if (window.__ayNotif || !window.Notification) return;
+  window.__ayNotif = true;
+  const N = window.Notification, say = () => console.debug('${MARK}');
+  window.Notification = class extends N { constructor(t, o) { say(); super(t, o); } };
+  const sw = window.ServiceWorkerRegistration && ServiceWorkerRegistration.prototype, show = sw && sw.showNotification;
+  if (show) sw.showNotification = function (...a) { say(); return show.apply(this, a); };
+})()`;
 
 const URL = 'https://web.whatsapp.com/';
 const W = 640, H = 740, BAR = 40, GAP = 8, NEED = 780; // NEED : largeur de page voulue par WhatsApp, plus une marge
@@ -58,6 +72,8 @@ function create() {
   // « (3) WhatsApp » : le nombre de discussions non lues, pour la pastille de la tuile
   wc.on('page-title-updated', (_e, t) => { const m = /^\((\d+)\)/.exec(t); push({ unread: m ? +m[1] : 0 }); });
   wc.on('did-finish-load', layout); // le zoom se perd à chaque chargement
+  wc.on('dom-ready', () => wc.executeJavaScript(SPY).catch(() => {}));
+  wc.on('console-message', (e) => { if (e.message === MARK) lueur.notifFrom(WA_APP, 'WhatsApp', '25d366'); });
   wc.on('render-process-gone', (_e, d) => { log('whatsapp render-process-gone', d.reason); quit(); });
   win.on('resize', layout);
   win.on('show', () => push({ shown: true }));
