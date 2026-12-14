@@ -4,6 +4,13 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.44', date: '2026-12-14',
+    items: [
+      'Notes : « Mettre au clair » utilise maintenant Claude Haiku au lieu de Sonnet. C\'est plus rapide et ça prend beaucoup moins de ton quota Claude.',
+      'Notes : sans Claude Code ni Codex, tu peux mettre tes notes au clair gratuitement avec Gemini. Crée une clé gratuite sur aistudio.google.com/apikey et colle-la une fois dans le panneau. La clé est chiffrée sur ton PC.',
+    ],
+  },
+  {
     version: '1.0.43', date: '2026-12-14',
     items: [
       'Mode cinéma : c\'est maintenant un widget (catégorie Système), plus une option des Réglages. Ajoute-le au dock pour l\'utiliser.',

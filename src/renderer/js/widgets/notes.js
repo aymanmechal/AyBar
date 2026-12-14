@@ -129,12 +129,38 @@
       });
 
       // ---------- Mettre au clair (IA) ----------
-      const NO_AI = 'Mettre au clair : installe Claude Code (ou Codex CLI) sur ce PC pour corriger et mettre en forme la note';
-      window.ay.notesAi().then((a) => {
+      const NO_AI = 'Mettre au clair : corriger et mettre en forme la note avec une IA (Claude Code, Codex, ou Gemini gratuit)';
+      const setAi = (a) => {
         ai = a;
         aiBtn.classList.toggle('off', !a);
         aiBtn.title = a ? `Mettre au clair avec ${a.name} : orthographe, phrases plus claires, petite mise en page` : NO_AI;
-      });
+      };
+      window.ay.notesAi().then(setAi);
+      // ni Claude Code ni Codex : Gemini gratuit avec une clé Google AI Studio, collée ici une fois
+      const KEY_URL = 'https://aistudio.google.com/apikey';
+      const drawKey = (msg = '') => {
+        box.hidden = false;
+        box.innerHTML = `<div class="nt-key"><b>Mettre au clair gratuitement avec Gemini</b>
+          <span class="muted small">Crée une clé gratuite sur <a href="#" data-key-url>aistudio.google.com/apikey</a> (compte Google), puis colle-la ici.
+          Ta note part chez Google seulement quand tu cliques sur Mettre au clair. Offre gratuite : Google peut s'en servir pour améliorer ses modèles.
+          Avec Claude Code ou Codex installé, AyBar les utilise à la place.</span>
+          <input type="password" class="input" data-key placeholder="Colle ta clé (AIza…)" autocomplete="off" spellcheck="false">
+          ${msg ? `<span class="small nt-key-err">${esc(msg)}</span>` : ''}
+          <div class="nt-btns"><button class="btn" data-cancel>Annuler</button><button class="btn primary" data-key-save>Enregistrer la clé</button></div></div>`;
+        box.querySelector('[data-key-url]').onclick = (e) => { e.preventDefault(); window.ay.open(KEY_URL); };
+        box.querySelector('[data-cancel]').onclick = () => { box.hidden = true; ta.focus(); };
+        const inp = box.querySelector('[data-key]'), go = box.querySelector('[data-key-save]');
+        go.onclick = async () => {
+          go.disabled = true; go.textContent = 'Vérification…';
+          const r = await window.ay.notesGeminiKey(inp.value).catch((e) => ({ error: e.message }));
+          if (!p.isConnected) return;
+          if (r.error) { drawKey(r.error); return; }
+          setAi(await window.ay.notesAi());
+          box.hidden = true; say('Clé enregistrée : clique sur Mettre au clair.');
+        };
+        inp.onkeydown = (e) => { if (e.key === 'Enter') go.click(); };
+        setTimeout(() => inp.focus(), 30);
+      };
       const drawProposal = (tab) => {
         box.innerHTML = `<div class="seg nt-cmp"><button data-t="after" class="${tab === 'after' ? 'on' : ''}">Après</button><button data-t="before" class="${tab === 'before' ? 'on' : ''}">Avant</button></div>
           <div class="nt-md md nt-prop">${AY.md(tab === 'after' ? proposal.after : proposal.before)}</div>
@@ -151,7 +177,7 @@
       const stopWork = () => { window.ay.notesClarifyStop(); };
       aiBtn.onclick = async () => {
         if (busy) return;
-        if (!ai) { say(esc(NO_AI)); return; }
+        if (!ai) { drawKey(); return; }
         if (!ta.value.trim()) { say('La note est vide.'); return; }
         say('');
         busy = true; ta.readOnly = true; aiBtn.classList.add('busy');
@@ -169,6 +195,7 @@
           return;
         }
         box.hidden = true;
+        if (r.forgot || r.none) { setAi(null); drawKey(r.error); return; }
         if (r.error) say(esc(r.error), true);
       };
 
@@ -188,6 +215,8 @@
     .nt textarea { resize: none; }
     .nt-md { min-height: 272px; max-height: 360px; overflow: auto; padding: 8px 10px; border-radius: var(--r-ctl); background: var(--row); border: 1px solid var(--border); line-height: 1.5; overflow-wrap: anywhere; user-select: text; }
     .nt-ai { display: flex; flex-direction: column; gap: 8px; }
+    .nt-key { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: var(--r-ctl); background: var(--row); }
+    .nt-key .small { line-height: 1.45; } .nt-key-err { color: var(--bad); }
     .nt-cmp { align-self: flex-start; }
     .nt-prop { min-height: 160px; max-height: 260px; }
     .nt-btns { display: flex; justify-content: flex-end; gap: 6px; }

@@ -12,6 +12,7 @@ const { renameRetry } = require('../../core/util');
 const dock = require('../../dock/windows');
 const accounts = require('../claude/accounts');
 const chat = require('../claude/chat');
+const gemini = require('./gemini');
 
 const file = () => path.join(app.getPath('userData'), 'notes.md');
 
@@ -81,7 +82,8 @@ ipcMain.handle('notes:readPng', (_e, p) => {
 ipcMain.handle('notes:reveal', (_e, p) => { if (p && fs.existsSync(p)) shell.showItemInFolder(p); });
 
 // ---------------- Mettre au clair ----------------
-// Claude Code (`claude -p`, compte principal) s'il est installé, sinon Codex CLI (`codex exec`). La note ne part
+// Claude Code (`claude -p`, compte principal, Haiku : rapide et léger sur le quota) s'il est installé, sinon Codex CLI
+// (`codex exec`), sinon Gemini gratuit avec la clé de l'utilisateur (notes/gemini.js). La note ne part
 // que sur demande explicite (bouton), jamais en arrière-plan. Un seul travail à la fois, 2 min au plus.
 const ASK = `Tu reçois une note personnelle écrite rapidement. Réécris-la au propre :
 - corrige l'orthographe, la grammaire et la ponctuation ;
@@ -101,9 +103,20 @@ async function engine() {
   if (claude) return { name: 'Claude', cli: claude };
   const codex = await chat.findCli('codex');
   if (codex) return { name: 'ChatGPT (Codex)', cli: codex };
+  if (await gemini.has()) return { name: 'Gemini' };
   return null;
 }
 ipcMain.handle('notes:ai', async () => { const e = await engine(); return e && { name: e.name }; });
+
+function runGemini(text) {
+  const ac = new AbortController();
+  let late = false;
+  const t = setTimeout(() => { late = true; ac.abort(); }, MAX_MS);
+  job = { stop: () => ac.abort() };
+  return gemini.clarify(SYS, ASK + String(text) + '\n</note>\n', ac.signal)
+    .then((r) => (r.text ? { text: clean(r.text) } : late ? { error: 'Gemini met trop de temps à répondre : réessaie dans un instant' } : r))
+    .finally(() => { clearTimeout(t); job = null; });
+}
 
 // Réponse nettoyée : un modèle entoure parfois tout de ```markdown … ``` ou recopie les balises
 const clean = (s) => String(s || '').trim().replace(/^```[\w-]*\n([\s\S]*?)\n```$/, '$1').replace(/^<note>\n?|\n?<\/note>$/g, '').trim();
@@ -120,7 +133,7 @@ function run(e, text) {
   let args, env;
   if (e.name === 'Claude') {
     args = ['-p', '--output-format', 'json', '--tools', '""', '--setting-sources', '""', '--strict-mcp-config', '--disable-slash-commands',
-      '--model', 'sonnet', '--system-prompt', `"${SYS}"`];
+      '--model', 'haiku', '--system-prompt', `"${SYS}"`];
     env = chat.claudeEnv(e.cli, config.claudeMain || accounts.claudeDirs()[0]);
   } else {
     try { fs.unlinkSync(out); } catch {}
@@ -162,9 +175,9 @@ ipcMain.handle('notes:clarify', async (_e, text) => {
   if (!String(text || '').trim()) return { error: 'La note est vide' };
   if (job) job.stop();
   const e = await engine();
-  if (!e) return { error: 'Aucune IA trouvée sur ce PC (Claude Code ou Codex)' };
+  if (!e) return { error: 'Aucune IA : installe Claude Code ou Codex, ou colle une clé Gemini gratuite', none: true };
   const t0 = Date.now();
-  const r = await run(e, text);
+  const r = e.name === 'Gemini' ? await runGemini(text) : await run(e, text);
   log('notes : mise au clair', e.name, r.text ? 'ok' : r.canceled ? 'annulée' : 'échec', `${Date.now() - t0} ms`);
   return { ...r, by: e.name };
 });
