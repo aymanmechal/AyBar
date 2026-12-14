@@ -4,6 +4,15 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.43', date: '2026-12-14',
+    items: [
+      'Mode cinéma : c\'est maintenant un widget (catégorie Système), plus une option des Réglages. Ajoute-le au dock pour l\'utiliser.',
+      'Bouton « Assombrir maintenant » : les autres écrans passent au noir ou s\'assombrissent tout de suite, sans plein écran, jusqu\'à « Rallumer les écrans ».',
+      'Assombris : trois niveaux (Un peu, Moyen, Beaucoup), et l\'option « Les utiliser quand même » : les clics passent à travers, tu travailles sur un écran moins lumineux.',
+      'Le mode automatique (film ou jeu en plein écran) reste, avec les mêmes choix.',
+    ],
+  },
+  {
     version: '1.0.42', date: '2026-12-13',
     items: [
       'Lueur : un message reçu dans le mini WhatsApp fait respirer les LED en vert WhatsApp (ta règle WhatsApp dans Lueur), plus dans la couleur d\'AyBar. Il faut Lueur 1.3.2.',

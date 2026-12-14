@@ -95,6 +95,8 @@ const DEFAULT_CONFIG = {
   cinema: false,               // mode cinéma : écran principal en plein écran depuis 3 s -> les autres écrans passent au noir (features/cinema)
   cinemaShade: 'black',        // 'black' (noir complet) | 'dim' (assombris, on devine encore leur contenu)
   cinemaWake: 'click',         // les écrans se rallument : 'click' (clic dessus) | 'mouse' (dès que la souris arrive dessus)
+  cinemaDim: 85,               // assombris : 50 (léger) | 70 (moyen) | 85 (fort), en % de noir
+  cinemaThrough: false,        // assombris et utilisables : les clics passent à travers le voile (retiré depuis le widget)
 };
 const STYLES = ['peche', 'glass', 'liquid', 'solid', 'midnight', 'pop', 'mocha', 'terminal', 'clay'];
 const MODES = ['auto', 'light', 'dark', 'hours', 'sun'];
@@ -134,6 +136,7 @@ function update(patch) {
   if ('mode' in patch && !MODES.includes(patch.mode)) delete patch.mode;
   if ('cinemaShade' in patch && !['black', 'dim'].includes(patch.cinemaShade)) delete patch.cinemaShade;
   if ('cinemaWake' in patch && !['click', 'mouse'].includes(patch.cinemaWake)) delete patch.cinemaWake;
+  if ('cinemaDim' in patch && ![50, 70, 85].includes(patch.cinemaDim)) delete patch.cinemaDim;
   for (const k of ['dayStart', 'nightStart']) if (k in patch && !isTime(patch[k])) delete patch[k];
   if ('sunPos' in patch && patch.sunPos !== null) { const p = cleanPos(patch.sunPos); if (p) patch.sunPos = p; else delete patch.sunPos; }
   const prev = { ...config };

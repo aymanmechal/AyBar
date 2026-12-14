@@ -100,7 +100,7 @@ const ARGS = WIN ? ['.'] : ['.', '--no-sandbox'];
 const OUT = process.env.AYBAR_SMOKE_OUT || path.join(os.tmpdir(), 'aybar-smoke');
 fs.mkdirSync(OUT, { recursive: true });
 const panels = process.argv.slice(2).length ? process.argv.slice(2)
-  : ['', 'agenda', 'claude', 'status', 'network', 'settings', 'timer', 'todos', 'brightness', 'screentime', 'chatgpt', 'gemini', 'cursor', 'timeline', 'recycle', 'awake', 'snippets', 'calc', 'media', 'discord', 'notes', 'lueur', 'move'];
+  : ['', 'agenda', 'claude', 'status', 'network', 'settings', 'timer', 'todos', 'brightness', 'screentime', 'chatgpt', 'gemini', 'cursor', 'timeline', 'recycle', 'awake', 'snippets', 'calc', 'media', 'discord', 'notes', 'lueur', 'move', 'cinema'];
 const BAD = /\bERR\b|Icône inconnue|uncaught|render-process-gone|renderer error|TypeError|ReferenceError|is not a function|is not defined|compilation impossible|illisible/i;
 
 // Faux dossier Codex (limites ChatGPT) : un journal de session avec un relevé récent
@@ -1113,6 +1113,45 @@ if (!WIN) {
   const bad = checks.filter(([, ok]) => !ok);
   if (bad.length) failed++;
   console.log(`${bad.length ? '✗' : '✓'} icônes cachées : grille stable, clic droit (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 600));
+}
+
+// Mode cinéma (widget) : « Assombrir maintenant », assombri et utilisable, puis « Rallumer les écrans »
+if (!WIN) {
+  const dir = path.join(OUT, 'cinema');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ widgets: ['start', 'apps', 'cinema', 'clock', 'settings'], cinemaShade: 'dim', cinemaThrough: true, cinemaDim: 50, welcomed: true }));
+  const JS2 = `(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const p = document.querySelector('#panel'), now = () => p.querySelector('[data-now]'), r = {};
+    r.rows = [...p.querySelectorAll('.li-l')].map((n) => n.firstChild.textContent);
+    r.b1 = now().textContent; now().click(); await wait(1500);
+    r.on = document.querySelector('.w-cinema').classList.contains('cn-on'); r.state = p.querySelector('.cn-state b').textContent; r.b2 = now().textContent;
+    now().click(); await wait(1000);
+    r.off = !document.querySelector('.w-cinema').classList.contains('cn-on');
+    console.warn('CINEMA ' + JSON.stringify(r));
+    return 1;
+  })()`;
+  const t = Date.now();
+  spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+    cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+    env: { ...process.env, AYBAR_FAKE: '1', AYBAR_FAKE_SECONDARY: '1', AYBAR_SNAPSHOT: path.join(OUT, 'cinema.png'), AYBAR_SNAPSHOT_PANEL: 'cinema', AYBAR_SNAPSHOT_JS2: JS2, AYBAR_SNAPSHOT_DELAY: '4000' },
+  });
+  const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+  let r = {};
+  try { r = JSON.parse(/CINEMA (\{.*\})/.exec(log)[1]); } catch {}
+  const checks = [
+    ['réglages assombris : niveau, utilisables, sans « Les rallumer »', ['Assombrir', 'Les utiliser quand même'].every((x) => (r.rows || []).includes(x)) && !(r.rows || []).includes('Les rallumer')],
+    ['« Assombrir maintenant » : voile utilisable, tuile allumée', r.b1 === 'Assombrir maintenant' && r.on === true && r.state === 'Autres écrans assombris, utilisables'
+      && /mode cinéma : 1 écran\(s\) assombri\(s\), utilisables/.test(log)],
+    ['« Rallumer les écrans » : voile retiré', r.b2 === 'Rallumer les écrans' && r.off === true && /mode cinéma : écrans rallumés/.test(log)],
+    ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} mode cinéma : widget, assombri et utilisable (${((Date.now() - t) / 1000).toFixed(1)} s)`);
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 600));
 }
