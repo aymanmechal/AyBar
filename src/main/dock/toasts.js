@@ -20,6 +20,16 @@ function target() {
   return d.win;
 }
 
+// Bulle demandée par le processus principal (sans action) : se retire seule après ms
+function show(t, ms) {
+  const w = target();
+  if (!w) return;
+  const id = 'main-' + Date.now();
+  w.webContents.send('toast', { id, title: t.title, body: t.body || '', color: t.color || '#0a84ff', icon: t.icon || 'calendar', img: '', keep: false, cls: '',
+    buttons: [{ label: 'Fermer', primary: true }], from: 0 });
+  if (ms) setTimeout(() => dock.send('toast:close', id), ms);
+}
+
 ipcMain.handle('toast:show', (e, t) => {
   const w = target();
   if (w) w.webContents.send('toast', { ...t, from: e.sender.id });
@@ -29,3 +39,5 @@ ipcMain.handle('toast:act', (_e, { id, i, from }) => {
   if (wc && !wc.isDestroyed()) wc.send('toast:act', { id, i });
 });
 ipcMain.handle('toast:close', (_e, id) => dock.send('toast:close', id));
+
+module.exports = { show };

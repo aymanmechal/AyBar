@@ -4,6 +4,13 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.45', date: '2026-12-14',
+    items: [
+      'Ctrl+Alt+M : rien que Discord. Le son de toutes les autres apps (jeu, musique…) se coupe pour que tu entendes la conversation. Refais Ctrl+Alt+M pour tout remettre.',
+      'Les apps déjà muettes le restent, et le son revient même si tu quittes AyBar entre-temps.',
+    ],
+  },
+  {
     version: '1.0.44', date: '2026-12-14',
     items: [
       'Notes : « Mettre au clair » utilise maintenant Claude Haiku au lieu de Sonnet. C\'est plus rapide et ça prend beaucoup moins de ton quota Claude.',
