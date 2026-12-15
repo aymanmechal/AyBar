@@ -221,6 +221,10 @@ contextBridge.exposeInMainWorld('ay', {
   notesClarify: (text) => invoke('notes:clarify', text),
   notesClarifyStop: () => invoke('notes:clarifyStop'),
   notesGeminiKey: (key) => invoke('notes:geminiKey', key),
+  deckTaken: () => invoke('deck:taken'),
+  discordSolo: () => invoke('discord-solo:get'),
+  discordSoloToggle: () => invoke('discord-solo:toggle'),
+  onDiscordSolo: (cb) => on('discord-solo', cb),
   deckRun: (id) => invoke('deck:run', id),
   deckPick: (kind) => invoke('deck:pick', kind),
 });

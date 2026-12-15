@@ -12,7 +12,9 @@
     ['text', 'Taper un texte'], ['media', 'Multimédia'], ['aybar', 'Action AyBar'], ['cmd', 'Lancer une commande (avancé)'],
   ];
   const MEDIA = [['play', 'Lecture / pause'], ['next', 'Morceau suivant'], ['prev', 'Morceau précédent'], ['volUp', 'Volume +'], ['volDown', 'Volume −'], ['mute', 'Couper / remettre le son']];
-  const AYBAR = [['mic', 'Couper / rétablir le micro'], ['sound', 'Couper / remettre le son'], ...(AY.win ? [['boost', 'Boost (mode Jeu) marche / arrêt']] : []), ['desktop', 'Afficher le bureau']];
+  const AYBAR = [['mic', 'Couper / rétablir le micro'], ['sound', 'Couper / remettre le son'], ['discordsolo', 'Rien que Discord / tout remettre'],
+    ...(AY.win ? [['boost', 'Boost (mode Jeu) marche / arrêt']] : []), ['desktop', 'Afficher le bureau'], ['cinema', 'Mode cinéma : voiler / rallumer'],
+    ['awake', 'Garder éveillé marche / arrêt'], ['autohide', 'Masquer le dock marche / arrêt']];
   const TEMPLATES = [
     { label: 'Micro Discord', icon: 'lib:micoff', color: '#5865f2', steps: [{ type: 'keys', value: 'Ctrl+Maj+M' }],
       hint: 'Ctrl+Maj+M coupe ou rétablit ton micro dans Discord (raccourci de base). Tu l\'as changé ? Discord → Paramètres → Raccourcis.' },
@@ -21,6 +23,8 @@
     { label: 'Capture', icon: 'lib:dkCut', color: '', steps: [{ type: 'keys', value: 'Win+Maj+S' }],
       hint: 'Win+Maj+S ouvre l\'outil Capture de Windows : tu choisis la zone, l\'image part dans le presse-papiers.' },
     { label: 'Calculatrice', icon: 'lib:dkCalc', color: '', steps: [{ type: 'url', value: 'ms-calculator:' }] },
+    { label: 'Rien que Discord', icon: 'lib:headphones', color: '#5865f2', steps: [{ type: 'aybar', value: 'discordsolo' }],
+      hint: 'Coupe le son de toutes les apps sauf Discord (jeu, musique) pour entendre la conversation. Rappuie pour tout remettre. Donne-lui une touche du clavier pour le faire en jeu.' },
     { label: 'Couper mon micro', icon: 'lib:micoff', color: '#141414', steps: [{ type: 'aybar', value: 'mic' }],
       hint: 'Coupe le micro de Windows : plus aucune app ne t\'entend, Discord compris.' },
     { label: 'Lecture / pause', icon: 'lib:playFill', color: '', steps: [{ type: 'media', value: 'play' }] },
@@ -35,7 +39,7 @@
   const typeIcon = (s) => {
     if (!s) return 'deck';
     if (s.type === 'media') return { play: 'playFill', next: 'skip', prev: 'dkPrev', volUp: 'vol2', volDown: 'vol1', mute: 'volx' }[s.value] || 'playFill';
-    if (s.type === 'aybar') return { mic: 'micoff', sound: 'volx', boost: 'bolt', desktop: 'desktop' }[s.value] || 'deck';
+    if (s.type === 'aybar') return { mic: 'micoff', sound: 'volx', boost: 'bolt', desktop: 'desktop', discordsolo: 'headphones', cinema: 'monitorPlay', awake: 'coffee', autohide: 'deck' }[s.value] || 'deck';
     return { app: 'folder', url: 'globe', keys: 'dkKeys', text: 'dkText', cmd: 'dkTerm' }[s.type] || 'deck';
   };
   const appIcons = new Map();
@@ -147,6 +151,10 @@
           ${i < b.steps.length - 1 ? `<label class="dk-wait">puis attendre <input class="input num" type="number" min="0" max="10000" step="100" data-w value="${Number(s.wait) || 0}"> ms</label>` : ''}
         </div>`).join('')}</div>
         ${b.steps.length < 10 ? '<button type="button" class="btn small dk-more" data-more>Enchaîner une autre action</button>' : ''}
+        <div class="sec-h">Touche du clavier</div>
+        <div class="dk-row"><input class="input dk-hk" data-hk placeholder="Aucune : clique ici, puis appuie sur les touches" value="${esc(b.hotkey || '')}" aria-label="Touche du clavier">
+          ${b.hotkey ? '<button type="button" class="btn small" data-hk-del>Retirer</button>' : ''}</div>
+        ${o.taken ? '<p class="dk-hint">Cette touche est déjà prise par une autre app (ou un autre bouton) : elle ne lance rien. Choisis-en une autre.</p>' : '<p class="muted small dk-hkt">Lance le bouton de partout, même en jeu. Avec Ctrl, Alt ou Win (ex. Ctrl+Alt+M), ou une touche F seule.</p>'}
         <p class="dk-err" role="alert" hidden></p>
         <div class="dk-foot"><button type="button" class="btn small" data-cancel>Annuler</button><button class="btn small primary">${o.isNew ? 'Ajouter le bouton' : 'Enregistrer le bouton'}</button></div>
       </form>`;
@@ -217,10 +225,24 @@
       const more = p.querySelector('[data-more]');
       if (more) more.onclick = () => { const last = b.steps[b.steps.length - 1]; if (!last.wait) last.wait = 500; b.steps.push({ type: 'keys', value: '', wait: 0 }); draw(); };
       p.querySelector('[data-cancel]').onclick = () => o.onCancel();
+      const hk = p.querySelector('[data-hk]');
+      hk.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab') return;
+        e.preventDefault(); e.stopPropagation();
+        const mods = [e.ctrlKey && 'Ctrl', e.shiftKey && 'Maj', e.altKey && 'Alt', e.metaKey && 'Win'].filter(Boolean);
+        const key = keyOf(e);
+        hk.value = key ? joinKeys(mods, key) : mods.length ? joinKeys(mods, '') + '+…' : hk.value;
+        if (key) { b.hotkey = hk.value; o.taken = false; }
+      });
+      hk.addEventListener('blur', () => { hk.value = b.hotkey || ''; });
+      const hkDel = p.querySelector('[data-hk-del]');
+      if (hkDel) hkDel.onclick = () => { b.hotkey = ''; o.taken = false; draw(); };
       f.onsubmit = (e) => {
         e.preventDefault();
         const bad = b.steps.map((s, i) => [i, missing(s)]).find(([, m]) => m);
         if (bad) { showErr(b.steps.length > 1 ? `Action ${bad[0] + 1} : ${bad[1]}.` : AY.fmt.cap(bad[1]) + '.'); return; }
+        const hkk = splitKeys(b.hotkey);
+        if (b.hotkey && !hkk.mods.some((m) => m !== 'Maj') && !/^F\d+$/.test(hkk.key)) { showErr('Touche du clavier : ajoute Ctrl, Alt ou Win (une touche seule gênerait la frappe), ou prends une touche F.'); return; }
         b.label = b.label.trim() || say(b.steps[0]).slice(0, 24);
         b.steps.forEach((s, i) => { if (i === b.steps.length - 1) s.wait = 0; });
         const cmds = JSON.stringify(b.steps.filter((s) => s.type === 'cmd').map((s) => s.value));

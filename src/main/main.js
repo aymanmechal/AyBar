@@ -75,7 +75,6 @@ require('./features/system/awake');
 require('./features/system/clip');
 require('./features/ai');
 require('./features/discord');
-const discordSolo = require('./features/discord/solo');
 require('./features/whatsapp');
 require('./features/notes');
 require('./features/foot');
@@ -162,7 +161,7 @@ app.whenReady().then(async () => {
   timers.every(250, maximize.checkMaximized);
   screentime.start();
   if (config.autoHide) setTimeout(away.syncAway, 1500); // masquage automatique gardé d'une session à l'autre
-  for (const [keys, fn] of [['Control+Alt+B', away.toggleAutoHide], ['Control+Alt+Space', away.keyboardFocus], ['Control+Alt+M', discordSolo.toggle]]) {
+  for (const [keys, fn] of [['Control+Alt+B', away.toggleAutoHide], ['Control+Alt+Space', away.keyboardFocus]]) {
     let ok = false;
     try { ok = globalShortcut.register(keys, fn); } catch (e) { log('raccourci', e.message); }
     if (!ok) {

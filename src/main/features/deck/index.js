@@ -11,6 +11,10 @@ const { timeout } = require('../../core/util');
 const native = require('../../platform/native');
 const pins = require('../apps/pins');
 const { parseKeys } = require('./keys');
+const solo = require('../discord/solo');
+const cinema = require('../cinema');
+const awake = require('../system/awake');
+const away = require('../../dock/away');
 
 // Multimédia : touches du clavier (Windows les envoie au lecteur actif)
 const MEDIA = { play: 0xb3, next: 0xb0, prev: 0xb1, volUp: 0xaf, volDown: 0xae, mute: 0xad };
@@ -27,6 +31,10 @@ const AYBAR = {
   sound: () => toggleMute('out'),
   boost: () => { cfg.update({ boost: !config.boost }); return ''; },
   desktop: () => native.call('combo', { a: 0x5b, b: 0x44 }).then(() => ''),
+  discordsolo: () => solo.toggle().then(() => ''),
+  cinema: () => { cinema.toggle(); return ''; },
+  awake: () => { awake.toggle(); return ''; },
+  autohide: () => { away.toggleAutoHide(); return ''; },
 };
 
 // Touches et texte vont à la fenêtre au premier plan : si c'est le dock (bouton du panneau), on la lui rend d'abord
@@ -113,5 +121,7 @@ ipcMain.handle('deck:pick', async (_e, kind) => {
   });
   return r.canceled ? '' : r.filePaths[0] || '';
 });
+
+require('./hotkeys').init(runButton);
 
 Object.assign(module.exports, { runButton });

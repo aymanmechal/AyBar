@@ -97,7 +97,7 @@ const DEFAULT_CONFIG = {
   cinemaWake: 'click',         // les écrans se rallument : 'click' (clic dessus) | 'mouse' (dès que la souris arrive dessus)
   cinemaDim: 85,               // assombris : 50 (léger) | 70 (moyen) | 85 (fort), en % de noir
   cinemaThrough: false,        // assombris et utilisables : les clics passent à travers le voile (retiré depuis le widget)
-  discordSolo: [],             // « Rien que Discord » (Ctrl+Alt+M) en cours : apps coupées par AyBar, à rallumer
+  discordSolo: [],             // « Rien que Discord » en cours : apps coupées par AyBar, à rallumer
 };
 const STYLES = ['peche', 'glass', 'liquid', 'solid', 'midnight', 'pop', 'mocha', 'terminal', 'clay'];
 const MODES = ['auto', 'light', 'dark', 'hours', 'sun'];
@@ -234,6 +234,7 @@ function load() {
   const r = migrate(readJson(configPath()) || {});
   Object.assign(config, r.config);
   if (r.changed) { try { write(); } catch {} }
+  events.emit('loaded');
 }
 
 // Toutes les listes de widgets qui peuvent être à l'écran : barre principale, écrans secondaires et leurs barres « plein écran »

@@ -6,6 +6,7 @@
   const { esc } = AY;
   const E = () => AY.deckEditor;
   const MAX = 32;
+  let taken = []; // boutons dont la touche du clavier est déjà prise ailleurs (features/deck/hotkeys)
   const all = () => (AY.config && AY.config.deckButtons) || [];
   // Boutons posés dans la barre : réglage propre à chaque écran (principal deckBar, secondaire deckBarScreens[clé], à défaut deckBarSecondary)
   const inBar = () => {
@@ -48,7 +49,7 @@
     }
     el.classList.add('dk-strip');
     delete el.dataset.tip;
-    ctx.set(el, l.slice(0, n).map((b) => `<button class="dk-mini" data-id="${esc(b.id)}" data-tip="${esc(b.label)}" aria-label="${esc(b.label)}" style="${E().paint(b)}">${E().iconHtml(b, 18)}</button>`).join('')
+    ctx.set(el, l.slice(0, n).map((b) => `<button class="dk-mini" data-id="${esc(b.id)}" data-tip="${esc(b.label + (b.hotkey ? ` (${b.hotkey})` : ''))}" aria-label="${esc(b.label)}" style="${E().paint(b)}">${E().iconHtml(b, 18)}</button>`).join('')
       + `<button class="dk-mini dk-open" data-tip="Tous les raccourcis" aria-label="Tous les raccourcis">${Icons.get('deck', 16)}</button>`);
     E().fillAppIcons(el, 18);
     el.querySelectorAll('.dk-mini[data-id]').forEach((x) => x.addEventListener('click', (e) => {
@@ -67,6 +68,7 @@
       return ctx.bus.on('config', () => drawTile(el, ctx));
     },
     panel(p, ctx) {
+      window.ay.deckTaken().then((t) => { taken = t || []; }).catch(() => {});
       const keep = (reason, on) => ctx.keepPanelOnBlur(reason, on);
       const toGrid = () => { view = 'grid'; draft = null; hint = ''; ctx.refreshPanel(); };
       const edit = (b, opts = {}) => { view = 'edit'; draft = b; isNew = !!opts.isNew; hint = opts.hint || ''; ctx.refreshPanel(); };
@@ -75,7 +77,7 @@
       if (view === 'edit' && draft) {
         p.innerHTML = head(isNew ? 'Nouveau bouton' : 'Modifier le bouton') + '<div class="dk-body"></div>';
         E().open(p.querySelector('.dk-body'), draft, {
-          isNew, hint, keep,
+          isNew, hint, keep, taken: taken.includes(draft.id),
           onCancel: toGrid,
           onSave: (b) => {
             const l = all().slice(), i = l.findIndex((x) => x.id === b.id);
@@ -113,7 +115,7 @@
 
       const draw = () => {
         const l = all(), bar = inBar();
-        grid.innerHTML = l.map((b, i) => `<button class="dk-b" data-id="${esc(b.id)}" style="${E().paint(b)}" title="${esc(E().summary(b))}">
+        grid.innerHTML = l.map((b, i) => `<button class="dk-b" data-id="${esc(b.id)}" style="${E().paint(b)}" title="${esc(E().summary(b) + (b.hotkey ? ` · touche ${b.hotkey}` : ''))}">
             ${E().iconHtml(b, 24)}<span class="dk-l ellipsis">${esc(b.label)}</span>
             ${editing ? `<i class="dk-pos num${i < bar ? ' dk-onbar' : ''}">${i + 1}</i><span class="dk-x" data-x role="button" aria-label="Supprimer ${esc(b.label)}">${Icons.get('x', 12)}</span>` : ''}</button>`).join('')
           + (editing && l.length < MAX ? `<button class="dk-b dk-add" data-add>${Icons.get('plus', 20)}<span class="dk-l">Ajouter</span></button>` : '');

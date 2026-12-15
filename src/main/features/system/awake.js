@@ -33,3 +33,6 @@ function set(minutes) {
 
 ipcMain.handle('awake:get', () => state);
 ipcMain.handle('awake:set', (_e, minutes) => set(minutes));
+
+// bouton Raccourcis : sans limite, ou retour à la veille normale
+module.exports = { toggle: () => set(state.on ? 0 : -1) };

@@ -8,6 +8,7 @@ const { spawn } = require('child_process');
 const { ipcMain } = require('electron');
 const { log } = require('../../core/log');
 require('./voice');
+require('./solo');
 
 const VARIANTS = [['stable', 'Discord'], ['ptb', 'DiscordPTB'], ['canary', 'DiscordCanary']];
 

@@ -17,7 +17,11 @@ const ROOT = path.join(__dirname, '..');
   assert.deepStrictEqual(splitArgs('--profile-directory="Profile 1" --x "C:\\a b\\c.txt"'), ['--profile-directory=Profile 1', '--x', 'C:\\a b\\c.txt']);
   assert.deepStrictEqual(splitArgs(''), []);
   // widget Raccourcis : noms de touches (français ou anglais) -> codes Windows
-  const { parseKeys } = require('../src/main/features/deck/keys');
+  const { parseKeys, toAccel } = require('../src/main/features/deck/keys');
+  assert.strictEqual(toAccel('Ctrl+Alt+M'), 'Control+Alt+M');
+  assert.strictEqual(toAccel('Win+Maj+PavNum5'), 'Super+Shift+num5');
+  assert.strictEqual(toAccel('F13'), 'F13');
+  assert.strictEqual(toAccel('Ctrl+Truc'), '');
   assert.deepStrictEqual(parseKeys('Ctrl+Maj+M').vks, [0x11, 0x10, 0x4d]);
   assert.deepStrictEqual(parseKeys('win+shift+s').vks, [0x5b, 0x10, 0x53]);
   assert.deepStrictEqual(parseKeys('Ctrl+Alt+F9').vks, [0x11, 0x12, 0x78]);
@@ -1115,6 +1119,43 @@ if (!WIN) {
   console.log(`${bad.length ? '✗' : '✓'} icônes cachées : grille stable, clic droit (${((Date.now() - t) / 1000).toFixed(1)} s)`);
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 600));
+}
+
+// Rien que Discord (widget) et touche du clavier d'un bouton Raccourcis
+if (!WIN) {
+  const dir = path.join(OUT, 'discordsolo');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ widgets: ['start', 'apps', 'discordsolo', 'deck', 'clock', 'settings'], welcomed: true,
+    deckButtons: [{ id: 'b1', label: 'Discord seul', icon: '', color: '', hotkey: 'Ctrl+Alt+F11', steps: [{ type: 'aybar', value: 'discordsolo', wait: 0 }] }] }));
+  const JS2 = `(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const el = document.querySelector('.w-discordsolo'), r = {};
+    el.click(); await wait(1500); r.on = el.classList.contains('ds-on');
+    el.click(); await wait(1500); r.off = !el.classList.contains('ds-on');
+    r.taken = await window.ay.deckTaken();
+    console.warn('SOLO ' + JSON.stringify(r));
+    return 1;
+  })()`;
+  const t = Date.now();
+  spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+    cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+    env: { ...process.env, AYBAR_FAKE: '1', AYBAR_SNAPSHOT: path.join(OUT, 'deck.png'), AYBAR_SNAPSHOT_PANEL: 'deck', AYBAR_SNAPSHOT_JS2: JS2, AYBAR_SNAPSHOT_DELAY: '4000' },
+  });
+  const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+  let r = {};
+  try { r = JSON.parse(/SOLO (\{.*\})/.exec(log)[1]); } catch {}
+  const checks = [
+    ['clic : autres apps coupées, Discord et l\'app déjà muette laissés', r.on === true && /rien que Discord : 3 app\(s\) coupée\(s\)/.test(log)],
+    ['second clic : son remis', r.off === true && /rien que Discord : son des apps remis 3/.test(log)],
+    ['touche du bouton prise', /raccourcis : touches 1 prise\(s\)/.test(log) && Array.isArray(r.taken) && !r.taken.length],
+    ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} rien que Discord et touches des raccourcis (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 600) + '\n' + log.split('\n').filter((l) => /rien que|raccourcis|rror/.test(l)).join('\n'));
 }
 
 // Mode cinéma (widget) : « Assombrir maintenant », assombri et utilisable, puis « Rallumer les écrans »

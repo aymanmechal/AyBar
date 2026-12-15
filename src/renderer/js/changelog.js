@@ -4,10 +4,12 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
-    version: '1.0.45', date: '2026-12-14',
+    version: '1.0.45', date: '2026-12-15',
     items: [
-      'Ctrl+Alt+M : rien que Discord. Le son de toutes les autres apps (jeu, musique…) se coupe pour que tu entendes la conversation. Refais Ctrl+Alt+M pour tout remettre.',
+      'Nouveau widget « Rien que Discord » (catégorie Système) : un mini bouton dans le dock. Un clic coupe le son de toutes les autres apps (jeu, musique) pour entendre la conversation, un second remet tout. Il passe en corail tant que c\'est coupé.',
       'Les apps déjà muettes le restent, et le son revient même si tu quittes AyBar entre-temps.',
+      'Raccourcis : chaque bouton peut avoir sa touche du clavier (ex. Ctrl+Alt+M), qui le lance de partout, même en jeu. Couper le micro, couper le son, rien que Discord, ou n\'importe quel bouton.',
+      'Raccourcis : nouvelles actions AyBar (rien que Discord, mode cinéma, garder éveillé, masquer le dock) et un modèle « Rien que Discord ».',
     ],
   },
   {

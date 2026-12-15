@@ -98,4 +98,7 @@ app.whenReady().then(() => screen.on('display-removed', () => {
   wake(); manual = m; sync();
 }));
 
-module.exports = { wake };
+// bouton Raccourcis : voiler ou rallumer
+const toggle = () => { if (state().active) wake(); else { manual = true; sync(); } };
+
+module.exports = { wake, toggle };

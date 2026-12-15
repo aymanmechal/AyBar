@@ -25,4 +25,22 @@ function parseKeys(s) {
   return { vks };
 }
 
-module.exports = { parseKeys };
+// « Ctrl+Maj+M » -> « Control+Shift+M » (raccourci global d'Electron) ; '' si une touche n'y a pas d'équivalent
+const ACCEL = { ctrl: 'Control', control: 'Control', maj: 'Shift', shift: 'Shift', alt: 'Alt', win: 'Super', super: 'Super',
+  espace: 'Space', space: 'Space', entrée: 'Return', entree: 'Return', enter: 'Return', tab: 'Tab', échap: 'Escape', echap: 'Escape', esc: 'Escape',
+  retour: 'Backspace', backspace: 'Backspace', suppr: 'Delete', delete: 'Delete', inser: 'Insert', insert: 'Insert', début: 'Home', home: 'Home',
+  fin: 'End', end: 'End', pgpréc: 'PageUp', pageup: 'PageUp', pgsuiv: 'PageDown', pagedown: 'PageDown', gauche: 'Left', left: 'Left',
+  haut: 'Up', up: 'Up', droite: 'Right', right: 'Right', bas: 'Down', down: 'Down', impr: 'PrintScreen', printscreen: 'PrintScreen' };
+function toAccel(s) {
+  const out = [];
+  for (const p of String(s || '').split('+').map((x) => x.trim()).filter(Boolean)) {
+    const k = p.toLowerCase();
+    const a = ACCEL[k] || (/^[a-z0-9]$/.test(k) && k.toUpperCase()) || (/^f([1-9]|1\d|2[0-4])$/.test(k) && k.toUpperCase())
+      || (/^pavnum[0-9]$/.test(k) && 'num' + k.slice(-1));
+    if (!a) return '';
+    out.push(a);
+  }
+  return out.join('+');
+}
+
+module.exports = { parseKeys, toAccel };
