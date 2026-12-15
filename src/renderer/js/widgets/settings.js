@@ -256,6 +256,8 @@
               'Rappels, alarmes, alertes. Écran principal en plein écran (jeu, film) : elles vont sur un autre écran'))) +
           ui.sec('Horloge, agenda et météo',
             ui.row('Rappel des événements', seg('eventReminder', [[0, 'Non'], [5, '5'], [10, '10'], [15, '15'], [30, '30']]), 'Minutes avant le début') +
+            ui.row('Actualiser les calendriers', seg('calendarRefresh', [[2, '2 min'], [5, '5 min'], [15, '15 min'], [30, '30 min']]),
+              'Google, iCloud, Outlook. Léger : un calendrier qui n\'a pas changé n\'est pas retéléchargé, et rien ne tourne en jeu') +
             ui.row('Prochain événement', seg('nextEvent', [[0, 'Non'], [12, '12 h'], [72, '3 jours'], [168, '7 jours']]),
               c.nextEvent ? `${c.widgets.includes('agenda') ? 'Dans la tuile Agenda' : 'Sous l\'heure'}, s'il commence dans les ${c.nextEvent < 24 ? c.nextEvent + ' h' : c.nextEvent / 24 + ' jours'}. Sans les limites Claude` : 'Rien sous l\'heure ni dans la tuile Agenda') +
             ui.row('Horloge : secondes', sw('clockSeconds'), 'En petit, après les minutes') +

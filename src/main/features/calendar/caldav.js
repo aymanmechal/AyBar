@@ -44,7 +44,7 @@ async function dav(method, url, { body, depth, type = 'application/xml; charset=
   if (body) h['Content-Type'] = type;
   if (depth != null) h.Depth = String(depth);
   const res = await net.fetch(url, { method, headers: h, body, signal: AbortSignal.timeout(20e3) });
-  return { status: res.status, text: await res.text() };
+  return { status: res.status, text: await res.text(), etag: res.headers.get('etag') || '' };
 }
 
 // Petit lecteur de « multistatus » : préfixes d'espace de noms quelconques (d:, D:, cal:…)
@@ -56,7 +56,7 @@ const responses = (xml) => xml.split(/<(?:[\w-]+:)?response\b[^>]*>/i).slice(1).
 const hrefIn = (xml, name, base) => { const p = inner(xml, name); const h = p && inner(p, 'href'); return h ? new URL(xmlText(h), base).href : null; };
 const isA = (x, type) => new RegExp(`<(?:[\\w-]+:)?${type}\\b`, 'i').test(inner(x.xml, 'resourcetype') || '');
 
-const NS = 'xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:card="urn:ietf:params:xml:ns:carddav" xmlns:a="http://apple.com/ns/ical/"';
+const NS = 'xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:card="urn:ietf:params:xml:ns:carddav" xmlns:a="http://apple.com/ns/ical/" xmlns:cs="http://calendarserver.org/ns/"';
 // PROPFIND attendu en 207 ; sinon exception portant le code HTTP
 async function propfind(url, depth, props, auth = creds) {
   const r = await dav('PROPFIND', url, { auth, depth, body: `<?xml version="1.0" encoding="utf-8"?><d:propfind ${NS}><d:prop>${props}</d:prop></d:propfind>` });
@@ -101,14 +101,20 @@ async function refreshList() {
 }
 
 const ymd = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-// Événements des calendriers cochés (même forme que les abonnements iCal), gardés 15 min ;
-// un calendrier illisible garde ses événements de la dernière lecture
-async function calendarEvents(force, from, to) {
-  if (!force && cache && Date.now() - cache.at < 15 * 60e3) return cache;
+// Événements des calendriers cochés (même forme que les abonnements iCal), gardés `ttl` ms ; un calendrier n'est relu
+// en entier que si son « ctag » a changé (une petite requête sinon), et un calendrier illisible garde ses événements
+const ctags = new Map(); // url du calendrier → { tag, day, events }
+async function calendarEvents(force, from, to, ttl) {
+  if (!force && cache && Date.now() - cache.at < ttl) return cache;
+  const day = from.toDateString();
   const body = `<?xml version="1.0" encoding="utf-8"?><c:calendar-query ${NS}><d:prop><d:getetag/><c:calendar-data/></d:prop>
     <c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"><c:time-range start="${ymd(from)}" end="${ymd(to)}"/></c:comp-filter></c:comp-filter></c:filter></c:calendar-query>`;
   const read = await Promise.all(creds.calendars.filter((c) => creds.on.includes(c.url)).map(async (cal) => {
     try {
+      const was = ctags.get(cal.url);
+      let tag = '';
+      try { tag = xmlText(inner(await propfind(cal.url, 0, '<cs:getctag/>'), 'getctag')) || ''; } catch { /* pas de ctag : lecture complète */ }
+      if (tag && was && was.tag === tag && was.day === day) return { cal, events: was.events };
       const r = await dav('REPORT', cal.url, { depth: 1, body });
       if (r.status !== 207) return { cal, error: why(r.status) };
       const events = [];
@@ -118,6 +124,7 @@ async function calendarEvents(force, from, to) {
         const href = new URL(x.href, cal.url).href;
         for (const ev of ical.parse(data, from, to)) events.push({ ...ev, cal: cal.name, calUrl: cal.url, color: cal.color, href });
       }
+      if (tag) ctags.set(cal.url, { tag, day, events });
       return { cal, events };
     } catch (e) { return { cal, error: why(0, e) }; }
   }));
@@ -167,11 +174,11 @@ async function contacts() {
 }
 
 // Pour l'agenda : événements des calendriers cochés, fiches .vcf des contacts qui ont une date de naissance
-async function events(force, from, to) {
+async function events(force, from, to, ttl) {
   await loaded;
   if (!creds) return { events: [], vcf: '' };
   if (force || Date.now() - found > HOUR) await refreshList();
-  const [ev, ct] = await Promise.all([calendarEvents(force, from, to), creds.birthdays ? contacts() : null]);
+  const [ev, ct] = await Promise.all([calendarEvents(force, from, to, ttl), creds.birthdays ? contacts() : null]);
   return { events: ev.events, error: ev.error, vcf: ct ? [...ct.byHref.values()].map((c) => c.text).filter(Boolean).join('\r\n') : '', contactsError: ct ? ct.error : '' };
 }
 
@@ -216,6 +223,26 @@ ipcMain.handle('caldav:put', async (_e, { uid, ics }) => {
     if (r.status >= 300) return { error: why(r.status) };
   } catch (e) { return { error: why(0, e) }; }
   cache = null;
+  return { ok: true };
+});
+// Modification d'un événement simple (titre, jour, heure) : le fichier est relu puis renvoyé avec If-Match, pour ne pas
+// écraser un changement fait entre-temps sur l'iPhone
+ipcMain.handle('caldav:update', async (_e, { href, title, date, time }) => {
+  await loaded;
+  if (!creds || !creds.calendars.some((c) => String(href).startsWith(c.url))) return { error: 'Événement iCloud inconnu.' };
+  if (!String(title || '').trim() || !/^\d{4}-\d{2}-\d{2}$/.test(date) || (time && !/^\d{2}:\d{2}$/.test(time))) return { error: 'Titre, jour ou heure invalide.' };
+  try {
+    const g = await dav('GET', href);
+    if (g.status === 404) return { error: 'Cet événement n\'existe plus dans iCloud. Actualise l\'agenda.' };
+    if (g.status >= 300) return { error: why(g.status) };
+    const ics = ical.edit(g.text, { title: String(title).trim(), date, time: time || '' });
+    if (!ics) return { error: 'Cet événement se répète : modifie-le dans Calendrier sur ton iPhone, ton Mac ou icloud.com.' };
+    const r = await dav('PUT', href, { body: ics, type: 'text/calendar; charset=utf-8', headers: g.etag ? { 'If-Match': g.etag } : {} });
+    if (r.status === 412) return { error: 'Il vient d\'être modifié ailleurs. Actualise l\'agenda puis réessaie.' };
+    if (r.status >= 300) return { error: why(r.status) };
+  } catch (e) { return { error: why(0, e) }; }
+  cache = null;
+  log('icloud : événement modifié');
   return { ok: true };
 });
 ipcMain.handle('caldav:delete', async (_e, href) => {

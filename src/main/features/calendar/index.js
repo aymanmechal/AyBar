@@ -30,31 +30,40 @@ function reason(e, status) {
   return 'Téléchargement impossible (' + m.slice(0, 80) + ').';
 }
 
-// Télécharge un calendrier iCal : { text } ou { error }
-async function download(url) {
+// Délai entre deux lectures des calendriers en ligne (Réglages → Actualiser les calendriers), un peu moins que
+// l'intervalle du rendu pour qu'un tour ne tombe pas juste avant l'échéance
+const ttl = () => Math.max(1, +config.calendarRefresh || 15) * 60e3 - 20e3;
+
+// Télécharge un calendrier iCal : { text, tag } ou { error } ; { same: true } si le serveur dit qu'il n'a pas changé (304)
+async function download(url, tag) {
   let res;
-  try { res = await net.fetch(url.replace(/^webcal:/i, 'https:'), { headers: { 'User-Agent': 'AyBar' }, signal: AbortSignal.timeout(20e3) }); }
+  const headers = { 'User-Agent': 'AyBar' };
+  if (tag && tag.etag) headers['If-None-Match'] = tag.etag;
+  if (tag && tag.modified) headers['If-Modified-Since'] = tag.modified;
+  try { res = await net.fetch(url.replace(/^webcal:/i, 'https:'), { headers, signal: AbortSignal.timeout(20e3) }); }
   catch (e) { return { error: reason(e) }; }
+  if (res.status === 304) return { same: true };
   if (!res.ok) return { error: reason(null, res.status) };
   const text = await res.text();
   if (!/BEGIN:VCALENDAR/.test(text)) return { error: 'Ce lien ne donne pas un calendrier. Colle l\'adresse au format iCal (elle finit souvent par .ics).' };
-  return { text };
+  return { text, tag: { etag: res.headers.get('etag') || '', modified: res.headers.get('last-modified') || '' } };
 }
 
 // ---------------- Abonnements iCal ----------------
 const icalCache = new Map(); // url -> { at, events, error }
 async function calendarEvents(force = false) {
-  const { from, to } = range();
+  const { from, to } = range(), fromDay = from.toDateString(); // fenêtre décalée chaque jour : relecture complète
   const out = [], errors = [], status = [];
   await Promise.all((config.calendars || []).map(async (cal, i) => {
     if (!cal.url || cal.off) return;
     let entry = icalCache.get(cal.url);
-    if (force || !entry || Date.now() - entry.at > 15 * 60e3) {
-      const r = await download(cal.url);
+    if (force || !entry || Date.now() - entry.at > ttl()) {
+      const r = await download(cal.url, entry && !entry.error && entry.day === fromDay ? entry.tag : null);
       // erreur écrite une fois quand elle apparaît ou change : pas une ligne par dock et par rafraîchissement
       if (r.error && (!entry || entry.error !== r.error)) log('ical', cal.name || 'calendrier ' + (i + 1), r.error);
-      entry = r.error ? { at: Date.now(), events: entry ? entry.events : [], error: r.error, ok: entry && entry.ok }
-        : { at: Date.now(), events: ical.parse(r.text, from, to), ok: Date.now() };
+      if (r.same) entry = { ...entry, at: Date.now(), ok: Date.now() }; // pas changé : rien à relire
+      else entry = r.error ? { at: Date.now(), events: entry ? entry.events : [], error: r.error, ok: entry && entry.ok }
+        : { at: Date.now(), events: ical.parse(r.text, from, to), ok: Date.now(), tag: r.tag, day: fromDay };
       icalCache.set(cal.url, entry);
     }
     const name = cal.name || 'Calendrier ' + (i + 1);
@@ -62,7 +71,7 @@ async function calendarEvents(force = false) {
     status.push({ url: cal.url, ok: entry.ok || 0, count: entry.events.length, error: entry.error || '' });
     for (const ev of entry.events) out.push({ ...ev, cal: name, calUrl: cal.url, color: cal.color || '' });
   }));
-  const ic = await caldav.events(force, from, to);
+  const ic = await caldav.events(force, from, to, ttl());
   out.push(...ic.events, ...foot.agendaEvents());
   if (ic.error) errors.push({ name: 'iCloud', error: ic.error });
   if (ic.contactsError) errors.push({ name: 'Contacts iCloud', error: ic.contactsError });

@@ -4,6 +4,15 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.47', date: '2026-12-15',
+    items: [
+      'Agenda : les calendriers se relisent toutes les 5 min (2, 5, 15 ou 30 dans Réglages → Agenda). Un calendrier qui n\'a pas changé n\'est pas retéléchargé, et rien ne tourne pendant un jeu.',
+      'iCloud dans les deux sens : choisis « iCloud » pour les nouveaux événements (vue Calendriers ou l\'éditeur). L\'ajout rapide y va aussi, et ils arrivent sur ton iPhone.',
+      'Un événement iCloud se modifie dans AyBar : titre, jour, heure. Le lieu, les notes et les alertes restent. Les événements qui se répètent se changent encore sur l\'iPhone.',
+      'Vue Calendriers : « Envoyer dans iCloud » copie tes événements AyBar déjà créés vers iCloud.',
+    ],
+  },
+  {
     version: '1.0.46', date: '2026-12-15',
     items: [
       'Réglages rangés : un accueil avec 7 rubriques (Apparence, Dock et écrans, Jeu et performances, Agenda, Widgets, Comptes, Aide). Échap ou la flèche pour revenir.',

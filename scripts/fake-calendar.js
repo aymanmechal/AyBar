@@ -1,5 +1,6 @@
 // Faux serveurs de calendrier pour les tests (smoke.js) : un abonnement iCal comme celui de Google (/basic.ics, avec
 // X-WR-CALNAME), un iCloud CalDAV (découverte principal → calendar-home-set → calendriers, REPORT, PUT, DELETE) et
+// un « ctag » par calendrier et un etag par événement (GET, PUT avec If-Match), et
 // ses contacts CardDAV sous /card/ (principal → addressbook-home-set → carnet, PROPFIND des fiches, addressbook-multiget),
 // avec un identifiant et un mot de passe pour app vérifiés (Basic). addCalendar() : un calendrier apparaît côté iCloud.
 // Usage : node scripts/fake-calendar.js   (ou require : start() dans smoke.js)
@@ -26,6 +27,7 @@ function contacts() {
     ['/123/carddav/card/sans.vcf', vcard(['FN:Sans Date', 'N:Date;Sans;;;'])],
   ]);
 }
+const etag = (s) => { let h = 5381; for (const ch of s) h = (h * 33 + ch.charCodeAt(0)) >>> 0; return `"${h.toString(36)}"`; };
 const ms = (rs) => `<?xml version="1.0" encoding="UTF-8"?>\n<multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" xmlns:CR="urn:ietf:params:xml:ns:carddav">${rs.map(([href, props]) =>
   `<response><href>${href}</href><propstat><prop>${props}</prop><status>HTTP/1.1 200 OK</status></propstat></response>`).join('')}</multistatus>`;
 
@@ -43,6 +45,8 @@ function start({ port = 0 } = {}) {
       const p = decodeURIComponent(req.url.split('?')[0]);
       seen.push(`${req.method} ${p}`);
       const send = (code, text = '', type = 'application/xml; charset=utf-8') => { res.writeHead(code, { 'Content-Type': type }); res.end(text); };
+      if (p === '/basic.ics' && req.headers['if-none-match'] === '"basic-1"') { seen.push('304 /basic.ics'); return send(304); }
+      if (p === '/basic.ics') res.setHeader('ETag', '"basic-1"');
       if (p === '/basic.ics') return send(200, vcal('Perso (test)', [vevent('banque', 'Rendez-vous banque', inDays(1, 10)),
         vevent('club', 'Club lecture', inDays(-40, 18, 30), ['RRULE:FREQ=MONTHLY;BYDAY=2TU']), vevent('annule', 'Annulé', inDays(1, 11), ['STATUS:CANCELLED'])]), 'text/calendar');
       if (p === '/page.html') return send(200, '<html>Connexion</html>', 'text/html');
@@ -59,8 +63,13 @@ function start({ port = 0 } = {}) {
         ['/123/calendars/tasks/', '<resourcetype><collection/><C:calendar/></resourcetype><displayname>Rappels</displayname><C:supported-calendar-component-set><C:comp name="VTODO"/></C:supported-calendar-component-set>'],
         ['/123/calendars/inbox/', '<resourcetype><collection/><C:schedule-inbox/></resourcetype>'],
       ]));
-      if (req.method === 'REPORT' && cals.some(([id]) => p === `/123/calendars/${id}/`)) {
-        return send(207, ms([...store].filter(([href]) => href.startsWith(p)).map(([href, ics]) => [href, `<getetag>"1"</getetag><C:calendar-data>${esc(ics)}</C:calendar-data>`])));
+      const calOf = cals.find(([id]) => p === `/123/calendars/${id}/`);
+      if (req.method === 'PROPFIND' && calOf && String(req.headers.depth) === '0' && /getctag/.test(body)) {
+        return send(207, ms([[p, `<getctag xmlns="http://calendarserver.org/ns/">${etag([...store].filter(([h]) => h.startsWith(p)).flat().join())}</getctag>`]]));
+      }
+      if (req.method === 'GET' && store.has(p)) { res.setHeader('ETag', etag(store.get(p))); return send(200, store.get(p), 'text/calendar'); }
+      if (req.method === 'REPORT' && calOf) {
+        return send(207, ms([...store].filter(([href]) => href.startsWith(p)).map(([href, ics]) => [href, `<getetag>${etag(ics)}</getetag><C:calendar-data>${esc(ics)}</C:calendar-data>`])));
       }
       // contacts (CardDAV), comme contacts.icloud.com : dossier des carnets sur un autre hôte
       if (req.method === 'PROPFIND' && p === '/card/') return send(207, ms([[p, '<current-user-principal><href>/card/123/principal/</href></current-user-principal>']]));
@@ -76,6 +85,7 @@ function start({ port = 0 } = {}) {
       }
       if (req.method === 'PUT' && p.startsWith('/123/calendars/')) {
         if (req.headers['if-none-match'] === '*' && store.has(p)) return send(412);
+        if (req.headers['if-match'] && (!store.has(p) || req.headers['if-match'] !== etag(store.get(p)))) return send(412);
         store.set(p, body);
         return send(201);
       }

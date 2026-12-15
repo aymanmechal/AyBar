@@ -74,6 +74,7 @@ contextBridge.exposeInMainWorld('ay', {
   caldavLogout: () => invoke('caldav:logout'),
   caldavPut: (uid, ics) => invoke('caldav:put', { uid, ics }),
   caldavDelete: (href) => invoke('caldav:delete', href),
+  caldavUpdate: (p) => invoke('caldav:update', p),
   notify: (title, body) => invoke('notify', { title, body }),
   footState: () => invoke('foot:state'),
   footRefresh: () => invoke('foot:refresh'),

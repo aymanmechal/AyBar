@@ -2358,8 +2358,8 @@ async function agendaTest() {
     r.contactRem = mine().every((e) => e.ref.reminders.join('/') === '0/1440' && e.kind === 'birthday');
     r.contactLine = [...document.querySelectorAll('#panel .acc-row small')].map((n) => n.textContent).join(' | ');
     // nouveaux événements dans « Travail », puis « Travail » décoché : plus lu, les nouveaux vont dans « Maison »
-    const sel = q('.acc [name=write]'); sel.value = sel.options[1].value; sel.dispatchEvent(new Event('change')); await w(300);
-    r.writeWork = (await window.ay.caldavState()).write.endsWith('/work/');
+    const sel = q('.acc [name=write]'); sel.value = sel.options[2].value; /* 0 : AyBar (ce PC), 1 : Maison, 2 : Travail */ sel.dispatchEvent(new Event('change'));
+    for (let i = 0; i < 30 && !r.writeWork; i++) { await w(100); r.writeWork = (await window.ay.caldavState()).write.endsWith('/work/'); }
     ical('Travail').click();
     r.uncheckedGone = await until(() => !titles().includes('Revue de projet') && titles().includes('Dîner chez Paul'));
     r.writeHome = (await window.ay.caldavState()).write.endsWith('/home/');
@@ -2373,6 +2373,20 @@ async function agendaTest() {
     q('[data-save]').click();
     r.icloudWrite = await until(() => titles().includes('Pot de départ'));
     r.localAfterIcloud = AY.store.get('events', []).some((e) => e.title === 'Pot de départ');
+    // le choix « iCloud » est gardé : l'ajout rapide y va aussi ; puis l'événement iCloud est modifié depuis AyBar
+    r.destKept = await until(() => AY._.config.agendaDest === 'icloud');
+    q('.ag-add [name=title]').value = 'Appel iCloud'; q('.ag-add [name=time]').value = '23:58'; q('.ag-add').requestSubmit();
+    r.quickIcloud = await until(() => titles().includes('Appel iCloud')) && !AY.store.get('events', []).some((e) => e.title === 'Appel iCloud');
+    await until(() => [...document.querySelectorAll('#panel .ag-ev')].some((b) => /Appel iCloud/.test(b.textContent)));
+    [...document.querySelectorAll('#panel .ag-ev')].find((b) => /Appel iCloud/.test(b.textContent)).click();
+    r.editForm = await until(() => q('.ed [name=title]') && q('.ed [name=title]').value === 'Appel iCloud');
+    q('.ed [name=title]').value = 'Appel iCloud (décalé)'; q('.ed [name=time]').value = '23:57'; q('[data-save]').click();
+    r.edited = await until(() => titles().includes('Appel iCloud (décalé)') && !titles().includes('Appel iCloud'))
+      && AY.calendarItems().some((e) => e.title === 'Appel iCloud (décalé)' && new Date(e.start).getMinutes() === 57);
+    // relectures sans changement : ni iCloud (ctag) ni le lien iCal (304) ne sont retéléchargés
+    await window.ay.calendarEvents(true); await window.ay.calendarEvents(true);
+    r.after304 = titles().includes('Rendez-vous banque');
+    await window.ay.setConfig({ agendaDest: 'local' }); await until(() => AY._.config.agendaDest === 'local');
     // événement AyBar par le formulaire rapide, puis un anniversaire par l'éditeur
     // 23:59 : son rappel (10 min avant) ne doit pas tomber pendant le test, sinon il compte comme un 2e rappel manqué
     q('.ag-add [name=title]').value = 'Appel maman'; q('.ag-add [name=time]').value = '23:59'; q('.ag-add').requestSubmit(); await w(200);
@@ -2503,6 +2517,10 @@ async function agendaTest() {
       && new Set(r1.provs.map((x) => x.split(':')[1])).size === 1 && r1.shapes && r1.shapes.every((x) => x.startsWith('DIV,DIV,P,OL,BUTTON,'))],
     ['iCloud : mot de passe refusé expliqué, calendriers d\'événements seulement, tous cochés à la 1re connexion', /mot de passe pour app/.test(r1.badLogin) && JSON.stringify(r1.icloudCals) === '["Maison:true","Travail:true"]' && /2 calendriers iCloud trouvés/.test(r1.goodLogin)],
     ['iCloud : plusieurs calendriers cochés lus, décoché plus lu, écriture dans un coché (PUT .ics)', r1.icloudRead && r1.uncheckedGone && r1.writeWork && r1.writeHome && r1.icloudWrite && !r1.localAfterIcloud && srv.seen.some((s) => /^PUT \/123\/calendars\/home\/.+\.ics$/.test(s))],
+    ['iCloud dans les deux sens : choix gardé, ajout rapide dans iCloud, événement iCloud modifié depuis AyBar (If-Match)', r1.destKept && r1.quickIcloud && r1.editForm && r1.edited
+      && srv.seen.some((s) => /^GET \/123\/calendars\/home\/.+\.ics$/.test(s))],
+    ['relecture légère : calendrier iCloud inchangé pas relu (ctag), lien iCal inchangé pas retéléchargé (304)', r1.after304 && srv.seen.includes('304 /basic.ics')
+      && srv.seen.filter((s) => s === 'PROPFIND /123/calendars/home/').length > srv.seen.filter((s) => s === 'REPORT /123/calendars/home/').length],
     ['contacts iCloud : anniversaires avec et sans année, rappels veille et jour même, lecture seule', r1.contactsShown && JSON.stringify(r1.contactSubs) === JSON.stringify(['Anniversaire · Contacts iCloud', 'Anniversaire · Contacts iCloud', 'N ans · Contacts iCloud', 'N ans · Contacts iCloud'])
       && r1.contactRem && r1.contactView && /4 contacts avec une date de naissance/.test(r1.contactLine) && srv.seen.includes('multiget 5')],
     ['contacts : pas de doublon avec l\'anniversaire créé dans AyBar (même nom, même date)', JSON.stringify(r1.birthdaysToday) === '["aybar"]' && r2.contacts === 3],
@@ -2522,7 +2540,7 @@ async function agendaTest() {
     ['« Rappeler dans 1 h »', JSON.stringify(r2.snooze) === '[60]' && r2.toastsAfter === 0],
     ['3e lancement : rien de rappelé deux fois, données gardées', r3.toasts && r3.toasts.length === 0 && reminders3 === 0 && r3.events === 3 && r3.remote],
     ['Réglages : bouton qui ouvre l\'assistant de connexion', r3.settingsWizard],
-    ['tuile : prochain élément', /Anniv\. de Léa|Rendez-vous banque|Appel maman|Pot de départ|Dîner/.test(r3.tile || '')],
+    ['tuile : prochain élément', /Anniv\. de Léa|Rendez-vous banque|Appel maman|Appel iCloud|Pot de départ|Dîner/.test(r3.tile || '')],
     ['mot de passe iCloud chiffré, noms des contacts jamais écrits (config, journal, stockage)', fs.existsSync(bin) && !leaks.length && !cfg.includes('icloud.test')],
     ['journal sans erreur', !log().split('\n').some((l) => BAD.test(l))],
   ];

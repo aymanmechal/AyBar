@@ -13,9 +13,9 @@
   };
   const today = () => fmt.dayKey(Date.now());
 
-  // ---------- Calendriers en ligne (iCal et iCloud), relus toutes les 15 min et par « Actualiser » ----------
+  // ---------- Calendriers en ligne (iCal et iCloud), relus toutes les N min (Réglages) et par « Actualiser » ----------
   let remote = { events: [], errors: [], status: [], vcf: '', icloud: { configured: false } };
-  let loading = null;
+  let loading = null, sig = '', readAt = 0;
   // Anniversaires des contacts iCloud : en lecture seule, gardés en mémoire seulement ; id sans nom (marqueurs des rappels)
   let contacts = [];
   const bdKey = (b) => b.title.toLowerCase() + b.date.slice(4);
@@ -25,20 +25,31 @@
     return C.parseVcf(vcf).filter((b) => !seen.has(bdKey(b)) && seen.add(bdKey(b)))
       .map((b) => ({ id: 'contact-' + hash(bdKey(b)), title: b.title, date: b.date, year: b.year, time: '', kind: 'birthday', repeat: null, reminders: [0, 1440], contact: true }));
   }
-  function loadRemote(force) {
+  // Relecture en fond : l'agenda n'est redessiné que si quelque chose a changé (rien à faire la plupart du temps)
+  function loadRemote(force, background) {
+    readAt = Date.now();
     loading = (async () => {
-      try { remote = await window.ay.calendarEvents(force); contacts = fromContacts(remote.vcf); } catch (e) { console.error('calendrier', e); }
+      try {
+        const r = await window.ay.calendarEvents(force);
+        const s = JSON.stringify([r.events, r.errors, r.vcf.length, r.icloud]);
+        if (r.vcf !== remote.vcf) contacts = fromContacts(r.vcf);
+        remote = r;
+        if (s === sig && background) { loading = null; return; }
+        sig = s;
+      } catch (e) { console.error('calendrier', e); }
       loading = null;
       AY.bus.emit('calendar');
     })();
-    AY.bus.emit('calendar');
+    if (!background) AY.bus.emit('calendar');
     return loading;
   }
-  setInterval(() => loadRemote(), 15 * 60e3);
+  setInterval(() => { if (!loading && Date.now() - readAt >= ((AY.config && AY.config.calendarRefresh) || 15) * 60e3 - 5e3) loadRemote(false, true); }, 60e3);
   AY.bus.on('config', (() => { let prev = ''; return (c) => { const k = JSON.stringify(c.calendars || []); if (k !== prev) { if (prev) loadRemote(true); prev = k; } }; })());
   // matchs des équipes de foot « dans l'agenda » (lus avec les calendriers) : relus quand ces équipes, leurs matchs ou l'anti-spoil changent
   window.ay.onFoot((() => { let prev = '[false]'; return (s) => { const k = JSON.stringify([s.noSpoil, ...s.teams.filter((t) => t.agenda).map((t) => [t.id, t.at, !!t.nospoil])]); if (k !== prev) { prev = k; loadRemote(); } }; })());
 
+  // nouveaux événements dans iCloud : choisi dans Réglages ou l'éditeur, et iCloud connecté avec un calendrier coché
+  const toIcloud = () => !!(AY.config && AY.config.agendaDest === 'icloud' && remote.icloud && remote.icloud.configured && remote.icloud.write);
   const local = {
     all: () => AY.store.get('events', []),
     save: (l) => AY.store.set('events', l),
@@ -66,7 +77,7 @@
       for (let n = 0; n < 60; n++, d.setDate(d.getDate() + 1)) {
         const k = fmt.dayKey(d);
         if (k > lastKey || k > to) break;
-        if (k >= from) out.push({ key: k, start: e.start, end: e.end, allDay: e.allDay || n > 0, title: e.title, color: e.color || KIND.ical.color, kind: 'ical', href: e.href, calUrl: e.calUrl, sub: [e.cal, e.location].filter(Boolean).join(' · ') });
+        if (k >= from) out.push({ key: k, start: e.start, end: e.end, allDay: e.allDay || n > 0, title: e.title, color: e.color || KIND.ical.color, kind: 'ical', href: e.href, calUrl: e.calUrl, recur: e.recur, sub: [e.cal, e.location].filter(Boolean).join(' · ') });
       }
     }
     if (AY.Todos) for (const t of AY.Todos.all()) {
@@ -293,7 +304,7 @@
         <div class="ag-list" data-keep-scroll></div>
         <form class="ag-add">
           <label class="ag-time" title="Heure (vide : toute la journée)">${Icons.get('clock', 13)}<input type="time" name="time"></label>
-          <input name="title" placeholder="${sel === today() ? 'Nouvel événement' : 'Nouvel événement le ' + d.getDate()}" maxlength="120" autocomplete="off">
+          <input name="title" placeholder="${(sel === today() ? 'Nouvel événement' : 'Nouvel événement le ' + d.getDate()) + (toIcloud() ? ' (iCloud)' : '')}" maxlength="120" autocomplete="off">
           <button type="button" class="icon-btn" data-more title="Répétition, anniversaire, rappels">${Icons.get('sliders', 14)}</button>
           <button class="ag-plus" title="Ajouter">${Icons.get('plus', 16)}</button>
         </form>`;
@@ -308,7 +319,19 @@
         e.preventDefault();
         const title = f.title.value.trim(); if (!title) { f.title.focus(); return; }
         const time = f.time.value || '';
-        local.save([...local.all(), { id: AY.uid(), title, date: sel, time, kind: 'event', repeat: null, reminders: C.defaults({ time }, ctx.config.eventReminder) }]);
+        const ev = { id: AY.uid(), title, date: sel, time, kind: 'event', repeat: null, reminders: C.defaults({ time }, ctx.config.eventReminder) };
+        if (toIcloud()) {
+          // dans iCloud (Réglages → Agenda) : visible aussi sur l'iPhone ; relu tout de suite pour l'afficher ici
+          f.title.disabled = true;
+          window.ay.caldavPut(ev.id, C.toICS([ev])).then((r) => {
+            f.title.disabled = false;
+            if (r.error) { f.title.setCustomValidity(r.error); f.title.reportValidity(); setTimeout(() => f.title.setCustomValidity(''), 4000); return; }
+            f.title.value = ''; f.time.value = '';
+            loadRemote(true);
+          });
+          return;
+        }
+        local.save([...local.all(), ev]);
         f.title.value = ''; f.time.value = '';
       };
     }

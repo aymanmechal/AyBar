@@ -39,6 +39,8 @@ const DEFAULT_CONFIG = {
   city: '',                    // vide = localisation automatique (IP)
   cornerAction: 'lock',        // coin droit du dock : 'lock' (verrou) | 'desktop' (afficher le bureau)
   eventReminder: 10,           // rappel des événements : minutes avant (0 = pas de rappel)
+  calendarRefresh: 5,          // calendriers en ligne relus toutes les N minutes (léger : rien n'est retéléchargé s'ils n'ont pas changé)
+  agendaDest: 'local',         // nouveaux événements : 'local' (AyBar, ce PC) | 'icloud' (calendrier iCloud choisi)
   nextEvent: 72,               // prochain événement sous l'heure et dans la tuile Agenda : jusqu'à N heures (0 = jamais)
   quietCals: [],               // calendriers « pas mis en avant » (adresse iCal ou iCloud, 'icloud-contacts') : jamais dans le prochain événement
   welcomed: false,             // accueil en trois étapes déjà montré (version installée, installation neuve seulement)

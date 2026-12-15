@@ -26,7 +26,7 @@
     d.until = (d.repeat && d.repeat.until) || '';
     d.reminders = Array.isArray(d.reminders) ? [...d.reminders] : C.reminders(d, ctx.config.eventReminder);
     if (!src && !draft?.reminders) d.reminders = C.defaults(d, ctx.config.eventReminder);
-    let dest = 'local', ask = null;
+    let dest = !src && icloudCal && ctx.config.agendaDest === 'icloud' ? 'icloud' : 'local', ask = null;
 
     function read() {
       const f = right.querySelector('.ed');
@@ -112,7 +112,9 @@
       if (!d.title.trim()) { right.querySelector('.ed').title.focus(); return err(d.kind === 'birthday' ? 'Écris le prénom.' : 'Écris un titre.'); }
       if (src && src.repeat && occ) { ask = 'save'; return draw(); }
       const out = build();
-      if (dest === 'icloud') {
+      // le choix « Enregistrer dans » est gardé pour les prochains événements (et l'ajout rapide)
+      if (!src && icloudCal && d.kind !== 'birthday' && dest !== (ctx.config.agendaDest || 'local')) window.ay.setConfig({ agendaDest: dest });
+      if (dest === 'icloud' && d.kind !== 'birthday') {
         const r = await window.ay.caldavPut(out.id, C.toICS([out]));
         if (r.error) return err(r.error);
         reload(); return back();
@@ -147,21 +149,44 @@
     draw();
   };
 
-  // Événement iCloud (lecture, suppression) ou anniversaire d'un contact iCloud (lecture seule)
+  // Événement iCloud (modification d'un événement simple, suppression) ou anniversaire d'un contact iCloud (lecture seule)
   function remoteView(right, e, back, reload) {
-    const contact = e.ref && e.ref.contact;
-    right.innerHTML = `<div class="ag-head"><button class="icon-btn" data-back title="Retour">${Icons.get('chevL', 15)}</button><span class="ag-title">${esc(e.title)}</span></div>
-      <div class="ed"><p class="ed-hint">${esc(e.sub)}<br>${contact ? C.birthdayLine(e.ref, e.key, today()) : e.allDay ? 'Toute la journée' : new Date(e.start).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</p>
+    const contact = e.ref && e.ref.contact, editable = !contact && !e.recur;
+    const pad = (n) => String(n).padStart(2, '0'), st = new Date(e.start);
+    const day = C.key(st), time = e.allDay ? '' : `${pad(st.getHours())}:${pad(st.getMinutes())}`;
+    right.innerHTML = `<div class="ag-head"><button class="icon-btn" data-back title="Retour">${Icons.get('chevL', 15)}</button><span class="ag-title">${editable ? 'Modifier l\'événement' : esc(e.title)}</span></div>
+      ${editable ? `<form class="ed" data-keep-scroll>
+          <input class="input" name="title" maxlength="120" autocomplete="off" value="${esc(e.title)}">
+          <div class="ed-row"><input class="input" type="date" name="date" required value="${day}"><input class="input" type="time" name="time" value="${time || '09:00'}" ${time ? '' : 'disabled'}></div>
+          <label class="ed-check"><input type="checkbox" name="allday" ${time ? '' : 'checked'}> Toute la journée</label>
+          <p class="ed-hint">${esc(e.sub)}. Enregistré dans iCloud : la modification arrive aussi sur ton iPhone. Le lieu, les notes et les alertes ne changent pas.</p>
+          <small class="cal-err"></small></form>`
+      : `<div class="ed"><p class="ed-hint">${esc(e.sub)}<br>${contact ? C.birthdayLine(e.ref, e.key, today()) : e.allDay ? 'Toute la journée' : st.toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</p>
         <p class="ed-hint">${contact ? 'Lu dans tes contacts iCloud. Pour changer la date, modifie la fiche du contact (Contacts sur iPhone, Mac ou icloud.com) : AyBar la relit dans l\'heure.'
-          : 'Pour le modifier, utilise Calendrier sur ton iPhone, ton Mac ou icloud.com. Supprimer retire aussi ses autres dates.'}</p><small class="cal-err"></small></div>
-      ${contact ? '' : '<div class="ed-foot"><button class="btn small danger" data-del>Supprimer de iCloud</button></div>'}`;
+          : 'Il se répète : pour le modifier, utilise Calendrier sur ton iPhone, ton Mac ou icloud.com. Supprimer retire aussi ses autres dates.'}</p><small class="cal-err"></small></div>`}
+      ${contact ? '' : `<div class="ed-foot"><button class="btn small danger" data-del>Supprimer de iCloud</button>${editable ? '<button class="btn small primary" data-save>Enregistrer</button>' : ''}</div>`}`;
     right.querySelector('[data-back]').onclick = back;
     if (contact) return;
+    const fail = (t) => { right.querySelector('.cal-err').textContent = t; };
     right.querySelector('[data-del]').onclick = async () => {
       const r = await window.ay.caldavDelete(e.href);
-      if (r.error) { right.querySelector('.cal-err').textContent = r.error; return; }
+      if (r.error) return fail(r.error);
       reload(); back();
     };
+    if (!editable) return;
+    const f = right.querySelector('.ed');
+    f.allday.onchange = () => { f.time.disabled = f.allday.checked; };
+    const save = async () => {
+      const title = f.title.value.trim();
+      if (!title) { f.title.focus(); return fail('Écris un titre.'); }
+      const b = right.querySelector('[data-save]'); b.disabled = true;
+      const r = await window.ay.caldavUpdate({ href: e.href, title, date: f.date.value || day, time: f.allday.checked ? '' : f.time.value || '09:00' });
+      b.disabled = false;
+      if (r.error) return fail(r.error);
+      reload(); back();
+    };
+    f.onsubmit = (ev) => { ev.preventDefault(); save(); };
+    right.querySelector('[data-save]').onclick = save;
   }
 
   // ---------- Import des anniversaires (.vcf) ----------
@@ -198,7 +223,10 @@
   const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
   AY.agendaCalendars = (right, ctx, o) => {
-    let wiz = null, check = null, color = null, msg = '';
+    let wiz = null, check = null, color = null, msg = '', pushMsg = '';
+    let destNow = ''; // choix fait ici, avant que la config ne revienne du processus principal
+    const dest = () => destNow || (ctx.config.agendaDest === 'icloud' ? 'icloud' : 'local');
+    const mine = () => events().filter((e) => e.kind === 'event'); // les anniversaires restent dans AyBar
     let ic = o.remote().icloud || { configured: false };
     right.innerHTML = `<div class="ag-head"><button class="icon-btn" data-back title="Retour">${Icons.get('chevL', 15)}</button><span class="ag-title">Calendriers</span>
         <button class="btn small" data-reload>${Icons.get('refresh', 13)} Actualiser</button></div>
@@ -245,7 +273,11 @@
         accs.push({ sortKey: 'iCloud', name: ic.user, service: 'iCloud · lecture et écriture', rm: 'data-logout', rmTitle: 'Déconnecter iCloud',
           bad: ic.status && ic.status.error, state: on.length ? stateOf(ic.status, loading) : 'Aucun calendrier coché : AyBar ne lit rien',
           cals: ic.calendars.map((c) => ({ ...c, attr: `data-ical="${esc(c.url)}"` })),
-          extra: `${on.length ? `<label class="acc-row"><span>Ajouter les nouveaux événements dans</span><select class="input" name="write">${on.map((c) => `<option value="${esc(c.url)}" ${c.url === ic.write ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>` : ''}
+          extra: `${on.length ? `<label class="acc-row"><span>Ajouter les nouveaux événements dans<small>${dest() === 'icloud' ? 'Ils arrivent aussi sur ton iPhone, et tu peux les modifier ici' : 'Ils restent sur ce PC : ton iPhone ne les voit pas'}</small></span><select class="input" name="write">
+              <option value="" ${dest() === 'local' ? 'selected' : ''}>AyBar (ce PC)</option>
+              ${on.map((c) => `<option value="${esc(c.url)}" ${dest() === 'icloud' && c.url === ic.write ? 'selected' : ''}>iCloud · ${esc(c.name)}</option>`).join('')}</select></label>
+            ${mine().length ? `<div class="acc-row"><span>${plural(mine().length, 'événement')} AyBar sur ce PC seulement<small class="acc-push">${esc(pushMsg) || 'Les envoyer dans iCloud les rend visibles sur ton iPhone'}</small></span>
+              <button class="btn small" data-push ${dest() === 'icloud' ? '' : 'hidden'}>Envoyer dans iCloud</button></div>` : pushMsg ? `<p class="acc-st">${esc(pushMsg)}</p>` : ''}` : ''}
             <div class="acc-row"><span>Anniversaires des contacts<small class="${ct && ct.error ? 'bad' : ''}">${!ic.birthdays ? 'Coupé : les contacts ne sont pas lus'
               : !ct ? 'Lecture des contacts…' : ct.error ? esc(ct.error) : `${plural(ct.count, 'contact')} avec une date de naissance · lecture seule`}</small></span>
               ${ic.birthdays ? quietBtn('icloud-contacts') : ''}<button class="switch ${ic.birthdays ? 'on' : ''}" data-bdays role="switch" aria-checked="${!!ic.birthdays}"></button></div>` });
@@ -256,7 +288,22 @@
       listEl.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => window.ay.setConfig({ calendars: cals.filter((_, i) => i !== +b.dataset.rm) })));
       listEl.querySelectorAll('[data-sub]').forEach((b) => (b.onchange = () => window.ay.setConfig({ calendars: cals.map((c, i) => (i === +b.dataset.sub ? { ...c, off: !b.checked } : c)) })));
       listEl.querySelectorAll('[data-ical]').forEach((b) => (b.onchange = () => setIcloud({ on: [...listEl.querySelectorAll('[data-ical]:checked')].map((x) => x.dataset.ical) })));
-      const w = listEl.querySelector('[name=write]'); if (w) w.onchange = () => setIcloud({ write: w.value });
+      // « Ajouter les nouveaux événements dans » : AyBar (ce PC) ou un calendrier iCloud
+      const w = listEl.querySelector('[name=write]');
+      if (w) w.onchange = () => { destNow = w.value ? 'icloud' : 'local'; window.ay.setConfig({ agendaDest: destNow }); if (w.value) setIcloud({ write: w.value }); else drawList(); };
+      const push = listEl.querySelector('[data-push]');
+      if (push) push.onclick = async () => {
+        // un par un : chaque événement envoyé est retiré de ce PC, un échec laisse le reste en place (rien en double)
+        push.disabled = true;
+        let n = 0, error = '';
+        for (const ev of mine()) {
+          const r = await window.ay.caldavPut(ev.id, C.toICS([ev]));
+          if (r.error) { error = r.error; break; }
+          saveEvents(events().filter((x) => x.id !== ev.id)); n++;
+        }
+        pushMsg = (n ? `${plural(n, 'événement')} envoyé${n > 1 ? 's' : ''} dans iCloud.` : '') + (error ? ' ' + error : '');
+        drawList(); o.reload();
+      };
       const bd = listEl.querySelector('[data-bdays]'); if (bd) bd.onclick = () => setIcloud({ birthdays: !ic.birthdays });
       listEl.querySelectorAll('[data-quiet]').forEach((b) => (b.onclick = (e) => {
         e.preventDefault();
@@ -281,13 +328,13 @@
               <input class="input" name="pass" type="password" placeholder="Mot de passe pour app (xxxx-xxxx-xxxx-xxxx)" autocomplete="off">
               <button class="btn small primary">Connecter</button></form>`)
             + `<p class="ag-sub cals-msg">${esc(msg)}</p>
-              <p class="ed-hint">Actualisé toutes les 15 min. Le mot de passe est chiffré sur ce PC et n'est jamais exporté.</p>`
+              <p class="ed-hint">Actualisé toutes les ${ctx.config.calendarRefresh || 15} min (Réglages → Agenda). Le mot de passe est chiffré sur ce PC et n'est jamais exporté.</p>`
           : `<input class="input" name="url" placeholder="Colle le lien ici (https://… ou webcal://…)" autocomplete="off" spellcheck="false">
           <p class="cals-check ag-sub"></p>
           <div class="cals-name" hidden><input class="input" name="name" maxlength="40" placeholder="Nom">
             <span class="cals-colors">${COLORS.map((c) => `<button data-color="${c}" style="background:${c}" title="Couleur"></button>`).join('')}</span>
             <button class="btn small primary" data-add>Ajouter</button></div>
-          <p class="ed-hint">Actualisé toutes les 15 min. AyBar affiche ces événements sans pouvoir les changer.</p>`}`}`;
+          <p class="ed-hint">Actualisé toutes les ${ctx.config.calendarRefresh || 15} min (Réglages → Agenda). AyBar affiche ces événements sans pouvoir les changer.</p>`}`}`;
       wizEl.querySelectorAll('[data-prov]').forEach((b) => (b.onclick = () => {
         wiz = wiz === b.dataset.prov ? null : b.dataset.prov; check = null; msg = ''; drawWiz();
         const f = wizEl.querySelector('[name=url], [name=user]'); if (f) f.focus();
