@@ -1142,8 +1142,11 @@ if (!WIN) {
     r.none = !p.querySelector('.st-none').hidden;
     AY.closePanel(); AY.editDock(true);
     for (let i = 0; i < 50 && !document.querySelector('.et-find'); i++) await w(100);
-    const g = document.querySelector('.et-find'); g.value = 'theme'; g.dispatchEvent(new Event('input')); await w(100);
-    r.gallery = [...document.querySelectorAll('.et-w')].filter((b) => !b.hidden).map((b) => b.title).join();
+    // un widget de la galerie, cherché en majuscules sans accents : il reste, les autres sont filtrés
+    const name = document.querySelector('.et-w').title, word = AY.fmt.fold(name).split(/[^a-z0-9]+/).find((x) => x.length > 2);
+    const g = document.querySelector('.et-find'); g.value = word.toUpperCase(); g.dispatchEvent(new Event('input')); await w(100);
+    const shown = [...document.querySelectorAll('.et-w')].filter((b) => !b.hidden).map((b) => b.title);
+    r.gallery = shown.includes(name) && shown.length < document.querySelectorAll('.et-w').length ? 'ok' : name + ' : ' + shown.join();
     console.warn('NAV ' + JSON.stringify(r));
     return 1;
   })()`;
@@ -1159,7 +1162,7 @@ if (!WIN) {
     ['accueil : 7 rubriques, sections cachées', r.home],
     ['rubrique « Dock et écrans » : ses sections seulement ; Échap revient à l\'accueil', r.page && r.back],
     ['recherche « plein écran » : la bonne ligne, rien d\'autre ; mot inconnu : message', r.find && r.none],
-    ['galerie des widgets : recherche sans accents', r.gallery === 'Thème clair/sombre'],
+    ['galerie des widgets : recherche sans accents', r.gallery === 'ok'],
     ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
   ];
   const bad = checks.filter(([, ok]) => !ok);
