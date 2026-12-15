@@ -12,7 +12,7 @@
     AY.bus.emit('recycle', bin);
   };
   AY.register({
-    id: 'recycle', icon: 'trash', name: 'Corbeille', category: 'Système', panelWidth: 300,
+    id: 'recycle', icon: 'trash', name: 'Corbeille', category: 'PC et réseau', panelWidth: 300,
     render(el, ctx) {
       el.innerHTML = `${Icons.get('trash', 17)}<i class="x-badge" hidden></i>`;
       const badge = el.querySelector('.x-badge');
@@ -57,7 +57,7 @@
 
   // ---------- Thème clair / sombre de Windows ----------
   AY.register({
-    id: 'theme', icon: 'contrast', name: 'Thème clair/sombre', category: 'Système', win: true,
+    id: 'theme', icon: 'contrast', name: 'Thème clair/sombre', category: 'Écran', win: true,
     render(el) {
       el.classList.add('clickable');
       let light = false;
@@ -76,11 +76,11 @@
 
   // ---------- Capture d'écran & presse-papiers ----------
   AY.register({
-    id: 'screenshot', icon: 'scissors', name: "Capture d'écran", category: 'Système', win: true, tip: "Capture d'écran (Win+Maj+S)",
+    id: 'screenshot', icon: 'scissors', name: "Capture d'écran", category: 'Écran', win: true, tip: "Capture d'écran (Win+Maj+S)",
     render(el) { el.classList.add('clickable'); el.innerHTML = Icons.get('scissors', 17); el.addEventListener('click', () => window.ay.open('ms-screenclip:')); },
   });
   AY.register({
-    id: 'clipboard', icon: 'clipboard', name: 'Presse-papiers', category: 'Système', win: true, tip: 'Historique du presse-papiers (Win+V)',
+    id: 'clipboard', icon: 'clipboard', name: 'Presse-papiers', category: 'PC et réseau', win: true, tip: 'Historique du presse-papiers (Win+V)',
     render(el) { el.classList.add('clickable'); el.innerHTML = Icons.get('clipboard', 17); el.addEventListener('click', () => window.ay.clipboard()); },
   });
 
@@ -133,7 +133,7 @@
   // ---------- Processus actifs (les plus gourmands) et apps au démarrage ----------
   let procTab = 'now'; // onglet gardé d'une ouverture à l'autre
   AY.register({
-    id: 'procs', icon: 'gauge', name: 'Processus actifs', category: 'Système', tip: 'Processus les plus gourmands', panelWidth: 360,
+    id: 'procs', icon: 'gauge', name: 'Processus actifs', category: 'PC et réseau', tip: 'Processus les plus gourmands', panelWidth: 360,
     render(el) { el.innerHTML = Icons.get('activity', 17); },
     panel(p, ctx) {
       p.innerHTML = ctx.ui.head(Icons.get('activity', 16), 'Processus actifs', '', `<button class="icon-btn" data-tm data-win title="Gestionnaire des tâches">${Icons.get('external', 15)}</button>`)
@@ -162,7 +162,7 @@
     },
   });
   AY.register({
-    id: 'startup', icon: 'power', name: 'Démarrage', category: 'Système', tip: 'Apps lancées au démarrage', panelWidth: 360,
+    id: 'startup', icon: 'power', name: 'Démarrage', category: 'PC et réseau', tip: 'Apps lancées au démarrage', panelWidth: 360,
     render(el) { el.innerHTML = Icons.get('power', 17); },
     panel(p, ctx) {
       p.innerHTML = ctx.ui.head(Icons.get('power', 16), 'Au démarrage', '', `<button class="icon-btn" data-reload title="Relire">${Icons.get('refresh', 15)}</button>`) + '<div class="su"></div>';

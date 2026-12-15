@@ -1,5 +1,5 @@
 'use strict';
-// Test de débit du panneau Réseau : latence, gigue, débit descendant puis montant, en 10 s environ, lancé à la main.
+// Test de débit du panneau Réseau : latence, gigue, débit descendant puis montant, en 15 s environ, lancé à la main.
 // Serveur : speed.cloudflare.com (/__down?bytes=N, /__up), sans clé ; AYBAR_SPEEDTEST_URL le remplace (faux serveur du smoke).
 // Cloudflare joint à chaque réponse l'IP publique, la ville et le fournisseur (en-têtes cf-meta-*, city, asn…) :
 // ces en-têtes ne sont jamais lus, et le journal ne reçoit que les chiffres mesurés.
@@ -8,9 +8,9 @@ const { log } = require('../../core/log');
 
 const BASE = (process.env.AYBAR_SPEEDTEST_URL || 'https://speed.cloudflare.com').replace(/\/$/, '');
 const PINGS = 10;        // mesures de latence gardées (la première, qui ouvre la connexion, est jetée)
-const SPAN = 4000;       // durée de chaque mesure de débit (ms)
-const RAMP = 500;        // début de la mesure ignoré (montée en régime de TCP)
-const STREAMS = 4;       // connexions en parallèle, comme les tests du commerce
+const SPAN = 6000;       // durée de chaque mesure de débit (ms) : 4 s donnait 5 à 20 % de moins qu'Ookla sur la fibre
+const RAMP = 1000;       // début de la mesure ignoré (montée en régime de TCP)
+const STREAMS = 6;       // connexions en parallèle, comme les tests du commerce
 const DOWN_CHUNK = 25e6; // octets demandés par requête descendante (lue au fil de l'eau)
 
 let running = null; // AbortController du test en cours

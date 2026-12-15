@@ -3,7 +3,7 @@
   const sys = AY.sys;
 
   AY.register({
-    id: 'lang', icon: 'globe', name: 'Langue du clavier', category: 'Système', tile: true,
+    id: 'lang', icon: 'globe', name: 'Langue du clavier', category: 'Barre', tile: true,
     render(el, ctx) {
       el.innerHTML = '<b class="lg-code num"></b>';
       el.classList.add('clickable');

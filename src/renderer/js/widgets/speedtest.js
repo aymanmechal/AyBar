@@ -1,4 +1,4 @@
-// Test de débit : vue du panneau Réseau (AY.speedtestView). Lancé à la main, 10 s environ, annulable ;
+// Test de débit : vue du panneau Réseau (AY.speedtestView). Lancé à la main, 15 s environ, annulable ;
 // les 5 derniers résultats sont gardés (AY.store 'speedtests'). Aucune IP ni ville ni fournisseur n'est affiché :
 // le processus principal ne lit que les chiffres (features/system/speedtest.js).
 (() => {
@@ -27,7 +27,7 @@
   // résumé d'une ligne (ligne « Test de débit » du panneau Réseau)
   AY.speedtestSummary = () => {
     const r = history()[0];
-    return r ? `${mbps(r.down)} desc. · ${mbps(r.up)} mont. · ${ms(r.ping)}` : 'Débit et latence en 10 s';
+    return r ? `${mbps(r.down)} desc. · ${mbps(r.up)} mont. · ${ms(r.ping)}` : 'Débit et latence en 15 s';
   };
 
   const PHASES = { ping: 'Mesure de la latence', down: 'Mesure du débit descendant', up: 'Mesure du débit montant' };
@@ -44,7 +44,7 @@
         <p class="sp-msg"></p>
         <button class="btn primary sp-go"></button>
         <div class="sp-hist"></div>
-        <small class="sp-note">Serveur : Cloudflare. Ni ton IP, ni ta ville, ni ton fournisseur ne sont affichés ou enregistrés.</small>
+        <small class="sp-note">Serveur : Cloudflare. Speedtest.net choisit un serveur tout proche de ton fournisseur : il affiche souvent 5 à 15\u202f% de plus. Ni ton IP, ni ta ville, ni ton fournisseur ne sont affichés ou enregistrés.</small>
       </div>`;
     const q = (s) => p.querySelector(s), go = q('.sp-go'), msg = q('.sp-msg');
     let alive = true, run = null; // run : { phase, live: { ping, down, up } } pendant un test
@@ -63,8 +63,8 @@
         : note && note.error ? note.error
           : note && note.cancelled ? 'Test arrêté. Rien n\'a été enregistré.'
             : shown ? verdict(shown)
-              : 'Aucun test pour l\'instant. Il dure 10 s et peut télécharger plusieurs centaines de Mo sur la fibre : évite de le lancer en pleine partie.';
-      go.textContent = run ? 'Arrêter le test' : note && note.error ? 'Relancer le test' : 'Lancer le test (10 s)';
+              : 'Aucun test pour l\'instant. Il dure 15 s et peut télécharger plusieurs centaines de Mo sur la fibre : évite de le lancer en pleine partie.';
+      go.textContent = run ? 'Arrêter le test' : note && note.error ? 'Relancer le test' : 'Lancer le test (15 s)';
       go.classList.toggle('primary', !run);
       const h = history();
       q('.sp-hist').innerHTML = h.length ? `<div class="sp-h">${h.length > 1 ? `${h.length} derniers tests` : 'Dernier test'}</div>

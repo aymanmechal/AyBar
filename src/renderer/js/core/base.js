@@ -94,6 +94,8 @@ window.AY = (() => {
     dayKey: (d) => { d = new Date(d); return `${d.getFullYear()}-${fmt.pad(d.getMonth() + 1)}-${fmt.pad(d.getDate())}`; },
     fromKey: (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); },
     cap: (s) => s.charAt(0).toUpperCase() + s.slice(1),
+    // pour chercher sans tenir compte des accents ni de la casse : « Écran » -> « ecran »
+    fold: (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(),
   };
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
   const notify = (title, body) => { try { window.ay.notify(title, body); } catch {} };

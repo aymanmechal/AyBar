@@ -11,7 +11,7 @@
   let seg = 'sound';
   const segDef = () => AY.registry.get(PANELS[seg]);
   AY.register({
-    id: 'status', icon: 'sliders', name: 'Système (son, réseau, langue…)', category: 'Système', tile: true,
+    id: 'status', icon: 'sliders', name: 'Système (son, réseau, langue…)', category: 'Barre', tile: true,
     get panelWidth() { return segDef().panelWidth; },
     render(el, ctx) {
       el.innerHTML = `<button class="ss" data-seg="tray" data-tip="Icônes cachées">${Icons.get('up', 15)}</button>

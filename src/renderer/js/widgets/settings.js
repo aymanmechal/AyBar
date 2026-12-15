@@ -149,7 +149,7 @@
   };
 
   AY.register({
-    id: 'settings', icon: 'settings', name: 'Réglages', category: 'Système', panelWidth: 380, tip: 'Réglages AyBar', prewarm: true,
+    id: 'settings', icon: 'settings', name: 'Réglages', category: 'Barre', panelWidth: 380, tip: 'Réglages AyBar', prewarm: true,
     render(el) {
       el.innerHTML = Icons.get('settings', 17) + '<i class="upd-dot"></i><i class="boost-mark">' + Icons.get('boltFill', 9) + '</i>';
       const draw = () => {
@@ -166,6 +166,7 @@
     panel(p, ctx) {
       const { ui, esc } = ctx;
       boostApps = null;
+      AY.settingsNav.reset();
       let news = newsReq, setup = setupReq, wel = null;
       newsReq = false; setupReq = false;
       if (setup) ctx.keepPanelOnBlur('welcome', true); // l'accueil reste là si une autre fenêtre prend la main
@@ -288,6 +289,7 @@
           `<div class="pad row" style="gap:8px;padding-top:12px">
             <button class="btn small danger" style="flex:1" data-act="quit">Quitter AyBar</button>
           </div>`;
+        AY.settingsNav.mount(p);
 
         const set = async (patch) => { await window.ay.setConfig(patch); draw(); };
         // retour immédiat sur le contrôle cliqué ; le redessin après l'enregistrement confirme

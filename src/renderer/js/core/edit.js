@@ -10,7 +10,10 @@
   const LOCKED = new Set(['settings']);   // toujours présent (accès aux réglages)
   const MULTI = new Set(['sep', 'space']); // peut être ajouté plusieurs fois
   const dockIds = () => [...$('#dock').children].filter((n) => n.dataset.id).map((n) => n.dataset.id);
-  let tray, badges, screens = [], barsOpen = false;
+  let tray, badges, screens = [], barsOpen = false, find = '';
+  // ordre des catégories dans la galerie (une catégorie inconnue va à la fin)
+  const CATS = ['Barre', 'Son et musique', 'Écran', 'Productivité', 'Météo & heure', 'PC et réseau', 'IA', 'Apps', 'Sport'];
+  const rank = (c) => (CATS.includes(c) ? CATS.indexOf(c) : CATS.length);
 
   function saveWidgets(list) {
     if (!list.includes('settings') && widgetsOf(K.config).includes('settings')) list.push('settings');
@@ -52,7 +55,7 @@
       window.ay.screens().then((l) => { screens = l; if (K.editing) renderTray(); }).catch(() => {});
       const loop = () => { placeBadges(); badgeRaf = requestAnimationFrame(loop); }; loop();
     } else {
-      tray.classList.remove('show'); K.resetBars();
+      tray.classList.remove('show'); K.resetBars(); find = '';
       setTimeout(() => { if (!K.editing) tray.hidden = true; }, 220);
       cancelAnimationFrame(badgeRaf); badges.innerHTML = '';
       $('#dock').querySelectorAll('.w.fresh').forEach((n) => n.classList.remove('fresh'));
@@ -96,6 +99,7 @@
     const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button data-k="${key}" data-v="${v}" class="${String(c[key]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     const others = screens.filter((s) => !s.mine);
     const refocus = !!(document.activeElement && document.activeElement.closest('#edit-tray .et-copy, #edit-tray .et-copy-list'));
+    const refocusFind = document.activeElement && document.activeElement.classList.contains('et-find');
     const refocusBars = !!(document.activeElement && document.activeElement.closest('#edit-tray .et-bars-btn'));
     const undoBar = tray.querySelector('.undo-bar'); // la barre « Annuler » survit au nouveau rendu (la copie change la liste)
     tray.innerHTML = `<div class="et-head"><div><b>Personnaliser le dock</b><small>Glisse pour déplacer · tire hors du dock ou « − » pour retirer · glisse un widget d'ici vers le dock</small></div>
@@ -103,7 +107,8 @@
       ${others.length ? `<div class="et-copy-list" id="et-copy" role="group" aria-label="Copier la barre d'un autre écran" hidden><small>Remplace les widgets de cet écran par ceux de :</small>
         ${others.map((s) => `<button class="btn small" data-copy="${esc(s.key)}">${esc(screenLabel(s))}</button>`).join('')}</div>` : ''}
       <div class="et-bars" id="et-bars" role="group" aria-label="Barres enregistrées"${barsOpen ? '' : ' hidden'}></div>
-      <div class="et-gal">${all.length ? Object.entries(cats).map(([cat, l]) => `<div class="et-cat">${esc(cat)}</div>` + l.map((d) => `<button class="et-w" data-add="${d.id}" title="${esc(d.name)}"><span class="et-ic">${K.wIcon(d.id, 18)}</span><span class="ellipsis">${esc(d.name)}</span></button>`).join('')).join('') : '<p class="muted small">Tous les widgets sont déjà dans le dock.</p>'}</div>
+      <div class="et-find-row"><input class="input et-find" type="search" placeholder="Rechercher un widget (son, météo, CPU…)" aria-label="Rechercher un widget" value="${esc(find)}"></div>
+      <div class="et-gal">${all.length ? Object.entries(cats).sort(([a], [b]) => rank(a) - rank(b)).map(([cat, l]) => `<div class="et-cat" data-cat="${esc(cat)}">${esc(cat)}</div>` + l.map((d) => `<button class="et-w" data-add="${d.id}" data-cat="${esc(cat)}" data-find="${esc(AY.fmt.fold([d.name, cat, d.tip, d.id].join(' ')))}" title="${esc(d.name)}"><span class="et-ic">${K.wIcon(d.id, 18)}</span><span class="ellipsis">${esc(d.name)}</span></button>`).join('')).join('') + '<p class="muted small et-none" hidden>Aucun widget ne correspond.</p>' : '<p class="muted small">Tous les widgets sont déjà dans le dock.</p>'}</div>
       <div class="et-opts"><span>Taille</span>${seg('size', [['small', 'S'], ['medium', 'M'], ['large', 'L']])}<span>Position</span>${seg('position', [['bottom', 'Bas'], ['top', 'Haut']])}<span>Forme</span>${seg('layout', AY.LAYOUTS)}<span>Clair / sombre</span>${seg('mode', [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre'], [c.mode === 'sun' ? 'sun' : 'hours', 'Jour / nuit']])}<span>Style</span>${seg('style', AY.STYLES)}</div>`;
     tray.querySelector('.et-done').onclick = () => setEdit(false);
     if (undoBar) tray.appendChild(undoBar);
@@ -120,6 +125,18 @@
       if (refocus) copyBtn.focus();
     }
     tray.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => window.ay.setConfig({ [b.dataset.k]: b.dataset.v })));
+    // recherche : chaque mot doit se trouver dans le nom, la catégorie ou la bulle du widget
+    const findIn = tray.querySelector('.et-find');
+    const filter = () => {
+      const words = AY.fmt.fold(find).split(/\s+/).filter(Boolean), seen = new Set();
+      tray.querySelectorAll('.et-w').forEach((b) => { const ok = words.every((w) => b.dataset.find.includes(w)); b.hidden = !ok; if (ok) seen.add(b.dataset.cat); });
+      tray.querySelectorAll('.et-cat').forEach((c) => (c.hidden = !seen.has(c.dataset.cat)));
+      const none = tray.querySelector('.et-none'); if (none) none.hidden = seen.size > 0;
+    };
+    findIn.oninput = () => { find = findIn.value; filter(); };
+    findIn.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && find) { ev.stopPropagation(); find = findIn.value = ''; filter(); } });
+    filter();
+    if (refocusFind) findIn.focus();
     tray.querySelectorAll('[data-add]').forEach((b) => b.addEventListener('pointerdown', (e) => { if (e.button === 0) { e.preventDefault(); K.wadd = { id: b.dataset.add, src: b, x0: e.clientX, y0: e.clientY, on: false }; } }));
     // au clavier (Entrée, Espace) : ajout direct
     tray.querySelectorAll('[data-add]').forEach((b) => (b.onclick = (e) => { if (e.detail === 0) addWidget(b.dataset.add); }));

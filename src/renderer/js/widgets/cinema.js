@@ -12,7 +12,7 @@
   const veil = () => (cfg().cinemaShade === 'dim' ? (cfg().cinemaThrough ? 'assombris, utilisables' : 'assombris') : 'en noir');
 
   AY.register({
-    id: 'cinema', icon: 'monitorPlay', name: 'Mode cinéma', category: 'Système', panelWidth: 320,
+    id: 'cinema', icon: 'monitorPlay', name: 'Mode cinéma', category: 'Écran', panelWidth: 320,
     render(el, ctx) {
       el.innerHTML = Icons.get('monitorPlay', 17) + '<i class="cn-dot"></i>';
       const draw = () => {

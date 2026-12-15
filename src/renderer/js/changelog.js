@@ -4,6 +4,15 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.46', date: '2026-12-15',
+    items: [
+      'Réglages rangés : un accueil avec 7 rubriques (Apparence, Dock et écrans, Jeu et performances, Agenda, Widgets, Comptes, Aide). Échap ou la flèche pour revenir.',
+      'Réglages : une recherche en haut. Tape « plein écran », « accent » ou « Boost » et seules les bonnes lignes restent, widgets compris.',
+      'Personnaliser le dock : recherche de widgets, et la grosse catégorie Système est découpée (Barre, Son et musique, Écran, PC et réseau).',
+      'Test de débit plus juste : 6 connexions et 6 s par mesure au lieu de 4. Il dure 15 s. Speedtest.net, qui teste un serveur tout proche de ton fournisseur, affiche souvent 5 à 15 % de plus.',
+    ],
+  },
+  {
     version: '1.0.45', date: '2026-12-15',
     items: [
       'Nouveau widget « Rien que Discord » (catégorie Système) : un mini bouton dans le dock. Un clic coupe le son de toutes les autres apps (jeu, musique) pour entendre la conversation, un second remet tout. Il passe en corail tant que c\'est coupé.',

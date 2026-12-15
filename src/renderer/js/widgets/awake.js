@@ -10,7 +10,7 @@
   const status = () => (!st.on ? 'Veille normale' : st.until ? `Éveillé jusqu'à ${fmt.time(st.until)} · encore ${remain()}` : 'Éveillé sans limite');
 
   AY.register({
-    id: 'awake', icon: 'coffee', name: 'Garder éveillé', category: 'Système', panelWidth: 300,
+    id: 'awake', icon: 'coffee', name: 'Garder éveillé', category: 'Écran', panelWidth: 300,
     render(el, ctx) {
       el.innerHTML = Icons.get('coffee', 17) + '<i class="aw-dot"></i>';
       const draw = () => {

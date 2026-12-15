@@ -1121,6 +1121,53 @@ if (!WIN) {
   if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 600));
 }
 
+// Réglages : accueil par rubriques, une rubrique, retour par Échap, recherche ; recherche de la galerie des widgets
+if (!WIN) {
+  const dir = path.join(OUT, 'reglages-nav');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true, newsRead: require('../package.json').version }));
+  const JS2 = `(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms)), p = document.querySelector('#panel'), r = {};
+    for (let i = 0; i < 50 && !p.querySelector('[data-go]'); i++) await w(100);
+    const vis = () => [...p.querySelectorAll('.sec')].filter((s) => !s.hidden).map((s) => s.dataset.t || 'widgets');
+    r.home = p.querySelectorAll('[data-go]').length === 7 && !vis().some((t) => t === 'Dock');
+    p.querySelector('[data-go=dock]').click(); await w(200);
+    r.page = vis().join() === 'Dock,Session,Écrans' || vis().join() === 'Dock,Windows,Écrans';
+    p.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await w(200);
+    r.back = !p.querySelector('.st-home').hidden;
+    const f = p.querySelector('.st-find'); f.value = 'plein écran'; f.dispatchEvent(new Event('input')); await w(200);
+    r.find = vis().includes('Dock') && !vis().includes('Apparence') && [...p.querySelectorAll('.li')].some((l) => !l.hidden && /Masquer en plein écran/.test(l.textContent));
+    f.value = 'zzzz'; f.dispatchEvent(new Event('input')); await w(100);
+    r.none = !p.querySelector('.st-none').hidden;
+    AY.closePanel(); AY.editDock(true); await w(500);
+    const g = document.querySelector('.et-find'); g.value = 'theme'; g.dispatchEvent(new Event('input')); await w(100);
+    r.gallery = [...document.querySelectorAll('.et-w')].filter((b) => !b.hidden).map((b) => b.title).join();
+    console.warn('NAV ' + JSON.stringify(r));
+    return 1;
+  })()`;
+  const t = Date.now();
+  spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+    cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+    env: { ...process.env, AYBAR_FAKE: '1', AYBAR_SNAPSHOT: path.join(OUT, 'reglages-nav.png'), AYBAR_SNAPSHOT_PANEL: 'settings', AYBAR_SNAPSHOT_JS2: JS2, AYBAR_SNAPSHOT_DELAY: '3000' },
+  });
+  const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+  let r = {};
+  try { r = JSON.parse(/NAV (\{.*\})/.exec(log)[1]); } catch {}
+  const checks = [
+    ['accueil : 7 rubriques, sections cachées', r.home],
+    ['rubrique « Dock et écrans » : ses sections seulement ; Échap revient à l\'accueil', r.page && r.back],
+    ['recherche « plein écran » : la bonne ligne, rien d\'autre ; mot inconnu : message', r.find && r.none],
+    ['galerie des widgets : recherche sans accents', r.gallery === 'Thème clair/sombre'],
+    ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} réglages : rubriques et recherche (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    résultats ' + JSON.stringify(r));
+}
+
 // Rien que Discord (widget) et touche du clavier d'un bouton Raccourcis
 if (!WIN) {
   const dir = path.join(OUT, 'discordsolo');
@@ -2676,7 +2723,7 @@ async function speedtestTest() {
     const t = Date.now();
     q('.sp-go').click(); await w(1500);
     r.during = running() && /^Mesure/.test(q('.sp-msg').textContent) && q('.sp-go').textContent === 'Arrêter le test' && !!q('.sp-c.on');
-    await until(() => !running(), 25);
+    await until(() => !running(), 30);
     r.secs = (Date.now() - t) / 1000;
     r.cells = [...document.querySelectorAll('#panel .sp-c b')].map((b) => b.textContent);
     r.fits = [...document.querySelectorAll('#panel .sp-c b, #panel .sp-hist td')].every((b) => b.scrollWidth <= b.clientWidth + 1)
@@ -2724,9 +2771,9 @@ async function speedtestTest() {
   const checks = [
     ['adresses masquées par défaut (panneau, infobulle), avec la raison', r1.masked && /stream/.test(r1.why || '')],
     ['« ••• Afficher » : visibles 10 s, puis masquées de nouveau', r1.shown && r1.remasked],
-    ['état vide : ce que fait le test, bouton « Lancer le test (10 s) »', /Aucun test/.test(r1.empty || '') && r1.go0 === 'Lancer le test (10 s)' && r1.summary0 === 'Débit et latence en 10 s'],
+    ['état vide : ce que fait le test, bouton « Lancer le test (15 s) »', /Aucun test/.test(r1.empty || '') && r1.go0 === 'Lancer le test (15 s)' && r1.summary0 === 'Débit et latence en 15 s'],
     ['pendant le test : étape en cours, barre, « Arrêter le test »', r1.during],
-    [`test complet en 10 s environ (${r1.secs} s), 4 valeurs, verdict`, r1.secs > 7 && r1.secs < 14 && (r1.cells || []).every((c) => /\d/.test(c)) && /jouer/.test(r1.verdict || '') && /stream/.test(r1.verdict || '')],
+    [`test complet en 15 s environ (${r1.secs} s), 4 valeurs, verdict`, r1.secs > 11 && r1.secs < 20 && (r1.cells || []).every((c) => /\d/.test(c)) && /jouer/.test(r1.verdict || '') && /stream/.test(r1.verdict || '')],
     ['historique : 5 derniers, le plus récent en haut', JSON.stringify(r1.hist) === '[5,true,true,5]'],
     ['arrêt à la main : « Test arrêté », rien enregistré', r1.stopped && r1.histKept],
     ['retour pendant un test : test arrêté, résumé à jour sur la ligne', r1.backStopped && /[MG]b\/s/.test(r1.summary1 || '')],

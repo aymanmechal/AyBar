@@ -6,7 +6,7 @@
   window.ay.onDiscordSolo((v) => { on = v; AY.bus.emit('discord-solo'); });
 
   AY.register({
-    id: 'discordsolo', icon: 'headphones', name: 'Rien que Discord', category: 'Système',
+    id: 'discordsolo', icon: 'headphones', name: 'Rien que Discord', category: 'Son et musique',
     render(el, ctx) {
       el.classList.add('clickable');
       el.innerHTML = Icons.get('headphones', 17);
