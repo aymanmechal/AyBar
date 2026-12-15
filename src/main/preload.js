@@ -49,6 +49,8 @@ contextBridge.exposeInMainWorld('ay', {
   onToastAct: (cb) => on('toast:act', cb),
   onToastClose: (cb) => on('toast:close', cb),
   alarmRing: (o) => invoke('alarm:ring', o),
+  alarmAwake: (on) => invoke('alarm:awake', on),
+  dawn: (wake, progress) => invoke('alarm:dawn', wake, progress),
   alarmStop: () => invoke('alarm:stop'),
   onAlarmClicked: (cb) => on('alarm:clicked', cb),
   keyboardOff: () => ipcRenderer.send('dock:keyboard-off'),

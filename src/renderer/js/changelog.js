@@ -4,6 +4,14 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.48', date: '2026-12-15',
+    items: [
+      'Réveil : simule un lever de soleil avec Lueur. Choisis la durée, les couleurs, la luminosité et le rythme. La lumière peut rester allumée après la sonnerie.',
+      'Règle le son et demande une confirmation pour éviter de couper ton réveil par réflexe. Tes anciens réveils ne changent pas.',
+      'Tu peux empêcher la veille automatique sans garder les écrans allumés. Laisse AyBar ouvert. Pour la lumière, lance aussi Lueur.',
+    ],
+  },
+  {
     version: '1.0.47', date: '2026-12-15',
     items: [
       'Agenda : les calendriers se relisent toutes les 5 min (2, 5, 15 ou 30 dans Réglages → Agenda). Un calendrier qui n\'a pas changé n\'est pas retéléchargé, et rien ne tourne pendant un jeu.',

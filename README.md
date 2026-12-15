@@ -23,6 +23,8 @@ and a panel behind each one. Made by Ayman.
 The Linux figures are slower and heavier than on Windows (no GPU); they only compare one version with the next.
 When the bar is hidden or the session is locked, widget timers stop, processes drop to below-normal priority and
 unused memory goes back to Windows. Alarms (timer, Pomodoro, reminders) keep running.
+The optional sunrise alarm uses Lueur locally. Keep AyBar and Lueur running and the computer awake:
+it cannot wake a sleeping or powered-off PC. A brightness percentage controls the LEDs, not the amount of light reaching your eyes.
 
 ## What you get
 

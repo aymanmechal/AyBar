@@ -199,4 +199,31 @@ function notifFrom(app, label, color = '') {
   call(`/notif/from?app=${encodeURIComponent(app)}&label=${encodeURIComponent(label)}${color ? '&color=' + color : ''}`).catch(() => {});
 }
 
-Object.assign(module.exports, { alarmGlow, notifFrom });
+// Réveil lumineux (aube) : un effet fixe rejoué quand la couleur ou le niveau change (au plus toutes les 5 s).
+// progress 0..1 : départ de l'aube -> heure du réveil ; dawn(null) éteint avec un fondu.
+const DAWN_CURVE = { soft: (u) => u * u * (3 - 2 * u), linear: (u) => u, fast: (u) => 1 - (1 - u) * (1 - u) };
+const hex = (c) => String(c || '').replace('#', '').toLowerCase();
+const mix = (a, b, u) => [0, 2, 4].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - u) + parseInt(b.slice(i, i + 2), 16) * u)
+  .toString(16).padStart(2, '0')).join('');
+let dawnSent = '', dawnAt = 0;
+function dawn(w, progress = 1) {
+  if (!w) {
+    if (!dawnSent) return;
+    dawnSent = '';
+    call('/stop?channel=aybar-aube').catch((e) => log('lueur : aube', e.message));
+    return;
+  }
+  const u = (DAWN_CURVE[w.curve] || DAWN_CURVE.soft)(Math.max(0, Math.min(1, progress)));
+  const from = /^[0-9a-f]{6}$/.test(hex(w.from)) ? hex(w.from) : 'ff4500', to = /^[0-9a-f]{6}$/.test(hex(w.to)) ? hex(w.to) : 'fff4dd';
+  const low = Math.max(0, Math.min(100, +w.low || 0)), high = Math.max(low, Math.min(100, +w.high || 100));
+  const color = mix(from, to, u), level = Math.round(low + (high - low) * u) / 100;
+  const pulse = w.effect === 'pulse';
+  const key = `${color}|${level}|${pulse}|${w.period}`;
+  if (key === dawnSent || (dawnSent && Date.now() - dawnAt < 5000 && progress < 1)) return;
+  dawnSent = key; dawnAt = Date.now();
+  const layer = pulse ? { type: 'pulse', color, period: Math.max(2, +w.period || 6) * 1000, min: 0.55, opacity: level } : { type: 'solid', color, opacity: level };
+  const effect = { name: 'aybar-aube', label: 'Réveil AyBar', base: 'black', priority: 4, fade_in: 0, fade_out: 3000, steps: [{ ms: 0, ...layer }] };
+  call('/play?channel=aybar-aube&force=1', { effect }).catch((e) => log('lueur : aube', e.message));
+}
+
+Object.assign(module.exports, { alarmGlow, notifFrom, dawn });

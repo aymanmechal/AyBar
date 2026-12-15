@@ -1,6 +1,6 @@
 // Focus (Pomodoro), minuteur, chronomètre et réveil : une tuile, quatre modes. Sonnerie et réveils : timer-alarm.js.
 (() => {
-  const A = AY.timerAlarm;
+  const A = AY.timerAlarm, W = AY.timerWake;
   // =============== Pomodoro : le mode Focus de la tuile ===============
   const Pomo = (() => {
     const POMO = { work: 25 * 60, short: 5 * 60, long: 15 * 60 };
@@ -209,9 +209,11 @@
           body = `
             <form class="tm-rv-add"><input class="input" type="time" name="t" value="${rvTime}" required aria-label="Heure du réveil">
               <div class="seg">${A.REPEAT.map(([k, lb]) => `<button type="button" data-rep="${k}" class="${k === rvRep ? 'on' : ''}">${lb}</button>`).join('')}</div>
-              <button class="btn primary">Ajouter</button></form>
+              <button class="btn primary">${W.editing() ? 'Enregistrer' : 'Ajouter'}</button>${W.editing() ? '<button type="button" class="btn" data-rvcancel>Annuler</button>' : ''}</form>
+            ${W.html(ctx.esc)}
             ${l.length ? `<div class="tm-rv-list">${l.map((rv) => `<div class="li tm-rv${rv.on ? '' : ' off'}" data-rv="${rv.id}"><span class="li-l"><b class="num">${rv.time}</b>
-              <small>${A.repeatLabel(rv.repeat)}${rv.on ? ' · ' + A.when(rv.next) : ''}</small></span><span class="li-r">
+              <small>${A.repeatLabel(rv.repeat)}${rv.on ? ' · ' + A.when(rv.next) : ''}${rv.wake ? ' · ' + ctx.esc(W.label(rv.wake)) : ''}</small></span><span class="li-r">
+              <button class="icon-btn" data-rvedit title="Modifier ce réveil">${Icons.get('edit', 14)}</button>
               <button class="switch ${rv.on ? 'on' : ''}" data-rvon role="switch" aria-checked="${rv.on}" aria-label="Réveil de ${rv.time}"></button>
               <button class="icon-btn" data-rvdel title="Supprimer ce réveil">${Icons.get('x', 14)}</button></span></div>`).join('')}</div>`
               : '<p class="muted small tm-rv-empty">Aucun réveil. Choisis une heure, puis Ajouter : AyBar sonne doucement à cette heure, jusqu\'à ce que tu l\'arrêtes.</p>'}`;
@@ -253,10 +255,13 @@
         p.querySelectorAll('[data-rep]').forEach((b) => (b.onclick = () => { rvRep = b.dataset.rep; rvTime = p.querySelector('.tm-rv-add input').value || rvTime; draw(); }));
         p.querySelectorAll('[data-rv]').forEach((row) => {
           row.querySelector('[data-rvon]').onclick = () => { A.toggle(row.dataset.rv); draw(); };
-          row.querySelector('[data-rvdel]').onclick = () => { A.remove(row.dataset.rv); draw(); };
+          row.querySelector('[data-rvdel]').onclick = () => { A.remove(row.dataset.rv); if (W.editing() === row.dataset.rv) W.done(); draw(); };
+          row.querySelector('[data-rvedit]').onclick = () => { const rv = A.reveils().find((x) => x.id === row.dataset.rv); W.edit(rv); rvTime = rv.time; rvRep = rv.repeat; draw(); };
         });
         const rf = p.querySelector('.tm-rv-add');
-        if (rf) rf.onsubmit = (e) => { e.preventDefault(); if (/^\d\d:\d\d$/.test(rf.t.value)) { rvTime = rf.t.value; A.add(rvTime, rvRep); draw(); } };
+        if (rf) rf.onsubmit = (e) => { e.preventDefault(); if (/^\d\d:\d\d$/.test(rf.t.value)) { rvTime = rf.t.value; A.add(rvTime, rvRep, '', W.value(), W.editing()); W.done(); draw(); } };
+        on('[data-rvcancel]', W.done);
+        W.wire(p, () => { const t = p.querySelector('.tm-rv-add input'); if (t && t.value) rvTime = t.value; draw(); });
         const f = p.querySelector('.tm-custom');
         if (f) f.onsubmit = (e) => { e.preventDefault(); const m = +f.m.value; if (m > 0) { T.set(Math.round(m * 60)); T.toggle(); draw(); } };
       };
@@ -322,6 +327,7 @@
     .tm-rv .li-r { display: flex; align-items: center; gap: 6px; }
     .tm-rv-empty { margin: 6px 2px 0; line-height: 1.45; }
     .tm-opt { margin-top: 10px; border-top: 1px solid var(--sep); padding-top: 4px; }
+    ${W.css}
     .laps { margin-top: 14px; max-height: 150px; overflow: auto; display: flex; flex-direction: column; gap: 6px; font-variant-numeric: tabular-nums; border-top: 1px solid var(--sep); padding-top: 10px; }
   `;
   document.head.appendChild(css);

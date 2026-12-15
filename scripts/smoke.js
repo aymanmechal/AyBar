@@ -1262,6 +1262,23 @@ if (!WIN) {
     p.querySelector('.tm-rv-add').requestSubmit(); await wait(200);
     r.list = [...p.querySelectorAll('.tm-rv')].map((n) => n.querySelector('b').textContent + ' ' + n.querySelector('small').textContent.split(' · ')[0]);
     r.leds = !!p.querySelector('[data-act=leds].on');
+    // réveil lumineux : profil Naturel, enregistré avec le réveil, puis modifié (même réveil)
+    p.querySelector('[data-wk=profile][data-v=natural]').click(); await wait(150);
+    r.wkStrip = p.querySelectorAll('.tm-wk-strip i').length;
+    p.querySelector('.tm-rv-add').t.value = '06:45'; p.querySelector('.tm-rv-add').requestSubmit(); await wait(200);
+    const wk = () => AY.timerAlarm.reveils().find((x) => x.time === '06:45');
+    r.wake = wk() && wk().wake && [wk().wake.minutes, wk().wake.light, wk().wake.sound].join();
+    p.querySelector('[data-rv="' + wk().id + '"] [data-rvedit]').click(); await wait(150);
+    const mn = p.querySelector('.tm-wk [name=minutes]'); mn.value = '60'; mn.dispatchEvent(new Event('change')); await wait(150);
+    p.querySelector('.tm-rv-add').requestSubmit(); await wait(200);
+    r.wakeEdit = AY.timerAlarm.reveils().length === 2 && wk().wake.minutes === 60 && wk().wake.profile === 'custom';
+    // arrêt en deux temps
+    AY.timerAlarm.start('Réveil · 06:45', 'Il est 06:45', { ...wk().wake, challenge: true, sound: false, hold: 0 }); await wait(1500);
+    AY.timerAlarm.stop(); await wait(300);
+    r.challenge = AY.timerAlarm.ringing() && [...document.querySelectorAll('.ag-toast')].some((n) => /Tu es bien réveillé/.test(n.textContent));
+    const yes = [...document.querySelectorAll('.ag-toast button')].find((b) => b.textContent === 'Je suis levé');
+    if (yes) yes.click(); await wait(600);
+    r.challengeStop = !AY.timerAlarm.ring();
     AY.timerAlarm.start('Minuteur terminé', '5 min écoulées'); await wait(1800);
     const toast = () => document.querySelector('.ag-toast.tm-ring-toast');
     r.toast = toast() ? [...toast().querySelectorAll('button')].map((b) => b.textContent) : null;
@@ -1284,6 +1301,8 @@ if (!WIN) {
   try { r = JSON.parse(/ALARME (\{.*\})/.exec(log)[1]); } catch {}
   const checks = [
     ['réveil ajouté : 07:30, en semaine', JSON.stringify(r.list) === JSON.stringify(['07:30 En semaine'])],
+    ['réveil lumineux : profil Naturel (aube 30 min, son) gardé, puis modifié (1 h)', r.wkStrip === 24 && r.wake === '30,true,true' && r.wakeEdit === true],
+    ['arrêt en deux temps : « Arrêter » demande « Je suis levé »', r.challenge === true && r.challengeStop === true],
     ['LED Lueur cochées par défaut', r.leds === true],
     ['alarme : bulle +5 min / Arrêter, tuile et panneau qui respirent', JSON.stringify(r.toast) === '["+5 min","Arrêter"]' && r.ringing === true && r.panelRing === true],
     ['+5 min : se tait et reste reportée', r.snoozed === true],

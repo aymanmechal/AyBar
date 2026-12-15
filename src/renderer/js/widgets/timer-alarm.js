@@ -14,7 +14,8 @@
   const repeatLabel = (r) => (REPEAT.find(([k]) => k === r) || REPEAT[0])[1];
 
   let ac = null;
-  function chime() {
+  // volume 0..1 (réveil lumineux : réglé, et qui monte sur 2 min)
+  function chime(vol = 1) {
     try {
       ac = ac || new AudioContext();
       const t0 = ac.currentTime + 0.05;
@@ -22,7 +23,7 @@
         const o = ac.createOscillator(), g = ac.createGain();
         o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(ac.destination);
         g.gain.setValueAtTime(0.0001, t0 + t);
-        g.gain.exponentialRampToValueAtTime(0.12, t0 + t + 0.04);
+        g.gain.exponentialRampToValueAtTime(Math.max(0.002, 0.12 * vol), t0 + t + 0.04);
         g.gain.exponentialRampToValueAtTime(0.0001, t0 + t + 1.4);
         o.start(t0 + t); o.stop(t0 + t + 1.5);
       });
@@ -30,8 +31,22 @@
   }
 
   const changed = () => AY.bus.emit('timer');
-  function start(title, body) { AY.store.set('ring', { title, body, at: Date.now() }); changed(); }
-  function stop() { AY.store.set('ring', null); window.ay.alarmStop(); changed(); }
+  // wake : réglages du réveil lumineux (timer-wake.js), sinon alarme classique
+  function start(title, body, wake = null) { AY.store.set('ring', { title, body, at: Date.now(), from: Date.now(), wake }); changed(); }
+  let confirmId = '';
+  function stop(force) {
+    const r = ring();
+    // arrêt en deux temps : la sonnerie continue tant que « Je suis levé » n'est pas cliqué
+    if (r && r.wake && r.wake.challenge && force !== true) {
+      if (confirmId) AY.toast.close(confirmId);
+      confirmId = AY.toast({ title: 'Tu es bien réveillé ?', body: 'Lève-toi, puis confirme. Sinon le réveil continue.', color: '#ff6b45', icon: 'timer', keep: true,
+        buttons: [{ label: 'Je suis levé', primary: true, run: () => stop(true) }] });
+      return;
+    }
+    if (confirmId) { AY.toast.close(confirmId); confirmId = ''; }
+    if (r && r.wake && r.wake.light && r.wake.hold > 0) AY.store.set('wake.hold', { wake: r.wake, until: Date.now() + r.wake.hold * 60e3 });
+    AY.store.set('ring', null); window.ay.alarmStop(); changed();
+  }
   function snooze() {
     const r = ring();
     if (!r) return;
@@ -55,10 +70,28 @@
       if (!rv.on || rv.next > now) return rv;
       ch = true;
       // réveil manqué depuis longtemps (PC éteint ou en veille) : pas de sonnerie des heures après
-      if (now - rv.next < 30 * 60e3) start(`Réveil · ${rv.time}`, rv.label || `Il est ${rv.time}`);
+      if (now - rv.next < 30 * 60e3) start(`Réveil · ${rv.time}`, rv.label || `Il est ${rv.time}`, rv.wake || null);
       return rv.repeat === 'once' ? { ...rv, on: false } : { ...rv, next: nextAt(rv, now) };
     });
     if (ch) saveReveils(l);
+  }
+
+  // ---------- Aube (Lueur) et veille du PC ----------
+  // Calculé depuis l'horloge à chaque tour : après une sortie de veille, l'aube reprend là où elle en est.
+  let lit = false, awake = null;
+  function light(now) {
+    const r = ring(), hold = AY.store.get('wake.hold', null);
+    let w = null, u = 1;
+    if (r && r.wake && r.wake.light) w = r.wake;
+    else if (hold && hold.until > now) w = hold.wake;
+    else {
+      if (hold) AY.store.set('wake.hold', null);
+      const rv = reveils().find((x) => x.on && x.wake && x.wake.light && x.next > now && x.next - x.wake.minutes * 60e3 <= now);
+      if (rv) { w = rv.wake; u = 1 - (rv.next - now) / (rv.wake.minutes * 60e3); }
+    }
+    if (w) { window.ay.dawn(w, u); lit = true; } else if (lit) { window.ay.dawn(null); lit = false; }
+    const want = !!(reveils().some((x) => x.on && x.wake && x.wake.awake) || (r && r.wake && r.wake.awake) || (hold && hold.until > now && hold.wake.awake));
+    if (want !== awake) { awake = want; window.ay.alarmAwake(want); }
   }
 
   // ---------- Boucle de la sonnerie (dock principal) ----------
@@ -67,6 +100,7 @@
     if (AY.secondary) return;
     const now = Date.now();
     checkReveils(now);
+    light(now);
     const r = ring();
     if (!r || r.at > now) { if (toastId) { AY.toast.close(toastId); toastId = ''; } last = 0; return; }
     if (last && now - last < (now - r.at < 10 * 60e3 ? 30e3 : 120e3)) return;
@@ -75,18 +109,23 @@
     if (toastId) AY.toast.close(toastId);
     toastId = AY.toast({ title: r.title, body: r.body, color: '#ff6b45', icon: 'timer', keep: true, cls: 'tm-ring-toast',
       buttons: [{ label: '+5 min', run: snooze }, { label: 'Arrêter', primary: true, run: stop }] });
-    chime();
-    window.ay.alarmRing({ title: r.title, body: r.body, lueur: lueurOn() });
+    const w = r.wake;
+    // réveil lumineux : son coupé, ou retardé, puis qui monte doucement sur 2 min jusqu'au volume choisi
+    if (!w) chime();
+    else if (w.sound && now - (r.from || r.at) >= w.delay * 60e3) chime((w.volume / 100) * Math.min(1, 0.25 + (now - (r.from || r.at) - w.delay * 60e3) / 120e3));
+    window.ay.alarmRing({ title: r.title, body: r.body, lueur: w ? false : lueurOn() });
   }, 1000);
 
   AY.timerAlarm = {
     ring, ringing, start, stop, snooze, reveils, REPEAT, repeatLabel,
     lueur: lueurOn,
     setLueur(v) { AY.store.set('alarm.lueur', !!v); changed(); },
-    add(time, repeat, label = '') {
-      const rv = { id: AY.uid(), time, repeat, label, on: true };
+    // id : modifie ce réveil (il est réactivé) ; wake : réglages du réveil lumineux ou null
+    add(time, repeat, label = '', wake = null, id = '') {
+      const old = id && reveils().find((x) => x.id === id);
+      const rv = { id: old ? old.id : AY.uid(), time, repeat, label: old ? old.label : label, on: true, wake: wake || undefined };
       rv.next = nextAt(rv);
-      saveReveils([...reveils(), rv].sort((a, b) => a.time.localeCompare(b.time)));
+      saveReveils([...reveils().filter((x) => x.id !== rv.id), rv].sort((a, b) => a.time.localeCompare(b.time)));
     },
     toggle(id) { saveReveils(reveils().map((rv) => (rv.id !== id ? rv : rv.on ? { ...rv, on: false } : { ...rv, on: true, next: nextAt(rv) }))); },
     remove(id) { saveReveils(reveils().filter((rv) => rv.id !== id)); },

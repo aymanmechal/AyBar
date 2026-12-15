@@ -154,6 +154,7 @@ const SERVICES = {
   deckEditor: 'deck-edit.js',                                 // éditeur et modèles des boutons (Raccourcis)
   notesDraw: 'notes-draw.js',                                 // onglet Dessin du panneau Notes (Notes)
   timerAlarm: 'timer-alarm.js',                               // sonnerie et réveils (Focus, minuteur & chrono)
+  timerWake: 'timer-wake.js',                                 // réveil lumineux : profils, aube Lueur, son, arrêt
 };
 const widgets = rjs.filter((f) => rrel(f).startsWith('widgets/'));
 const coreFiles = rjs.filter((f) => !rrel(f).startsWith('widgets/'));
