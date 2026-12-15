@@ -1300,6 +1300,8 @@ if (!WIN) {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true }));
   const JS2 = `(async () => {
+    for (let i = 0; i < 50 && !document.querySelector('#panel [data-go=help]'); i++) await new Promise((r) => setTimeout(r, 100));
+    document.querySelector('#panel [data-go=help]').click();
     const a = document.querySelector('#panel .ay-about');
     a.scrollIntoView(); await new Promise((r) => setTimeout(r, 300));
     const img = (s) => { const i = a.querySelector(s); return !!i && i.complete && i.naturalWidth > 0 && i.getBoundingClientRect().height > 0; };
