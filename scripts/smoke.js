@@ -1140,7 +1140,8 @@ if (!WIN) {
     r.find = vis().includes('Dock') && !vis().includes('Apparence') && [...p.querySelectorAll('.li')].some((l) => !l.hidden && /Masquer en plein écran/.test(l.textContent));
     f.value = 'zzzz'; f.dispatchEvent(new Event('input')); await w(100);
     r.none = !p.querySelector('.st-none').hidden;
-    AY.closePanel(); AY.editDock(true); await w(500);
+    AY.closePanel(); AY.editDock(true);
+    for (let i = 0; i < 50 && !document.querySelector('.et-find'); i++) await w(100);
     const g = document.querySelector('.et-find'); g.value = 'theme'; g.dispatchEvent(new Event('input')); await w(100);
     r.gallery = [...document.querySelectorAll('.et-w')].filter((b) => !b.hidden).map((b) => b.title).join();
     console.warn('NAV ' + JSON.stringify(r));
