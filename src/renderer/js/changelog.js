@@ -4,6 +4,12 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.49', date: '2026-12-17',
+    items: [
+      'Mode cinéma : éteins n\'importe quel écran, le principal compris. Il passe au noir. Clique dessus pour le rallumer, ou utilise « Rallumer » dans le widget.',
+    ],
+  },
+  {
     version: '1.0.48', date: '2026-12-15',
     items: [
       'Réveil : simule un lever de soleil avec Lueur. Choisis la durée, les couleurs, la luminosité et le rythme. La lumière peut rester allumée après la sonnerie.',

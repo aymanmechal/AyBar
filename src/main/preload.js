@@ -209,6 +209,7 @@ contextBridge.exposeInMainWorld('ay', {
   onAwake: (cb) => on('awake', cb),
   cinema: () => invoke('cinema:get'),
   cinemaNow: (on) => invoke('cinema:now', on),
+  cinemaScreen: (id, on) => invoke('cinema:screen', id, on),
   onCinema: (cb) => on('cinema', cb),
   clipRead: () => invoke('clip:read'),
   clipWrite: (text) => invoke('clip:write', text),

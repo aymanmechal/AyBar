@@ -1223,6 +1223,12 @@ if (!WIN) {
     r.on = document.querySelector('.w-cinema').classList.contains('cn-on'); r.state = p.querySelector('.cn-state b').textContent; r.b2 = now().textContent;
     now().click(); await wait(1000);
     r.off = !document.querySelector('.w-cinema').classList.contains('cn-on');
+    // un écran au choix, ici le principal : éteint puis rallumé depuis la liste
+    r.scr = [...p.querySelectorAll('[data-scr]')].map((b) => b.textContent);
+    p.querySelector('[data-scr]').click(); await wait(1200);
+    r.one = p.querySelector('[data-scr]').textContent + '|' + document.querySelector('.w-cinema').classList.contains('cn-on');
+    p.querySelector('[data-scr]').click(); await wait(800);
+    r.oneBack = p.querySelector('[data-scr]').textContent + '|' + document.querySelector('.w-cinema').classList.contains('cn-on');
     console.warn('CINEMA ' + JSON.stringify(r));
     return 1;
   })()`;
@@ -1239,6 +1245,7 @@ if (!WIN) {
     ['« Assombrir maintenant » : voile utilisable, tuile allumée', r.b1 === 'Assombrir maintenant' && r.on === true && r.state === 'Autres écrans assombris, utilisables'
       && /mode cinéma : 1 écran\(s\) assombri\(s\), utilisables/.test(log)],
     ['« Rallumer les écrans » : voile retiré', r.b2 === 'Rallumer les écrans' && r.off === true && /mode cinéma : écrans rallumés/.test(log)],
+    ['éteindre un écran au choix (principal compris), puis le rallumer', (r.scr || [])[0] === 'Éteindre' && r.one === 'Rallumer|true' && r.oneBack === 'Éteindre|false' && /écran éteint : principal/.test(log)],
     ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
   ];
   const bad = checks.filter(([, ok]) => !ok);

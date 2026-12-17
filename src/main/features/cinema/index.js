@@ -13,11 +13,21 @@ const dock = require('../../dock/windows');
 const { FAKE_SEC } = require('../../core/constants');
 
 const shades = new Set();
+const single = new Map(); // écrans éteints un par un depuis le widget : id de l'écran -> voile
 let fsOn = false, manual = false;
 
 const through = () => config.cinemaShade === 'dim' && !!config.cinemaThrough;
 const opacity = () => (config.cinemaShade === 'dim' ? (config.cinemaDim || 85) / 100 : 1);
-const state = () => ({ active: shades.size > 0, manual, fs: fsOn });
+// liste des écrans (principal d'abord, puis de gauche à droite) et ceux éteints un par un
+function list() {
+  const prim = screen.getPrimaryDisplay(), pb = prim.bounds;
+  const others = screen.getAllDisplays().filter((d) => d.id !== prim.id).sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y);
+  const where = (b) => { const dx = b.x + b.width / 2 - (pb.x + pb.width / 2), dy = b.y + b.height / 2 - (pb.y + pb.height / 2);
+    return Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'à gauche' : 'à droite') : (dy < 0 ? 'au-dessus' : 'en dessous'); };
+  return [prim, ...others].map((d, i) => ({ id: d.id, name: i ? `Écran ${i + 1}` : 'Écran principal', where: i ? where(d.bounds) : '',
+    size: `${Math.round(d.bounds.width * d.scaleFactor)}×${Math.round(d.bounds.height * d.scaleFactor)}`, off: single.has(d.id) }));
+}
+const state = () => ({ active: shades.size > 0, manual, fs: fsOn, screens: list() });
 const push = () => dock.send('cinema', state());
 
 // « réveil » : la page change son titre (pas besoin de pont IPC pour une page sans code AyBar)
@@ -36,32 +46,37 @@ function displays() {
   return screen.getAllDisplays().filter((d) => d.id !== p.id);
 }
 
+function veil(d, pass, wakeHow) {
+  const w = new BrowserWindow({ ...d.bounds, frame: false, show: false, focusable: false, skipTaskbar: true, resizable: false, movable: false,
+    minimizable: false, maximizable: false, fullscreenable: false, hasShadow: false, backgroundColor: '#000000',
+    webPreferences: { sandbox: true, contextIsolation: true, javascript: true, spellcheck: false } });
+  w.setAlwaysOnTop(true, 'screen-saver', 1); // au-dessus des barres d'AyBar de cet écran
+  w.setBounds(d.bounds);
+  w.setOpacity(opacity());
+  if (pass) w.setIgnoreMouseEvents(true);
+  w.on('page-title-updated', (e, t) => {
+    e.preventDefault();
+    if (t !== 'wake') return;
+    log('mode cinéma : écran rallumé');
+    w.destroy();
+  });
+  w.once('ready-to-show', () => { if (!w.isDestroyed()) w.showInactive(); });
+  w.loadURL(page(wakeHow, pass));
+  return w;
+}
 function cover() {
   const pass = through();
   for (const d of displays()) {
-    const w = new BrowserWindow({ ...d.bounds, frame: false, show: false, focusable: false, skipTaskbar: true, resizable: false, movable: false,
-      minimizable: false, maximizable: false, fullscreenable: false, hasShadow: false, backgroundColor: '#000000',
-      webPreferences: { sandbox: true, contextIsolation: true, javascript: true, spellcheck: false } });
-    w.setAlwaysOnTop(true, 'screen-saver', 1); // au-dessus des barres d'AyBar de cet écran
-    w.setBounds(d.bounds);
-    w.setOpacity(opacity());
-    if (pass) w.setIgnoreMouseEvents(true);
-    w.on('page-title-updated', (e, t) => {
-      e.preventDefault();
-      if (t !== 'wake') return;
-      log('mode cinéma : écran rallumé');
-      w.destroy();
-    });
+    const w = veil(d, pass, config.cinemaWake);
     w.on('closed', () => { shades.delete(w); if (!shades.size) { manual = false; push(); } });
-    w.once('ready-to-show', () => { if (!w.isDestroyed()) w.showInactive(); });
-    w.loadURL(page(config.cinemaWake, pass));
     shades.add(w);
   }
   log(`mode cinéma : ${shades.size} écran(s) ${config.cinemaShade === 'dim' ? `assombri(s)${pass ? ', utilisables' : ''}` : 'en noir'}`);
   push();
 }
 function wake() {
-  if (!shades.size) return;
+  for (const id of [...single.keys()]) one(id, false);
+  if (!shades.size) { push(); return; }
   for (const w of [...shades]) if (!w.isDestroyed()) w.destroy();
   shades.clear();
   manual = false;
@@ -70,7 +85,21 @@ function wake() {
 }
 function sync() { if (manual || (fsOn && config.cinema)) { if (!shades.size) cover(); } else wake(); }
 
+// un écran au choix (principal compris) : noir complet, rallumé d'un clic dessus ou depuis le widget
+function one(id, on) {
+  const cur = single.get(id);
+  if (!on) { if (cur && !cur.isDestroyed()) cur.destroy(); single.delete(id); return; }
+  const d = screen.getAllDisplays().find((x) => x.id === id);
+  if (!d || cur) return;
+  const w = veil(d, false, 'click');
+  w.setOpacity(1);
+  w.on('closed', () => { if (single.get(id) === w) { single.delete(id); push(); } });
+  single.set(id, w);
+  log('écran éteint :', id === screen.getPrimaryDisplay().id ? 'principal' : 'autre');
+}
+
 ipcMain.handle('cinema:get', state);
+ipcMain.handle('cinema:screen', (_e, id, on) => { one(+id, !!on); push(); return state(); });
 // depuis le widget : voiler les autres écrans tout de suite (true) ou les rallumer (false)
 ipcMain.handle('cinema:now', (_e, on) => {
   if (on) { manual = true; sync(); } else wake();
@@ -92,7 +121,9 @@ cfg.events.on('change', (p) => {
   }
 });
 // écran débranché : son voile irait sur l'écran principal, par-dessus le film
-app.whenReady().then(() => screen.on('display-removed', () => {
+app.whenReady().then(() => screen.on('display-removed', (_e, d) => {
+  one(d.id, false);
+  push();
   if (!shades.size) return;
   const m = manual;
   wake(); manual = m; sync();
