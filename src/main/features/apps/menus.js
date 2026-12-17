@@ -183,6 +183,11 @@ ipcMain.on('menu:pin', (_e, { id, appIndex, acts = [] }) => {
     if (acts.length) tpl.push(...actItems(dock.senderWin(_e), acts), { type: 'separator' }); // app ouverte : Fermer…
     if (depth < pinStore.FOLDER_DEPTH) tpl.push({ label: 'Nouveau dossier avec cette app', click: () => { const nid = uid(); if (pinStore.folderAdd({ id: nid, apps: [a], parent: id, at: a.path })) pinStore.openFolderIn(nid + '#rename'); } });
     tpl.push({ label: 'Remettre dans le dock', click: () => pinStore.folderRemoveApp(id, appIndex) });
+    const others = [];
+    const walk = (l, pre) => l.filter(pinStore.isSub).forEach((f) => { if (f.id !== id) others.push({ ...f, name: pre + f.name }); walk(f.apps || [], pre + f.name + ' › '); });
+    walk(pins, '');
+    if (others.length) tpl.push({ label: 'Déplacer vers', submenu: others.map((f) => ({ label: f.name, icon: pinStore.dotIcon(f.color), click: () => pinStore.folderAdd({ id: f.id, apps: [a] }) })) });
+    tpl.push({ type: 'separator' }, { label: 'Retirer de la barre', danger: true, click: () => pinStore.folderUnpinApp(id, appIndex) });
   } else if (p.type === 'folder') {
     tpl.push({ label: 'Ouvrir le dossier', click: () => pinStore.openFolderIn(id) });
     tpl.push({ label: 'Renommer…', click: () => pinStore.openFolderIn(id + '#rename') });
@@ -192,6 +197,7 @@ ipcMain.on('menu:pin', (_e, { id, appIndex, acts = [] }) => {
     tpl.push({ label: 'Tout ouvrir', enabled: apps.length > 0, click: () => apps.forEach((a) => open(a.path, a.name)) });
     tpl.push({ type: 'separator' });
     tpl.push({ label: 'Supprimer le dossier (garder les apps)', danger: true, click: () => pinStore.folderDelete(id) });
+    tpl.push({ label: 'Supprimer le dossier et ses apps', danger: true, click: () => pinStore.folderDeleteAll(id) });
   } else {
     tpl.push({ label: 'Ouvrir', click: () => open(p.path, p.name) });
     if (!/^shell:/i.test(p.path)) tpl.push({ label: 'Ouvrir l\'emplacement', click: () => shell.showItemInFolder(p.path) });

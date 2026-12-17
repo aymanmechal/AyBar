@@ -4,6 +4,14 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.51', date: '2026-12-17',
+    items: [
+      'Dossiers d\'apps : clic droit sur une app d\'un dossier, « Retirer de la barre » l\'enlève en une fois.',
+      'Dossiers d\'apps : « Déplacer vers » range une app dans un autre dossier, sans repasser par le dock.',
+      'Dossiers d\'apps : « Supprimer le dossier et ses apps » vide la barre d\'un coup.',
+    ],
+  },
+  {
     version: '1.0.50', date: '2026-12-17',
     items: [
       'Notes : les dessins peuvent aller dans un autre dossier que les notes. Dans l\'onglet Dessin, « Changer de dossier » choisit le dossier des dessins.',

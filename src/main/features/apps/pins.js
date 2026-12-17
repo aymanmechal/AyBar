@@ -320,11 +320,14 @@ function folderUpdate({ id, name, color, order }) {
   cfg.save();
 }
 // Une app sortie d'un dossier revient dans le dock, épinglée (si elle ne l'est plus nulle part)
-function backToDock(apps) {
-  const hidden = new Set((config.hiddenPins || []).map(pinKey));
-  const winPinned = (p) => !hidden.has(pinKey(p)) && (/^shell:appsfolder\\/i.test(p)
+// app épinglée dans la barre de Windows (et pas masquée par AyBar)
+function winPinned(p) {
+  if ((config.hiddenPins || []).some((h) => pinKey(h) === pinKey(p))) return false;
+  return /^shell:appsfolder\\/i.test(p)
     ? storePinCache.list.some((id) => pinKey('shell:AppsFolder\\' + id) === pinKey(p))
-    : pinKey(path.dirname(p)) === pinKey(pinnedDir()) && fs.existsSync(p));
+    : pinKey(path.dirname(p)) === pinKey(pinnedDir()) && fs.existsSync(p);
+}
+function backToDock(apps) {
   for (const a of apps) {
     const k = matchKey(a.path, targetOf(a.path));
     const ay = (config.pins || []).some((p) => p.type === 'app' && (pinKey(p.path) === pinKey(a.path) || matchKey(p.path, targetOf(p.path)) === k));
@@ -344,6 +347,23 @@ function folderRemoveApp(id, index, before) {
   const i = keys.indexOf('folder:' + r.top.id);
   keys.splice(at >= 0 ? at : before === '' || i < 0 ? keys.length : i + 1, 0, itemKey(a));
   config.pinOrder = keys;
+  cfg.save();
+}
+// Retire une app d'un dossier et de la barre, en une fois (épinglée dans Windows : désépinglée là aussi)
+function folderUnpinApp(id, index) {
+  const r = findFolder(id); const a = r && Number.isInteger(index) && r.f.apps[index]; if (!a || isSub(a)) return;
+  config.pins = prune(mapFolders(config.pins, (f) => (f.id === id ? { ...f, apps: f.apps.filter((_, i) => i !== index) } : f)));
+  if (winPinned(a.path)) { config.hiddenPins = [...(config.hiddenPins || []), a.path]; windowsUnpin(a.path); }
+  log('dossier : app retirée de la barre', a.name);
+  cfg.save();
+}
+// Supprime un dossier et retire ses apps de la barre
+function folderDeleteAll(id) {
+  const r = findFolder(id); if (!r) return;
+  const apps = appsIn(r.f);
+  config.pins = prune(mapFolders(config.pins.filter((p) => p !== r.f), (f) => ({ ...f, apps: f.apps.filter((a) => !(isSub(a) && a.id === id)) })));
+  for (const a of apps) if (winPinned(a.path)) { config.hiddenPins = [...(config.hiddenPins || []), a.path]; windowsUnpin(a.path); }
+  log('dossier supprimé avec ses apps', r.f.name, apps.length);
   cfg.save();
 }
 // Supprime un dossier en gardant son contenu : à sa place dans le dossier parent, ou dans le dock
@@ -398,4 +418,4 @@ function launchAdmin(p) {
 // dock d'où vient le dernier menu clic droit (le dossier s'ouvre dans ce dock)
 function setMenuSender(w) { menuSender = w; }
 
-Object.assign(module.exports, { launchAdmin, APP_EXT, pinsAdd, iconFor, iconSource, targetOf, pinnedApps, seedPins, setPins, pinMenuItems, FOLDER_COLORS, dotIcon, folderAdd, folderUpdate, folderRemoveApp, folderDelete, findFolder, isSub, FOLDER_DEPTH, openFolderIn, setMenuSender, unpinApp, launchPath });
+Object.assign(module.exports, { launchAdmin, APP_EXT, pinsAdd, iconFor, iconSource, targetOf, pinnedApps, seedPins, setPins, pinMenuItems, FOLDER_COLORS, dotIcon, folderAdd, folderUpdate, folderRemoveApp, folderUnpinApp, folderDelete, folderDeleteAll, findFolder, isSub, FOLDER_DEPTH, openFolderIn, setMenuSender, unpinApp, launchPath });
