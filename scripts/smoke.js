@@ -1998,7 +1998,8 @@ async function notesTest() {
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(path.join(dir, 'bin'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'out'));
-  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true, notesDir: path.join(dir, 'out') }));
+  fs.mkdirSync(path.join(dir, 'drawings'));
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true, notesDir: path.join(dir, 'out'), drawDir: path.join(dir, 'drawings') }));
   fs.writeFileSync(path.join(dir, 'fake-claude.js'), `let s = ''; process.stdin.on('data', (d) => { s += d; }); process.stdin.on('end', () => {
     const note = (/<note>\\n([\\s\\S]*)\\n<\\/note>/.exec(s) || [, ''])[1];
     process.stdout.write(JSON.stringify({ type: 'result', is_error: false, result: '## Note\\n\\n- ' + note.trim() }) + '\\n'); });`);
@@ -2080,7 +2081,7 @@ async function notesTest() {
     ['« Mettre au clair » : proposition puis Remplacer', r.prop === true && r.replaced === '## Note\n\n- ' + text],
     ['Annuler remet la note d\'avant', r.back === text],
     ['titre court : « Courses samedi.md » dans le dossier choisi, réécrit au 2e enregistrement', fs.existsSync(path.join(dir, 'out', 'Courses samedi.md')) && !fs.existsSync(path.join(dir, 'out', 'Courses samedi (2).md'))],
-    ['dessin au stylet enregistré en Plan.png et listé', r.drawn === '20,20,20' && fs.existsSync(path.join(dir, 'out', 'Plan.png')) && r.recent === 'Plan.png'],
+    ['dessin au stylet enregistré en Plan.png dans son propre dossier, et listé', r.drawn === '20,20,20' && fs.existsSync(path.join(dir, 'drawings', 'Plan.png')) && !fs.existsSync(path.join(dir, 'out', 'Plan.png')) && r.recent === 'Plan.png'],
     ['dessin gardé après fermeture du panneau', r.kept === r.drawn],
     ['pot de peinture : intérieur rouge, extérieur blanc, pas de liseré au bord du trait, annulable', !!r.pot && r.pot.center === '224,49,49'
       && r.pot.outside === '255,255,255' && r.pot.halo === 0 && r.pot.edges === 4 && r.pot.undone === '255,255,255'],

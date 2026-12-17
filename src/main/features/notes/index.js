@@ -33,8 +33,10 @@ ipcMain.handle('notes:load', () => {
 // ---------------- Fichiers : dossier des notes, titre court, dessins PNG ----------------
 // Dossier choisi dans le panneau (config.notesDir), Documents par défaut. Le nom de fichier vient du titre, nettoyé
 // pour Windows ; un nom déjà pris donne « Titre (2) », sauf le fichier que ce même panneau a écrit juste avant (replace).
+// Dessins : leur propre dossier (config.drawDir), sinon celui des notes
 const notesDir = () => config.notesDir || app.getPath('documents');
-const dirInfo = () => ({ path: notesDir(), name: path.basename(notesDir()) || notesDir(), custom: !!config.notesDir });
+const dirOf = (kind) => (kind === 'png' && config.drawDir) || notesDir();
+const dirInfo = (kind) => { const d = dirOf(kind); return { path: d, name: path.basename(d) || d, custom: kind === 'png' ? !!config.drawDir : !!config.notesDir }; };
 
 function baseName(title, kind) {
   let n = String(title || '').replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).replace(/[. ]+$/, '');
@@ -47,20 +49,23 @@ function freePath(dir, base, ext, replace) {
   return p;
 }
 
-ipcMain.handle('notes:dir', () => dirInfo());
-ipcMain.handle('notes:pickDir', async (e) => {
+// kind : 'md' (notes) ou 'png' (dessins)
+ipcMain.handle('notes:dir', (_e, kind) => dirInfo(kind));
+ipcMain.handle('notes:pickDir', async (e, kind) => {
+  const png = kind === 'png';
   const { canceled, filePaths } = await dialog.showOpenDialog(dock.senderWin(e), {
-    title: 'Dossier des notes et des dessins', defaultPath: notesDir(), properties: ['openDirectory', 'createDirectory'] });
+    title: png ? 'Dossier des dessins' : 'Dossier des notes', defaultPath: dirOf(kind), properties: ['openDirectory', 'createDirectory'] });
   if (canceled || !filePaths || !filePaths[0]) return null;
-  update({ notesDir: filePaths[0] === app.getPath('documents') ? '' : filePaths[0] });
-  log('notes : dossier', notesDir());
-  return dirInfo();
+  if (png) update({ drawDir: filePaths[0] === notesDir() ? '' : filePaths[0] });
+  else update({ notesDir: filePaths[0] === app.getPath('documents') ? '' : filePaths[0] });
+  log(png ? 'dessins : dossier' : 'notes : dossier', dirOf(kind));
+  return dirInfo(kind);
 });
 
 // { kind: 'md' | 'png', title, text | png (data:image/png;base64,…), replace: chemin écrit la fois d'avant }
 ipcMain.handle('notes:write', (_e, o) => {
   const kind = o && o.kind === 'png' ? 'png' : 'md';
-  const dir = notesDir();
+  const dir = dirOf(kind);
   if (!fs.existsSync(dir)) return { error: `Dossier introuvable : ${dir}. Choisis un autre dossier en bas du panneau.` };
   const f = freePath(dir, baseName(o && o.title, kind), '.' + kind, o && o.replace);
   try {

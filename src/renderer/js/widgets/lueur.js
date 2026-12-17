@@ -115,6 +115,12 @@
         else if (d.launch) launch(d.launch === 'open');
         else if ('get' in d) { window.ay.open(RELEASES); ctx.closePanel(); }
       }, { signal: ac.signal });
+      // luminosité d'un appareil : le % suit le curseur, Lueur reçoit la valeur au lâcher
+      p.addEventListener('input', (e) => { const r = e.target.closest('.lu-db input'); if (r) r.nextElementSibling.textContent = r.value + ' %'; }, { signal: ac.signal });
+      p.addEventListener('change', (e) => {
+        const r = e.target.closest('.lu-db input');
+        if (r) cmd('device-bright', { key: r.closest('[data-key]').dataset.key, v: +r.value });
+      }, { signal: ac.signal });
       const scr = { l: q('.lu-l'), t: q('.lu-t'), r: q('.lu-r'), box: q('.lu-scr') };
       const paint = (pv) => {
         const s = sides(lit() ? pv : null);
@@ -155,7 +161,8 @@
             <span class="lu-dev-ic">${Icons.get(TYPE_ICON[d.type] || 'lueur', 16)}</span>
             <span class="li-l ellipsis">${esc(devName(d))}<small>${esc(devSub(d))}</small></span>
             <button class="switch ${d.on ? 'on' : ''}" data-devon role="switch" aria-checked="${d.on}" aria-label="${d.on ? 'Éteindre' : 'Allumer'} ${esc(devName(d))}" title="${d.on ? 'Éteindre' : 'Allumer'}"></button>
-            ${d.on ? `<div class="lu-roles"><div class="seg lu-seg small">${ROLES.map(([k, l]) => `<button data-role="${k}" class="${d.role === k ? 'on' : ''}" aria-pressed="${d.role === k}">${l}</button>`).join('')}</div></div>` : ''}</div>`).join(''), String(st.devices.length)) : '');
+            ${d.on ? `<div class="lu-roles"><div class="seg lu-seg small">${ROLES.map(([k, l]) => `<button data-role="${k}" class="${d.role === k ? 'on' : ''}" aria-pressed="${d.role === k}">${l}</button>`).join('')}</div>
+              <label class="lu-db">${Icons.get('sun', 14)}<input type="range" min="0" max="100" step="5" value="${d.bright}" aria-label="Luminosité de ${esc(devName(d))}"><b>${d.bright} %</b></label></div>` : ''}</div>`).join(''), String(st.devices.length)) : '');
         ctx.set(q('.lu-notif'), ui.row('Notifications lumineuses', `<button class="switch ${s.notif ? 'on' : ''}" data-notif role="switch" aria-checked="${s.notif}"></button>`,
           s.notifApps.length ? s.notifApps.map((a) => `<i class="lu-nd" style="background:#${a.color || 'ff6b45'}"></i>${esc(a.label)}`).join(' ') : 'Une app qui t\'écrit fait respirer tes LED'));
         ctx.set(q('.lu-foot'), ui.foot(esc([s.openrgb ? 'OpenRGB connecté' : '⚠ OpenRGB non connecté', `${s.leds} LED`, lit() && s.fps ? `${s.fps} i/s` : '', `processeur ${String(s.cpu).replace('.', ',')} %`].filter(Boolean).join(' · ')),
@@ -208,7 +215,7 @@
     .lu-pick svg { filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
     .lu-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
     .lu-sl-row { margin: 8px 18px 4px; }
-    .lu-dev { gap: 10px; flex-wrap: wrap; } .lu-roles { flex-basis: 100%; padding-left: 26px; } .lu-dev-off .li-l, .lu-dev-off .lu-dev-ic { opacity: .6; } .lu-dev .li-l { flex: 1; min-width: 0; } .lu-dev .li-l small { display: block; color: var(--fg3); font-size: 11px; }
+    .lu-dev { gap: 10px; flex-wrap: wrap; } .lu-roles { flex-basis: 100%; padding-left: 26px; } .lu-db { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--fg2); } .lu-db input { flex: 1; accent-color: var(--accent); } .lu-db b { width: 38px; text-align: right; font-size: 11.5px; font-weight: 600; } .lu-dev-off .li-l, .lu-dev-off .lu-dev-ic { opacity: .6; } .lu-dev .li-l { flex: 1; min-width: 0; } .lu-dev .li-l small { display: block; color: var(--fg3); font-size: 11px; }
     .lu-dev-ic { color: var(--fg2); display: grid; place-items: center; flex: none; }
     .lu-nd { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin: 0 3px 0 2px; }
     .lu-acts { display: flex; gap: 8px; justify-content: center; margin: 0 10px 12px; }

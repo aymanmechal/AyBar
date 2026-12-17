@@ -4,6 +4,13 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.50', date: '2026-12-17',
+    items: [
+      'Notes : les dessins peuvent aller dans un autre dossier que les notes. Dans l\'onglet Dessin, « Changer de dossier » choisit le dossier des dessins.',
+      'Lueur : chaque appareil a son curseur de luminosité dans le widget (sous ses rôles).',
+    ],
+  },
+  {
     version: '1.0.49', date: '2026-12-17',
     items: [
       'Mode cinéma : éteins n\'importe quel écran, le principal compris. Il passe au noir. Clique dessus pour le rallumer, ou utilise « Rallumer » dans le widget.',

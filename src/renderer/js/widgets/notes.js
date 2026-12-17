@@ -59,16 +59,17 @@
       const showDir = (d) => {
         if (!d) return;
         dir = d;
-        dirEl.innerHTML = `Dossier : <b>${esc(d.name)}</b>`;
+        dirEl.innerHTML = `${tab === 'draw' ? 'Dessins' : 'Notes'} : <b>${esc(d.name)}</b>`;
         dirEl.title = d.path;
       };
-      window.ay.notesDir().then(showDir);
+      const kind = () => (tab === 'draw' ? 'png' : 'md');
+      const loadDir = () => window.ay.notesDir(kind()).then(showDir);
       $('[data-dir]').onclick = async (e) => {
         e.preventDefault();
         ctx.keepPanelOnBlur('notes-dir', true);
-        const d = await window.ay.notesPickDir().catch(() => null);
+        const d = await window.ay.notesPickDir(kind()).catch(() => null);
         ctx.keepPanelOnBlur('notes-dir', false);
-        if (d && p.isConnected) { showDir(d); say(`Les prochaines notes et dessins iront dans <b>${esc(d.path)}</b>`); }
+        if (d && p.isConnected) { showDir(d); say(`Les prochains ${tab === 'draw' ? 'dessins' : 'notes'} iront dans <b>${esc(d.path)}</b>`.replace('prochains notes', 'prochaines notes')); }
       };
 
       // titre court = nom du fichier ; un pour la note, un pour le dessin
@@ -80,7 +81,7 @@
         view.hidden = !on || !!proposal; ta.hidden = on || !!proposal;
       };
       const showTab = (t) => {
-        tab = t; AY.store.set('notesTab', t);
+        tab = t; AY.store.set('notesTab', t); loadDir();
         p.querySelectorAll('.nt-mode button').forEach((b) => b.classList.toggle('on', b.dataset.m === t));
         titleIn.value = AY.store.get(titleKey(), '');
         titleIn.placeholder = t === 'draw' ? 'Titre du dessin (ex. Plan de la base)' : 'Titre de la note (ex. Courses de samedi)';
