@@ -2087,7 +2087,7 @@ async function notesTest() {
       && r.pot.outside === '255,255,255' && r.pot.halo === 0 && r.pot.edges === 4 && r.pot.undone === '255,255,255'],
     ['pipette (revient au pot), touche O, cercle à Maj', !!r.pot && r.pot.picked === '#141414' && r.pot.back === 'fill' && r.pot.key === 'ellipse'
       && r.pot.circle.join(' ') === '25,113,194 25,113,194 255,255,255'],
-    ['dessin rempli enregistré en Pot.png (744 × 520, mêmes pixels)', !!r.pot && fs.existsSync(path.join(dir, 'out', 'Pot.png'))
+    ['dessin rempli enregistré en Pot.png (744 × 520, mêmes pixels)', !!r.pot && fs.existsSync(path.join(dir, 'drawings', 'Pot.png'))
       && r.pot.png.join(' ') === '744 520 224,49,49 255,255,255 25,113,194'],
     ['journal sans erreur', !log().split('\n').some((l) => BAD.test(l))],
   ];
