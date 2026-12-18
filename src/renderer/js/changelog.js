@@ -4,6 +4,13 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.52', date: '2026-12-18',
+    items: [
+      'Barre plus légère : une fenêtre cachée qui clignote en boucle (apps Linux, Bureau à distance) ne relance plus la liste des fenêtres chaque seconde.',
+      'Le journal de la séance précédente est gardé (aybar.old.log), pour comprendre un souci après un redémarrage.',
+    ],
+  },
+  {
     version: '1.0.51', date: '2026-12-17',
     items: [
       'Dossiers d\'apps : clic droit sur une app d\'un dossier, « Retirer de la barre » l\'enlève en une fois.',
