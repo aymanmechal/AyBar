@@ -48,6 +48,7 @@
   let badge = null;
   const setBadge = (n) => { badge = n; AY.bus.emit('discord'); };
   window.ay.onDiscordBadge(setBadge);
+  AY.bus.on('store:discord.badges', () => AY.bus.emit('discord')); // pastilles réglées dans le panneau
   window.ay.discordBadge().then(setBadge).catch(() => {});
   const loadVersions = async () => { try { has = await window.ay.discordInfo(); } catch { has = false; } AY.bus.emit('discord'); };
   const loadAudio = async () => {
@@ -80,8 +81,11 @@
   // Une couleur = un sens, sur la tuile comme dans le panneau. Rouge en haut à droite : à lire (chiffre = mentions et
   // messages privés, point seul = messages dans tes serveurs sans mention). Vert en bas à gauche : en vocal.
   const unreadText = (u) => (u.n ? `${count(u)} mention${u.n > 1 ? 's' : ''} ou message${u.n > 1 ? 's' : ''} privé${u.n > 1 ? 's' : ''}` : 'Messages dans tes serveurs, sans mention');
+  // ce que la tuile montre, selon les réglages des pastilles (discord-badges.js)
+  const shown = () => { const u = unread(), s = AY.discordBadges.get(); return u && (u.n ? s.mentions : s.unread) ? u : null; };
+  const voiceShown = () => { const s = AY.discordBadges.get(); return s.voice && (!!call() || (s.guess && inVoice())); };
   const state = () => {
-    const u = unread();
+    const u = shown();
     if (u) return unreadText(u);
     if (inVoice()) return 'Appel probable (son continu)';
     if (running()) return 'Ouvert';
@@ -224,11 +228,10 @@
     ],
     render(el, ctx) {
       const draw = () => {
-        const u = unread(), s = state();
-        const c = call();
-        const vc = c ? (voice.deaf ? `<i class="dc-vc off">${Icons.get('headoff', 11)}</i>` : micOff() ? `<i class="dc-vc off">${Icons.get('micoff', 11)}</i>` : '<i class="dc-vc"></i>')
-          : inVoice() ? '<i class="dc-vc"></i>' : '';
-        ctx.set(el, `<span class="dc-ic">${logo(24)}${u ? `<i class="dc-badge ${u.n ? '' : 'dot'}">${u.n ? count(u) : ''}</i>` : ''}${vc}</span>`);
+        const u = shown(), s = state(), c = call(), num = u && u.n && AY.discordBadges.get().number;
+        const vc = !voiceShown() ? '' : c && voice.deaf ? `<i class="dc-vc off">${Icons.get('headoff', 11)}</i>` : c && micOff() ? `<i class="dc-vc off">${Icons.get('micoff', 11)}</i>` : '<i class="dc-vc"></i>';
+        AY.discordBadges.style(el);
+        ctx.set(el, `<span class="dc-ic">${logo(24)}${u ? `<i class="dc-badge ${num ? '' : 'dot'}">${num ? count(u) : ''}</i>` : ''}${vc}</span>`);
         el.dataset.tip = `Discord${s ? ' · ' + s : ''}${c ? ` · En vocal${voice.deaf ? ' (sourdine)' : voice.mute ? ' (micro coupé)' : ''} : ${c.name}` : ''}${aud ? ` · son ${aud.mute ? 'coupé' : Math.round(aud.vol * 100) + '\u202f%'}` : ''}`;
       };
       const off = ctx.bus.on('discord', draw);
@@ -265,13 +268,13 @@
               <button class="btn small primary" data-act="install">Installer Discord</button></div>`;
         }
         return `<div class="dc-card dc-app"><span class="dc-dot"></span><span class="dc-app-t"><b class="dc-st ellipsis"></b><small class="dc-n ellipsis"></small></span>
-              <button class="btn small primary" data-act="show"></button></div>
-            <p class="dc-legend"><i style="background:#f23f43"></i>à lire (chiffre : mentions et messages privés) · <i style="background:var(--good)"></i>en vocal</p>`
+              <button class="btn small primary" data-act="show"></button></div>`
+          + ctx.ui.sec('Pastilles', '<div class="dc-bdg"></div>')
           + ctx.ui.sec('Vocal', '<div class="dc-card dc-vox"></div>', voice.configured ? `<span class="dc-outw">${OUT}</span>` : '')
           + ctx.ui.sec('Son', '<div class="dc-card dc-snd"></div>');
       };
       const draw = () => {
-        const u = unread();
+        const u = shown();
         const s = [has == null && !wins.length, installed(), voice.configured].join('|');
         if (s !== sig) {
           sig = s; sndSig = '';
@@ -279,6 +282,7 @@
           const q = (x) => p.querySelector(x);
           p.querySelectorAll('[data-url]').forEach((b) => (b.onclick = () => { window.ay.open(b.dataset.url); ctx.closePanel(); }));
           if (q('[data-act=install]')) q('[data-act=install]').onclick = () => { window.ay.open(INSTALL); ctx.closePanel(); };
+          if (q('.dc-bdg')) AY.discordBadges.mount(q('.dc-bdg'));
           if (q('[data-act=show]')) q('[data-act=show]').onclick = () => { show(); ctx.closePanel(); };
           if (q('.dc-outw')) q('.dc-outw').onclick = (e) => {
             const v = e.target.closest('[data-v]') && e.target.closest('[data-v]').dataset.v;
@@ -289,9 +293,8 @@
         }
         if (!installed()) return;
         drawVoice(p.querySelector('.dc-vox'), ctx);
-        const dot = p.querySelector('.dc-dot');
-        dot.classList.toggle('bad', !!u);
-        dot.classList.toggle('on', !u && (!!call() || inVoice()));
+        const bs = AY.discordBadges.get();
+        p.querySelector('.dc-dot').style.background = u ? bs.notif : voiceShown() ? bs.vocal : '';
         p.querySelector('.dc-st').textContent = running() ? 'Discord est ouvert' : 'Discord est fermé';
         const n = p.querySelector('.dc-n');
         n.textContent = u ? unreadText(u) : running() ? 'Rien de nouveau' : 'Aucune fenêtre ouverte';
@@ -314,18 +317,19 @@
     .dc-ic { position: relative; display: grid; flex: none; }
     .w-discord .dc-logo { width: calc(var(--item-h) - 10px) !important; height: calc(var(--item-h) - 10px) !important; border-radius: calc(var(--tile-r) - 3px); }
     .dc-logo { display: grid; place-items: center; flex: none; border-radius: 8px; color: #fff; background: ${COLOR}; box-shadow: inset 0 1px 0 rgba(255,255,255,.2); }
-    .dc-badge { position: absolute; top: -4px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: #f23f43; color: #fff;
+    .dc-badge { position: absolute; top: -4px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; transform-origin: top right; border-radius: 8px; background: var(--dcn, #f23f43); color: var(--dcn-t, #fff);
       font: 700 10px/16px system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 2px var(--panel, #000); }
     .dc-badge.dot { min-width: 9px; width: 9px; height: 9px; padding: 0; top: -2px; right: -3px; }
-    .dc-vc { position: absolute; left: -3px; bottom: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 2px var(--panel, #000); }
+    .dc-vc { position: absolute; left: -3px; bottom: -3px; width: 9px; height: 9px; border-radius: 50%; transform-origin: bottom left; background: var(--dcv, var(--good)); box-shadow: 0 0 0 2px var(--panel, #000); }
     /* micro ou casque coupé : toujours vert (en vocal), avec l'icône barrée dedans */
-    .dc-vc.off { left: -5px; bottom: -5px; width: 16px; height: 16px; display: grid; place-items: center; color: #0b2e17; }
+    .dc-vc.off { left: -5px; bottom: -5px; width: 16px; height: 16px; display: grid; place-items: center; color: var(--dcv-t, #0b2e17); }
+    [data-dc-size=s] .dc-badge, [data-dc-size=s] .dc-vc { scale: .8; }
+    [data-dc-size=l] .dc-badge, [data-dc-size=l] .dc-vc { scale: 1.25; }
     /* Panneau : cartes à filet fin, 12 px du bord, contenu à 24 px (comme le panneau Claude) */
     .dc-card { margin: 0 12px; padding: 12px; border: 1px solid var(--sep); border-radius: var(--r-panel); background: var(--row); font-size: 12px; line-height: 1.45; }
     .dc-app { display: flex; align-items: center; gap: 12px; }
     .dc-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--fg3); }
-    .dc-dot.on { background: var(--good); } .dc-dot.bad { background: #f23f43; }
-    .dc-legend { margin: 6px 24px 0; font-size: 11px; color: var(--fg3); } .dc-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin: 0 4px 0 0; vertical-align: 0; }
+
     .dc-app-t { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.3; }
     .dc-st { font-size: 13px; font-weight: 600; }
     .dc-n { color: var(--fg2); font-size: 11.5px; } .dc-n.bad { color: #f23f43; font-weight: 600; }

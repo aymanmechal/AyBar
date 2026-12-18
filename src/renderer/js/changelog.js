@@ -6,9 +6,9 @@ window.AyChangelog = [
   {
     version: '1.0.56', date: '2026-12-18',
     items: [
-      'Discord : une couleur, un sens. Rouge en haut à droite : à lire (le chiffre compte tes mentions et messages privés, le point seul veut dire des messages dans tes serveurs). Vert en bas à gauche : tu es en vocal.',
-      'Le point gris des messages non lus devient rouge, comme sur Discord. Micro ou casque coupé : l\'icône s\'affiche dans la pastille verte.',
-      'Le panneau Discord rappelle ces couleurs sous l\'état de l\'app.',
+      'Discord : plus de pastille pour les messages sans mention. Seuls tes messages privés et les mentions en mettent une, en rouge avec le chiffre.',
+      'Discord : une couleur, un sens. Rouge en haut à droite : à lire. Vert en bas à gauche : tu es en vocal. Micro ou casque coupé : l\'icône s\'affiche dans la pastille verte.',
+      'Nouvelle section « Pastilles » dans le panneau Discord : choisis lesquelles s\'affichent (mentions, messages sans mention, vocal), leurs couleurs, le chiffre ou un point seul, et leur taille.',
     ],
   },
   {
