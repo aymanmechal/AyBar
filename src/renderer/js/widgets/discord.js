@@ -77,11 +77,13 @@
   const installed = () => wins.length > 0 || !!has;
   const running = () => wins.length > 0 || badge != null; // la pastille vient aussi d'un Discord réduit dans la zone de notification
   const count = (u) => (u.more ? '9+' : u.n > 99 ? '99+' : String(u.n));
+  // Une couleur = un sens, sur la tuile comme dans le panneau. Rouge en haut à droite : à lire (chiffre = mentions et
+  // messages privés, point seul = messages dans tes serveurs sans mention). Vert en bas à gauche : en vocal.
+  const unreadText = (u) => (u.n ? `${count(u)} mention${u.n > 1 ? 's' : ''} ou message${u.n > 1 ? 's' : ''} privé${u.n > 1 ? 's' : ''}` : 'Messages dans tes serveurs, sans mention');
   const state = () => {
     const u = unread();
-    if (u && u.n) return `${count(u)} non lu${u.n > 1 ? 's' : ''}`;
-    if (inVoice()) return 'Son en cours';
-    if (u) return 'Nouveaux messages';
+    if (u) return unreadText(u);
+    if (inVoice()) return 'Appel probable (son continu)';
     if (running()) return 'Ouvert';
     return has == null ? '' : installed() ? 'Fermé' : 'Non installé';
   };
@@ -224,8 +226,9 @@
       const draw = () => {
         const u = unread(), s = state();
         const c = call();
-        ctx.set(el, `<span class="dc-ic">${logo(24)}${u ? `<i class="dc-badge ${u.n ? '' : 'dot'}">${u.n ? count(u) : ''}</i>` : ''}${
-          c ? (voice.deaf ? `<i class="dc-vc off">${Icons.get('headoff', 11)}</i>` : micOff() ? `<i class="dc-vc off">${Icons.get('micoff', 11)}</i>` : '<i class="dc-vc"></i>') : ''}</span>`);
+        const vc = c ? (voice.deaf ? `<i class="dc-vc off">${Icons.get('headoff', 11)}</i>` : micOff() ? `<i class="dc-vc off">${Icons.get('micoff', 11)}</i>` : '<i class="dc-vc"></i>')
+          : inVoice() ? '<i class="dc-vc"></i>' : '';
+        ctx.set(el, `<span class="dc-ic">${logo(24)}${u ? `<i class="dc-badge ${u.n ? '' : 'dot'}">${u.n ? count(u) : ''}</i>` : ''}${vc}</span>`);
         el.dataset.tip = `Discord${s ? ' · ' + s : ''}${c ? ` · En vocal${voice.deaf ? ' (sourdine)' : voice.mute ? ' (micro coupé)' : ''} : ${c.name}` : ''}${aud ? ` · son ${aud.mute ? 'coupé' : Math.round(aud.vol * 100) + '\u202f%'}` : ''}`;
       };
       const off = ctx.bus.on('discord', draw);
@@ -262,7 +265,8 @@
               <button class="btn small primary" data-act="install">Installer Discord</button></div>`;
         }
         return `<div class="dc-card dc-app"><span class="dc-dot"></span><span class="dc-app-t"><b class="dc-st ellipsis"></b><small class="dc-n ellipsis"></small></span>
-              <button class="btn small primary" data-act="show"></button></div>`
+              <button class="btn small primary" data-act="show"></button></div>
+            <p class="dc-legend"><i style="background:#f23f43"></i>à lire (chiffre : mentions et messages privés) · <i style="background:var(--good)"></i>en vocal</p>`
           + ctx.ui.sec('Vocal', '<div class="dc-card dc-vox"></div>', voice.configured ? `<span class="dc-outw">${OUT}</span>` : '')
           + ctx.ui.sec('Son', '<div class="dc-card dc-snd"></div>');
       };
@@ -285,10 +289,12 @@
         }
         if (!installed()) return;
         drawVoice(p.querySelector('.dc-vox'), ctx);
-        p.querySelector('.dc-dot').classList.toggle('on', running());
+        const dot = p.querySelector('.dc-dot');
+        dot.classList.toggle('bad', !!u);
+        dot.classList.toggle('on', !u && (!!call() || inVoice()));
         p.querySelector('.dc-st').textContent = running() ? 'Discord est ouvert' : 'Discord est fermé';
         const n = p.querySelector('.dc-n');
-        n.textContent = u ? (u.n ? `${count(u)} message${u.n > 1 ? 's' : ''} non lu${u.n > 1 ? 's' : ''}` : 'Nouveaux messages') : running() ? 'Rien de nouveau' : 'Aucune fenêtre ouverte';
+        n.textContent = u ? unreadText(u) : running() ? 'Rien de nouveau' : 'Aucune fenêtre ouverte';
         n.classList.toggle('bad', !!u);
         const sb = p.querySelector('[data-act=show]');
         sb.textContent = wins.length ? 'Afficher' : 'Lancer';
@@ -310,15 +316,16 @@
     .dc-logo { display: grid; place-items: center; flex: none; border-radius: 8px; color: #fff; background: ${COLOR}; box-shadow: inset 0 1px 0 rgba(255,255,255,.2); }
     .dc-badge { position: absolute; top: -4px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: #f23f43; color: #fff;
       font: 700 10px/16px system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 2px var(--panel, #000); }
-    .dc-badge.dot { min-width: 9px; width: 9px; height: 9px; padding: 0; top: -2px; right: -3px; background: var(--fg); }
+    .dc-badge.dot { min-width: 9px; width: 9px; height: 9px; padding: 0; top: -2px; right: -3px; }
     .dc-vc { position: absolute; left: -3px; bottom: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 2px var(--panel, #000); }
-    /* micro ou casque coupé : la petite icône en rouge, bien visible */
-    .dc-vc.off { left: -5px; bottom: -5px; width: 16px; height: 16px; display: grid; place-items: center; background: #f23f43; color: #fff; }
+    /* micro ou casque coupé : toujours vert (en vocal), avec l'icône barrée dedans */
+    .dc-vc.off { left: -5px; bottom: -5px; width: 16px; height: 16px; display: grid; place-items: center; color: #0b2e17; }
     /* Panneau : cartes à filet fin, 12 px du bord, contenu à 24 px (comme le panneau Claude) */
     .dc-card { margin: 0 12px; padding: 12px; border: 1px solid var(--sep); border-radius: var(--r-panel); background: var(--row); font-size: 12px; line-height: 1.45; }
     .dc-app { display: flex; align-items: center; gap: 12px; }
     .dc-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--fg3); }
-    .dc-dot.on { background: var(--good); }
+    .dc-dot.on { background: var(--good); } .dc-dot.bad { background: #f23f43; }
+    .dc-legend { margin: 6px 24px 0; font-size: 11px; color: var(--fg3); } .dc-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin: 0 4px 0 0; vertical-align: 0; }
     .dc-app-t { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.3; }
     .dc-st { font-size: 13px; font-weight: 600; }
     .dc-n { color: var(--fg2); font-size: 11.5px; } .dc-n.bad { color: #f23f43; font-weight: 600; }

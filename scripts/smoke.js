@@ -2197,6 +2197,7 @@ async function discordVoiceTest() {
     r.ctlRow = br.length === 3 && br.every((b) => Math.abs(b.top - br[0].top) < 1 && b.right <= cr.right + 0.5 && b.width === 32);
     const tile = q('.w-discord'), dot = q('.w-discord .dc-vc');
     r.dotOn = !!dot && !dot.classList.contains('off');
+    const good = dot && getComputedStyle(dot).backgroundColor;
     const tr = tile.getBoundingClientRect(), dr = dot.getBoundingClientRect();
     r.dotInTile = dr.width === 9 && dr.left >= tr.left - 2 && dr.bottom <= tr.bottom + 2;
     r.tip = tile.dataset.tip;
@@ -2208,13 +2209,13 @@ async function discordVoiceTest() {
     let flicker = 0;
     for (let i = 0; i < 80; i++) { await w(10); if (!q('[data-v=mute]').classList.contains('on')) flicker++; }
     r.flicker = flicker;
-    const red = (n) => !!n && getComputedStyle(n).backgroundColor === 'rgb(242, 63, 67)';
-    r.muted = red(q('.w-discord .dc-vc.off')) && !!q('.w-discord .dc-vc.off svg') && q('[data-v=mute]').title === 'Rétablir le micro' && !!q('.dc-m[data-uid="100"] .dc-mi svg');
+    const green = (n) => !!n && getComputedStyle(n).backgroundColor === good && good !== 'rgb(242, 63, 67)';
+    r.muted = green(q('.w-discord .dc-vc.off')) && !!q('.w-discord .dc-vc.off svg') && q('[data-v=mute]').title === 'Rétablir le micro' && !!q('.dc-m[data-uid="100"] .dc-mi svg');
     r.menu = menu().slice(0, 3);
     q('[data-v=deaf]').click();
     r.deafNow = q('[data-v=deaf]').classList.contains('on');
     await w(50);
-    r.deafTile = red(q('.w-discord .dc-vc.off')) && !!q('.w-discord .dc-vc.off svg');
+    r.deafTile = green(q('.w-discord .dc-vc.off')) && !!q('.w-discord .dc-vc.off svg');
     await w(600);
     q('[data-v=mute]').click();
     r.micBack = !q('[data-v=mute]').classList.contains('on') && !q('[data-v=deaf]').classList.contains('on');
@@ -2294,8 +2295,8 @@ async function discordVoiceTest() {
     ['point vert sur la tuile, infobulle « En vocal »', r1.dotOn && r1.dotInTile && /En vocal : Général/.test(r1.tip)],
     ['boutons icônes avec infobulle (micro, casque, quitter le salon)', JSON.stringify(r1.icons) === JSON.stringify(['Couper le micro', 'Sourdine (couper le son et le micro)', 'Quitter le salon'])],
     [`micro coupé dès le clic (${r1.latency} ms ; Discord répond en 250 ms), sans retour en arrière`, r1.latency >= 0 && r1.latency < 50 && r1.flicker === 0],
-    ['micro coupé : bouton, icône micro rouge sur la tuile, sa ligne', r1.muted && seen1.includes('SET_VOICE_SETTINGS')],
-    ['casque coupé : icône casque rouge sur la tuile', r1.deafTile],
+    ['micro coupé : bouton, icône micro sur la pastille verte de la tuile, sa ligne', r1.muted && seen1.includes('SET_VOICE_SETTINGS')],
+    ['casque coupé : icône casque sur la pastille verte de la tuile', r1.deafTile],
     ['sourdine puis micro : tout rétabli', r1.deafNow && r1.micBack && r1.micBackKept],
     ['clic droit : micro, sourdine, quitter le salon', JSON.stringify(r1.menu) === JSON.stringify(['Rétablir le micro', 'Sourdine', 'Quitter le salon'])],
     ['arrivée puis départ en direct, sans reconstruire la liste', r1.arrived && r1.gone && r1.sameNodes],

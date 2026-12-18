@@ -4,6 +4,14 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.56', date: '2026-12-18',
+    items: [
+      'Discord : une couleur, un sens. Rouge en haut à droite : à lire (le chiffre compte tes mentions et messages privés, le point seul veut dire des messages dans tes serveurs). Vert en bas à gauche : tu es en vocal.',
+      'Le point gris des messages non lus devient rouge, comme sur Discord. Micro ou casque coupé : l\'icône s\'affiche dans la pastille verte.',
+      'Le panneau Discord rappelle ces couleurs sous l\'état de l\'app.',
+    ],
+  },
+  {
     version: '1.0.55', date: '2026-12-18',
     items: [
       'Claude : nouvelle option « Relancer la session de 5 h » (Réglages, Comptes Claude, désactivée par défaut). Dès qu\'une session finit, AyBar envoie « ok » avec Haiku : la suivante démarre tout de suite, sans trou.',
