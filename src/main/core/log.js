@@ -13,7 +13,11 @@ function log(...a) {
     if (++lines % 500 === 0 && fs.statSync(logFile()).size > 5e6) fs.renameSync(logFile(), logFile().replace(/\.log$/, '.old.log')); // PC allumé des semaines
   } catch {}
 }
-function resetLog() { try { fs.writeFileSync(logFile(), ''); } catch {} }
+// Nouvelle séance : la précédente est gardée dans aybar.old.log (un souci vu avant un redémarrage reste lisible)
+function resetLog() {
+  try { fs.renameSync(logFile(), logFile().replace(/\.log$/, '.old.log')); } catch {}
+  try { fs.writeFileSync(logFile(), ''); } catch {}
+}
 console.error = (...a) => log('ERR', ...a);
 
 module.exports = { log, resetLog, logFile };

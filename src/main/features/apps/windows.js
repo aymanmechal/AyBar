@@ -28,6 +28,10 @@ async function pollOnce() {
     S.windows = list;
     if (!config.seededPins && list.length) pinStore.seedPins(list).catch(() => {});
     const json = JSON.stringify(list);
+    // Demandes d'attention reçues avant que la fenêtre soit dans la liste : suivies si elle y est, ignorées sinon
+    for (const h of pendingFlash) if (list.some((w) => w.hwnd === h)) { flashing.add(h); log('attention', h); } else ignoredFlash.add(h);
+    pendingFlash.clear();
+    for (const w of list) ignoredFlash.delete(w.hwnd); // fenêtre cachée devenue visible : de nouveau suivie
     for (const w of list) if (flashing.has(w.hwnd)) { if (w.active) flashing.delete(w.hwnd); else w.flash = true; }
     for (const h of flashing) if (!list.some((w) => w.hwnd === h)) flashing.delete(h);
     const json2 = json + [...flashing].join(',');
@@ -38,7 +42,11 @@ async function pollOnce() {
 // ---------------- Messages du shell : app qui demande l'attention, fenêtres créées / fermées ----------------
 // Même mécanisme que la barre Windows (RegisterShellHookWindow). Une app qui clignote (FlashWindow, nouveau
 // message Discord, téléchargement fini...) fait rebondir son icône jusqu'à ce qu'on l'ouvre.
+// Seules les fenêtres de la barre comptent : une fenêtre cachée qui clignote en boucle (Bureau à distance, fenêtres
+// internes d'une app...) était oubliée à chaque relevé puis signalée de nouveau : un relevé complet et une ligne de
+// journal chaque seconde, indéfiniment.
 const flashing = new Set();
+const pendingFlash = new Set(), ignoredFlash = new Set();
 let shellPollT = null;
 async function shellHookInit() {
   try {
@@ -46,9 +54,12 @@ async function shellHookInit() {
     if (!r || !r.ok) return log('shellhook', r);
     S.win.hookWindowMessage(r.msg, (wp, lp) => {
       const code = Number(wp.readBigUInt64LE(0)), h = Number(lp.readBigInt64LE(0));
-      if (code === 0x8006) { if (!flashing.has(h)) { flashing.add(h); log('attention', h); } } // HSHELL_FLASH
-      else if (code === 4 || code === 0x8004) flashing.delete(h);                       // fenêtre activée
-      else if (code !== 1 && code !== 2 && code !== 6) return;                            // créée / détruite / titre changé
+      if (code === 0x8006) { // HSHELL_FLASH
+        if (flashing.has(h) || ignoredFlash.has(h) || pendingFlash.has(h)) return;
+        if ((S.windows || []).some((w) => w.hwnd === h)) { flashing.add(h); log('attention', h); } else pendingFlash.add(h);
+      } else if (code === 4 || code === 0x8004) flashing.delete(h);                       // fenêtre activée
+      else if (code === 2) { flashing.delete(h); ignoredFlash.delete(h); }               // détruite
+      else if (code !== 1 && code !== 6) return;                                          // créée / titre changé
       clearTimeout(shellPollT); shellPollT = setTimeout(pollWindows, 60);
     });
     // Explorer redémarré (plantage, mise à jour…) : il a oublié l'espace réservé, le crochet du shell et la barre cachée
