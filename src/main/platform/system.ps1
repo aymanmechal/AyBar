@@ -1,7 +1,7 @@
 # AyBar system helper : second processus PowerShell persistant, dédié au « coin système »
 # (son + mélangeur, icônes de la zone de notification, langue du clavier, réseau, média en cours).
 # Même protocole que helper.ps1 : une requête JSON par ligne, une réponse par ligne.
-# Il peut aussi émettre des événements spontanés : {"event":"tray"}.
+# Il peut aussi émettre des événements spontanés : {"event":"tray"}, {"event":"overlay", hwnd, path, png}.
 
 $ErrorActionPreference = 'Stop'
 $utf8 = New-Object System.Text.UTF8Encoding $false
@@ -878,6 +878,31 @@ public static class AySys {
     lock (trayLock) {
       foreach (var k in new List<string>(iconOrder)) if (!IsWindow(H32(icons[k].hwnd))) { icons.Remove(k); iconOrder.Remove(k); dirty = true; }
     }
+    foreach (var h in new List<IntPtr>(overlays.Keys)) if (!IsWindow(h)) EmitOverlay(h, overlays[h], ""); // app fermée avec sa pastille
+  }
+
+  // ================= Pastilles des boutons de la barre (ITaskbarList3::SetOverlayIcon) =================
+  // Les apps les envoient à la fenêtre nommée par la propriété « TaskbandHWND » de la « Shell_TrayWnd » la plus haute,
+  // c'est-à-dire la nôtre : sans cette propriété, ITaskbarList échoue pour toutes les apps. Une seconde fenêtre reçoit
+  // donc ces messages, note la pastille (WM_USER+79 : fenêtre, icône ; 0 = plus de pastille) et relaie tout à la vraie barre.
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool SetProp(IntPtr h, string s, IntPtr v);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetProp(IntPtr h, string s);
+  static IntPtr myBand = IntPtr.Zero;
+  static WndProcD bandRef;
+  static Dictionary<IntPtr, string> overlays = new Dictionary<IntPtr, string>(); // fenêtre à pastille -> chemin de l'app
+  static void EmitOverlay(IntPtr hwnd, string path, string png) {
+    if (png == "") overlays.Remove(hwnd); else overlays[hwnd] = path;
+    try { Console.Out.WriteLine("{\"event\":\"overlay\",\"hwnd\":" + hwnd.ToInt64() + ",\"path\":" + J(path) + ",\"png\":" + J(png) + "}"); Console.Out.Flush(); } catch { }
+  }
+  static IntPtr BandProc(IntPtr h, uint m, IntPtr w, IntPtr l) {
+    if (m < 0x0400) return DefWindowProc(h, m, w, l);
+    if (m == 0x044F) {
+      string png = l != IntPtr.Zero ? IconPng(l) : "";
+      if (png != "" || overlays.ContainsKey(w)) { uint pid; GetWindowThreadProcessId(w, out pid); EmitOverlay(w, ProcPath(pid), png); }
+    }
+    IntPtr real = RealTray(), band = real != IntPtr.Zero ? GetProp(real, "TaskbandHWND") : IntPtr.Zero, r = IntPtr.Zero;
+    if (band != IntPtr.Zero) SendMessageTimeout(band, m, w, l, 0x0002, 1000, out r);
+    return r;
   }
 
   public static string TrayStart() {
@@ -891,6 +916,11 @@ public static class AySys {
       myTray = CreateWindowEx(0x00000088, "Shell_TrayWnd", "", 0x80000000, 0, 0, 0, 0, IntPtr.Zero, IntPtr.Zero, wc.hInst, IntPtr.Zero); // TOPMOST|TOOLWINDOW, POPUP
       SetWindowPos(myTray, new IntPtr(-1), 0, 0, 0, 0, 0x0010 | 0x0200 | 0x0001 | 0x0002);
       SetTimer(myTray, new IntPtr(1), 150, IntPtr.Zero);
+      bandRef = BandProc;
+      var bc = new WNDCLASSEX(); bc.cbSize = wc.cbSize; bc.proc = bandRef; bc.cls = "AyBarTaskband"; bc.hInst = wc.hInst;
+      RegisterClassEx(ref bc);
+      myBand = CreateWindowEx(0x00000080, "AyBarTaskband", "", 0x80000000, 0, 0, 0, 0, IntPtr.Zero, IntPtr.Zero, wc.hInst, IntPtr.Zero);
+      SetProp(myTray, "TaskbandHWND", myBand);
       ready.Set();
       // Les apps redéclarent leurs icônes en recevant « TaskbarCreated »
       PostMessage(new IntPtr(0xffff), RegisterWindowMessage("TaskbarCreated"), IntPtr.Zero, IntPtr.Zero);

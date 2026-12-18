@@ -1,4 +1,4 @@
-// Discord : icône comme une app, pastille des messages non lus (lue dans le titre de la fenêtre), clic = panneau comme les
+// Discord : icône comme une app, pastille des messages non lus (celle de Discord sur la barre Windows), clic = panneau comme les
 // autres widgets : afficher ou lancer Discord, son de Discord (sa session dans le mélangeur), liens. Vocal (salon, personnes,
 // micro, sourdine) seulement si l'utilisateur connecte sa propre app Discord (RPC local, voir features/discord/voice.js).
 // PTB et Canary ne sont jamais proposées : seule installée, l'une d'elles sert de cible sans le dire.
@@ -43,6 +43,12 @@
   const leave = () => optimistic({ channel: null }, 'leave');
 
   window.ay.onWindows((list) => { wins = list.filter((w) => isDiscord(w.path)); AY.bus.emit('discord'); });
+  // pastille que Discord pose sur son bouton de la barre Windows (features/discord/badge.js), même réduit dans la zone de
+  // notification : null = aucune, 0 = non lus sans nombre, 1 à 9, 10 = « 9+ »
+  let badge = null;
+  const setBadge = (n) => { badge = n; AY.bus.emit('discord'); };
+  window.ay.onDiscordBadge(setBadge);
+  window.ay.discordBadge().then(setBadge).catch(() => {});
   const loadVersions = async () => { try { has = await window.ay.discordInfo(); } catch { has = false; } AY.bus.emit('discord'); };
   const loadAudio = async () => {
     let r; try { r = await window.ay.audioFull(); } catch { return; }
@@ -58,9 +64,10 @@
     AY.bus.emit('discord');
   };
 
-  // Titre de la fenêtre : « (3) Discord | #général » = 3 mentions ou messages privés non lus ; « • Discord » = messages non lus.
-  // Une fenêtre qui clignote (nouveau message, appel) compte aussi comme non lue.
+  // Pastille de Discord d'abord ; sinon le titre de la fenêtre : « (3) Discord | #général » = 3 mentions ou messages privés
+  // non lus, « • Discord » = messages non lus. Une fenêtre qui clignote (nouveau message, appel) compte aussi comme non lue.
   const unread = () => {
+    if (badge != null) return { n: badge, more: badge >= 10 };
     for (const w of wins) { const m = /^\((\d+)\)/.exec(w.title || ''); if (m) return { n: +m[1] }; }
     return wins.some((w) => /^•/.test(w.title || '') || w.flash) ? { n: 0 } : null;
   };
@@ -68,12 +75,14 @@
   // connecté au RPC : on sait vraiment s'il est en vocal, l'estimation par le son ne sert plus
   const inVoice = () => !rpcOn() && !!loudSince && Date.now() - loudSince > 15e3;
   const installed = () => wins.length > 0 || !!has;
+  const running = () => wins.length > 0 || badge != null; // la pastille vient aussi d'un Discord réduit dans la zone de notification
+  const count = (u) => (u.more ? '9+' : u.n > 99 ? '99+' : String(u.n));
   const state = () => {
     const u = unread();
-    if (u && u.n) return `${u.n} non lu${u.n > 1 ? 's' : ''}`;
+    if (u && u.n) return `${count(u)} non lu${u.n > 1 ? 's' : ''}`;
     if (inVoice()) return 'Son en cours';
     if (u) return 'Nouveaux messages';
-    if (wins.length) return 'Ouvert';
+    if (running()) return 'Ouvert';
     return has == null ? '' : installed() ? 'Fermé' : 'Non installé';
   };
 
@@ -215,7 +224,7 @@
       const draw = () => {
         const u = unread(), s = state();
         const c = call();
-        ctx.set(el, `<span class="dc-ic">${logo(24)}${u ? `<i class="dc-badge ${u.n ? '' : 'dot'}">${u.n ? (u.n > 99 ? '99+' : u.n) : ''}</i>` : ''}${
+        ctx.set(el, `<span class="dc-ic">${logo(24)}${u ? `<i class="dc-badge ${u.n ? '' : 'dot'}">${u.n ? count(u) : ''}</i>` : ''}${
           c ? (voice.deaf ? `<i class="dc-vc off">${Icons.get('headoff', 11)}</i>` : micOff() ? `<i class="dc-vc off">${Icons.get('micoff', 11)}</i>` : '<i class="dc-vc"></i>') : ''}</span>`);
         el.dataset.tip = `Discord${s ? ' · ' + s : ''}${c ? ` · En vocal${voice.deaf ? ' (sourdine)' : voice.mute ? ' (micro coupé)' : ''} : ${c.name}` : ''}${aud ? ` · son ${aud.mute ? 'coupé' : Math.round(aud.vol * 100) + '\u202f%'}` : ''}`;
       };
@@ -276,10 +285,10 @@
         }
         if (!installed()) return;
         drawVoice(p.querySelector('.dc-vox'), ctx);
-        p.querySelector('.dc-dot').classList.toggle('on', wins.length > 0);
-        p.querySelector('.dc-st').textContent = wins.length ? 'Discord est ouvert' : 'Discord est fermé';
+        p.querySelector('.dc-dot').classList.toggle('on', running());
+        p.querySelector('.dc-st').textContent = running() ? 'Discord est ouvert' : 'Discord est fermé';
         const n = p.querySelector('.dc-n');
-        n.textContent = u ? (u.n ? `${u.n} message${u.n > 1 ? 's' : ''} non lu${u.n > 1 ? 's' : ''}` : 'Nouveaux messages') : wins.length ? 'Rien de nouveau' : 'Aucune fenêtre ouverte';
+        n.textContent = u ? (u.n ? `${count(u)} message${u.n > 1 ? 's' : ''} non lu${u.n > 1 ? 's' : ''}` : 'Nouveaux messages') : running() ? 'Rien de nouveau' : 'Aucune fenêtre ouverte';
         n.classList.toggle('bad', !!u);
         const sb = p.querySelector('[data-act=show]');
         sb.textContent = wins.length ? 'Afficher' : 'Lancer';

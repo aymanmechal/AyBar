@@ -57,6 +57,7 @@ const media = require('./features/media');
 const claude = require('./features/claude');
 const screentime = require('./features/screentime');
 const boost = require('./features/system/boost');
+const discordBadge = require('./features/discord/badge');
 const trayIcon = require('./app/tray');
 const updates = require('./app/updates');
 // Fonctionnalités qui n'exposent que des canaux IPC : les charger suffit
@@ -93,6 +94,7 @@ const { setLogin, loginState } = require('./app/login');
 native.sys.onEvent = (m) => {
   if (m.event === 'tray') tray.refreshTray();
   if (m.event === 'media-preview') media.focusPreview(m.hwnd); // clic sur l'aperçu en direct
+  if (m.event === 'overlay') discordBadge.onOverlay(m); // pastille posée sur un bouton de la barre Windows
 };
 
 // Barre Windows : main.js l'applique au démarrage, quand l'option change et quand Explorer redémarre, la rend à l'arrêt

@@ -4,6 +4,13 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.53', date: '2026-12-18',
+    items: [
+      'Discord : la bulle des messages non lus s\'affiche enfin sur l\'icône du widget (nombre, « 9+ » ou point), même quand Discord est réduit près de l\'horloge.',
+      'Les pastilles que les apps posent sur leur bouton de la barre Windows ne font plus échouer ces apps quand AyBar tourne.',
+    ],
+  },
+  {
     version: '1.0.52', date: '2026-12-18',
     items: [
       'Barre plus légère : une fenêtre cachée qui clignote en boucle (apps Linux, Bureau à distance) ne relance plus la liste des fenêtres chaque seconde.',

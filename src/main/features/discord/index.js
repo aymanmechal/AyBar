@@ -1,6 +1,6 @@
 'use strict';
-// Discord : savoir s'il est installé et le lancer. La pastille et le son viennent de la fenêtre et du mélangeur
-// (widgets/discord.js) ; le vocal, de la connexion officielle choisie par l'utilisateur (voice.js).
+// Discord : savoir s'il est installé et le lancer. La pastille vient de son bouton de la barre Windows (badge.js), le son du
+// mélangeur (widgets/discord.js) ; le vocal, de la connexion officielle choisie par l'utilisateur (voice.js).
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
