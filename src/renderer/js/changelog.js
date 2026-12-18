@@ -4,6 +4,13 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.54', date: '2026-12-18',
+    items: [
+      'Claude, ChatGPT et Cursor : sous chaque limite, une petite barre grise montre où tu en serais en consommant régulièrement, avec l\'écart (« +28 pts, plus vite que prévu » ou « tu as de la marge »).',
+      'Dans la barre, un trait sur chaque jauge marque ce rythme régulier : si la couleur le dépasse, tu consommes plus vite que prévu.',
+    ],
+  },
+  {
     version: '1.0.53', date: '2026-12-18',
     items: [
       'Discord : la bulle des messages non lus s\'affiche enfin sur l\'icône du widget (nombre, « 9+ » ou point), même quand Discord est réduit près de l\'horloge.',

@@ -96,8 +96,8 @@
   AY.bus.on('config', (() => { let m; return (c) => { if (m !== undefined && c.claudeMain !== m && data) AY.bus.emit('claude', data); m = c.claudeMain; }; })());
 
   // ---------- Tuile : logo + une ligne par limite (1 compte) ou par compte ----------
-  const row = (name, l) => `<div class="cl-row"><span class="cl-n ellipsis">${esc(name)}</span>
-      <span class="t-bar"><i style="width:${Math.min(l.pct, 100)}%;background:${color(l.pct)}"></i></span>
+  const row = (name, l, key) => `<div class="cl-row"><span class="cl-n ellipsis">${esc(name)}</span>
+      ${AY.ui.tbar(l.pct, color(l.pct), (pace(l, key) || {}).el)}
       <span class="cl-r num">${live(l) ? fmt.reset(l.resetsAt).replace(/^(\w+)\.? \d\d:\d\d$/, '$1') : ''}</span><b class="num">${l.pct}%</b></div>`;
   function tileHTML() {
     const acc = okAccounts();
@@ -110,11 +110,11 @@
     const one = acc.length === 1 ? acc[0] : mainAcc();
     if (one) {
       const s = one.session, w = one.weekly;
-      return `${logo}<div class="cl-rows">${row('Session', s)}${w ? row('Semaine', w) : ''}</div>`;
+      return `${logo}<div class="cl-rows">${row('Session', s, 'session')}${w ? row('Semaine', w, 'weekly') : ''}</div>`;
     }
     // plusieurs comptes : les deux plus utiles (le plus disponible d'abord)
     const pick = [...acc].sort((a, b) => worst(a) - worst(b)).slice(0, 2);
-    return `${logo}<div class="cl-rows">${pick.map((a) => row(label(a), a.session)).join('')}</div>`;
+    return `${logo}<div class="cl-rows">${pick.map((a) => row(label(a), a.session, 'session')).join('')}</div>`;
   }
 
   // ---------- Vue « Limites » ----------
@@ -129,7 +129,7 @@
     const warn = p && p.hit && !blocked && l.pct >= 40 ? `<div class="cl-warn">${Icons.get('gauge', 12)} À ce rythme, limite atteinte ${when(p.hit)}</div>` : '';
     return `<div class="cl-g">
       <div class="cl-gt"><span>${title}</span><b class="num" style="color:${color(l.pct)}">${l.pct}\u202f%</b></div>
-      <div class="cl-bar"><i style="width:${Math.min(l.pct, 100)}%;background:${color(l.pct)}"></i>${p ? `<em style="left:${p.el.toFixed(1)}%" title="Temps écoulé dans la fenêtre : ${Math.round(p.el)}\u202f%"></em>` : ''}</div>
+      <div class="cl-bar"><i style="width:${Math.min(l.pct, 100)}%;background:${color(l.pct)}"></i></div>${p ? AY.ui.pace(l.pct, p.el) : ''}
       <div class="cl-gs">${sub}</div>${warn}</div>`;
   }
 
@@ -449,7 +449,6 @@
     .cl-gt b { font-size: 15px; font-weight: 700; font-family: var(--font-num); }
     .cl-bar { position: relative; height: 7px; border-radius: 99px; background: var(--hover); }
     .cl-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; transition: width .5s var(--ease); }
-    .cl-bar em { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--fg); opacity: .55; }
     .cl-gs { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--fg2); }
     .cl-gs em { font-style: normal; color: var(--fg3); }
     .cl-in { color: var(--fg); font-weight: 600; white-space: nowrap; }

@@ -48,7 +48,8 @@ async function limits() {
     const pct = typeof (u.plan && u.plan.totalPercentUsed) === 'number' ? u.plan.totalPercentUsed
       : pl.limit > 0 ? (pl.used / pl.limit) * 100 : 0;
     const end = Date.parse(s.billingCycleEnd) || null;
-    out.limits.push({ name: 'Mois', pct: Math.round(Math.min(100, pct)), resetsAt: end && end > Date.now() ? end : null,
+    const start = Date.parse(s.billingCycleStart) || (end && new Date(end).setMonth(new Date(end).getMonth() - 1));
+    out.limits.push({ name: 'Mois', pct: Math.round(Math.min(100, pct)), resetsAt: end && end > Date.now() ? end : null, win: end - start,
       used: pl.limit > 0 ? `${(pl.used / 100).toFixed(2)} $ / ${(pl.limit / 100).toFixed(2)} $` : '' });
     if (u.onDemand && u.onDemand.used > 0) out.extra = `À la demande : ${(u.onDemand.used / 100).toFixed(2)} $` + (u.onDemand.limit ? ` / ${(u.onDemand.limit / 100).toFixed(2)} $` : '');
     out.at = Date.now();

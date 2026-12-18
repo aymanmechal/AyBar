@@ -126,7 +126,9 @@ body[data-position="top"] .w.active:not(.fold)::after { bottom: auto; top: 0; }
 .t-label { font-size: 11px; font-weight: 650; color: var(--fg); line-height: 1.15; }
 .t-val { font-family: var(--font-num); font-size: 14.5px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -.2px; }
 .t-sub { font-size: 10.5px; font-weight: 500; color: var(--fg2); line-height: 1.15; font-variant-numeric: tabular-nums; }
-.t-bar { height: 4px; border-radius: 4px; background: var(--ring-bg); overflow: hidden; margin-top: 2px; }
+.t-bar { position: relative; height: 4px; border-radius: 4px; background: var(--ring-bg); overflow: hidden; margin-top: 2px; }
+/* rythme régulier d'une limite (ui.tbar) */
+.t-bar > s { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--fg); opacity: .7; }
 .t-bar > i { display: block; height: 100%; border-radius: 3px; transition: width .7s var(--ease), background .3s; }
 body[data-size="small"] .t-val { font-size: 12.5px; }
 body[data-size="small"] .t-label, body[data-size="small"] .t-sub { font-size: 9.5px; }

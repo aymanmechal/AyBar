@@ -62,7 +62,7 @@ function windowOf(w, at) {
   const minutes = w.window_minutes || 0;
   // nom d'après la durée de la fenêtre (5 h = session, 7 jours = semaine)
   const name = !minutes ? null : minutes <= 600 ? 'Session' : minutes >= 9000 ? 'Semaine' : `${Math.round(minutes / 1440)} jours`;
-  return { name, pct: over ? 0 : Math.round(w.used_percent), resetsAt: over ? null : resetsAt };
+  return { name, pct: over ? 0 : Math.round(w.used_percent), resetsAt: over ? null : resetsAt, win: minutes * 60e3 };
 }
 // Formule et adresse : dans le jeton d'identité de auth.json (lu localement, jamais envoyé)
 function account() {

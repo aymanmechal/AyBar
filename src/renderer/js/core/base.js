@@ -135,6 +135,9 @@ window.AY = (() => {
     prop(el, '--mc', o.color || 'var(--accent)');
   }
   const levelColor = (p) => (p >= 90 ? 'var(--bad)' : p >= 70 ? 'var(--warn)' : 'var(--good)');
+  // Rythme régulier d'une limite : part de sa fenêtre déjà écoulée, en % (2e jour à midi d'une semaine : 21 %),
+  // donc l'usage qu'on aurait en consommant pareil tout du long. null sans fenêtre en cours.
+  const steady = (resetsAt, win) => (resetsAt > Date.now() && win > 0 ? Math.min(100, Math.max(0, 100 - ((resetsAt - Date.now()) / win) * 100)) : null);
 
   // ---------- Briques d'interface des panneaux (style « réglages iOS ») ----------
   const ui = {
@@ -148,10 +151,19 @@ window.AY = (() => {
     row: (label, value = '', sub = '') => `<div class="li"><span class="li-l">${label}${sub ? `<small>${sub}</small>` : ''}</span><span class="li-r">${
       String(value).includes('aria-label') ? value : String(value).replace('role="switch"', `role="switch" aria-label="${String(label).replace(/<[^>]*>/g, '').replace(/"/g, '&quot;')}"`)}</span></div>`,
     // Ligne avec jauge : libellé, info, pourcentage, barre
-    meter(label, info, pct, color) {
+    meter(label, info, pct, color, exp = null) {
       return `<div class="li meter"><div class="li-top"><span class="li-l">${label}</span><span class="muted small">${info}</span><b class="pct" style="color:${color || 'var(--fg)'}">${pct}\u202f%</b></div>
-        <div class="bar"><i style="width:${Math.min(Math.max(pct, 0), 100)}%;background:${color || 'var(--accent)'}"></i></div></div>`;
+        <div class="bar"><i style="width:${Math.min(Math.max(pct, 0), 100)}%;background:${color || 'var(--accent)'}"></i></div>${ui.pace(pct, exp)}</div>`;
     },
+    // Sous la jauge d'une limite : barre du rythme régulier (exp, voir steady) et écart avec l'usage réel
+    pace(pct, exp) {
+      if (exp == null || pct >= 100) return '';
+      const d = Math.round(pct - exp);
+      const gap = d >= 5 ? `<b class="pace-up">+${d} pts, plus vite que prévu</b>` : d <= -5 ? `<b class="pace-ok">\u2212${-d} pts, tu as de la marge</b>` : '<b class="pace-ok">Pile dans le rythme</b>';
+      return `<div class="pace"><div class="pace-bar"><i style="width:${exp.toFixed(1)}%"></i></div><div class="pace-t"><span>Rythme régulier : ${Math.round(exp)}\u202f%</span>${gap}</div></div>`;
+    },
+    // Petite barre d'une limite dans une tuile ; le trait marque le rythme régulier
+    tbar: (pct, color, exp = null) => `<span class="t-bar"><i style="width:${Math.min(Math.max(pct, 0), 100)}%;background:${color}"></i>${exp == null ? '' : `<s style="left:${exp.toFixed(1)}%"></s>`}</span>`,
     foot: (left, right = '') => `<div class="pf"><span>${left}</span>${right}</div>`,
   };
   // Markdown léger (chat Claude, aperçu des notes) : blocs de code, `code`, **gras**, *italique*, listes, titres
@@ -175,7 +187,7 @@ window.AY = (() => {
 
   function ctxFor(id) {
     return {
-      id, store, bus, fmt, ring, updateRing, mini, levelColor, h, esc, set, ui, Icons, notify, uid,
+      id, store, bus, fmt, ring, updateRing, mini, levelColor, steady, h, esc, set, ui, Icons, notify, uid,
       get config() { return K.config; },
       get stats() { return K.stats; },
       openPanel: (anchor) => K.togglePanel(id, anchor, true),
@@ -207,7 +219,7 @@ window.AY = (() => {
   // styles du dock (même liste que STYLES dans core/config.js)
   const STYLES = [['peche', 'Ay'], ['glass', 'Givre'], ['liquid', 'Eau'], ['solid', 'Solide'], ['midnight', 'Nuit'], ['pop', 'Pop'], ['mocha', 'Catppuccin'], ['terminal', 'Terminal'], ['clay', 'Clay']];
   const LAYOUTS = [['pill', 'Centrée'], ['left', 'À gauche'], ['full', 'Pleine largeur']]; // même liste que core/config.js
-  const AY = { _: K, STYLES, LAYOUTS, undo, md, register, registry, store, bus, fmt, ring, updateRing, mini, h, esc, set, ui, notify, uid, clamp, levelColor, secondary: SECONDARY, screenKey: SCREEN_KEY, win: WIN };
+  const AY = { _: K, STYLES, LAYOUTS, undo, md, register, registry, store, bus, fmt, ring, updateRing, mini, h, esc, set, ui, notify, uid, clamp, levelColor, steady, secondary: SECONDARY, screenKey: SCREEN_KEY, win: WIN };
   // tuile sans panneau qui gère son clic : vrai seulement si l'appui de la souris a commencé sur el (core/pointer)
   AY.pressedOn = (el) => el.contains(K.pressAt);
   Object.defineProperties(AY, {

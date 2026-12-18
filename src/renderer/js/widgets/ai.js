@@ -144,7 +144,7 @@
         const draw = () => {
           const a = get(), l = (a && a.limits) || [];
           ctx.set(el, `${logo(ai, 26)}${l.length ? `<div class="cl-rows">${l.map((x) => `<div class="cl-row"><span class="cl-n ellipsis">${esc(x.name)}</span>
-              <span class="t-bar"><i style="width:${Math.min(x.pct, 100)}%;background:${ctx.levelColor(x.pct)}"></i></span>
+              ${ctx.ui.tbar(x.pct, ctx.levelColor(x.pct), ctx.steady(x.resetsAt, x.win))}
               <span class="cl-r num">${x.resetsAt ? fmt.reset(x.resetsAt).replace(/^(\w+)\.? \d\d:\d\d$/, '$1') : ''}</span><b class="num">${x.pct}%</b></div>`).join('')}</div>`
             : `<div class="t-col"><span class="t-label">${ai.name}</span><span class="t-sub ellipsis">${esc(short(status(ai, a)))}</span></div>`}`);
           el.dataset.tip = l.length ? `${ai.name} · ${l.map((x) => `${x.name.toLowerCase()} ${x.pct}\u202f%`).join(' · ')}` : `${ai.name} · ${status(ai, a)}`;
@@ -177,7 +177,7 @@
             : `<div class="gs-cli-h"><span>${ai.tool}${a && plan(a) ? ` · ${esc(plan(a))}` : ''}</span><span class="ph-act">${acts}</span></div>`)
             + (l.length
               ? `${a.email ? `<div class="ai-who muted small">${esc(a.email)}</div>` : ''}${ctx.ui.sec('Limites', l.map((x) => ctx.ui.meter(x.name === 'Session' ? 'Session (5 h)' : x.name,
-                  [x.used, x.resetsAt ? `revient ${back(x.resetsAt)}` : x.pct ? '' : 'pas de fenêtre en cours'].filter(Boolean).join(' · '), x.pct, ctx.levelColor(x.pct))).join(''))}`
+                  [x.used, x.resetsAt ? `revient ${back(x.resetsAt)}` : x.pct ? '' : 'pas de fenêtre en cours'].filter(Boolean).join(' · '), x.pct, ctx.levelColor(x.pct), ctx.steady(x.resetsAt, x.win))).join(''))}`
                 + (a.extra ? `<div class="ai-who muted small">${esc(a.extra)}</div>` : '') + (j && (busy || j.error) ? `<div class="ai-help">${job}</div>` : '') + upd
                 + ctx.ui.foot(`Relevé à ${a.at ? fmt.time(a.at) : '—'}${a.at && Date.now() - a.at > 864e5 ? ` (${new Date(a.at).toLocaleDateString('fr-FR')})` : ''}`)
               : `<div class="ai-help"><b>${esc(status(ai, a))}</b><p>${ai.help}</p>${job}${btns}</div>${upd}`);

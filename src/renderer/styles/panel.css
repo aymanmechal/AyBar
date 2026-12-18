@@ -49,6 +49,14 @@ body[data-position="top"] .panel { top: calc(var(--dock-h) + 2 * var(--gap) + 4p
 
 .bar { height: 5px; border-radius: 5px; background: var(--ring-bg); overflow: hidden; }
 .bar > i { display: block; height: 100%; border-radius: 5px; background: var(--accent); transition: width .6s var(--ease); }
+/* rythme régulier sous la jauge d'une limite (ui.pace) */
+.pace { display: flex; flex-direction: column; gap: 4px; }
+.pace-bar { height: 3px; border-radius: 3px; background: var(--ring-bg); overflow: hidden; }
+.pace-bar > i { display: block; height: 100%; border-radius: 3px; background: var(--fg3); }
+.pace-t { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--fg2); }
+.pace-t b { font-weight: 600; }
+.pace-up { color: var(--warn); }
+.pace-ok { color: var(--good); }
 
 /* ================= Contrôles ================= */
 .btn { padding: 8px 14px; border-radius: var(--r-ctl); background: var(--hover); font-weight: 500; transition: filter .15s, transform .15s, background .15s, scale var(--t-fast) var(--ease); }
