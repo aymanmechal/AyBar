@@ -269,6 +269,7 @@
               <small class="ellipsis">${esc(a.email || a.dir)}${a.plan ? ' · ' + esc(a.plan) : ''}${a.error ? ' · ' + (a.error === 'expired' ? 'connexion expirée' : a.error === 'nocreds' ? 'non connecté' : 'hors ligne') : ''}</small></span>
               ${a.error && a.error !== 'network' ? `<button class="btn small" data-login="${esc(a.dir)}">Connecter</button>` : ''}
               <button class="icon-btn" data-rmacc="${esc(a.dir)}" title="Retirer">${Icons.get('trash', 13)}</button></div>`).join('') : ui.row('Aucun compte détecté', '', 'Clique sur « Ajouter un compte » pour te connecter')) +
+            ui.row('Relancer la session de 5 h', sw('claudeChain'), 'Dès qu\'une session finit, un « ok » part avec Haiku : la suivante démarre tout de suite') +
             ui.row('Alerte à', seg('claudeAlert', [[0, 'Non'], [70, '70\u202f%'], [80, '80\u202f%'], [90, '90\u202f%']])) +
             `<div class="li click" tabindex="0" role="button" data-act="addacc"><span class="li-l" style="color:var(--accent)">${Icons.get('userplus', 14, 'style="display:inline;vertical-align:-2px"')} Ajouter un compte</span>
               <small class="muted" style="font-size:11px">connexion dans le navigateur</small></div>`) +

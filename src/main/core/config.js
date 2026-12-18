@@ -66,6 +66,7 @@ const DEFAULT_CONFIG = {
   screenCats: {},              // Temps d'écran : exe (nom en minuscules, sans .exe) -> catégorie choisie à la main
   screenLimits: {},            // Temps d'écran : exe -> limite douce en minutes par jour (une notification, rien n'est bloqué)
   claudeAlert: 80,             // % d'utilisation Claude déclenchant une alerte (0 = jamais)
+  claudeChain: false,          // relancer la session de 5 h dès qu'elle finit (un « ok » avec Haiku)
   claudeDirs: [],              // dossiers de config Claude Code ajoutés à la main
   claudeHidden: [],            // dossiers détectés mais masqués
   claudeNames: {},             // dossier -> nom affiché

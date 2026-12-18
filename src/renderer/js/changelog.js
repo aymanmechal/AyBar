@@ -4,6 +4,12 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.55', date: '2026-12-18',
+    items: [
+      'Claude : nouvelle option « Relancer la session de 5 h » (Réglages, Comptes Claude, désactivée par défaut). Dès qu\'une session finit, AyBar envoie « ok » avec Haiku : la suivante démarre tout de suite, sans trou.',
+    ],
+  },
+  {
     version: '1.0.54', date: '2026-12-18',
     items: [
       'Claude, ChatGPT et Cursor : sous chaque limite, une petite barre grise montre où tu en serais en consommant régulièrement, avec l\'écart (« +28 pts, plus vite que prévu » ou « tu as de la marge »).',

@@ -57,6 +57,7 @@ Not code-signed yet: Windows SmartScreen may warn on first run (More info → Ru
 - Network calls, all of them: weather (Open-Meteo), your iCal links, AI usage limits from each provider, update checks on GitHub.
   Notes « Mettre au clair » sends the note only when you click it: to Claude Code or Codex if installed, otherwise to
   Google Gemini with your own free key (stored encrypted, never in `config.json`).
+  « Relancer la session de 5 h » (off by default) sends « ok » to Claude with Haiku, through Claude Code, each time a 5-hour session ends.
 
 ## FAQ
 

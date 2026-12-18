@@ -9,6 +9,7 @@ const { norm } = require('../../core/util');
 const dock = require('../../dock/windows');
 const accounts = require('./accounts');
 require('./chat');
+require('./chain');
 
 ipcMain.handle('claude:usage', (_e, force) => accounts.claudeUsage(!!force));
 ipcMain.handle('claude:add', async () => {

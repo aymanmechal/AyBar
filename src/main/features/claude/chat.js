@@ -131,4 +131,4 @@ function chatLimits(dir, info) {
 ipcMain.handle('claude:chat', (_e, id, o) => claudeChat(String(id), o || {}));
 ipcMain.handle('claude:chatStop', (_e, id) => { const p = chats.get(String(id)); if (p) killTree(p); });
 
-Object.assign(module.exports, { claudeChat, findCli, cliEnv, claudeEnv, spawnCli, killTree, toolsDir, nodeBin, npmPrefix, npmRoot });
+Object.assign(module.exports, { claudeChat, chatLimits, findCli, cliEnv, claudeEnv, spawnCli, killTree, toolsDir, nodeBin, npmPrefix, npmRoot });
