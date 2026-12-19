@@ -2264,6 +2264,8 @@ async function discordVoiceTest() {
     r.sp4 = spacing(); force.remove();
     const cr = q('.dc-ch').getBoundingClientRect(), br = [...document.querySelectorAll('.dc-ctl .dc-ib')].map((b) => b.getBoundingClientRect());
     r.ctlRow = br.length === 3 && br.every((b) => Math.abs(b.top - br[0].top) < 1 && b.right <= cr.right + 0.5 && b.width === 32);
+    // le point vert arrive avec un petit rebond (échelle animée) : mesuré une fois posé
+    await until(() => !q('.w-discord').getAnimations({ subtree: true }).some((a) => a.animationName === 'dcb-pop' && a.playState === 'running'));
     const tile = q('.w-discord'), dot = q('.w-discord .dcb-v');
     r.dotOn = !!dot && !dot.classList.contains('off');
     const good = dot && getComputedStyle(dot).backgroundColor;
