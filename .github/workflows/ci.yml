@@ -127,7 +127,7 @@ jobs:
           $env:AYBAR_SNAPSHOT = "$env:RUNNER_TEMP\aybar-smoke\discord-fenetre.png"
           $env:AYBAR_SNAPSHOT_PANEL = 'discord'
           $env:AYBAR_SNAPSHOT_DELAY = '6000'
-          $env:AYBAR_SNAPSHOT_JS2 = "console.warn('DISCORD-TEST', (document.querySelector('.w-discord .dc-badge') || { textContent: 'aucune' }).textContent, document.querySelector('#panel').innerText.replace(/\s+/g, ' '))"
+          $env:AYBAR_SNAPSHOT_JS2 = "console.warn('DISCORD-TEST', (document.querySelector('.w-discord .dcb-b') || { textContent: 'aucune' }).textContent, document.querySelector('#panel').innerText.replace(/\s+/g, ' '))"
           npx electron .
           Stop-Process -Id $p.Id -ErrorAction SilentlyContinue
           $line = Select-String -Path "$env:APPDATA\aybar\aybar.log" -Pattern 'DISCORD-TEST' | Select-Object -Last 1
