@@ -26,6 +26,7 @@ async function pollOnce() {
     const list = await native.call('windows', { excludePid: process.pid });
     for (const w of list) w.icon = await pinStore.iconFor(pinStore.iconSource(w));
     S.windows = list;
+    bus.emit('windows', list);
     if (!config.seededPins && list.length) pinStore.seedPins(list).catch(() => {});
     const json = JSON.stringify(list);
     // Demandes d'attention reçues avant que la fenêtre soit dans la liste : suivies si elle y est, ignorées sinon

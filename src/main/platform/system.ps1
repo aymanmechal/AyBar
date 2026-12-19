@@ -1,7 +1,7 @@
 # AyBar system helper : second processus PowerShell persistant, dédié au « coin système »
 # (son + mélangeur, icônes de la zone de notification, langue du clavier, réseau, média en cours).
 # Même protocole que helper.ps1 : une requête JSON par ligne, une réponse par ligne.
-# Il peut aussi émettre des événements spontanés : {"event":"tray"}, {"event":"overlay", hwnd, path, png}.
+# Il peut aussi émettre des événements spontanés : {"event":"tray"}, {"event":"overlay", hwnd, path, png, desc}.
 
 $ErrorActionPreference = 'Stop'
 $utf8 = New-Object System.Text.UTF8Encoding $false
@@ -780,6 +780,9 @@ public static class AySys {
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string n);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentProcessId();
+  [DllImport("shlwapi.dll", EntryPoint = "#8")] static extern IntPtr SHLockShared(IntPtr h, uint pid);
+  [DllImport("shlwapi.dll", EntryPoint = "#9")] static extern bool SHUnlockShared(IntPtr p);
   static IntPtr H32(uint v) { return new IntPtr((int)v); }
 
   public class TrayIcon { public string key; public uint hwnd, uid, cb, ver, pid; public Guid guid; public string tip = "", png = "", path = ""; public bool hidden; public long at; }
@@ -878,27 +881,42 @@ public static class AySys {
     lock (trayLock) {
       foreach (var k in new List<string>(iconOrder)) if (!IsWindow(H32(icons[k].hwnd))) { icons.Remove(k); iconOrder.Remove(k); dirty = true; }
     }
-    foreach (var h in new List<IntPtr>(overlays.Keys)) if (!IsWindow(h)) EmitOverlay(h, overlays[h], ""); // app fermée avec sa pastille
+    foreach (var h in new List<IntPtr>(overlays.Keys)) if (!IsWindow(h)) EmitOverlay(h, new Overlay { path = overlays[h].path }); // app fermée avec sa pastille
   }
 
   // ================= Pastilles des boutons de la barre (ITaskbarList3::SetOverlayIcon) =================
   // Les apps les envoient à la fenêtre nommée par la propriété « TaskbandHWND » de la « Shell_TrayWnd » la plus haute,
   // c'est-à-dire la nôtre : sans cette propriété, ITaskbarList échoue pour toutes les apps. Une seconde fenêtre reçoit
-  // donc ces messages, note la pastille (WM_USER+79 : fenêtre, icône ; 0 = plus de pastille) et relaie tout à la vraie barre.
+  // donc ces messages, note la pastille (WM_USER+79 : fenêtre, icône ; 0 = plus de pastille), puis sa description
+  // (WM_USER+85, juste après : « 3 notifications », « Unread messages »…) et relaie tout à la vraie barre.
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool SetProp(IntPtr h, string s, IntPtr v);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetProp(IntPtr h, string s);
   static IntPtr myBand = IntPtr.Zero;
   static WndProcD bandRef;
-  static Dictionary<IntPtr, string> overlays = new Dictionary<IntPtr, string>(); // fenêtre à pastille -> chemin de l'app
-  static void EmitOverlay(IntPtr hwnd, string path, string png) {
-    if (png == "") overlays.Remove(hwnd); else overlays[hwnd] = path;
-    try { Console.Out.WriteLine("{\"event\":\"overlay\",\"hwnd\":" + hwnd.ToInt64() + ",\"path\":" + J(path) + ",\"png\":" + J(png) + "}"); Console.Out.Flush(); } catch { }
+  class Overlay { public string path = "", png = "", desc = ""; }
+  static Dictionary<IntPtr, Overlay> overlays = new Dictionary<IntPtr, Overlay>(); // fenêtre à pastille -> app, image, description
+  static void EmitOverlay(IntPtr hwnd, Overlay o) {
+    if (o.png == "") overlays.Remove(hwnd); else overlays[hwnd] = o;
+    try { Console.Out.WriteLine("{\"event\":\"overlay\",\"hwnd\":" + hwnd.ToInt64() + ",\"path\":" + J(o.path) + ",\"png\":" + J(o.png) + ",\"desc\":" + J(o.desc) + "}"); Console.Out.Flush(); } catch { }
+  }
+  // texte en mémoire partagée (SHAllocShared de l'app, pour notre processus), lisible seulement pendant le message ;
+  // l'app le libère ensuite elle-même
+  static string SharedText(IntPtr h) {
+    IntPtr p = SHLockShared(h, GetCurrentProcessId());
+    if (p == IntPtr.Zero) return "";
+    var sb = new StringBuilder();
+    try { for (int i = 0; i < 260; i++) { char c = (char)Marshal.ReadInt16(p, i * 2); if (c == '\0') break; sb.Append(c); } } finally { SHUnlockShared(p); }
+    return sb.ToString();
   }
   static IntPtr BandProc(IntPtr h, uint m, IntPtr w, IntPtr l) {
     if (m < 0x0400) return DefWindowProc(h, m, w, l);
+    Overlay o;
     if (m == 0x044F) {
       string png = l != IntPtr.Zero ? IconPng(l) : "";
-      if (png != "" || overlays.ContainsKey(w)) { uint pid; GetWindowThreadProcessId(w, out pid); EmitOverlay(w, ProcPath(pid), png); }
+      if (png != "" || overlays.ContainsKey(w)) { uint pid; GetWindowThreadProcessId(w, out pid); EmitOverlay(w, new Overlay { path = ProcPath(pid), png = png }); }
+    } else if (m == 0x0455 && l != IntPtr.Zero && overlays.TryGetValue(w, out o)) {
+      o.desc = SharedText(l);
+      EmitOverlay(w, o);
     }
     IntPtr real = RealTray(), band = real != IntPtr.Zero ? GetProp(real, "TaskbandHWND") : IntPtr.Zero, r = IntPtr.Zero;
     if (band != IntPtr.Zero) SendMessageTimeout(band, m, w, l, 0x0002, 1000, out r);

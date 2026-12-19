@@ -1208,6 +1208,75 @@ if (!WIN) {
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 600) + '\n' + log.split('\n').filter((l) => /rien que|raccourcis|rror/.test(l)).join('\n'));
 }
+// Pastilles Discord (mode simulé) : Discord pose sa pastille sur son bouton (image + « 3 notifications »), puis la retire
+// (AYBAR_FAKE_BADGE_OFF) : la tuile la garde, découpée dans l'icône, et le panneau propose « Effacer » ; page « Pastilles »
+// (forme, couleur, taille, remise à zéro, retour) ; sans « Garder », la tuile suit Discord ; Discord au premier plan l'efface.
+{
+  const dir = path.join(OUT, 'dcbadge');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true, widgets: ['start', 'apps', 'discord', 'clock', 'settings'] }));
+  const JS2 = `(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms)), q = (x) => document.querySelector(x), r = {};
+    const until = async (f, s = 8) => { for (let i = 0; i < s * 10 && !f(); i++) await w(100); return !!f(); };
+    const tile = () => q('.w-discord .dcb-b');
+    r.shown = await until(() => tile());
+    r.n = tile() ? tile().textContent : '';
+    r.cut = q('.w-discord .dc-ic').classList.contains('cut-n');
+    // Discord retire sa pastille (AYBAR_FAKE_BADGE_OFF) : elle reste sur la tuile, « Effacer » apparaît dans le panneau
+    r.offered = await until(() => q('[data-act=clear]') && !q('[data-act=clear]').hidden);
+    r.kept = !!tile() && tile().textContent === '3';
+    r.menu = AY.registry.get('discord').actions(q('.w-discord')).map((a) => a.label);
+    // page « Pastilles » : ouverte par sa ligne, chaque réglage passe tout de suite sur la tuile et l'aperçu
+    q('[data-act=badges]').click(); await w(200);
+    r.page = q('#panel .ph-title').textContent;
+    r.sections = [...document.querySelectorAll('#panel .sec-h')].map((n) => n.textContent);
+    q('[data-set=number][data-v=""]').click(); await w(100);
+    r.dot = !!q('.w-discord .dcb-b.d') && !q('.w-discord .dcb-b').textContent && q('.w-discord .dc-ic').classList.contains('cut-d');
+    q('[data-col=notif][data-c="#00a8fc"]').click(); await w(100);
+    r.color = getComputedStyle(tile()).backgroundColor;
+    q('[data-set=size][data-v=l]').click(); await w(100);
+    r.big = Math.round(tile().getBoundingClientRect().width * 10) / 10;
+    r.prev = [...document.querySelectorAll('.dcb-pv small')].map((n) => n.textContent);
+    q('[data-reset]').click(); await w(100);
+    r.reset = tile().textContent === '3' && getComputedStyle(tile()).backgroundColor === 'rgb(242, 63, 67)';
+    q('[data-back]').click(); await w(200);
+    r.back = !!q('[data-act=badges]');
+    // sans « Garder » : la pastille suit Discord, donc plus rien
+    AY.store.set('discord.badges', { keep: false }); await w(100);
+    r.live = !tile();
+    AY.store.set('discord.badges', {}); await w(100);
+    r.keptAgain = !!tile();
+    // Afficher Discord : au premier plan, il montre lui-même ses non-lus, la pastille gardée repart de la sienne (aucune)
+    q('[data-act=show]').click();
+    r.seen = await until(() => !tile(), 3);
+    console.warn('DCBADGE ' + JSON.stringify(r));
+    return 1;
+  })()`;
+  const t = Date.now();
+  spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+    cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+    env: { ...process.env, AYBAR_FAKE: '1', AYBAR_FAKE_BADGE_OFF: '3000', AYBAR_SNAPSHOT: path.join(OUT, 'discord-pastilles.png'), AYBAR_SNAPSHOT_PANEL: 'discord',
+      AYBAR_SNAPSHOT_JS2: JS2, AYBAR_SNAPSHOT_DELAY: '2500' },
+  });
+  const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+  let r = {};
+  try { r = JSON.parse(/DCBADGE (\{.*\})/.exec(log)[1]); } catch {}
+  const checks = [
+    ['pastille de Discord lue (« 3 notifications ») et découpée dans l\'icône', r.shown && r.n === '3' && r.cut && /discord pastille Discord "3 notifications" 3/.test(log)],
+    ['retirée par Discord : gardée sur la tuile, « Effacer » proposé', r.offered && r.kept && (r.menu || []).includes('Effacer la pastille')],
+    ['page Pastilles : quatre parties, forme point, couleur, grande taille, remise à zéro, retour', r.page === 'Pastilles' && (r.sections || []).length === 4 && r.dot
+      && r.color === 'rgb(0, 168, 252)' && r.big === 12.5 && r.reset && r.back],
+    ['sans « Garder » : la tuile suit Discord', r.live && r.keptAgain],
+    ['Discord au premier plan : pastille gardée effacée', r.seen],
+    ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} pastilles Discord : gardées, effacées, page de réglages (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 600) + '\n' + log.split('\n').filter((l) => /pastille|rror/.test(l)).join('\n'));
+}
 
 // Mode cinéma (widget) : « Assombrir maintenant », assombri et utilisable, puis « Rallumer les écrans »
 if (!WIN) {
@@ -2195,11 +2264,11 @@ async function discordVoiceTest() {
     r.sp4 = spacing(); force.remove();
     const cr = q('.dc-ch').getBoundingClientRect(), br = [...document.querySelectorAll('.dc-ctl .dc-ib')].map((b) => b.getBoundingClientRect());
     r.ctlRow = br.length === 3 && br.every((b) => Math.abs(b.top - br[0].top) < 1 && b.right <= cr.right + 0.5 && b.width === 32);
-    const tile = q('.w-discord'), dot = q('.w-discord .dc-vc');
+    const tile = q('.w-discord'), dot = q('.w-discord .dcb-v');
     r.dotOn = !!dot && !dot.classList.contains('off');
     const good = dot && getComputedStyle(dot).backgroundColor;
     const tr = tile.getBoundingClientRect(), dr = dot.getBoundingClientRect();
-    r.dotInTile = dr.width === 9 && dr.left >= tr.left - 2 && dr.bottom <= tr.bottom + 2;
+    r.dotInTile = dr.width === 10 && dr.left >= tr.left - 2 && dr.bottom <= tr.bottom + 2;
     r.tip = tile.dataset.tip;
     r.icons = ['mute', 'deaf', 'leave'].map((v) => { const b = q('[data-v=' + v + ']'); return !b.textContent.trim() && !!b.querySelector('svg') && b.title === b.getAttribute('aria-label') ? b.title : ''; });
     // clic sur Micro : l'icône change dans la même tâche (Discord répond en 250 ms), puis ne revient jamais en arrière
@@ -2210,12 +2279,12 @@ async function discordVoiceTest() {
     for (let i = 0; i < 80; i++) { await w(10); if (!q('[data-v=mute]').classList.contains('on')) flicker++; }
     r.flicker = flicker;
     const green = (n) => !!n && getComputedStyle(n).backgroundColor === good && good !== 'rgb(242, 63, 67)';
-    r.muted = green(q('.w-discord .dc-vc.off')) && !!q('.w-discord .dc-vc.off svg') && q('[data-v=mute]').title === 'Rétablir le micro' && !!q('.dc-m[data-uid="100"] .dc-mi svg');
+    r.muted = green(q('.w-discord .dcb-v.off')) && !!q('.w-discord .dcb-v.off svg') && q('[data-v=mute]').title === 'Rétablir le micro' && !!q('.dc-m[data-uid="100"] .dc-mi svg');
     r.menu = menu().slice(0, 3);
     q('[data-v=deaf]').click();
     r.deafNow = q('[data-v=deaf]').classList.contains('on');
     await w(50);
-    r.deafTile = green(q('.w-discord .dc-vc.off')) && !!q('.w-discord .dc-vc.off svg');
+    r.deafTile = green(q('.w-discord .dcb-v.off')) && !!q('.w-discord .dcb-v.off svg');
     await w(600);
     q('[data-v=mute]').click();
     r.micBack = !q('[data-v=mute]').classList.contains('on') && !q('[data-v=deaf]').classList.contains('on');
@@ -2256,7 +2325,7 @@ async function discordVoiceTest() {
     ${DC_SPACING}
     r.closed = q('.dc-msg') ? q('.dc-msg').textContent : '';
     r.sp5 = spacing();
-    r.noDot = !q('.w-discord .dc-vc');
+    r.noDot = !q('.w-discord .dcb-v');
     console.warn('DV-CLOSED {}');
     r.back = await until(() => q('.dc-ch'), 25);
     q('[data-v=leave]').click();

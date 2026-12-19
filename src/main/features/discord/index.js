@@ -12,11 +12,17 @@ require('./solo');
 
 const VARIANTS = [['stable', 'Discord'], ['ptb', 'DiscordPTB'], ['canary', 'DiscordCanary']];
 
-// Versions installées, la stable d'abord : PTB ou Canary ne servent que si elles sont seules (jamais montrées à l'utilisateur).
-// Windows : chaque version a son Update.exe dans %LOCALAPPDATA% (il lance la dernière app-x.y.z installée)
-// Linux : commande dans le PATH (paquet, snap) ou flatpak
+// Versions installées, dans l'ordre où on les lance. Windows : Discord Phoenix d'abord (l'app native de Discord, installée
+// exprès), par Sunbird s'il est là (son lanceur, celui du démarrage de Windows) ; puis la stable, PTB et Canary ne servant
+// que si elles sont seules (jamais montrées à l'utilisateur). Chaque version classique a son Update.exe dans
+// %LOCALAPPDATA% (il lance la dernière app-x.y.z installée). Linux : commande dans le PATH (paquet, snap) ou flatpak.
 function installed() {
   const out = [];
+  if (process.platform === 'win32') {
+    const local = process.env.LOCALAPPDATA || '';
+    const phoenix = [path.join(local, 'Sunbird', 'sunbird.exe'), path.join(local, 'DiscordPhoenix', 'app', 'Discord.exe')].find((f) => fs.existsSync(f));
+    if (phoenix) out.push({ file: phoenix, args: [] });
+  }
   for (const [id, dir] of VARIANTS) {
     if (process.platform === 'win32') {
       const up = path.join(process.env.LOCALAPPDATA || '', dir, 'Update.exe');
@@ -33,7 +39,7 @@ function installed() {
 }
 
 ipcMain.handle('discord:info', () => installed().length > 0);
-// Discord n'a qu'une instance : s'il tourne déjà (réduit dans la zone de notification), il revient au premier plan
+// Lancé seulement si Discord ne tourne pas : réduit dans la zone de notification, le widget clique sur son icône
 ipcMain.handle('discord:open', () => {
   const v = installed()[0];
   if (!v) return false;

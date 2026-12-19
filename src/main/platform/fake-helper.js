@@ -22,7 +22,7 @@ const wins = [
   { hwnd: 1004, pid: 4004, title: 'Spotify', cls: 'Chrome_WidgetWin_0', path: 'C:\\Users\\demo\\AppData\\Roaming\\Spotify\\Spotify.exe', aumid: '' },
   { hwnd: 1005, pid: 4003, title: 'Lofi Girl - radio en direct - YouTube — Google Chrome', cls: 'Chrome_WidgetWin_1', path: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', aumid: '' },
   { hwnd: 1006, pid: 4006, title: 'Lofi Girl - Twitch — Microsoft Edge', cls: 'Chrome_WidgetWin_1', path: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', aumid: '' },
-  { hwnd: 1007, pid: 4007, title: '(3) Discord | #général | AyBar', cls: 'Chrome_WidgetWin_1', path: 'C:\\Users\\demo\\AppData\\Local\\Discord\\app-1.0.9200\\Discord.exe', aumid: '' },
+  { hwnd: 1007, pid: 4007, title: 'Discord | #général | AyBar', cls: 'Chrome_WidgetWin_1', path: 'C:\\Users\\demo\\AppData\\Local\\Discord\\app-1.0.9200\\Discord.exe', aumid: '' },
   { hwnd: 1008, pid: 4008, title: 'Vacances 2024.mp4 - Lecteur multimédia VLC', cls: 'Qt5QWindowIcon', path: 'C:\\Program Files\\VideoLAN\\VLC\\vlc.exe', aumid: '', minimized: true },
   { hwnd: 1009, pid: 4009, title: 'Netflix — Mozilla Firefox', cls: 'MozillaWindowClass', path: 'C:\\Program Files\\Mozilla Firefox\\firefox.exe', aumid: '' },
 ].map((w) => ({ mon: MON, minimized: false, maximized: false, ...w }));
@@ -220,7 +220,16 @@ const system = {
     return null;
   },
   'recycle-empty': () => { bin = { count: 0, size: 0 }; return null; },
-  'tray-start': () => true,
+  // Discord pose sa pastille (3 mentions) sur son bouton dès que la barre existe, comme avec le vrai helper ;
+  // AYBAR_FAKE_BADGE_OFF=ms : il la retire ensuite, comme une fois les messages lus sur le téléphone
+  'tray-start': () => {
+    if (tray.started) return true;
+    tray.started = true;
+    const overlay = (png, desc) => out({ event: 'overlay', hwnd: wins[6].hwnd, path: wins[6].path, png, desc });
+    setTimeout(() => overlay(dot('#f23f43', 7), '3 notifications'), 200);
+    if (process.env.AYBAR_FAKE_BADGE_OFF) setTimeout(() => overlay('', ''), 200 + Number(process.env.AYBAR_FAKE_BADGE_OFF));
+    return true;
+  },
   'game-pause': () => null,
   tray: () => trayIcons(),
   // clic droit : le menu de l'app reste ouvert 1,2 s ; celui de OneDrive ouvre ensuite une fenêtre, les autres se ferment sans rien

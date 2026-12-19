@@ -4,6 +4,17 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.57', date: '2026-12-19',
+    items: [
+      'Discord : les pastilles restent. Une pastille arrivée reste sur l\'icône jusqu\'à ce que tu ouvres Discord, même s\'il la retire avant. « Effacer » (panneau ou clic droit) l\'enlève à la main.',
+      'Discord Phoenix reconnu : son nombre de mentions s\'affiche, et « Afficher » le ramène depuis la zone de notification au lieu de lancer une deuxième app Discord. Fermé, il est relancé par Sunbird s\'il est installé.',
+      'Deux Discord ouverts en même temps : la pastille de l\'un n\'efface plus celle de l\'autre.',
+      'Les réglages des pastilles ont leur page : panneau Discord, puis « Pastilles ». Mentions et messages privés, messages sans mention et vocal se règlent chacun à part : afficher, forme (chiffre, point ou anneau), couleur.',
+      'Aussi dans cette page : taille, « Garder jusqu\'à ce que tu ouvres Discord » et un petit rebond quand une pastille arrive, avec un aperçu en direct.',
+      'Pastilles plus nettes : rondes, découpées dans l\'icône de Discord, quel que soit le fond.',
+    ],
+  },
+  {
     version: '1.0.56', date: '2026-12-18',
     items: [
       'Discord : plus de pastille pour les messages sans mention. Seuls tes messages privés et les mentions en mettent une, en rouge avec le chiffre.',

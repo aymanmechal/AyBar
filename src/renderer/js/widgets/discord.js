@@ -1,6 +1,7 @@
-// Discord : icône comme une app, pastille des messages non lus (celle de Discord sur la barre Windows), clic = panneau comme les
-// autres widgets : afficher ou lancer Discord, son de Discord (sa session dans le mélangeur), liens. Vocal (salon, personnes,
-// micro, sourdine) seulement si l'utilisateur connecte sa propre app Discord (RPC local, voir features/discord/voice.js).
+// Discord : icône comme une app, pastilles des messages non lus (celle de Discord sur la barre Windows) et du vocal, réglées
+// dans la page « Pastilles » du panneau (discord-badges.js). Clic = panneau comme les autres widgets : afficher ou lancer
+// Discord, son de Discord (sa session dans le mélangeur), liens. Vocal (salon, personnes, micro, sourdine) seulement si
+// l'utilisateur connecte sa propre app Discord (RPC local, voir features/discord/voice.js).
 // PTB et Canary ne sont jamais proposées : seule installée, l'une d'elles sert de cible sans le dire.
 (() => {
   const { esc } = AY;
@@ -43,10 +44,17 @@
   const leave = () => optimistic({ channel: null }, 'leave');
 
   window.ay.onWindows((list) => { wins = list.filter((w) => isDiscord(w.path)); AY.bus.emit('discord'); });
+  // deux versions ouvertes (Discord Phoenix et l'app classique) : Phoenix d'abord, comme au lancement (features/discord)
+  const pick = (l) => l.find((x) => /DiscordPhoenix/i.test(x.path)) || l[0];
+  // icône de Discord dans la zone de notification : il tourne, même sans fenêtre
+  const trayIcon = () => pick(AY.sys.tray.filter((t) => isDiscord(t.path)));
+  let inTray = false;
+  AY.bus.on('tray', () => { if (inTray !== !!trayIcon()) { inTray = !inTray; AY.bus.emit('discord'); } });
   // pastille que Discord pose sur son bouton de la barre Windows (features/discord/badge.js), même réduit dans la zone de
-  // notification : null = aucune, 0 = non lus sans nombre, 1 à 9, 10 = « 9+ »
-  let badge = null;
-  const setBadge = (n) => { badge = n; AY.bus.emit('discord'); };
+  // notification : live = celle de Discord, held = la plus forte depuis la dernière fois qu'il était au premier plan.
+  // null = aucune, 0 = non lus sans mention, 1 à 9, 10 = « 9+ »
+  let badge = { live: null, held: null };
+  const setBadge = (b) => { badge = b; AY.bus.emit('discord'); };
   window.ay.onDiscordBadge(setBadge);
   AY.bus.on('store:discord.badges', () => AY.bus.emit('discord')); // pastilles réglées dans le panneau
   window.ay.discordBadge().then(setBadge).catch(() => {});
@@ -65,21 +73,24 @@
     AY.bus.emit('discord');
   };
 
-  // Pastille de Discord d'abord ; sinon le titre de la fenêtre : « (3) Discord | #général » = 3 mentions ou messages privés
-  // non lus, « • Discord » = messages non lus. Une fenêtre qui clignote (nouveau message, appel) compte aussi comme non lue.
+  // Pastille de Discord d'abord (gardée jusqu'à son ouverture si l'option est choisie) ; sinon le titre de la fenêtre :
+  // « (3) Discord | #général » = 3 mentions ou messages privés non lus, « • Discord » = messages non lus. Une fenêtre qui
+  // clignote (nouveau message, appel) compte aussi comme non lue.
+  const kept = () => AY.discordBadges.get().keep && badge.held != null && badge.held !== badge.live;
   const unread = () => {
-    if (badge != null) return { n: badge, more: badge >= 10 };
+    const n = AY.discordBadges.get().keep ? badge.held : badge.live;
+    if (n != null) return { n, more: n >= 10 };
     for (const w of wins) { const m = /^\((\d+)\)/.exec(w.title || ''); if (m) return { n: +m[1] }; }
     return wins.some((w) => /^•/.test(w.title || '') || w.flash) ? { n: 0 } : null;
   };
   // son ininterrompu depuis 15 s : très probablement un appel vocal (une notification dure moins d'une seconde)
   // connecté au RPC : on sait vraiment s'il est en vocal, l'estimation par le son ne sert plus
   const inVoice = () => !rpcOn() && !!loudSince && Date.now() - loudSince > 15e3;
-  const installed = () => wins.length > 0 || !!has;
-  const running = () => wins.length > 0 || badge != null; // la pastille vient aussi d'un Discord réduit dans la zone de notification
+  const installed = () => wins.length > 0 || !!has || !!trayIcon();
+  const running = () => wins.length > 0 || badge.live != null || !!trayIcon(); // réduit dans la zone de notification : icône et pastille
   const count = (u) => (u.more ? '9+' : u.n > 99 ? '99+' : String(u.n));
-  // Une couleur = un sens, sur la tuile comme dans le panneau. Rouge en haut à droite : à lire (chiffre = mentions et
-  // messages privés, point seul = messages dans tes serveurs sans mention). Vert en bas à gauche : en vocal.
+  // Une pastille par sens, chacune sa forme et sa couleur (page « Pastilles »), sur la tuile comme dans le panneau. En haut à
+  // droite, à lire : mentions et messages privés (chiffre), ou messages de tes serveurs sans mention. En bas à gauche : en vocal.
   const unreadText = (u) => (u.n ? `${count(u)} mention${u.n > 1 ? 's' : ''} ou message${u.n > 1 ? 's' : ''} privé${u.n > 1 ? 's' : ''}` : 'Messages dans tes serveurs, sans mention');
   // ce que la tuile montre, selon les réglages des pastilles (discord-badges.js)
   const shown = () => { const u = unread(), s = AY.discordBadges.get(); return u && (u.n ? s.mentions : s.unread) ? u : null; };
@@ -92,10 +103,16 @@
     return has == null ? '' : installed() ? 'Fermé' : 'Non installé';
   };
 
-  // Afficher : la fenêtre revient au premier plan ; sans fenêtre, l'app est lancée (ou ramenée depuis la zone de notification).
-  // « Lancer » plutôt qu'« Ouvrir » : le clic droit propose déjà « Ouvrir « Discord » » pour le panneau.
-  const showLabel = () => (wins.length ? 'Afficher Discord' : 'Lancer Discord');
-  const show = () => (wins.length ? window.ay.raiseWindow(wins[0].hwnd) : window.ay.discordOpen());
+  // Afficher : la fenêtre revient au premier plan ; réduit dans la zone de notification, un clic sur son icône le ramène (comme
+  // dans Windows) ; sinon l'app est lancée. « Lancer » plutôt qu'« Ouvrir » : le clic droit propose déjà « Ouvrir « Discord » »
+  // pour le panneau.
+  const showLabel = () => (wins.length || trayIcon() ? 'Afficher Discord' : 'Lancer Discord');
+  const show = () => {
+    const w = pick(wins), t = trayIcon();
+    if (w) return window.ay.raiseWindow(w.hwnd);
+    if (t) return setTimeout(() => window.ay.trayClick(t.key, 'left'), 60); // une fois le panneau fermé, comme le widget des icônes cachées
+    return window.ay.discordOpen();
+  };
   const logo = (size) => `<span class="dc-logo" style="width:${size}px;height:${size}px">${Icons.get('discord', Math.round(size * 0.62))}</span>`;
   const volIcon = (a, s) => Icons.get(a.mute || a.vol === 0 ? 'volx' : a.vol < 0.5 ? 'vol1' : 'vol2', s);
 
@@ -224,14 +241,21 @@
         { label: 'Quitter le salon', run: leave },
       ] : []),
       has === false && !wins.length ? { label: 'Installer Discord', run: () => window.ay.open(INSTALL) } : { label: showLabel(), enabled: installed(), run: show },
+      ...(kept() ? [{ label: 'Effacer la pastille', run: () => window.ay.discordBadgeClear() }] : []),
       { label: aud && aud.mute ? 'Rétablir le son de Discord' : 'Couper le son de Discord', enabled: !!aud, run: () => setAudio({ mute: !aud.mute }) },
     ],
     render(el, ctx) {
+      // un petit rebond quand une pastille apparaît ou grandit (réglage « Animer à l'arrivée »)
+      let last = null, popB = 0, popV = 0;
       const draw = () => {
-        const u = shown(), s = state(), c = call(), num = u && u.n && AY.discordBadges.get().number;
-        const vc = !voiceShown() ? '' : c && voice.deaf ? `<i class="dc-vc off">${Icons.get('headoff', 11)}</i>` : c && micOff() ? `<i class="dc-vc off">${Icons.get('micoff', 11)}</i>` : '<i class="dc-vc"></i>';
-        AY.discordBadges.style(el);
-        ctx.set(el, `<span class="dc-ic">${logo(24)}${u ? `<i class="dc-badge ${num ? '' : 'dot'}">${num ? count(u) : ''}</i>` : ''}${vc}</span>`);
+        const u = shown(), s = state(), c = call(), bs = AY.discordBadges.get();
+        const v = !voiceShown() ? '' : c && voice.deaf ? 'deaf' : c && micOff() ? 'mic' : 'on';
+        const now = Date.now(), cur = { b: u ? u.n : -1, v: !!v };
+        if (last && bs.pop) { if (cur.b > last.b) popB = now + 600; if (cur.v && !last.v) popV = now + 600; }
+        last = cur;
+        AY.discordBadges.style(el, bs);
+        const m = AY.discordBadges.marks(u, v, { b: now < popB, v: now < popV }, bs);
+        ctx.set(el, `<span class="dc-ic${m.cls}">${logo(24)}${m.html}</span>`);
         el.dataset.tip = `Discord${s ? ' · ' + s : ''}${c ? ` · En vocal${voice.deaf ? ' (sourdine)' : voice.mute ? ' (micro coupé)' : ''} : ${c.name}` : ''}${aud ? ` · son ${aud.mute ? 'coupé' : Math.round(aud.vol * 100) + '\u202f%'}` : ''}`;
       };
       const off = ctx.bus.on('discord', draw);
@@ -241,99 +265,117 @@
       draw();
       return () => { off(); clearInterval(t); clearInterval(tv); };
     },
+    // Deux vues : le panneau, et la page « Pastilles » (discord-badges.js) ouverte depuis sa ligne
     panel(p, ctx) {
-      let sig = '', sndSig = '', sl = null;
-      // le son de Discord a sa propre partie : son arrivée ne reconstruit pas le panneau (rien ne saute)
-      const drawSound = () => {
-        const box = p.querySelector('.dc-snd');
-        if (!box) return;
-        if (sndSig !== String(!!aud)) {
-          sndSig = String(!!aud); sl = null;
-          box.innerHTML = aud ? AY.sliderHtml('dc-sl', volIcon(aud, 17), 'Discord') + '<p class="dc-voice"></p>'
-            : '<p class="dc-empty">Rien pour l\'instant : le réglage apparaît dès que Discord joue un son (appel, notification).</p>';
-          if (aud) sl = AY.slider(box.querySelector('.dc-sl'), { get: () => aud.vol, onSet: (v) => setAudio({ vol: v }), onMute: () => setAudio({ mute: !aud.mute }) });
-        }
-        if (!sl || !aud) return;
-        sl.sync(aud.vol);
-        sl.classList.toggle('muted', !!aud.mute);
-        sl.querySelector('.sl-ico').innerHTML = volIcon(aud, 17);
-        box.querySelector('.dc-voice').textContent = inVoice() ? `Son continu depuis ${Math.max(1, Math.round((Date.now() - loudSince) / 60e3))} min : appel probable.`
-          : aud.mute ? 'Son de Discord coupé.' : '';
-      };
-      const links = '<div class="pf dc-links"><button class="dc-link" data-url="https://discord.com/app">Ouvrir dans le navigateur</button><button class="dc-link" data-url="https://discordstatus.com">État des serveurs</button></div>';
-      const body = () => {
-        if (has == null && !wins.length) return '<div class="dc-card dc-wait"><p class="dc-empty">Recherche de Discord sur ce PC…</p></div>';
-        if (!installed()) {
-          return `<div class="dc-card dc-help"><b>Discord n'est pas installé</b><p>${AY.win ? 'AyBar ne trouve pas Discord sur ce PC.' : 'AyBar ne trouve pas Discord (commande <code>discord</code> ou flatpak).'} Installe l'app officielle : elle apparaîtra ici toute seule.</p>
-              <button class="btn small primary" data-act="install">Installer Discord</button></div>`;
-        }
-        return `<div class="dc-card dc-app"><span class="dc-dot"></span><span class="dc-app-t"><b class="dc-st ellipsis"></b><small class="dc-n ellipsis"></small></span>
-              <button class="btn small primary" data-act="show"></button></div>`
-          + ctx.ui.sec('Pastilles', '<div class="dc-bdg"></div>')
-          + ctx.ui.sec('Vocal', '<div class="dc-card dc-vox"></div>', voice.configured ? `<span class="dc-outw">${OUT}</span>` : '')
-          + ctx.ui.sec('Son', '<div class="dc-card dc-snd"></div>');
-      };
-      const draw = () => {
-        const u = shown();
-        const s = [has == null && !wins.length, installed(), voice.configured].join('|');
-        if (s !== sig) {
-          sig = s; sndSig = '';
-          p.innerHTML = ctx.ui.head(logo(22), 'Discord') + body() + links;
-          const q = (x) => p.querySelector(x);
-          p.querySelectorAll('[data-url]').forEach((b) => (b.onclick = () => { window.ay.open(b.dataset.url); ctx.closePanel(); }));
-          if (q('[data-act=install]')) q('[data-act=install]').onclick = () => { window.ay.open(INSTALL); ctx.closePanel(); };
-          if (q('.dc-bdg')) AY.discordBadges.mount(q('.dc-bdg'));
-          if (q('[data-act=show]')) q('[data-act=show]').onclick = () => { show(); ctx.closePanel(); };
-          if (q('.dc-outw')) q('.dc-outw').onclick = (e) => {
-            const v = e.target.closest('[data-v]') && e.target.closest('[data-v]').dataset.v;
-            if (v === 'logout') q('.dc-outw').innerHTML = OUT_ASK;
-            else if (v === 'logout-no') q('.dc-outw').innerHTML = OUT;
-            else if (v === 'logout-yes') window.ay.discordVoiceLogout();
-          };
-        }
-        if (!installed()) return;
-        drawVoice(p.querySelector('.dc-vox'), ctx);
-        const bs = AY.discordBadges.get();
-        p.querySelector('.dc-dot').style.background = u ? bs.notif : voiceShown() ? bs.vocal : '';
-        p.querySelector('.dc-st').textContent = running() ? 'Discord est ouvert' : 'Discord est fermé';
-        const n = p.querySelector('.dc-n');
-        n.textContent = u ? unreadText(u) : running() ? 'Rien de nouveau' : 'Aucune fenêtre ouverte';
-        n.classList.toggle('bad', !!u);
-        const sb = p.querySelector('[data-act=show]');
-        sb.textContent = wins.length ? 'Afficher' : 'Lancer';
-        sb.title = showLabel();
-        drawSound();
-      };
-      draw();
-      loadAudio();
-      const t = setInterval(loadAudio, 1500);
-      const off = ctx.bus.on('discord', draw);
-      return () => { off(); clearInterval(t); };
+      let stop = null;
+      const go = (view) => { if (stop) stop(); stop = view(); };
+      const main = () => mainView(p, ctx, () => go(badges));
+      const badges = () => AY.discordBadges.page(p, ctx, { logo, back: () => go(main) });
+      go(main);
+      return () => stop();
     },
   });
+
+  function mainView(p, ctx, openBadges) {
+    let sig = '', sndSig = '', sl = null;
+    // le son de Discord a sa propre partie : son arrivée ne reconstruit pas le panneau (rien ne saute)
+    const drawSound = () => {
+      const box = p.querySelector('.dc-snd');
+      if (!box) return;
+      if (sndSig !== String(!!aud)) {
+        sndSig = String(!!aud); sl = null;
+        box.innerHTML = aud ? AY.sliderHtml('dc-sl', volIcon(aud, 17), 'Discord') + '<p class="dc-voice"></p>'
+          : '<p class="dc-empty">Rien pour l\'instant : le réglage apparaît dès que Discord joue un son (appel, notification).</p>';
+        if (aud) sl = AY.slider(box.querySelector('.dc-sl'), { get: () => aud.vol, onSet: (v) => setAudio({ vol: v }), onMute: () => setAudio({ mute: !aud.mute }) });
+      }
+      if (!sl || !aud) return;
+      sl.sync(aud.vol);
+      sl.classList.toggle('muted', !!aud.mute);
+      sl.querySelector('.sl-ico').innerHTML = volIcon(aud, 17);
+      box.querySelector('.dc-voice').textContent = inVoice() ? `Son continu depuis ${Math.max(1, Math.round((Date.now() - loudSince) / 60e3))} min : appel probable.`
+        : aud.mute ? 'Son de Discord coupé.' : '';
+    };
+    const links = '<div class="pf dc-links"><button class="dc-link" data-url="https://discord.com/app">Ouvrir dans le navigateur</button><button class="dc-link" data-url="https://discordstatus.com">État des serveurs</button></div>';
+    const body = () => {
+      if (has == null && !wins.length) return '<div class="dc-card dc-wait"><p class="dc-empty">Recherche de Discord sur ce PC…</p></div>';
+      if (!installed()) {
+        return `<div class="dc-card dc-help"><b>Discord n'est pas installé</b><p>${AY.win ? 'AyBar ne trouve pas Discord sur ce PC.' : 'AyBar ne trouve pas Discord (commande <code>discord</code> ou flatpak).'} Installe l'app officielle : elle apparaîtra ici toute seule.</p>
+            <button class="btn small primary" data-act="install">Installer Discord</button></div>`;
+      }
+      return `<div class="dc-card dc-app"><span class="dc-dot"></span><span class="dc-app-t"><b class="dc-st ellipsis"></b>
+            <span class="dc-sub"><small class="dc-n"></small><button class="dc-link dc-clear" data-act="clear" title="Retirer la pastille gardée (messages déjà lus ailleurs)">Effacer</button></span></span>
+            <button class="btn small primary" data-act="show"></button></div>
+          <button class="dc-card dc-nav" data-act="badges"><span class="dc-nav-t"><b>Pastilles</b><small class="dc-lg"></small></span>${Icons.get('chevR', 16)}</button>`
+        + ctx.ui.sec('Vocal', '<div class="dc-card dc-vox"></div>', voice.configured ? `<span class="dc-outw">${OUT}</span>` : '')
+        + ctx.ui.sec('Son', '<div class="dc-card dc-snd"></div>');
+    };
+    const draw = () => {
+      const u = shown();
+      const s = [has == null && !wins.length, installed(), voice.configured].join('|');
+      const q = (x) => p.querySelector(x);
+      if (s !== sig) {
+        sig = s; sndSig = '';
+        p.innerHTML = ctx.ui.head(logo(22), 'Discord') + body() + links;
+        p.querySelectorAll('[data-url]').forEach((b) => (b.onclick = () => { window.ay.open(b.dataset.url); ctx.closePanel(); }));
+        if (q('[data-act=install]')) q('[data-act=install]').onclick = () => { window.ay.open(INSTALL); ctx.closePanel(); };
+        if (q('[data-act=show]')) q('[data-act=show]').onclick = () => { show(); ctx.closePanel(); };
+        if (q('[data-act=clear]')) q('[data-act=clear]').onclick = () => window.ay.discordBadgeClear();
+        if (q('[data-act=badges]')) q('[data-act=badges]').onclick = openBadges;
+        if (q('.dc-outw')) q('.dc-outw').onclick = (e) => {
+          const v = e.target.closest('[data-v]') && e.target.closest('[data-v]').dataset.v;
+          if (v === 'logout') q('.dc-outw').innerHTML = OUT_ASK;
+          else if (v === 'logout-no') q('.dc-outw').innerHTML = OUT;
+          else if (v === 'logout-yes') window.ay.discordVoiceLogout();
+        };
+      }
+      if (!installed()) return;
+      drawVoice(q('.dc-vox'), ctx);
+      const bs = AY.discordBadges.get();
+      AY.discordBadges.style(q('.dc-app'), bs);
+      q('.dc-dot').className = 'dc-dot' + (u ? (u.n ? ' m' : ' u') : voiceShown() ? ' v' : '');
+      q('.dc-st').textContent = running() ? 'Discord est ouvert' : 'Discord est fermé';
+      const n = q('.dc-n');
+      n.textContent = u ? unreadText(u) : running() ? 'Rien de nouveau' : 'Aucune fenêtre ouverte';
+      n.classList.toggle('bad', !!(u && u.n));
+      q('.dc-clear').hidden = !(u && kept());
+      ctx.set(q('.dc-lg'), AY.discordBadges.legend(bs));
+      const sb = q('[data-act=show]');
+      sb.textContent = wins.length || trayIcon() ? 'Afficher' : 'Lancer';
+      sb.title = showLabel();
+      drawSound();
+    };
+    draw();
+    loadAudio();
+    const t = setInterval(loadAudio, 1500);
+    const off = ctx.bus.on('discord', draw);
+    return () => { off(); clearInterval(t); };
+  }
 
   const css = document.createElement('style');
   css.textContent = `
     .dc-ic { position: relative; display: grid; flex: none; }
     .w-discord .dc-logo { width: calc(var(--item-h) - 10px) !important; height: calc(var(--item-h) - 10px) !important; border-radius: calc(var(--tile-r) - 3px); }
     .dc-logo { display: grid; place-items: center; flex: none; border-radius: 8px; color: #fff; background: ${COLOR}; box-shadow: inset 0 1px 0 rgba(255,255,255,.2); }
-    .dc-badge { position: absolute; top: -4px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; transform-origin: top right; border-radius: 8px; background: var(--dcn, #f23f43); color: var(--dcn-t, #fff);
-      font: 700 10px/16px system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 2px var(--panel, #000); }
-    .dc-badge.dot { min-width: 9px; width: 9px; height: 9px; padding: 0; top: -2px; right: -3px; }
-    .dc-vc { position: absolute; left: -3px; bottom: -3px; width: 9px; height: 9px; border-radius: 50%; transform-origin: bottom left; background: var(--dcv, var(--good)); box-shadow: 0 0 0 2px var(--panel, #000); }
-    /* micro ou casque coupé : toujours vert (en vocal), avec l'icône barrée dedans */
-    .dc-vc.off { left: -5px; bottom: -5px; width: 16px; height: 16px; display: grid; place-items: center; color: var(--dcv-t, #0b2e17); }
-    [data-dc-size=s] .dc-badge, [data-dc-size=s] .dc-vc { scale: .8; }
-    [data-dc-size=l] .dc-badge, [data-dc-size=l] .dc-vc { scale: 1.25; }
     /* Panneau : cartes à filet fin, 12 px du bord, contenu à 24 px (comme le panneau Claude) */
     .dc-card { margin: 0 12px; padding: 12px; border: 1px solid var(--sep); border-radius: var(--r-panel); background: var(--row); font-size: 12px; line-height: 1.45; }
     .dc-app { display: flex; align-items: center; gap: 12px; }
-    .dc-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--fg3); }
+    .dc-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--fg3); opacity: .6; }
+    .dc-dot.m { background: var(--dcm); opacity: 1; } .dc-dot.u { background: var(--dcu); opacity: 1; } .dc-dot.v { background: var(--dcv); opacity: 1; }
 
     .dc-app-t { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.3; }
     .dc-st { font-size: 13px; font-weight: 600; }
-    .dc-n { color: var(--fg2); font-size: 11.5px; } .dc-n.bad { color: #f23f43; font-weight: 600; }
+    .dc-sub { font-size: 11.5px; }
+    .dc-n { color: var(--fg2); font-size: inherit; } .dc-n.bad { color: var(--bad); font-weight: 600; }
+    .dc-clear { margin-left: 6px; font-size: inherit; text-decoration: underline; text-underline-offset: 2px; }
+    .dc-clear[hidden] { display: none; }
     .dc-app .btn { flex: none; min-width: 76px; }
+    /* ligne qui ouvre la page « Pastilles » */
+    .dc-nav { display: flex; align-items: center; gap: 10px; width: calc(100% - 24px); margin-top: 8px; padding: 10px 10px 10px 12px; text-align: left; color: var(--fg); cursor: pointer; transition: background .15s; }
+    .dc-nav:hover { background: var(--hover); }
+    .dc-nav > svg { flex: none; color: var(--fg2); }
+    .dc-nav-t { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+    .dc-nav-t b { font-size: 13px; font-weight: 600; }
+    .dc-lg { display: flex; flex-wrap: wrap; font-size: 11.5px; color: var(--fg2); }
     .dc-help b { font-size: 13px; }
     .dc-help p { margin: 6px 0 12px; color: var(--fg2); }
     .dc-empty { margin: 0; color: var(--fg2); }

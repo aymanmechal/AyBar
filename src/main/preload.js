@@ -195,6 +195,7 @@ contextBridge.exposeInMainWorld('ay', {
   discordVoiceCmd: (o) => invoke('discord:voiceCmd', o),
   onDiscordVoice: (cb) => on('discord:voice', cb),
   discordBadge: () => invoke('discord:badge'),
+  discordBadgeClear: () => invoke('discord:badge-clear'),
   onDiscordBadge: (cb) => on('discord:badge', cb),
   waToggle: (x) => invoke('wa:toggle', x),
   waGet: () => invoke('wa:get'),
