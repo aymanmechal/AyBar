@@ -206,7 +206,7 @@
       if (def && def.panel && !def.panelManual && !w.classList.contains('none')) K.menuActs.push({ label: `Ouvrir « ${def.name || id} »`, run: () => K.togglePanel(id, w, true) });
       if (def && def.actions) try { K.menuActs.push(...def.actions(w)); } catch (err) { console.error('actions', id, err); }
       window.ay.dockMenu({ id, index, name: id ? (def || {}).name || id : '', removable: !!id && !LOCKED.has(id),
-        tile: K.iconable(w), iconOnly: !!id && K.iconsOf(K.config).includes(id), acts: AY.menuActs(K.menuActs) });
+        tile: K.iconable(w), iconOnly: !!id && K.iconsOf(K.config).includes(id), folded: K.autoFolded(w), acts: AY.menuActs(K.menuActs) });
     });
     window.ay.onDockCmd((c) => {
       // après la fermeture du menu (qui rend le focus et ferme les panneaux) : sinon le panneau ouvert se refermerait aussitôt

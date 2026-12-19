@@ -74,18 +74,25 @@
   // Pied des panneaux de tuile : « Dans cette barre : Normal | Icône seule », réglage propre à l'écran de ce dock.
   // Les panneaux réécrivent souvent tout leur contenu : le pied est remis à la fin après chaque réécriture.
   const viewFoot = h(`<div class="pview" role="group" aria-label="Affichage dans cette barre"><span>Dans cette barre</span>
-    <div class="seg"><button data-icon="0">Normal</button><button data-icon="1" title="La tuile ne garde que son icône. Les autres écrans gardent leur réglage.">Icône seule</button></div></div>`);
+    <div class="seg"><button data-icon="0">Normal</button><button data-icon="1" title="La tuile ne garde que son icône. Les autres écrans gardent leur réglage.">Icône seule</button></div>
+    <small class="pview-why" hidden>Réduite en icône faute de place. « Normal » la garde en entier : d'autres widgets seront réduits à sa place.</small></div>`);
   const footTile = () => {
     const t = K.openPanel && K.openPanel.anchor.closest('#dock > .w');
     return t && t.dataset.id === K.openPanel.id && K.iconable(t) && !K.editing ? t : null;
   };
   function placeViewFoot() {
-    const p = $('#panel');
-    if (!footTile()) { viewFoot.remove(); return; }
-    const on = K.iconsOf(K.config).includes(K.openPanel.id);
-    for (const b of viewFoot.querySelectorAll('button')) { b.classList.toggle('on', (b.dataset.icon === '1') === on); b.setAttribute('aria-pressed', String((b.dataset.icon === '1') === on)); }
+    const p = $('#panel'), t = footTile();
+    if (!t) { viewFoot.remove(); return; }
+    // icône seule choisie, ou réduite toute seule faute de place (aucun des deux boutons n'est alors vrai)
+    const on = K.iconsOf(K.config).includes(K.openPanel.id), auto = !on && K.autoFolded(t);
+    for (const b of viewFoot.querySelectorAll('button')) {
+      const sel = b.dataset.icon === '1' ? on : !on && !auto;
+      b.classList.toggle('on', sel); b.setAttribute('aria-pressed', String(sel));
+    }
+    viewFoot.querySelector('.pview-why').hidden = !auto;
     if (p.lastElementChild !== viewFoot) p.append(viewFoot);
   }
+  K.placeViewFoot = placeViewFoot;
   viewFoot.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-icon]');
     if (b && footTile()) K.setIconOnly(K.openPanel.id, b.dataset.icon === '1');

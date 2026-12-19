@@ -44,7 +44,7 @@ function actItems(w, acts) {
 }
 
 // Clic droit sur le dock (fond ou widget) : personnalisation, comme la barre Windows / la barre de menus du Mac
-ipcMain.on('menu:dock', (e, { id, index, name, removable, tile, iconOnly, acts = [] }) => {
+ipcMain.on('menu:dock', (e, { id, index, name, removable, tile, iconOnly, folded, acts = [] }) => {
   const w = dock.senderWin(e);
   const cmd = (o) => w && !w.isDestroyed() && w.webContents.send('dock:cmd', o);
   const tpl = actItems(w, acts);
@@ -53,6 +53,8 @@ ipcMain.on('menu:dock', (e, { id, index, name, removable, tile, iconOnly, acts =
   if (id && removable) tpl.push({ label: `Retirer « ${name} » du dock`, click: () => cmd({ cmd: 'remove', id, index }) });
   // réglage propre à la barre de ce dock : le dock l'enregistre lui-même (il connaît son écran)
   if (tile) tpl.push({ label: `« ${name} » en icône seule dans cette barre`, type: 'checkbox', checked: !!iconOnly, click: () => cmd({ cmd: 'icon', id, on: !iconOnly }) });
+  // réduite toute seule faute de place : la garder en entier (d'autres widgets sont réduits à sa place)
+  if (tile && folded && !iconOnly) tpl.push({ label: `Garder « ${name} » en entier`, click: () => cmd({ cmd: 'icon', id, on: false }) });
   tpl.push({ label: 'Mode', submenu: modes.menuItems() });
   tpl.push({ type: 'separator' });
   if (w === S.win) tpl.push({ label: 'Masquer automatiquement le dock', type: 'checkbox', checked: !!config.autoHide, accelerator: 'Ctrl+Alt+B', registerAccelerator: false, click: away.toggleAutoHide });

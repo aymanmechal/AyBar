@@ -109,7 +109,9 @@
     if (used() > avail && !K.editing) {
       const tiles = [...dock.children].filter((n) => n.classList.contains('tile') && n.dataset.id);
       const rank = (n) => { const i = FOLD_ORDER.indexOf(n.dataset.id); return i < 0 ? FOLD_ORDER.length : i; };
-      for (const n of tiles.filter((t) => t.dataset.id !== 'clock' && !t.classList.contains('fold')).sort((a, b) => rank(a) - rank(b))) {
+      // « Normal » choisi à la main : jamais replié pour faire de la place (on replie les autres, puis on réduit)
+      const keep = new Set(keptNormal());
+      for (const n of tiles.filter((t) => t.dataset.id !== 'clock' && !t.classList.contains('fold') && !keep.has(t.dataset.id)).sort((a, b) => rank(a) - rank(b))) {
         if (used() <= avail) break;
         foldIcon(n.dataset.id);
         n.classList.add('fold');
@@ -120,7 +122,7 @@
     if (used() > avail) dock.style.zoom = String(Math.max(0.5, avail / used()));
     layoutMax();
     const now = (dock.getAttribute('style') || '') + dock.className + [...dock.querySelectorAll('.fold')].map((n) => n.dataset.id).join();
-    if (now !== prev) requestAnimationFrame(K.positionPanel);
+    if (now !== prev) requestAnimationFrame(() => { K.positionPanel(); if (K.placeViewFoot) K.placeViewFoot(); });
     reportDockRect();
   }
 
@@ -180,11 +182,20 @@
   }
   // Tuile qui peut passer en icône seule (l'horloge reste lisible)
   const iconable = (w) => !!w && w.classList.contains('tile') && !!w.dataset.id && w.dataset.id !== 'clock';
+  // Widgets remis en « Normal » à la main dans cette barre (mémoire locale, une liste par écran)
+  const NORMAL_KEY = 'dock.normal.' + (K.SCREEN_KEY || 'main');
+  const keptNormal = () => { const l = AY.store.get(NORMAL_KEY, []); return Array.isArray(l) ? l : []; };
+  // Tuile repliée faute de place (et pas par choix) : le pied du panneau le dit
+  const autoFolded = (w) => !!w && w.classList.contains('fold') && !w.dataset.pinFold;
   // Icône seule dans cette barre seulement (les autres écrans gardent leur réglage)
   function setIconOnly(id, on) {
+    const keep = keptNormal().filter((x) => x !== id);
+    if (!on) keep.push(id);
+    AY.store.set(NORMAL_KEY, keep);
     const l = iconsOf(K.config).filter((x) => x !== id);
     if (on) l.push(id);
-    K.saveList('iconWidgets', l);
+    if (l.join() !== iconsOf(K.config).join()) K.saveList('iconWidgets', l);
+    else requestAnimationFrame(fitDock); // config inchangée : la barre se recalcule quand même
   }
   window.addEventListener('resize', () => fitDock());
   // un widget change de largeur (app lancée ou fermée, titre…) : le groupe du milieu de la barre pleine largeur est recentré
@@ -197,5 +208,5 @@
     requestAnimationFrame(() => { fitQueued = false; if (needsFit()) fitDock(); });
   });
   setInterval(() => { if (!document.hidden && needsFit()) fitDock(); else reportDockRect(); }, 2000);
-  Object.assign(K, { mountDock, fitDock, layoutMax, reportDockRect, wIcon, iconable, setIconOnly });
+  Object.assign(K, { mountDock, fitDock, layoutMax, reportDockRect, wIcon, iconable, setIconOnly, autoFolded });
 })();

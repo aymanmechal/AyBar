@@ -4,6 +4,21 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.58', date: '2026-12-19',
+    items: [
+      'Calcul rapide devient la Calculatrice, avec deux modes : Simple (un pavé de touches) et Complet. Elle se souvient du dernier choisi.',
+      'Mode Complet : fonctions scientifiques, degrés ou radians, statistiques (moy(12; 15; 9), médiane, écart type), pgcd, combinaisons, nombre au hasard.',
+      'Sous le résultat, ses autres écritures : fraction, multiple de π, hexadécimal, binaire, autres unités. Un clic les copie.',
+      'Variables : écris « tva = 20 » puis Entrée, et réutilise tva dans tes calculs. « ans » reprend le dernier résultat.',
+      'Dates : « jusqu\'à noël », « âge 14/07/1989 », « entre 01/03 et 15/04 », « dans 90 jours », avec les jours ouvrés.',
+      'Nouvelles conversions : énergie, puissance, pression, angles, débit internet (« 1 Gbit/s en Mo/s »), durées (« 5000 s en hms »), bases et chiffres romains (« 255 en hex », « 2026 en romain »).',
+      'Flèches haut et bas : tes calculs récents. Après Entrée, taper + ou × continue depuis le résultat.',
+      'Deux fenêtres côte à côte qui remplissent l\'écran comptent maintenant comme une fenêtre plein écran : la barre s\'étire sur toute la largeur.',
+      'Icône seule ou Normal : un widget que tu remets en Normal le reste, même si la barre manque de place (les autres se réduisent à sa place). Si un widget est réduit faute de place, son panneau te le dit.',
+      'Plein écran (vidéo, jeu) : les widgets ne glissent plus quand la barre se cache puis revient.',
+    ],
+  },
+  {
     version: '1.0.57', date: '2026-12-19',
     items: [
       'Discord : les pastilles restent. Une pastille arrivée reste sur l\'icône jusqu\'à ce que tu ouvres Discord, même s\'il la retire avant. « Effacer » (panneau ou clic droit) l\'enlève à la main.',

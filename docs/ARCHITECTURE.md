@@ -50,7 +50,7 @@ AyBar = un processus principal Electron (Node) + une fenêtre de rendu par écra
 ## Le rendu (src/renderer)
 
 Pas de framework ni de bundler : des scripts classiques chargés **dans l'ordre** par `index.html`
-(`icons.js`, `calc-engine.js`, `changelog.js`, le noyau, les widgets, puis `boot.js`).
+(`icons.js`, le moteur de la Calculatrice : `calc-units.js`, `calc-dates.js` puis `calc-engine.js`, `changelog.js`, le noyau, les widgets, puis `boot.js`).
 `changelog.js` est la seule liste des nouveautés : lue par Réglages → À propos et par `scripts/release-notes.js`
 (texte de la release GitHub).
 

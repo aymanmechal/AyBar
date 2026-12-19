@@ -65,6 +65,7 @@ public static class AyNative {
   [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
   [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO mi);
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out int val, int size);
+  [DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")] static extern int DwmGetWindowRect(IntPtr h, int attr, out RECT val, int size);
   [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
   [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr h, int flags, StringBuilder s, ref int size);
@@ -368,25 +369,52 @@ public static class AyNative {
     var t = new StringBuilder(512); GetWindowText(h, t, 512);
     return "{\"path\":\"" + Esc(ProcPath(pid)) + "\",\"aumid\":\"" + Esc(WindowAumid(h, pid)) + "\",\"title\":\"" + Esc(t.ToString()) + "\"}";
   }
-  // Écrans ("L,T") où au moins une vraie fenêtre est maximisée (ni réduite, ni sur un autre bureau virtuel)
-  public static string ZoomedMonitors(uint excludePid) {
+  // Écrans ("L,T") remplis par des fenêtres (ni réduites, ni sur un autre bureau virtuel) : une fenêtre maximisée,
+  // ou des fenêtres ancrées (moitiés, quarts, colonnes de Windows) qui touchent le bord du dock sur toute sa largeur.
+  // top : dock en haut de l'écran (bord du haut de la zone de travail au lieu du bas).
+  public static string ZoomedMonitors(uint excludePid, bool top) {
     var mons = new List<string>();
+    var spans = new Dictionary<string, List<int[]>>(); // écran -> [gauche, droite] des fenêtres au bord du dock
+    var works = new Dictionary<string, RECT>();
+    const int tol = 8; // px physiques : arrondis des échelles, bords des fenêtres ancrées
     EnumWindows((h, l) => {
-      if (!IsWindowVisible(h) || IsIconic(h) || !IsZoomed(h)) return true;
+      if (!IsWindowVisible(h) || IsIconic(h)) return true;
       if (GetWindow(h, 4) != IntPtr.Zero) return true;
       int ex = GetWindowLong(h, -20);
-      if ((ex & 0x80) != 0) return true;
+      if ((ex & 0x80) != 0 || (ex & 0x20) != 0) return true; // WS_EX_TOOLWINDOW / WS_EX_TRANSPARENT
       int cloaked; DwmGetWindowAttribute(h, 14, out cloaked, 4);
       if (cloaked != 0) return true;
       uint pid; GetWindowThreadProcessId(h, out pid);
       if (pid == excludePid) return true;
       var c = new StringBuilder(256); GetClassName(h, c, 256);
       string cls = c.ToString();
-      if (cls == "Progman" || cls == "WorkerW" || cls == "Shell_TrayWnd") return true;
-      string k = MonKey(h);
-      if (k != "" && !mons.Contains(k)) mons.Add(k);
+      if (cls == "Progman" || cls == "WorkerW" || cls == "Shell_TrayWnd" || cls == "Shell_SecondaryTrayWnd" || cls == "Windows.UI.Core.CoreWindow"
+          || cls == "XamlWindow" || cls == "ForegroundStaging" || cls == "MultitaskingViewFrame" || cls == "XamlExplorerHostIslandWindow") return true;
+      var mi = new MONITORINFO(); mi.cbSize = Marshal.SizeOf(mi);
+      if (!GetMonitorInfo(MonitorFromWindow(h, 2), ref mi)) return true;
+      string k = mi.rcMonitor.L + "," + mi.rcMonitor.T;
+      if (mons.Contains(k)) return true;
+      if (IsZoomed(h)) { mons.Add(k); return true; }
+      // fenêtre ancrée : redimensionnable (WS_THICKFRAME) et avec un titre (pas une superposition)
+      if ((GetWindowLong(h, -16) & 0x00040000) == 0) return true;
+      var t = new StringBuilder(8); if (GetWindowText(h, t, 8) == 0) return true;
+      RECT r; // bords visibles (sans la marge invisible de redimensionnement de Windows 10/11)
+      if (DwmGetWindowRect(h, 9, out r, Marshal.SizeOf(typeof(RECT))) != 0 && !GetWindowRect(h, out r)) return true;
+      RECT w = mi.rcWork;
+      bool atEdge = top ? Math.Abs(r.T - w.T) <= tol : Math.Abs(r.B - w.B) <= tol;
+      int a = Math.Max(r.L, w.L), b = Math.Min(r.R, w.R);
+      if (!atEdge || b - a < 100) return true;
+      if (!spans.ContainsKey(k)) { spans[k] = new List<int[]>(); works[k] = w; }
+      spans[k].Add(new[] { a, b });
       return true;
     }, IntPtr.Zero);
+    foreach (var kv in spans) {
+      if (mons.Contains(kv.Key)) continue;
+      var list = kv.Value; list.Sort((x, y) => x[0].CompareTo(y[0]));
+      RECT w = works[kv.Key]; int reach = w.L;
+      foreach (var s in list) { if (s[0] > reach + tol) break; reach = Math.Max(reach, s[1]); }
+      if (reach >= w.R - tol) mons.Add(kv.Key);
+    }
     return "[" + string.Join(",", mons.ConvertAll(m => "\"" + m + "\"")) + "]";
   }
   [StructLayout(LayoutKind.Sequential)] struct WINDOWPLACEMENT { public int length, flags, showCmd; public int minX, minY, maxX, maxY; public RECT normal; }
@@ -730,7 +758,7 @@ while ($true) {
       'fullscreen'   { $res = '"' + ([AyNative]::ForegroundFullscreen([uint32]$a.excludePid) -replace '\\', '\\' -replace '"', '\"') + '"' }
       'covered-mons' { $res = [AyNative]::CoveredMonitors([uint32]$a.excludePid) }
       'fullscreen-mon' { $res = '"' + [AyNative]::FullscreenMonitor([uint32]$a.excludePid) + '"' }
-      'zoomed'       { $res = [AyNative]::ZoomedMonitors([uint32]$a.excludePid) }
+      'zoomed'       { $res = [AyNative]::ZoomedMonitors([uint32]$a.excludePid, [bool]$a.top) }
       'assoc'        { $res = [AyNative]::Assoc([string[]]@($a.exts)) }
       'peek'         { [AyNative]::Peek([long]$a.hwnd) }
       'shellhook'    { $res = [AyNative]::ShellHook([long]$a.hwnd) }
