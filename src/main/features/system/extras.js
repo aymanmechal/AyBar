@@ -23,7 +23,7 @@ $r=[UIntPtr]::Zero; [void][W.U]::SendMessageTimeout([IntPtr]0xffff,0x1A,[UIntPtr
   theme.readSysTheme(); // le dock en mode Auto suit tout de suite
 });
 // Relevé fait par l'hôte système (temps processeur depuis l'appel précédent, regroupé par application)
-ipcMain.handle('extra:top', (_e, by) => native.sys.call('top-procs', { by: by === 'mem' ? 'mem' : 'cpu' }, 10000));
+ipcMain.handle('extra:top', (_e, by) => native.sys.call('top-procs', { by: ['mem', 'gpu'].includes(by) ? by : 'cpu' }, 10000));
 ipcMain.handle('extra:kill', (_e, ids) => {
   const list = (ids || []).map(Number).filter((n) => n > 4 && n !== process.pid);
   if (!list.length) return false;

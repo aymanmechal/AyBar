@@ -1,10 +1,11 @@
-// Widgets système : CPU, RAM, Stockage (tous les disques), Batterie
+// Widgets système : CPU, RAM, GPU, Stockage (tous les disques), Batterie
 (() => {
-  const history = { cpu: [], ram: [] };
+  const history = { cpu: [], ram: [], gpu: [] };
+  const keep = (k, v) => { history[k].push(v); if (history[k].length > 60) history[k].shift(); };
   AY.bus.on('stats', (s) => {
-    history.cpu.push(s.cpu); if (history.cpu.length > 60) history.cpu.shift();
-    const ram = Math.round((1 - s.memFree / s.memTotal) * 100);
-    history.ram.push(ram); if (history.ram.length > 60) history.ram.shift();
+    keep('cpu', s.cpu);
+    keep('ram', Math.round((1 - s.memFree / s.memTotal) * 100));
+    if (s.gpu) keep('gpu', Math.round(s.gpu.util));
   });
   const ramPct = (s) => Math.round((1 - s.memFree / s.memTotal) * 100);
   const diskPct = (d) => Math.round((1 - d.free / d.total) * 100);
@@ -12,15 +13,15 @@
   const diskName = (d) => (AY.win ? d.letter + ':' : d.letter);
   const diskMark = (d) => (AY.win || d.letter === '/' ? d.letter : (d.label || d.letter).slice(0, 1).toUpperCase());
 
-  // Anneau compact : icône + valeur au centre ; mis à jour sans recréer le SVG
+  // Anneau compact : icône + valeur au centre ; mis à jour sans recréer le SVG. getPct -> null : pas encore de mesure
   function ringTile(el, ctx, icon, getPct, getTip) {
     el.innerHTML = `<div class="ring-wrap">${ctx.ring(0, 30, 2.6)}<div class="ring-in">${Icons.get(icon, 10)}<b class="num">--</b></div></div>`;
     const svg = el.querySelector('svg.ring'), b = el.querySelector('b');
     const draw = (s) => {
       if (!s) return;
       const pct = getPct(s);
-      ctx.updateRing(svg, pct, ctx.levelColor(pct));
-      b.textContent = pct;
+      ctx.updateRing(svg, pct || 0, ctx.levelColor(pct || 0));
+      b.textContent = pct == null ? '--' : pct;
       el.dataset.tip = getTip(s, pct);
     };
     draw(ctx.stats);
@@ -58,20 +59,21 @@
     p.querySelector('[data-act=tm]').onclick = () => { window.ay.open('taskmgr.exe'); ctx.closePanel(); };
     const draw = (s) => {
       if (!s) return;
-      const pct = o.pct(s), hist = history[o.key], c = ctx.levelColor(pct);
-      p.querySelector('.sy-big').innerHTML = `${pct}<small>%</small>`;
+      const pct = o.pct(s), hist = history[o.key], c = ctx.levelColor(pct || 0);
+      p.querySelector('.sy-big').innerHTML = pct == null ? '--' : `${pct}<small>%</small>`;
       p.querySelector('.sy-big').style.color = c;
       p.querySelector('.sy-sub').innerHTML = o.sub(s);
       p.querySelector('.sy-cw').innerHTML = chart(hist, c);
       const avg = hist.length ? Math.round(hist.reduce((a, b) => a + b, 0) / hist.length) : pct;
       const peak = hist.length ? Math.max(...hist) : pct;
-      p.querySelector('.sy-stats').innerHTML = stat('Moyenne', avg + '\u202f%') + stat('Pic', peak + '\u202f%') + o.stats(s).map(([k, v]) => stat(k, v)).join('');
+      const pc = (v) => (v == null ? '--' : v + '\u202f%');
+      p.querySelector('.sy-stats').innerHTML = stat('Moyenne', pc(avg)) + stat('Pic', pc(peak)) + o.stats(s).map(([k, v]) => stat(k, v)).join('');
     };
     draw(ctx.stats);
     const off = ctx.bus.on('stats', draw);
     const list = p.querySelector('.sy-pl');
     list.innerHTML = '<div class="muted small" style="padding:10px">Mesure en cours…</div>';
-    const stop = AY.procList(list, { by: o.by, max: 5, every: 3000, empty: () => '<div class="muted small" style="padding:10px">Windows n’a renvoyé aucun processus · nouvel essai dans 3 s</div>' });
+    const stop = AY.procList(list, { by: o.by, max: 5, every: 3000, empty: () => `<div class="muted small" style="padding:10px">${o.empty || 'Windows n’a renvoyé aucun processus · nouvel essai dans 3 s'}</div>` });
     // apps au démarrage dans le même panneau (le widget Démarrage n'est pas forcément dans le dock) ; Retour : le moniteur
     let stopBoot = null;
     p.querySelector('[data-boot]').onclick = () => {
@@ -102,6 +104,26 @@
       pct: ramPct,
       sub: (s) => `${fmt.bytes(s.memTotal - s.memFree)} utilisés sur ${fmt.bytes(s.memTotal)}`,
       stats: (s) => [['Disponible', fmt.bytes(s.memFree)], ['Total', fmt.bytes(s.memTotal)]],
+    }),
+  });
+
+  // GPU : charge de la carte graphique (moteur le plus occupé, comme le Gestionnaire des tâches) et mémoire vidéo.
+  // Mesurée seulement quand ce widget est dans le dock (needsGpu). s.gpu : undefined = pas encore mesurée, null = introuvable.
+  const gpuPct = (s) => (s.gpu ? Math.round(s.gpu.util) : null);
+  const vram = (g) => `${fmt.bytes(g.vramUsed)} / ${fmt.bytes(g.vramTotal)}`;
+  // « 1,7 / 8,0 Go » : tient dans une case des chiffres
+  const vramShort = (g) => { const a = fmt.bytes(g.vramUsed), b = fmt.bytes(g.vramTotal); return a.split(' ')[1] === b.split(' ')[1] ? `${a.split(' ')[0]} / ${b}` : `${a} / ${b}`; };
+  const video = (g) => Math.round(Math.max(g.engines.VideoDecode || 0, g.engines.VideoEncode || 0));
+  AY.register({
+    id: 'gpu', icon: 'gpu', name: 'GPU', category: 'PC et réseau', panelWidth: 360, tile: true, needsGpu: true,
+    render: (el, ctx) => ringTile(el, ctx, 'gpu', gpuPct, (s, pct) => (s.gpu ? `Carte graphique · ${pct}\u202f% · mémoire vidéo ${vram(s.gpu)}`
+      : s.gpu === null ? 'Carte graphique : charge introuvable sur ce PC' : 'Carte graphique · mesure en cours')),
+    panel: (p, ctx) => monitorPanel(p, ctx, {
+      key: 'gpu', icon: 'gpu', title: 'Carte graphique', by: 'gpu', listTitle: 'Apps qui l’utilisent le plus',
+      empty: AY.win ? undefined : 'Pas de détail par app sur ce système',
+      pct: gpuPct,
+      sub: (s) => (s.gpu ? `<span class="ellipsis">${esc(s.gpu.name)}</span>` : s.gpu === null ? 'Charge introuvable : le pilote ne la donne pas' : 'Mesure en cours…'),
+      stats: (s) => (s.gpu ? [['Mémoire', vramShort(s.gpu)], 'VideoDecode' in s.gpu.engines ? ['Vidéo', video(s.gpu) + '\u202f%'] : ['Libre', fmt.bytes(s.gpu.vramTotal - s.gpu.vramUsed)]] : []),
     }),
   });
 
@@ -206,7 +228,7 @@
 
   const css = document.createElement('style');
   css.textContent = `
-    .w-cpu, .w-ram { width: var(--item-h); padding: 0 !important; justify-content: center !important; }
+    .w-cpu, .w-ram, .w-gpu { width: var(--item-h); padding: 0 !important; justify-content: center !important; }
     /* largeur fixe (« 100% » tient dedans) : le dock ne bouge pas quand le pourcentage change */
     .w-battery { width: calc(66 * var(--u)); gap: 6px; justify-content: center !important; padding: 0 !important; }
     .w-battery b { font-size: 12px; font-weight: 600; min-width: 3.2ch; text-align: left; }

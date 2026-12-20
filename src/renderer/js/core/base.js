@@ -59,8 +59,10 @@ window.AY = (() => {
   })();
 
   // ---------- Statistiques système partagées (un seul polling) ----------
+  // la carte graphique n'est mesurée que si un widget du dock la demande (needsGpu)
   async function pollStats() {
-    try { K.stats = await window.ay.stats(); bus.emit('stats', K.stats); } catch (e) { console.error(e); }
+    const gpu = [...K.mounted.values()].some((m) => (registry.get(m.id) || {}).needsGpu);
+    try { K.stats = await window.ay.stats({ gpu }); bus.emit('stats', K.stats); } catch (e) { console.error(e); }
   }
 
   // ---------- Formatage ----------

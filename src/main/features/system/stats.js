@@ -37,12 +37,18 @@ async function diskInfo() {
   diskCache = { at: Date.now(), list };
   return list;
 }
-ipcMain.handle('stats', async () => ({
-  cpu: cpuUsage(),
-  cpuModel: os.cpus()[0]?.model || '',
-  cores: os.cpus().length,
-  memTotal: os.totalmem(),
-  memFree: os.freemem(),
-  uptime: os.uptime(),
-  disks: await diskInfo(),
-}));
+// carte graphique : mesurée seulement si un widget GPU est dans le dock (o.gpu) ; null si introuvable, undefined si non demandée
+const gpuInfo = () => native.sys.call('gpu', {}, 3000).catch(() => null);
+ipcMain.handle('stats', async (_e, o) => {
+  const [disks, gpu] = await Promise.all([diskInfo(), o && o.gpu ? gpuInfo() : undefined]);
+  return {
+    cpu: cpuUsage(),
+    cpuModel: os.cpus()[0]?.model || '',
+    cores: os.cpus().length,
+    memTotal: os.totalmem(),
+    memFree: os.freemem(),
+    uptime: os.uptime(),
+    disks,
+    gpu,
+  };
+});

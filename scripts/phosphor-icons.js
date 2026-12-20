@@ -17,9 +17,9 @@ const ICONS = {
   power: 'power', logout: 'sign-out', userplus: 'user-plus', circle: 'circle', bell: 'bell', flag: 'flag', flagFill: 'flag-fill',
   taskview: 'browsers', maximize: 'square', expand: 'arrows-out-simple', folder: 'folder', desktop: 'monitor', deck: 'grid-nine',
   globe: 'globe', earth: 'globe-hemisphere-west', contrast: 'circle-half', sparkles: 'sparkle', star4: 'sparkle', cube: 'cube',
-  calculator: 'calculator', scissors: 'scissors',
+  calculator: 'calculator', scissors: 'scissors', fileSearch: 'file-magnifying-glass',
   // Système, son et réseau
-  cpu: 'cpu', ram: 'memory', disk: 'hard-drive', battery: 'battery-empty', bolt: 'lightning', boltFill: 'lightning-fill',
+  cpu: 'cpu', gpu: 'graphics-card', ram: 'memory', disk: 'hard-drive', battery: 'battery-empty', bolt: 'lightning', boltFill: 'lightning-fill',
   gauge: 'gauge', activity: 'pulse', thermo: 'thermometer-simple', vol0: 'speaker-none', vol1: 'speaker-low',
   vol2: 'speaker-high', volx: 'speaker-x', mic: 'microphone', micoff: 'microphone-slash', headphones: 'headphones',
   speaker: 'speaker-hifi', ethernet: 'network', wifi1: 'wifi-low', wifi2: 'wifi-medium',

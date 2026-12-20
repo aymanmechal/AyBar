@@ -4,6 +4,14 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.60', date: '2026-12-20',
+    items: [
+      'Nouveau widget GPU (catégorie PC et réseau) : la charge de ta carte graphique en anneau, comme CPU et RAM. Son panneau montre le graphique des 2 dernières minutes, la mémoire vidéo et les apps qui utilisent le plus la carte.',
+      'Nouveau widget Everything (catégorie Productivité) : cherche n\'importe quel fichier ou dossier du PC dès la première lettre, avec le logiciel gratuit Everything. Entrée ouvre le fichier, Ctrl+Entrée ouvre son dossier.',
+      'Si Everything est fermé, un bouton le lance. S\'il n\'est pas installé, un lien mène à sa page de téléchargement.',
+    ],
+  },
+  {
     version: '1.0.59', date: '2026-12-20',
     items: [
       'Nouvelle rubrique dans les Réglages : Idées et bugs. Écris ton idée ou ton bug, puis « Envoyer sur GitHub » : la page s\'ouvre avec ton texte déjà rempli, tu relis et tu valides.',

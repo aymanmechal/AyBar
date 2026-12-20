@@ -111,9 +111,11 @@ public static class AyHost {
       case "kbd": return AySys.Keyboard(U(a, "excludePid"));
       case "kbd-set": AySys.SetKeyboard(U(a, "excludePid"), L(a, "hkl")); return null;
       case "net": return AySys.Net();
+      case "gpu": return AySys.Gpu();
+      case "everything": return AySys.Everything(S(a, "q"), Bo(a, "recent"), I(a, "max"));
       case "brightness": return AySys.Brightness();
       case "recycle": return AySys.Recycle();
-      case "top-procs": return AySys.TopProcs(S(a, "by") == "mem");
+      case "top-procs": return AySys.TopProcs(S(a, "by"));
       case "startup": return AySys.Startup(Strs(a, "svcs"));
       case "startup-set": return AySys.StartupSet(S(a, "id"), Bo(a, "on"), S(a, "mode"));
       case "recycle-empty": AySys.RecycleEmpty(); return null;

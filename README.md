@@ -103,11 +103,12 @@ and gives it back when AyBar quits, even after a crash (`npm run restore-taskbar
   that screen, with its own reserved space and full-screen hiding. Settings → Behaviour. Each screen has its own widget list
   (`widgetsScreens` in config.json; `widgetsSecondary` until the screen gets its own), and Customize → « Copier la barre de… »
   copies another screen's list. Test on one screen: `AYBAR_FAKE_SECONDARY=1` (or `2` for three screens) shows simulated secondary docks at the top.
-- Widgets: Start, Search, **Task view**, Apps **& folders**, Weather, **Claude**, CPU, RAM, **Storage (all drives)**, Battery,
+- Widgets: Start, Search, **Task view**, Apps **& folders**, Weather, **Claude**, CPU, RAM, **GPU**, **Storage (all drives)**, Battery,
   **Focus / Timer / Stopwatch** (one tile), **Todos**, Notes, **Agenda**, Clock & **calendar**, Show desktop, Separator, Settings,
   **System corner** (hidden icons `^`, keyboard language, network, sound, notifications), Sound / Mic / Network / Now playing
   as separate tiles, **Recycle bin**, **Light/dark theme**, **World clocks**, **Active processes** (kill), Screenshot, Clipboard history,
-  **Brightness**, **Screen time**, **ChatGPT / Gemini / Cursor limits**, **Day timeline**
+  **Brightness**, **Screen time**, **ChatGPT / Gemini / Cursor limits**, **Day timeline**,
+  **Everything file search** (needs [Everything](https://www.voidtools.com) running)
 
 Full feature checklist (what a taskbar must do, what is done, what is missing): [docs/CDC.md](docs/CDC.md).
 

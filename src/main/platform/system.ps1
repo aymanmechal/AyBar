@@ -360,7 +360,7 @@ public static class AySys {
   // ================= Processus les plus gourmands =================
   // Relevé du temps processeur gardé entre deux appels : pas d'attente, sauf au tout premier appel
   [DllImport("kernel32.dll")] static extern bool GetProcessTimes(IntPtr h, out long c, out long e, out long k, out long u);
-  class ProcGroup { public string name, path = "", title = ""; public double cpu; public long mem; public List<int> ids = new List<int>(); }
+  class ProcGroup { public string name, path = "", title = ""; public double cpu, gpu; public long mem; public List<int> ids = new List<int>(); }
   static Dictionary<int, long> procPrev = new Dictionary<int, long>();
   static long procPrevAt;
   static Dictionary<string, string> procTitles = new Dictionary<string, string>();
@@ -382,7 +382,9 @@ public static class AySys {
     procTitles[path] = t.Trim();
     return procTitles[path];
   }
-  public static string TopProcs(bool byMem) {
+  public static string TopProcs(string by) {
+    bool byMem = by == "mem", byGpu = by == "gpu";
+    var gpu = byGpu ? GpuByPid() : null;
     var ps = Process.GetProcesses();
     if (procPrevAt == 0) { procPrev = ProcSample(ps); procPrevAt = DateTime.UtcNow.Ticks; Thread.Sleep(700); ps = Process.GetProcesses(); }
     var now = ProcSample(ps); long at = DateTime.UtcNow.Ticks;
@@ -398,16 +400,20 @@ public static class AySys {
       long a, b;
       if (now.TryGetValue(p.Id, out a) && procPrev.TryGetValue(p.Id, out b) && a >= b) g.cpu += (a - b) * 100.0 / span;
       if (g.path == "") g.path = ProcPath((uint)p.Id);
+      double gv; if (byGpu && gpu.TryGetValue(p.Id, out gv)) g.gpu = Math.Min(100, g.gpu + gv);
     }
     procPrev = now; procPrevAt = at;
     var l = new List<ProcGroup>(groups.Values);
-    l.Sort((x, y) => byMem ? (y.mem != x.mem ? y.mem.CompareTo(x.mem) : y.cpu.CompareTo(x.cpu)) : (y.cpu != x.cpu ? y.cpu.CompareTo(x.cpu) : y.mem.CompareTo(x.mem)));
+    if (byGpu) l.Sort((x, y) => y.gpu != x.gpu ? y.gpu.CompareTo(x.gpu) : y.cpu.CompareTo(x.cpu));
+    else l.Sort((x, y) => byMem ? (y.mem != x.mem ? y.mem.CompareTo(x.mem) : y.cpu.CompareTo(x.cpu)) : (y.cpu != x.cpu ? y.cpu.CompareTo(x.cpu) : y.mem.CompareTo(x.mem)));
     var sb = new StringBuilder("[");
     for (int i = 0; i < l.Count && i < 8; i++) {
       var g = l[i];
       if (i > 0) sb.Append(',');
       sb.Append("{\"name\":").Append(J(g.name)).Append(",\"title\":").Append(J(ProcTitle(g.path))).Append(",\"path\":").Append(J(g.path))
-        .Append(",\"cpu\":").Append(Math.Round(g.cpu, 1).ToString(CultureInfo.InvariantCulture)).Append(",\"mem\":").Append(g.mem).Append(",\"ids\":[");
+        .Append(",\"cpu\":").Append(Math.Round(g.cpu, 1).ToString(CultureInfo.InvariantCulture)).Append(",\"mem\":").Append(g.mem);
+      if (byGpu) sb.Append(",\"gpu\":").Append(Math.Round(g.gpu, 1).ToString(CultureInfo.InvariantCulture));
+      sb.Append(",\"ids\":[");
       for (int j = 0; j < g.ids.Count; j++) { if (j > 0) sb.Append(','); sb.Append(g.ids[j]); }
       sb.Append("]}");
     }
@@ -1214,6 +1220,215 @@ public static class AySys {
     SetWindowPos(pvWin, new IntPtr(-1), pvX, pvY, pvW, pvH, 0x0010 | 0x0040); // TOPMOST, NOACTIVATE | SHOWWINDOW
     return true;
   }
+
+  // ================= Carte graphique =================
+  // Comme le Gestionnaire des tâches : compteurs « GPU Engine » (pour chaque moteur, somme des processus ; le moteur le
+  // plus chargé donne l'utilisation) et « GPU Adapter Memory » (mémoire dédiée utilisée). Nom et mémoire totale : DXGI.
+  // Requête PDH ouverte au premier appel (seulement si un widget GPU est dans le dock), relevé partagé pendant 0,5 s.
+  [ComImport, Guid("770aae78-f26f-4dba-a829-253c83d1b387"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IDXGIFactory1 {
+    void SetPrivateData(); void SetPrivateDataInterface(); void GetPrivateData(); void GetParent();
+    void EnumAdapters(); void MakeWindowAssociation(); void GetWindowAssociation(); void CreateSwapChain(); void CreateSoftwareAdapter();
+    [PreserveSig] int EnumAdapters1(uint i, out IDXGIAdapter1 a);
+  }
+  [ComImport, Guid("29038f61-3839-4626-91fd-086879011a05"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IDXGIAdapter1 {
+    void SetPrivateData(); void SetPrivateDataInterface(); void GetPrivateData(); void GetParent();
+    void EnumOutputs(); void GetDesc(); void CheckInterfaceSupport();
+    [PreserveSig] int GetDesc1(out GpuDesc d);
+  }
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct GpuDesc {
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string name;
+    public uint vendor, device, subsys, rev; public UIntPtr vram, sysmem, shared; public uint luidLow; public int luidHigh; public uint flags;
+  }
+  [StructLayout(LayoutKind.Sequential)] struct PdhValue { public uint status; public double v; }
+  [StructLayout(LayoutKind.Sequential)] struct PdhItem { public IntPtr name; public PdhValue val; }
+  [DllImport("dxgi.dll")] static extern int CreateDXGIFactory1(ref Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object f);
+  [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern uint PdhOpenQuery(string src, IntPtr user, out IntPtr q);
+  [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern uint PdhAddEnglishCounter(IntPtr q, string path, IntPtr user, out IntPtr c);
+  [DllImport("pdh.dll")] static extern uint PdhCollectQueryData(IntPtr q);
+  [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern uint PdhGetFormattedCounterArray(IntPtr c, uint fmt, ref uint size, out uint n, IntPtr buf);
+  static IntPtr gpuQ, gpuEng, gpuMem;
+  static bool gpuInit;
+  static string gpuName, gpuLuid;
+  static long gpuVram, gpuAt;
+  static Dictionary<string, double> gpuEngVals, gpuMemVals;
+
+  // carte réelle (sans le « Microsoft Basic Render Driver ») qui a le plus de mémoire dédiée
+  static void GpuAdapter() {
+    var iid = new Guid("770aae78-f26f-4dba-a829-253c83d1b387");
+    object o;
+    if (CreateDXGIFactory1(ref iid, out o) < 0) return;
+    var f = (IDXGIFactory1)o;
+    try {
+      for (uint i = 0; ; i++) {
+        IDXGIAdapter1 a;
+        if (f.EnumAdapters1(i, out a) < 0) break;
+        GpuDesc d; int hr = a.GetDesc1(out d); Marshal.ReleaseComObject(a);
+        long vram = (long)d.vram.ToUInt64();
+        if (hr < 0 || (d.flags & 2) != 0 || (gpuName != null && vram <= gpuVram)) continue; // 2 : carte logicielle
+        gpuName = d.name.Trim(); gpuVram = vram;
+        gpuLuid = "luid_0x" + d.luidHigh.ToString("X8") + "_0x" + d.luidLow.ToString("X8");
+      }
+    } finally { Marshal.ReleaseComObject(f); }
+  }
+  static Dictionary<string, double> PdhArray(IntPtr c) {
+    var r = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+    uint size = 0, n;
+    if (PdhGetFormattedCounterArray(c, 0x8200, ref size, out n, IntPtr.Zero) != 0x800007D2) return r; // DOUBLE | NOCAP100 ; PDH_MORE_DATA
+    IntPtr buf = Marshal.AllocHGlobal((int)size);
+    try {
+      if (PdhGetFormattedCounterArray(c, 0x8200, ref size, out n, buf) != 0) return r;
+      int sz = Marshal.SizeOf(typeof(PdhItem));
+      for (int i = 0; i < n; i++) {
+        var it = (PdhItem)Marshal.PtrToStructure(new IntPtr(buf.ToInt64() + (long)i * sz), typeof(PdhItem));
+        if (it.val.status > 1) continue; // ni VALID_DATA ni NEW_DATA
+        string k = Marshal.PtrToStringUni(it.name); double x;
+        r.TryGetValue(k, out x); r[k] = x + it.val.v;
+      }
+    } finally { Marshal.FreeHGlobal(buf); }
+    return r;
+  }
+  static bool GpuSample() {
+    if (!gpuInit) {
+      gpuInit = true;
+      try { GpuAdapter(); } catch { }
+      if (PdhOpenQuery(null, IntPtr.Zero, out gpuQ) != 0) { gpuQ = IntPtr.Zero; return false; }
+      PdhAddEnglishCounter(gpuQ, @"\GPU Engine(*)\Utilization Percentage", IntPtr.Zero, out gpuEng);
+      PdhAddEnglishCounter(gpuQ, @"\GPU Adapter Memory(*)\Dedicated Usage", IntPtr.Zero, out gpuMem);
+      PdhCollectQueryData(gpuQ); Thread.Sleep(250); // un pourcentage se calcule entre deux relevés
+    }
+    if (gpuQ == IntPtr.Zero) return false;
+    long now = Environment.TickCount;
+    if (gpuEngVals == null || now - gpuAt > 500) {
+      PdhCollectQueryData(gpuQ);
+      gpuEngVals = PdhArray(gpuEng); gpuMemVals = PdhArray(gpuMem); gpuAt = now;
+    }
+    return true;
+  }
+  // {"name","util","vramUsed","vramTotal","engines":{"3D":…,"VideoDecode":…}} ; null sans carte graphique ou sans compteurs
+  public static string Gpu() {
+    if (!GpuSample() || gpuName == null) return "null";
+    var eng = new Dictionary<string, double>(); // luid_…_eng_N_engtype_X -> somme des processus
+    foreach (var kv in gpuEngVals) {
+      int li = kv.Key.IndexOf(gpuLuid, StringComparison.OrdinalIgnoreCase);
+      if (li < 0) continue;
+      string k = kv.Key.Substring(li); double x;
+      eng.TryGetValue(k, out x); eng[k] = x + kv.Value;
+    }
+    var types = new Dictionary<string, double>();
+    double util = 0, used = 0;
+    foreach (var kv in eng) {
+      int ti = kv.Key.IndexOf("_engtype_", StringComparison.OrdinalIgnoreCase);
+      string t = ti < 0 ? "" : kv.Key.Substring(ti + 9);
+      double v = Math.Min(100, kv.Value), x;
+      util = Math.Max(util, v);
+      types.TryGetValue(t, out x); types[t] = Math.Max(x, v);
+    }
+    foreach (var kv in gpuMemVals) if (kv.Key.IndexOf(gpuLuid, StringComparison.OrdinalIgnoreCase) >= 0) used += kv.Value;
+    var sb = new StringBuilder("{\"name\":").Append(J(gpuName)).Append(",\"util\":").Append(F(Math.Round(util, 1)))
+      .Append(",\"vramUsed\":").Append((long)used).Append(",\"vramTotal\":").Append(gpuVram).Append(",\"engines\":{");
+    bool first = true;
+    foreach (var kv in types) { if (kv.Key == "") continue; if (!first) sb.Append(','); first = false; sb.Append(J(kv.Key)).Append(':').Append(F(Math.Round(kv.Value, 1))); }
+    return sb.Append("}}").ToString();
+  }
+  // utilisation par processus, comme le Gestionnaire des tâches : le moteur qu'il charge le plus
+  static Dictionary<int, double> GpuByPid() {
+    var r = new Dictionary<int, double>();
+    if (!GpuSample()) return r;
+    var per = new Dictionary<string, double>(); // « pid_123_luid_…_eng_N_… » réduit au processus et au moteur
+    foreach (var kv in gpuEngVals) {
+      int li = kv.Key.IndexOf("_luid_", StringComparison.OrdinalIgnoreCase);
+      if (!kv.Key.StartsWith("pid_", StringComparison.OrdinalIgnoreCase) || li < 0) continue;
+      int pid; if (!int.TryParse(kv.Key.Substring(4, li - 4), out pid)) continue;
+      double x; per.TryGetValue(kv.Key, out x); per[kv.Key] = x + kv.Value;
+      r.TryGetValue(pid, out x); r[pid] = Math.Max(x, per[kv.Key]);
+    }
+    return r;
+  }
+
+  // ================= Everything (recherche de fichiers de voidtools) =================
+  // Requête IPC v2 d'Everything 1.4 (WM_COPYDATA) ; la réponse arrive sur une fenêtre de messages créée dans son propre fil.
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string name);
+  static IntPtr evWin = IntPtr.Zero;
+  static Thread evThread;
+  static WndProcD evProc;
+  static uint evId, evSeq;
+  static byte[] evReply;
+  static readonly AutoResetEvent evGot = new AutoResetEvent(false);
+  static readonly Dictionary<uint, string> evExe = new Dictionary<uint, string>();
+
+  static IntPtr EverythingProc(IntPtr h, uint m, IntPtr w, IntPtr l) {
+    if (m == 0x004A) { // WM_COPYDATA : réponse d'Everything (une ancienne réponse arrivée trop tard est ignorée)
+      var cd = (COPYDATA)Marshal.PtrToStructure(l, typeof(COPYDATA));
+      if ((uint)cd.dwData.ToInt64() == evId && cd.cb > 0) { var b = new byte[cd.cb]; Marshal.Copy(cd.data, b, 0, cd.cb); evReply = b; evGot.Set(); }
+      return new IntPtr(1);
+    }
+    return DefWindowProc(h, m, w, l);
+  }
+  static string EvStr(byte[] b, ref int p) {
+    int n = BitConverter.ToInt32(b, p); p += 4;
+    string s = Encoding.Unicode.GetString(b, p, n * 2); p += (n + 1) * 2;
+    return s;
+  }
+  // null : Everything n'est pas lancé. Sinon {"exe","total","items":[{"name","path","folder","size","date"}]}
+  // (date : millisecondes depuis 1970 ; size : -1 si inconnue). recent : plus récents d'abord, sinon par nom.
+  public static string Everything(string q, bool recent, int max) {
+    IntPtr ev = FindWindow("EVERYTHING_TASKBAR_NOTIFICATION", null);
+    if (ev == IntPtr.Zero) ev = FindWindow("EVERYTHING_TASKBAR_NOTIFICATION_(1.5a)", null);
+    if (ev == IntPtr.Zero) return "null";
+    if (evThread == null) {
+      var ready = new ManualResetEvent(false);
+      evThread = new Thread(() => {
+        evProc = EverythingProc;
+        var wc = new WNDCLASSEX(); wc.cbSize = (uint)Marshal.SizeOf(typeof(WNDCLASSEX)); wc.proc = evProc; wc.cls = "AyEverythingReply"; wc.hInst = GetModuleHandle(null);
+        RegisterClassEx(ref wc);
+        evWin = CreateWindowEx(0, "AyEverythingReply", "", 0, 0, 0, 0, 0, new IntPtr(-3), IntPtr.Zero, wc.hInst, IntPtr.Zero); // HWND_MESSAGE
+        ready.Set();
+        MSG msg;
+        while (GetMessage(out msg, IntPtr.Zero, 0, 0) > 0) DispatchMessage(ref msg);
+      });
+      evThread.IsBackground = true;
+      evThread.Start();
+      ready.WaitOne(3000);
+    }
+    if (evWin == IntPtr.Zero) throw new Exception("fenêtre de réponse impossible");
+    uint pid; GetWindowThreadProcessId(ev, out pid);
+    string exe;
+    if (!evExe.TryGetValue(pid, out exe)) { exe = ProcPath(pid); evExe[pid] = exe; }
+    evId = 0x41790000 | (++evSeq & 0xFFFF);
+    var text = Encoding.Unicode.GetBytes((q ?? "") + "\0");
+    // EVERYTHING_IPC_QUERY2 : fenêtre de réponse, identifiant, options, début, nombre, champs (nom, dossier, taille, date), tri
+    var head = new uint[] { (uint)evWin.ToInt64(), evId, 0, 0, (uint)Math.Max(1, max), 0x1 | 0x2 | 0x10 | 0x40, recent ? 14u : 1u };
+    var buf = new byte[28 + text.Length];
+    Buffer.BlockCopy(head, 0, buf, 0, 28); Buffer.BlockCopy(text, 0, buf, 28, text.Length);
+    var data = GCHandle.Alloc(buf, GCHandleType.Pinned);
+    var cd = new COPYDATA(); cd.dwData = new IntPtr(18); cd.cb = buf.Length; cd.data = data.AddrOfPinnedObject(); // COPYDATA_QUERY2W
+    IntPtr pcd = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(COPYDATA)));
+    evReply = null; evGot.Reset();
+    try {
+      Marshal.StructureToPtr(cd, pcd, false);
+      IntPtr res;
+      if (SendMessageTimeout(ev, 0x004A, evWin, pcd, 0x0002, 1500, out res) == IntPtr.Zero || res == IntPtr.Zero) throw new Exception("Everything ne répond pas");
+    } finally { Marshal.FreeHGlobal(pcd); data.Free(); }
+    if (!evGot.WaitOne(2000) || evReply == null) throw new Exception("Everything ne répond pas");
+    var b = evReply;
+    uint total = BitConverter.ToUInt32(b, 0), num = BitConverter.ToUInt32(b, 4), flags = BitConverter.ToUInt32(b, 12);
+    var sb = new StringBuilder("{\"exe\":").Append(J(exe)).Append(",\"total\":").Append(total).Append(",\"items\":[");
+    for (int i = 0; i < num; i++) {
+      bool folder = (BitConverter.ToUInt32(b, 20 + i * 8) & 1) != 0;
+      int p = (int)BitConverter.ToUInt32(b, 24 + i * 8);
+      string name = "", dir = ""; long size = -1, date = 0;
+      if ((flags & 0x1) != 0) name = EvStr(b, ref p);
+      if ((flags & 0x2) != 0) dir = EvStr(b, ref p);
+      if ((flags & 0x10) != 0) { size = BitConverter.ToInt64(b, p); p += 8; }
+      if ((flags & 0x40) != 0) { long ft = BitConverter.ToInt64(b, p); p += 8; if (ft > 116444736000000000) date = (ft - 116444736000000000) / 10000; }
+      if (i > 0) sb.Append(',');
+      sb.Append("{\"name\":").Append(J(name)).Append(",\"path\":").Append(J(dir == "" ? name : dir.TrimEnd('\\') + "\\" + name))
+        .Append(",\"folder\":").Append(folder ? "true" : "false").Append(",\"size\":").Append(folder ? -1 : size).Append(",\"date\":").Append(date).Append('}');
+    }
+    return sb.Append("]}").ToString();
+  }
 }
 "@
 
@@ -1458,9 +1673,11 @@ while ($true) {
       'kbd'          { $res = [AySys]::Keyboard([uint32]$a.excludePid) }
       'kbd-set'      { [AySys]::SetKeyboard([uint32]$a.excludePid, [long]$a.hkl) }
       'net'          { $res = [AySys]::Net() }
+      'gpu'          { $res = [AySys]::Gpu() }
+      'everything'   { $res = [AySys]::Everything([string]$a.q, [bool]$a.recent, [int]$a.max) }
       'brightness'   { $res = [AySys]::Brightness() }
       'recycle'      { $res = [AySys]::Recycle() }
-      'top-procs'    { $res = [AySys]::TopProcs([string]$a.by -eq 'mem') }
+      'top-procs'    { $res = [AySys]::TopProcs([string]$a.by) }
       'startup'      { $res = [AySys]::Startup([string[]]@($a.svcs)) }
       'startup-set'  { $res = [AySys]::StartupSet([string]$a.id, [bool]$a.on, [string]$a.mode) }
       'recycle-empty' { [AySys]::RecycleEmpty() }

@@ -418,6 +418,16 @@ const system = {
   },
   net,
   // écran du portable : /sys/class/backlight, réglé par logind (sans droits root)
+  // carte graphique AMD (pilote amdgpu) : charge et mémoire vidéo dans /sys ; les autres pilotes n'exposent pas la charge
+  gpu: () => {
+    for (const c of readDir('/sys/class/drm')) {
+      const d = `/sys/class/drm/${c}/device`, busy = readText(`${d}/gpu_busy_percent`);
+      if (!/^card\d+$/.test(c) || !busy) continue;
+      return { name: readText(`${d}/vendor`) === '0x1002' ? 'Carte graphique AMD' : 'Carte graphique', util: Number(busy) || 0,
+        vramUsed: Number(readText(`${d}/mem_info_vram_used`)) || 0, vramTotal: Number(readText(`${d}/mem_info_vram_total`)) || 0, engines: {} };
+    }
+    return null;
+  },
   brightness: () => readDir('/sys/class/backlight').map((n) => {
     const max = Number(readText(`/sys/class/backlight/${n}/max_brightness`)) || 0;
     return max ? { id: 'bl:' + n, kind: 'internal', name: '', value: Math.round((Number(readText(`/sys/class/backlight/${n}/brightness`)) || 0) / max * 100) } : null;
@@ -435,6 +445,7 @@ const system = {
   startup: () => ({ items: autostart(), procs: procUsage() }),
   'startup-set': (a) => { autostartSet(a.id, !!a.on); return null; },
   'top-procs': async (a) => {
+    if (a && a.by === 'gpu') return []; // pas d'utilisation de la carte graphique par processus sous Linux
     const tick = 100, page = 4096; // USER_HZ et taille de page usuels
     const sample = () => {
       const m = new Map();

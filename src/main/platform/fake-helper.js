@@ -205,9 +205,25 @@ const system = {
   brightness: () => screens.map((s) => ({ ...s })),
   'brightness-set': (a) => { const s = screens.find((x) => x.id === a.id); if (s) s.value = Math.max(0, Math.min(100, Number(a.value) || 0)); return null; },
   'top-procs': (a) => {
+    const by = (a && a.by) || 'cpu';
     const l = [['chrome', 'Google Chrome', 4], ['Code', 'Visual Studio Code', 3], ['explorer', 'Explorateur Windows', 1], ['Discord', 'Discord', 2], ['electron', 'AyBar', 1]]
-      .map(([name, title, n], i) => ({ name, title, path: '', cpu: Math.round(Math.random() * (12 - i * 2) * 10) / 10 + 0.1, mem: (900 - i * 150) * 1048576, ids: Array.from({ length: n }, (_, j) => 4000 + i * 10 + j) }));
-    return l.sort((x, y) => (a && a.by === 'mem' ? y.mem - x.mem : y.cpu - x.cpu));
+      .map(([name, title, n], i) => ({ name, title, path: '', cpu: Math.round(Math.random() * (12 - i * 2) * 10) / 10 + 0.1, mem: (900 - i * 150) * 1048576, ids: Array.from({ length: n }, (_, j) => 4000 + i * 10 + j),
+        ...(by === 'gpu' && { gpu: Math.round(Math.random() * (30 - i * 6) * 10) / 10 }) }));
+    return l.sort((x, y) => y[by] - x[by]);
+  },
+  gpu: () => ({ name: 'Radeon RX 590 Series', util: 20 + Math.round(Math.random() * 300) / 10, vramUsed: Math.round((1.6 + Math.random() * 0.3) * 2 ** 30), vramTotal: 8 * 2 ** 30,
+    engines: { '3D': 20 + Math.round(Math.random() * 100) / 10, VideoDecode: 7.1, VideoEncode: 0, Copy: 0.2, 'Compute 0': 0 } }),
+  // Everything (voidtools) : quelques fichiers inventés, filtrés par le texte cherché
+  everything: (a) => {
+    const now = Date.now(), day = 86400e3;
+    const all = [['Factures', 'C:\\Users\\toi\\Documents', true, -1, now - 3 * day], ['facture-avril.pdf', 'C:\\Users\\toi\\Documents\\Factures', false, 182044, now - day],
+      ['photo-vacances.jpg', 'C:\\Users\\toi\\Pictures', false, 3481203, now - 9 * day], ['notes.txt', 'C:\\Users\\toi\\Desktop', false, 2210, now - 3600e3],
+      ['AyBar.exe', 'C:\\Users\\toi\\AppData\\Local\\Programs\\aybar', false, 168001024, now - 2 * day]]
+      .map(([name, dir, folder, size, date]) => ({ name, path: dir + '\\' + name, folder, size, date }));
+    const words = String(a.q || '').toLowerCase().split(/\s+/).filter(Boolean);
+    const items = all.filter((x) => words.every((w) => x.path.toLowerCase().includes(w)))
+      .sort((x, y) => (a.recent ? y.date - x.date : x.name.localeCompare(y.name))).slice(0, a.max || 30);
+    return { exe: '', total: items.length, items };
   },
   recycle: () => ({ ...bin }),
   startup: () => ({ items: boot.map((x) => ({ ...x })), procs: bootProcs }),
