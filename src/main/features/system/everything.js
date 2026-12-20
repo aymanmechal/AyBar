@@ -55,12 +55,12 @@ async function install() {
   const target = path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Everything', 'Everything.exe');
   const admin = `Start-Process -FilePath '${q(dest)}' -ArgumentList '/S' -Wait; Start-Process -FilePath '${q(target)}' -ArgumentList '-install-service' -Wait`;
   const out = await proc.psOut(`$s = Get-AuthenticodeSignature -LiteralPath '${q(dest)}'
-if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch '^CN=voidtools PTY LTD,') { 'signature'; exit }
+if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch '^CN=voidtools PTY LTD,') { "$($s.Status) : $($s.StatusMessage) ; $($s.SignerCertificate.Subject)"; 'signature'; exit }
 try { Start-Process powershell -Verb RunAs -WindowStyle Hidden -Wait -ArgumentList '-NoProfile','-WindowStyle','Hidden','-EncodedCommand','${Buffer.from(admin, 'utf16le').toString('base64')}' } catch { 'refus'; exit }
 'fin'`, 5 * 60e3);
   fs.promises.rm(dest, { force: true }).catch(() => {});
   const r = out.trim().split(/\s+/).pop();
-  if (r === 'signature' || r === 'refus') return r;
+  if (r === 'signature' || r === 'refus') { log('everything', 'installation :', r, file, out.trim().split(/\r?\n/)[0].slice(0, 300)); return r; }
   if (!fs.existsSync(target)) return 'échec';
   exe = target;
   launch(['-startup']);

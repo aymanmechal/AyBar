@@ -1036,7 +1036,7 @@ def scenarios():
     start({'AYBAR_SNAPSHOT': shot, 'AYBAR_SNAPSHOT_JS': js, 'AYBAR_SNAPSHOT_QUIT': '0'}, wait=3)
     t0 = time.time()
     while time.time() - t0 < 180 and 'EV-READY' not in log_text(): time.sleep(1)
-    got = [l for l in log_text().splitlines() if 'EV-' in l or 'everything' in l]
+    got = [l for l in log_text().splitlines() if 'EV-' in l or 'everything' in l.lower()]
     svc = subprocess.run('sc query Everything', shell=True, capture_output=True, text=True).stdout
     expect('Everything : installé par AyBar (signature voidtools), service lancé, fichier trouvé',
            any('EV-INSTALL ok' in l for l in got) and 'RUNNING' in svc and any('EV-FOUND' in l and name in l for l in got) and any('EV-READY true' in l for l in got),
