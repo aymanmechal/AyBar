@@ -49,13 +49,15 @@ function run(file, args = [], timeout = 15000, env = undefined) {
   });
 }
 
-// Commande PowerShell ponctuelle, sortie texte (UTF-8)
+// Commande PowerShell ponctuelle, sortie texte (UTF-8). Sans le PSModulePath hérité : lancé depuis PowerShell 7 (pwsh),
+// AyBar le transmettrait, et Windows PowerShell 5.1 chargerait les modules de pwsh (Get-AuthenticodeSignature absent).
+const PS_ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toLowerCase() !== 'psmodulepath'));
 function psOut(script, timeout = 15000) {
   script = '[Console]::OutputEncoding=[Text.Encoding]::UTF8\n' + script;   // accents corrects
   const enc = Buffer.from(script, 'utf16le').toString('base64');
-  return run('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', enc], timeout).then((r) => r.out);
+  return run('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', enc], timeout, PS_ENV).then((r) => r.out);
 }
 
 function stop() { if (worker) worker.terminate(); }
 
-module.exports = { run, psOut, stop };
+module.exports = { run, psOut, stop, PS_ENV };

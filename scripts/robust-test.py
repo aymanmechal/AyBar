@@ -1003,7 +1003,7 @@ def scenarios():
     took, r = glued_within(5)
     expect('Redémarrer AyBar : nouvelle instance, barre Windows rendue puis recachée, dock collé au bas',
            'RELANCE-OK' in log_text() and after and not (after & before) and seen_bar and not tray_visible() and took is not None,
-           f'processus {before} -> {after}, barre vue pendant le redémarrage {seen_bar}, visible maintenant {tray_visible()}, dock {r}')
+           f'processus {before} -> {after}, barre vue pendant le redémarrage {seen_bar}, visible maintenant {tray_visible()}, dock {r} ; journal {log_text().splitlines()[-12:]}')
     quit_app()
     set_cfg(taskbarMode='off')
 

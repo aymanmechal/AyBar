@@ -2,6 +2,7 @@
 const { spawn } = require('child_process');
 const path = require('path');
 const readline = require('readline');
+const { PS_ENV } = require('../core/proc');
 
 class Native {
   constructor(file = 'helper.ps1') {
@@ -42,6 +43,7 @@ class Native {
       ? spawn(exe, [mode], { windowsHide: true, detached: mode === 'helper', stdio: ['pipe', 'pipe', 'pipe'] })
       : spawn('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script], {
         windowsHide: true,
+        env: PS_ENV,
         stdio: ['pipe', 'pipe', 'pipe'],
       });
     this.proc.stdin.setDefaultEncoding('utf8');

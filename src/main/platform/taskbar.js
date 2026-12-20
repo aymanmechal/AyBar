@@ -4,6 +4,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { app } = require('electron');
 const native = require('./native');
+const { PS_ENV } = require('../core/proc');
 
 const ABS_AUTOHIDE = 1;
 
@@ -67,7 +68,7 @@ function restoreSync() {
   const [exe, args] = native.Native.exe && !native.Native.noExe ? [native.Native.exe, ['helper']]
     : ['powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script]];
   // PowerShell compile son C# au départ : plus lent que l'hôte natif
-  const r = spawnSync(exe, args, { input, timeout: exe === 'powershell.exe' ? 9000 : 4000, windowsHide: true, encoding: 'utf8' });
+  const r = spawnSync(exe, args, { input, timeout: exe === 'powershell.exe' ? 9000 : 4000, windowsHide: true, env: PS_ENV, encoding: 'utf8' });
   if (/"id":2,"ok":true/.test(r.stdout || '')) { try { fs.unlinkSync(stateFile()); } catch {} }
 }
 
