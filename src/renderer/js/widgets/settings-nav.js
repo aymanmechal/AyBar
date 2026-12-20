@@ -2,11 +2,11 @@
 // par rubrique (d'après leur titre) et n'en montre qu'une partie : l'accueil, une rubrique, ou ce qui répond à la recherche.
 (() => {
   const GROUPS = [
-    { id: 'look', icon: 'contrast', name: 'Apparence', sub: 'Mode, style, accent, clair / sombre, taille', secs: ['Mode de la barre', 'Apparence'] },
+    { id: 'look', icon: 'contrast', name: 'Apparence', sub: 'Mode, barres enregistrées, style, accent, clair / sombre', secs: ['Mode de la barre', 'Apparence'] },
     { id: 'dock', icon: 'desktop', name: 'Dock et écrans', sub: 'Masquage, plein écran, barre Windows, autres écrans', secs: ['Dock', 'Windows', 'Session', 'Écrans'] },
     { id: 'perf', icon: 'gamepad', name: 'Jeu et performances', sub: 'Économie d\'énergie, Boost', secs: ['Performances', 'Boost'] },
     { id: 'time', icon: 'calendar', name: 'Agenda, horloge et météo', sub: 'Rappels, calendriers, ville météo', secs: ['Horloge, agenda et météo', 'Calendriers'] },
-    { id: 'widgets', icon: 'grid', name: 'Widgets', sub: 'Personnaliser le dock, réglages des widgets', secs: ['Widgets', 'Disques affichés'] },
+    { id: 'widgets', icon: 'grid', name: 'Widgets', sub: 'Personnaliser la barre, réglages des widgets', secs: ['Widgets', 'Disques affichés'] },
     { id: 'acc', icon: 'userplus', name: 'Comptes et données', sub: 'Comptes Claude, exporter ou importer AyBar', secs: ['Comptes Claude', 'Mon compte AyBar'] },
     { id: 'ideas', icon: 'chat', name: 'Idées et bugs', sub: 'Proposer une idée ou signaler un bug à Ayman', secs: ['Proposer une idée', 'Signaler un bug', 'Suivre les envois'] },
     { id: 'help', icon: 'sparkles', name: 'Aide et à propos', sub: 'Dépannage, version, nouveautés', secs: ['Dépannage', 'À propos'] },
@@ -18,7 +18,7 @@
   // chaque mot tapé doit commencer un mot du texte : « son » trouve « Son (sortie) », pas « raison »
   const hit = (text) => { const t = ' ' + fold(text).replace(/[^a-z0-9]+/g, ' '); return words().every((w) => t.includes(' ' + w)); };
 
-  // une ligne par widget : ouvre son panneau s'il est dans le dock, sinon le mode « Personnaliser le dock »
+  // une ligne par widget : ouvre son panneau s'il est dans le dock, sinon le mode « Personnaliser la barre »
   const widgetRows = (list) => list.map((d) => {
     const there = !!document.querySelector('#dock .w-' + d.id);
     return `<div class="li click" tabindex="0" role="button" data-wopen="${d.id}"><span class="st-ic">${Icons.get(d.icon || 'grid', 15)}</span>
@@ -84,7 +84,7 @@
         b.onclick = () => { const el = document.querySelector('#dock .w-' + b.dataset.wopen); if (el) AY.togglePanel(b.dataset.wopen, el); else AY.editDock(true); };
         b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(); } };
       });
-      if (page === 'widgets' && !searching) p.querySelector('.sec[data-t="Widgets"]').after(wl); // juste après « Personnaliser le dock »
+      if (page === 'widgets' && !searching) p.querySelector('.sec[data-t="Widgets"]').after(wl); // juste après « Personnaliser la barre »
       else quit.before(wl);
       none.hidden = !searching || seen + list.length > 0;
       quit.hidden = searching || !!g;

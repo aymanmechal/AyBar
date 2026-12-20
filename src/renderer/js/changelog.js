@@ -4,6 +4,16 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.61', date: '2026-12-20',
+    items: [
+      'Personnaliser la barre est rangé en trois onglets : Widgets, Barres et Apparence. Le haut du panneau dit quel écran tu modifies, et dans quel mode.',
+      'L\'onglet Barres réunit tout ce qui touche aux barres : le mode (Global, Dev, Jeu), tes barres enregistrées, la barre d\'un autre écran et ce que fait la barre avec une fenêtre agrandie ou un jeu en plein écran.',
+      'La barre affichée sur l\'écran est marquée « sur cet écran » dans la liste, et cochée au clic droit sur la barre. Le clic droit propose aussi « Enregistrer cette barre… ».',
+      'Sur un autre écran, la barre plein écran se crée et se modifie depuis l\'onglet Barres. Un bandeau rappelle que tu la modifies, et « Revenir à la barre habituelle » te ramène.',
+      'Mettre une barre depuis le clic droit affiche une notification avec Annuler.',
+    ],
+  },
+  {
     version: '1.0.60', date: '2026-12-20',
     items: [
       'Nouveau widget GPU (catégorie PC et réseau) : la charge de ta carte graphique en anneau, comme CPU et RAM. Son panneau montre le graphique des 2 dernières minutes, la mémoire vidéo et les apps qui utilisent le plus la carte.',

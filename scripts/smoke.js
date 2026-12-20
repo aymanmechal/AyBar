@@ -189,7 +189,7 @@ for (const panel of panels) {
     for (const l of log.trim().split('\n').slice(-6)) console.log('    journal ' + l.slice(0, 300));
   }
 }
-// Trois écrans (deux docks secondaires simulés) : chaque dock a sa barre, « Copier la barre de… » marche,
+// Trois écrans (deux docks secondaires simulés) : chaque dock a sa barre, « Barre d'un autre écran » marche,
 // et une config d'avant (une seule liste pour les écrans secondaires) s'affiche sans changement.
 {
   const dir = path.join(OUT, 'ecrans');
@@ -208,9 +208,9 @@ for (const panel of panels) {
     let opened = null;
     if (me.name === 'Écran 2') document.querySelector('#edit-tray [data-add="cpu"]').click();
     else {
-      document.querySelector('#edit-tray .et-copy').click();
-      opened = !document.querySelector('#edit-tray .et-copy-list').hidden;
-      [...document.querySelectorAll('#edit-tray [data-copy]')].find((b) => b.textContent.startsWith('Écran 2')).click();
+      document.querySelector('#edit-tray [data-tab="bars"]').click(); await wait(300);
+      opened = !document.querySelector('#edit-tray .et-bars').hidden && !!document.querySelector('#edit-tray .et-copy-list');
+      [...document.querySelectorAll('#edit-tray .et-copy-list .eb-row')].find((r) => r.textContent.trim().startsWith('Écran 2')).querySelector('[data-copy]').click();
     }
     await wait(900);
     const after = ids(), undo = !!document.querySelector('#edit-tray .undo-bar');
@@ -250,7 +250,8 @@ for (const panel of panels) {
   if (bad.length) console.log('    résultats ' + JSON.stringify(res).slice(0, 600));
   for (const l of log.split('\n').filter((x) => BAD.test(x)).slice(0, 8)) console.log('    ' + l.slice(0, 300));
 }
-// Barres enregistrées (3 écrans simulés) : enregistrer la barre principale, l'appliquer sur l'écran 2 (Annuler, puis de nouveau),
+// Barres enregistrées (3 écrans simulés) : enregistrer la barre principale, l'appliquer sur l'écran 2 (Annuler, puis de nouveau,
+// coche du clic droit, barre plein écran créée et modifiée),
 // renommer, supprimer puis Annuler sur l'écran 3, fichier .aybar relu (widgets inconnus ignorés, fichiers invalides refusés),
 // et tout tient après un redémarrage. (La boîte de dialogue Windows : scripts/robust-test.py.)
 {
@@ -262,15 +263,18 @@ for (const panel of panels) {
   fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ widgets: main, widgetsSecondary: sec, iconWidgets: ['cpu'], deckBar: 2, deckBarSecondary: 0,
     seenWidgets, welcomed: true }));
   const H = `const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const until = async (ok, ms = 4000) => { for (const t = Date.now(); !ok() && Date.now() - t < ms;) await wait(100); return !!ok(); };
     const ids = () => [...document.querySelectorAll('#dock > .w')].map((n) => n.dataset.id).filter(Boolean).join(',');
-    const B = (act, title) => [...document.querySelectorAll('.eb-list li')].find((li) => li.querySelector('b').textContent === title).querySelector('[data-b="' + act + '"]');
+    const B = (act, title) => [...document.querySelectorAll('.eb-list li')].find((li) => li.querySelector('b').textContent === title)?.querySelector('[data-b="' + act + '"]');
+    const click = async (find, what) => { if (!(await until(find))) throw new Error('absent : ' + what); find().click(); };
+    const tap = (sel) => click(() => document.querySelector(sel), sel), tapB = (act, title) => click(() => B(act, title), act + ' ' + title);
     const name = async (t) => { const f = document.querySelector('.eb-name'); f.querySelector('input').value = t; f.requestSubmit(); await wait(700); };
     const rows = () => [...document.querySelectorAll('.eb-list li b')].map((n) => n.textContent).join(',');
-    const open = async () => { AY.editDock(true); await wait(900); document.querySelector('#edit-tray .et-bars-btn').click(); await wait(300); };`;
+    const open = async () => { AY.editDock(true, 'bars'); await wait(900); };`;
   const PRIM = `(async () => { ${H}
     await open();
     const r = { empty: !!document.querySelector('.eb-empty') };
-    document.querySelector('[data-b="new"]').click(); await wait(100);
+    await tap('[data-b="new"]'); await wait(100);
     await name('   '); r.noName = (document.querySelector('.eb-msg.bad') || {}).textContent || '';
     await name('Travail'); r.rows = rows(); r.here = !!document.querySelector('.eb-list li em');
     const t = document.querySelector('#edit-tray').getBoundingClientRect();
@@ -280,20 +284,31 @@ for (const panel of panels) {
   })()`;
   const SEC = `(async () => { ${H}
     const me = (await window.ay.screens()).find((s) => s.mine), r = { name: me.name };
-    await open();
+    await open(); await until(() => document.querySelector('.eb-list li')); // la barre enregistrée arrive par la config
     if (me.name === 'Écran 2') {
-      B('apply', 'Travail').click(); await wait(900);
+      await tapB('apply', 'Travail'); await wait(900);
       r.applied = ids(); r.undo = !!document.querySelector('#edit-tray .undo-bar');
-      document.querySelector('#edit-tray .undo-bar button').click(); await wait(900);
+      await tap('#edit-tray .undo-bar button'); await wait(900);
       r.undone = ids();
-      B('apply', 'Travail').click(); await wait(900);
+      await tapB('apply', 'Travail'); await wait(900);
       r.again = ids(); r.here = !!document.querySelector('.eb-list li em');
+      // clic droit : la barre affichée est cochée
+      await until(() => AY._.barMenuActs().some((a) => a.checked));
+      r.menu = AY._.barMenuActs().map((a) => a.label + (a.checked ? '*' : '')).join(',');
+      // barre plein écran : créée puis modifiée (bandeau, ajout dans elle seule), puis retour à la barre habituelle
+      await tap('[data-b="fsnew"]');
+      r.fsBanner = await until(() => document.querySelector('#edit-tray .et-fsbar') && AY._.fsPreview);
+      await tap('#edit-tray [data-tab="widgets"]'); await wait(200);
+      await tap('#edit-tray [data-add="notes"]'); await until(() => ids().includes('notes'));
+      r.fsDock = ids();
+      await tap('#edit-tray .et-fsback'); await until(() => !ids().includes('notes'));
+      r.fsBack = ids(); r.fsBannerGone = !document.querySelector('#edit-tray .et-fsbar');
     } else {
-      B('rename', 'Travail').click(); await wait(100); await name('Bureau');
-      document.querySelector('[data-b="new"]').click(); await wait(100); await name('Jeu');
+      await tapB('rename', 'Travail'); await wait(100); await name('Bureau');
+      await tap('[data-b="new"]'); await wait(100); await name('Jeu');
       r.rows = rows();
-      B('del', 'Jeu').click(); await wait(800); r.afterDel = rows();
-      document.querySelector('#edit-tray .undo-bar button').click(); await wait(800); r.restored = rows();
+      await tapB('del', 'Jeu'); await wait(800); r.afterDel = rows();
+      await tap('#edit-tray .undo-bar button'); await wait(800); r.restored = rows();
       const K = AY._, file = K.barFile({ title: 'Partagée', created: Date.now(), widgets: ['start', 'inconnu-x', 'cpu', 'cpu', 'settings'], iconWidgets: ['cpu'], deckBar: 9 });
       const p = K.parseBarFile(file);
       r.file = JSON.parse(file); r.parsed = p;
@@ -324,14 +339,18 @@ for (const panel of panels) {
   const checks = [
     ['état vide, nom obligatoire, « Travail » enregistrée et marquée « sur cet écran »', p.empty && /Donne un nom/.test(p.noName) && p.rows === 'Travail' && p.here && p.inside],
     ['écran 2 : Appliquer met la barre principale, Annuler la retire, de nouveau Appliquer', e2.applied === main.join(',') && e2.undo && e2.undone === sec.join(',') && e2.again === main.join(',') && e2.here],
-    ['écran 3 : renommer, enregistrer, supprimer puis Annuler', e3.rows === 'Bureau,Jeu' && e3.afterDel === 'Bureau' && e3.restored === 'Bureau,Jeu'],
+    ['écran 2 : clic droit, la barre affichée est cochée', e2.menu === 'Travail*'],
+    ['écran 2 : barre plein écran créée, bandeau, widget ajouté dans elle seule, retour à la barre habituelle', e2.fsBanner === true
+      && e2.fsDock === 'start,apps,deck,cpu,ram,clock,notes,settings' && e2.fsBack === main.join(',') && e2.fsBannerGone === true],
+    ['écran 3 : renommer, enregistrer, supprimer puis Annuler', e3.rows === 'Bureau,Plein écran,Jeu' && e3.afterDel === 'Bureau,Plein écran' && e3.restored === 'Bureau,Plein écran,Jeu'],
     ['fichier .aybar : versionné, widget inconnu ignoré et listé, doublon retiré, 4 boutons au plus', e3.file && e3.file.aybar === 'barre' && e3.file.version === 1
       && pr.bar && pr.bar.widgets.join(',') === 'start,cpu,settings' && String(pr.unknown) === 'inconnu-x' && pr.bar.deckBar === 4 && pr.bar.title === 'Partagée'],
     ['fichiers refusés avec un message clair (abîmé, sauvegarde complète, version plus récente, aucun widget connu)', (e3.errs || []).length === 4
       && /abîmé/.test(e3.errs[0]) && /sauvegarde complète/.test(e3.errs[1]) && /plus récente/.test(e3.errs[2]) && /Aucun widget/.test(e3.errs[3])],
-    ['relance : 2 barres gardées, écran 2 garde la barre appliquée (icône seule et 2 boutons Raccourcis), barre principale intacte', b.prin.rows === 'Bureau,Jeu'
-      && !!k2 && JSON.stringify(c.iconWidgetsScreens[k2]) === '["cpu"]' && c.deckBarScreens[k2] === 2 && JSON.stringify(c.widgets) === JSON.stringify(main) && b.prin.dock === main.join(',')],
-    ['barre enregistrée sans donnée privée (widgets, icônes seules, boutons Raccourcis)', (c.savedBars || []).length === 2
+    ['relance : 3 barres gardées, écran 2 garde la barre appliquée (icône seule et 2 boutons Raccourcis) et sa barre plein écran, barre principale intacte', b.prin.rows === 'Bureau,Plein écran,Jeu'
+      && !!k2 && JSON.stringify(c.iconWidgetsScreens[k2]) === '["cpu"]' && c.deckBarScreens[k2] === 2 && JSON.stringify(c.widgets) === JSON.stringify(main) && b.prin.dock === main.join(',')
+      && (c.savedBars || []).some((x) => x.id === (c.fsBarScreens || {})[k2] && x.widgets.includes('notes'))],
+    ['barre enregistrée sans donnée privée (widgets, icônes seules, boutons Raccourcis)', (c.savedBars || []).length === 3
       && c.savedBars.every((x) => JSON.stringify(Object.keys(x).sort()) === '["created","deckBar","iconWidgets","id","title","widgets"]') && c.savedBars[0].deckBar === 2],
     ['journal sans erreur', ![a.log, b.log].some((l) => l.split('\n').some((x) => BAD.test(x)))],
   ];

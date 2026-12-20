@@ -208,7 +208,8 @@
           (newsUnread() ? ui.sec('Nouvelle version', ui.row(`AyBar ${esc(upd.current)} installée`, '<button class="btn small primary" data-act="news">Voir les nouveautés</button>',
             entryOf(upd.current) ? changes(entryOf(upd.current).items.length) : '')) : '') +
           ui.sec('Mode de la barre',
-            ui.row('Mode', seg('profile', [['global', 'Global'], ['dev', 'Dev'], ['jeu', 'Jeu']]), 'Chaque mode garde ses propres widgets et son économie d\'énergie (aussi au clic droit sur le dock)')) +
+            ui.row('Mode', seg('profile', [['global', 'Global'], ['dev', 'Dev'], ['jeu', 'Jeu']]), 'Chaque mode garde ses propres widgets, son économie d\'énergie et le Boost (aussi au clic droit sur la barre)') +
+            ui.row('Barres enregistrées', '<button class="btn small" data-act="bars">Gérer</button>', `${(c.savedBars || []).length || 'Aucune'} · à remettre en un clic sur n'importe quel écran (clic droit sur la barre)`)) +
           ui.sec('Apparence',
             `<div class="li"><div class="styles">${STYLES.map(([v, l]) => `<button class="style-pick ${c.style === v ? 'on' : ''}" data-k="style" data-v="${v}"><i class="sw-${v}"></i>${l}</button>`).join('')}</div></div>` +
             ui.row('Clair / sombre', seg('mode', [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre'], [c.mode === 'sun' ? 'sun' : 'hours', 'Jour / nuit']]),
@@ -238,7 +239,7 @@
           ui.sec('Dock',
             ui.row('Réserver l\'espace du dock', sw('reserveSpace'), 'Les fenêtres maximisées s\'arrêtent au-dessus') +
             (c.reserveSpace === false || c.layout === 'full' ? ''
-              : ui.row('Barre pleine largeur avec une fenêtre maximisée', sw('expandOnMax'), 'Le dock s\'étend sur toute la largeur, sans espaces vides')) +
+              : ui.row('Barre sur toute la largeur avec une fenêtre agrandie', sw('expandOnMax'), 'Le dock s\'étend sur toute la largeur, sans espaces vides')) +
             ui.row('Masquer automatiquement', sw('autoHide'), `${c.cornerAction === 'desktop' ? 'Ctrl+Alt+B' : `Cadenas ${c.position === 'top' ? 'en haut' : 'en bas'} à droite ou Ctrl+Alt+B`}. Touche ${c.position === 'top' ? 'le haut' : 'le bas'} de l'écran pour le revoir${c.multiDock ? ' (écran principal)' : ''}`) +
             ui.row('Coin droit du dock', seg('cornerAction', [['lock', 'Verrou'], ['desktop', 'Bureau']]), c.cornerAction === 'desktop' ? `Clic : affiche le bureau${AY.win ? ', comme Windows 11' : ''}` : 'Clic : verrouille ou déverrouille le dock') +
             ui.row('Masquer en plein écran', sw('hideOnFullscreen'), 'Vidéos et jeux en plein écran : le dock se range') +
@@ -279,7 +280,7 @@
               <span class="li-l" style="flex:1"><span class="ellipsis">${esc(a.name)}</span><small class="ellipsis">${esc(a.sub)}</small></span></div>`).join('') +
             `<div class="li click" tabindex="0" role="button" data-act="cals"><span class="li-l" style="color:var(--accent)">${Icons.get('plus', 14, 'style="display:inline;vertical-align:-2px"')} Connecter Google, iCloud ou Outlook…</span>
               <small class="muted" style="font-size:11px">assistant en 3 étapes</small></div><small class="cal-err"></small>`, 'Google · iCloud · Outlook') +
-          ui.sec('Widgets', `<div class="li click" tabindex="0" role="button" data-act="edit"><span class="li-l" style="color:var(--accent)">${Icons.get('grid', 14, 'style="display:inline;vertical-align:-2px"')} Personnaliser le dock…</span>
+          ui.sec('Widgets', `<div class="li click" tabindex="0" role="button" data-act="edit"><span class="li-l" style="color:var(--accent)">${Icons.get('grid', 14, 'style="display:inline;vertical-align:-2px"')} Personnaliser la barre…</span>
               <small class="muted" style="font-size:11px">${active.length} widget${active.length > 1 ? 's' : ''}</small></div>` +
             ui.row('Déplacer, ajouter, retirer', '', 'Glisse les widgets directement dans le dock · Alt + glisser à tout moment · clic droit sur le dock')) +
           ui.sec('Mon compte AyBar', `<div class="pad row" style="gap:8px"><button class="btn small" style="flex:1" data-act="export">Exporter mon compte…</button>
@@ -358,6 +359,7 @@
           }
         };
         p.querySelector('[data-act=edit]').onclick = () => AY.editDock(true);
+        const barsAct = p.querySelector('[data-act=bars]'); if (barsAct) barsAct.onclick = () => AY.editDock(true, 'bars');
         p.querySelectorAll('[data-act=news]').forEach((b) => (b.onclick = () => { news = true; draw(); p.scrollTop = 0; }));
         p.querySelector('[data-act=welcome]').onclick = () => { setup = true; ctx.keepPanelOnBlur('welcome', true); draw(); };
         const sa = p.querySelector('[data-act=startup-apps]'); if (sa) sa.onclick = (e) => { e.preventDefault(); window.ay.open('ms-settings:startupapps'); };

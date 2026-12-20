@@ -195,7 +195,7 @@
   }
   Object.assign(AY, {
     boot,
-    editDock: (on = true) => K.setEdit(on),
+    editDock: (on = true, tab) => K.setEdit(on, tab),
     closePanel: () => K.closePanel(),
     togglePanel: (id, anchor, force) => K.togglePanel(id, anchor, force),
     refreshPanel: () => K.openPanel && K.renderPanel(),

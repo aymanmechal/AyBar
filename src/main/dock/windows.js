@@ -252,7 +252,7 @@ function replaceDocks() {
 bus.on('wake', () => checkSoon('réveil', 2000));
 bus.on('explorer:restarted', () => checkSoon('Explorer redémarré', 3000));
 
-// Écrans branchés, pour « Copier la barre de… » (mode personnalisation) : nom, repère par rapport à l'écran principal, définition.
+// Écrans branchés, pour « Barre d'un autre écran » (mode personnalisation, onglet Barres) : nom, repère par rapport à l'écran principal, définition.
 // Écran 2, 3… de gauche à droite. key '' = écran principal (liste `widgets`), sinon clé de la liste dans `widgetsScreens`.
 ipcMain.handle('screens:list', (e) => {
   const me = senderWin(e), prim = screen.getPrimaryDisplay(), pb = prim.bounds;

@@ -130,7 +130,13 @@ Right-click: **recent files** of the app (recent folders for Explorer), private 
 A folder has a **color** (folder panel or right-click > Color), a name, and a grid you can reorder by dragging; drag an app **out of the panel** to put it back in the dock. Deleting a folder puts its apps back where they were.
 
 ### Customizing the dock
-Right-click the dock > **Customize the dock…** (or Settings): widgets jiggle, **drag** to move, drag **out of the dock** or tap **−** to remove, drag (or click) a widget from the gallery into the dock to add it; size, position, shape and style are right there. **Alt + drag** moves a widget at any time. “Space” and “Separator” widgets group things.
+Right-click the dock > **Personnaliser la barre…** (or Settings): widgets jiggle, **drag** to move, drag **out of the dock** or tap **−** to remove. **Alt + drag** moves a widget at any time. “Space” and “Separator” widgets group things.
+The panel has three tabs:
+- **Widgets**: the gallery; drag or click a widget to add it.
+- **Barres**: the mode (Global, Dev, Jeu, main screen), your saved bars (save, put here, rename, export as `.aybar`, import), the bar of another screen, and what the bar does with a maximized window or a full-screen game. On a secondary screen, it also sets the full-screen bar.
+- **Apparence**: size, position, shape, light or dark, style.
+
+Saved bars are also in the right-click menu: the bar shown on this screen is checked.
 
 ### Claude limits (several accounts)
 Session (5 h), weekly, Opus and Sonnet usage of each Claude plan, read from the **Claude Code** login.

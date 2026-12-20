@@ -44,22 +44,29 @@ function actItems(w, acts) {
 }
 
 // Clic droit sur le dock (fond ou widget) : personnalisation, comme la barre Windows / la barre de menus du Mac
-ipcMain.on('menu:dock', (e, { id, index, name, removable, tile, iconOnly, folded, acts = [] }) => {
+ipcMain.on('menu:dock', (e, { id, index, name, removable, tile, iconOnly, folded, acts = [], bars = [] }) => {
   const w = dock.senderWin(e);
   const cmd = (o) => w && !w.isDestroyed() && w.webContents.send('dock:cmd', o);
   const tpl = actItems(w, acts);
   if (tpl.length) tpl.push({ type: 'separator' });
-  tpl.push({ label: 'Personnaliser le dock…', click: () => cmd({ cmd: 'edit' }) });
+  tpl.push({ label: 'Personnaliser la barre…', click: () => cmd({ cmd: 'edit' }) });
   if (id && removable) tpl.push({ label: `Retirer « ${name} » du dock`, click: () => cmd({ cmd: 'remove', id, index }) });
   // réglage propre à la barre de ce dock : le dock l'enregistre lui-même (il connaît son écran)
   if (tile) tpl.push({ label: `« ${name} » en icône seule dans cette barre`, type: 'checkbox', checked: !!iconOnly, click: () => cmd({ cmd: 'icon', id, on: !iconOnly }) });
   // réduite toute seule faute de place : la garder en entier (d'autres widgets sont réduits à sa place)
   if (tile && folded && !iconOnly) tpl.push({ label: `Garder « ${name} » en entier`, click: () => cmd({ cmd: 'icon', id, on: false }) });
-  tpl.push({ label: 'Mode', submenu: modes.menuItems() });
+  // barres enregistrées : remises sur l'écran de ce dock (le dock s'en charge, avec Annuler dans une bulle)
+  tpl.push({ label: 'Barres enregistrées', submenu: [
+    ...bars.map((b, i) => ({ label: String(b.label), type: 'checkbox', checked: !!b.checked, click: () => cmd({ cmd: 'bar', i }) })),
+    ...(bars.length ? [{ type: 'separator' }] : []),
+    { label: 'Enregistrer cette barre…', click: () => cmd({ cmd: 'bars', save: true }) },
+    ...(bars.length ? [{ label: 'Gérer les barres…', click: () => cmd({ cmd: 'bars' }) }] : []),
+  ] });
+  if (w === S.win) tpl.push({ label: 'Mode', submenu: modes.menuItems() }); // les modes ne changent que la barre principale
   tpl.push({ type: 'separator' });
   if (w === S.win) tpl.push({ label: 'Masquer automatiquement le dock', type: 'checkbox', checked: !!config.autoHide, accelerator: 'Ctrl+Alt+B', registerAccelerator: false, click: away.toggleAutoHide });
   if (config.reserveSpace !== false && config.layout !== 'full') // sans effet sinon (même condition que dock/maximize)
-    tpl.push({ label: 'Barre pleine largeur avec une fenêtre maximisée', type: 'checkbox', checked: config.expandOnMax !== false, click: () => cfg.update({ expandOnMax: config.expandOnMax === false }) });
+    tpl.push({ label: 'Barre sur toute la largeur avec une fenêtre agrandie', type: 'checkbox', checked: config.expandOnMax !== false, click: () => cfg.update({ expandOnMax: config.expandOnMax === false }) });
   tpl.push({ type: 'separator' });
   tpl.push({ label: 'Réglages AyBar', click: () => cmd({ cmd: 'settings' }) });
   tpl.push({ label: 'Redémarrer AyBar', click: () => bus.emit('app:restart') });
