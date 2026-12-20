@@ -1171,7 +1171,7 @@ if (!WIN) {
     const w = (ms) => new Promise((r) => setTimeout(r, ms)), p = document.querySelector('#panel'), r = {};
     for (let i = 0; i < 50 && !p.querySelector('[data-go]'); i++) await w(100);
     const vis = () => [...p.querySelectorAll('.sec')].filter((s) => !s.hidden).map((s) => s.dataset.t || 'widgets');
-    r.home = p.querySelectorAll('[data-go]').length === 7 && !vis().some((t) => t === 'Dock');
+    r.home = p.querySelectorAll('[data-go]').length === 8 && !vis().some((t) => t === 'Dock');
     p.querySelector('[data-go=dock]').click(); await w(200);
     r.page = vis().join() === 'Dock,Session,Écrans' || vis().join() === 'Dock,Windows,Écrans';
     p.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await w(200);
@@ -1180,6 +1180,16 @@ if (!WIN) {
     r.find = vis().includes('Dock') && !vis().includes('Apparence') && [...p.querySelectorAll('.li')].some((l) => !l.hidden && /Masquer en plein écran/.test(l.textContent));
     f.value = 'zzzz'; f.dispatchEvent(new Event('input')); await w(100);
     r.none = !p.querySelector('.st-none').hidden;
+    // Idées et bugs : texte tapé, aperçu du ticket GitHub avec les infos techniques
+    f.value = ''; f.dispatchEvent(new Event('input')); p.querySelector('[data-go=ideas]').click(); await w(200);
+    r.ideas = vis().join();
+    const bug = p.querySelector('[data-fb=bug]'), send = p.querySelector('[data-fb-send=bug]'), off = send.disabled;
+    bug.value = 'La barre clignote\\nquand je lance un jeu'; bug.dispatchEvent(new Event('input'));
+    p.querySelector('[data-fb-see=bug]').click(); await w(800);
+    const pre = p.querySelector('[data-fb-more=bug] .fb-pre').textContent;
+    r.bug = off && !send.disabled && /^Bug : La barre clignote\\n/.test(pre) && pre.includes('Infos techniques') && pre.includes('Écrans :');
+    const big = await window.ay.feedbackPreview({ kind: 'bug', text: 'x'.repeat(3000), tech: true });
+    r.url = big.url.startsWith('https://github.com/aymanmechal/AyBar/issues/new?title=Bug') && big.url.length <= 7000 && !big.cut;
     AY.closePanel(); AY.editDock(true);
     for (let i = 0; i < 50 && !document.querySelector('.et-find'); i++) await w(100);
     // un widget de la galerie, cherché en majuscules sans accents : il reste, les autres sont filtrés
@@ -1199,7 +1209,9 @@ if (!WIN) {
   let r = {};
   try { r = JSON.parse(/NAV (\{.*\})/.exec(log)[1]); } catch {}
   const checks = [
-    ['accueil : 7 rubriques, sections cachées', r.home],
+    ['accueil : 8 rubriques, sections cachées', r.home],
+    ['Idées et bugs : ses sections, aperçu du ticket avec les infos techniques, adresse assez courte pour GitHub',
+      r.ideas === 'Proposer une idée,Signaler un bug,Suivre les envois' && r.bug && r.url],
     ['rubrique « Dock et écrans » : ses sections seulement ; Échap revient à l\'accueil', r.page && r.back],
     ['recherche « plein écran » : la bonne ligne, rien d\'autre ; mot inconnu : message', r.find && r.none],
     ['galerie des widgets : recherche sans accents', r.gallery === 'ok'],

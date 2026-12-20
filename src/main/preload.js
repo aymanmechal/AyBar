@@ -137,6 +137,8 @@ contextBridge.exposeInMainWorld('ay', {
   replaceDock: () => invoke('dock:replace'),
   openLog: () => invoke('log:open'),
   copyDiag: () => invoke('diag:copy'),
+  feedbackPreview: (o) => invoke('feedback:preview', o),
+  feedbackSend: (o) => invoke('feedback:send', o),
 
   // coin système
   sysStatus: () => invoke('sys:status'),

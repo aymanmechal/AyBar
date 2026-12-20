@@ -151,6 +151,7 @@ const SERVICES = {
   spotify: 'media-spotify.js', spotifyView: 'media-spotify.js', // mode Spotify du panneau Média (Média)
   speedtestView: 'speedtest.js', speedtestSummary: 'speedtest.js', // test de débit (Réseau)
   settingsNav: 'settings-nav.js',                             // rubriques et recherche (Réglages)
+  settingsFeedback: 'settings-feedback.js',                   // rubrique Idées et bugs (Réglages)
   deckEditor: 'deck-edit.js',                                 // éditeur et modèles des boutons (Raccourcis)
   notesDraw: 'notes-draw.js',                                 // onglet Dessin du panneau Notes (Notes)
   timerAlarm: 'timer-alarm.js',                               // sonnerie et réveils (Focus, minuteur & chrono)

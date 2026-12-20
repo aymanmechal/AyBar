@@ -287,12 +287,14 @@
               <div class="pad" style="padding-top:0"><small class="data-st" style="color:${dataMsg && dataMsg[1] ? 'var(--bad)' : 'var(--good)'}">${dataMsg ? esc(dataMsg[0]) : ''}</small></div>` +
             ui.row('Changer de PC', '', 'Exporte ici, puis importe le fichier sur l\'autre PC. À refaire là-bas : connexions iCloud et Discord') +
             ui.row('Fichier privé', '', 'Il contient tes notes, tâches et liens d\'agenda : ne le partage pas'), 'réglages, barres, tâches, notes, événements') +
+          AY.settingsFeedback.sections(ui, upd.home) +
           ui.sec('Dépannage', fixRows(ui, c)) +
           ui.sec('À propos', about() + newsRow(ui) + (upd.status !== 'ready' ? updRows(ui) : '')) +
           `<div class="pad row" style="gap:8px;padding-top:12px">
             <button class="btn small danger" style="flex:1" data-act="quit">Quitter AyBar</button>
           </div>`;
         AY.settingsNav.mount(p);
+        AY.settingsFeedback.wire(p);
 
         const set = async (patch) => { await window.ay.setConfig(patch); draw(); };
         // retour immédiat sur le contrôle cliqué ; le redessin après l'enregistrement confirme

@@ -8,6 +8,7 @@
     { id: 'time', icon: 'calendar', name: 'Agenda, horloge et météo', sub: 'Rappels, calendriers, ville météo', secs: ['Horloge, agenda et météo', 'Calendriers'] },
     { id: 'widgets', icon: 'grid', name: 'Widgets', sub: 'Personnaliser le dock, réglages des widgets', secs: ['Widgets', 'Disques affichés'] },
     { id: 'acc', icon: 'userplus', name: 'Comptes et données', sub: 'Comptes Claude, exporter ou importer AyBar', secs: ['Comptes Claude', 'Mon compte AyBar'] },
+    { id: 'ideas', icon: 'chat', name: 'Idées et bugs', sub: 'Proposer une idée ou signaler un bug à Ayman', secs: ['Proposer une idée', 'Signaler un bug', 'Suivre les envois'] },
     { id: 'help', icon: 'sparkles', name: 'Aide et à propos', sub: 'Dépannage, version, nouveautés', secs: ['Dépannage', 'À propos'] },
   ];
   let page = '', query = '', live = null; // live : actions du dernier rendu (Échap)

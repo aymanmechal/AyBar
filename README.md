@@ -58,6 +58,8 @@ Not code-signed yet: Windows SmartScreen may warn on first run (More info → Ru
   Notes « Mettre au clair » sends the note only when you click it: to Claude Code or Codex if installed, otherwise to
   Google Gemini with your own free key (stored encrypted, never in `config.json`).
   « Relancer la session de 5 h » (off by default) sends « ok » to Claude with Haiku, through Claude Code, each time a 5-hour session ends.
+  Settings → Idées et bugs sends nothing by itself: it opens a pre-filled GitHub issue in your browser, which you read and submit.
+  For a bug you can attach version, system, screens and recent log errors (user name, PC name, home folder and e-mails masked).
 
 ## FAQ
 

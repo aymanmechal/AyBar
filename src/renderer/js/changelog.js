@@ -4,6 +4,14 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.59', date: '2026-12-20',
+    items: [
+      'Nouvelle rubrique dans les Réglages : Idées et bugs. Écris ton idée ou ton bug, puis « Envoyer sur GitHub » : la page s\'ouvre avec ton texte déjà rempli, tu relis et tu valides.',
+      'Pour un bug, AyBar peut joindre les infos techniques : version, système, écrans et dernières erreurs du journal, sans ton nom ni tes dossiers. « Voir ce qui sera envoyé » te montre tout avant.',
+      'Un lien ouvre la liste des idées et bugs déjà envoyés, pour suivre les réponses.',
+    ],
+  },
+  {
     version: '1.0.58', date: '2026-12-19',
     items: [
       'Calcul rapide devient la Calculatrice, avec deux modes : Simple (un pavé de touches) et Complet. Elle se souvient du dernier choisi.',
