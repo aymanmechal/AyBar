@@ -36,6 +36,13 @@ npm run check           # ESLint + scripts/check-arch.js + scripts/smoke.js : do
 npm run restore-taskbar # rend la barre Windows si AyBar est tombé
 ```
 
+## Tickets
+
+Les tickets sont les issues GitHub du dépôt. Quand un ticket est fini, ferme-le :
+- mets `closes #N` dans le message du commit poussé sur main : GitHub le ferme tout seul ;
+- sinon, ferme-le à la main (`gh issue close N --comment "<ce qui a été fait, version X.Y.Z>"`) ;
+- vérifie ensuite qu'il est bien fermé.
+
 ## Publier une version
 
 1. Monter `version` dans `package.json`.
