@@ -157,6 +157,10 @@
       try { r = await window.ay.everythingSearch(q, recent()); } catch { r = null; }
       if (id !== seq || !alive()) return; // une frappe plus récente a déjà sa réponse
       if (!r) show(q, hits, null, note('Everything ne répond pas. Réessaie dans un instant.', 'Réessayer', search));
+      else if (r.busy) {
+        show(q, hits, null, note('Everything prépare la liste de tes fichiers…'));
+        retry = [setTimeout(() => { if (alive()) search(); }, 1500)];
+      }
       else if (r.off && r.installed) show(q, hits, null, note('Everything n’est pas lancé : sans lui, pas de fichiers ici.', 'Lancer Everything', start));
       else if (r.off) {
         show(q, hits, null, note('Everything n’est pas installé. C’est un petit logiciel gratuit (voidtools) qui trouve n’importe quel fichier du PC en un instant.',

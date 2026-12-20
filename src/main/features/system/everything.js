@@ -26,8 +26,10 @@ const launch = (args) => {
 };
 
 // { total, items: [{ name, path, folder, size, date }] } ; { off, installed } si Everything n'est pas lancé
+// { busy } : Everything lancé mais occupé (il construit sa liste de fichiers juste après l'installation ou au démarrage)
 ipcMain.handle('everything:search', async (_e, q, recent) => {
-  const r = await native.sys.call('everything', { q: String(q || ''), recent: !!recent, max: 30 }, 4000);
+  let r;
+  try { r = await native.sys.call('everything', { q: String(q || ''), recent: !!recent, max: 30 }, 4000); } catch { return { busy: true }; }
   if (!r) return { off: true, installed: !!installed() };
   if (r.exe) exe = r.exe;
   return { total: r.total, items: r.items };
@@ -36,7 +38,7 @@ ipcMain.handle('everything:search', async (_e, q, recent) => {
 ipcMain.handle('everything:start', () => launch(['-startup']));
 ipcMain.handle('everything:show', (_e, q) => launch(['-search', String(q || '')]));
 // Recherche : Everything installé ou lancé (sinon le widget garde la recherche de Windows)
-ipcMain.handle('everything:ready', async () => !!(exe || installed()) || !!(await native.sys.call('everything', { q: '', recent: false, max: 1 }, 1500)));
+ipcMain.handle('everything:ready', async () => !!(exe || installed()) || !!(await native.sys.call('everything', { q: '', recent: false, max: 1 }, 1500).catch(() => true)));
 ipcMain.handle('search:apps', () => startApps());
 
 // Installer en un clic : installeur officiel (dernière 1.4 x64 de la page des téléchargements), signature voidtools

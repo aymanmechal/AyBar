@@ -9,6 +9,7 @@ window.AyChangelog = [
       'Le widget Recherche cherche maintenant dans AyBar : tes apps (épinglées, menu Démarrer, Store) et tous tes fichiers, dès la première lettre, grâce à Everything. Sans Everything, il ouvre la recherche de Windows comme avant.',
       'Everything n\'est pas installé ? Le bouton « Installer Everything » le télécharge sur voidtools.com et l\'installe. Windows te demande l\'autorisation une seule fois.',
       'Dans le panneau Recherche, « Recherche Windows » ouvre toujours celle de Windows.',
+      'Juste après son installation, Everything prend quelques secondes pour lister tes fichiers : le panneau te le dit et réessaie tout seul.',
     ],
   },
   {

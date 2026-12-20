@@ -1030,7 +1030,7 @@ def scenarios():
     open(os.path.join(os.environ['TEMP'], name), 'w').close()
     js = ("(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms));"
           " console.warn('EV-INSTALL ' + await window.ay.everythingInstall());"
-          f" for (let k = 0; k < 40; k++) {{ const r = await window.ay.everythingSearch('{name}', false);"
+          f" for (const t = Date.now(); Date.now() - t < 170e3;) {{ const r = await window.ay.everythingSearch('{name}', false).catch((e) => console.warn('EV-ERR ' + e.message));"
           "   if (r && r.items && r.items.length) { console.warn('EV-FOUND ' + r.items[0].path); break; } await w(1500); }"
           " console.warn('EV-READY ' + await window.ay.everythingReady()); })(); 0")
     start({'AYBAR_SNAPSHOT': shot, 'AYBAR_SNAPSHOT_JS': js, 'AYBAR_SNAPSHOT_QUIT': '0'}, wait=3)
