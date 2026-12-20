@@ -9,12 +9,19 @@
     },
   });
 
+  // Recherche : sous Windows, avec Everything installé, le panneau d'AyBar (apps + fichiers, widgets/everything.js) ;
+  // sans Everything, la recherche de Windows (Win+S)
   AY.register({
-    id: 'search', icon: 'search', name: 'Recherche', category: 'Barre', tip: AY.win ? 'Rechercher (Win+S)' : 'Rechercher (Super)',
-    render(el) {
+    id: 'search', icon: 'search', name: 'Recherche', category: 'Barre', tip: AY.win ? 'Rechercher une app ou un fichier' : 'Rechercher (Super)',
+    ...(AY.win && { panelManual: true, panelWidth: 420, panel: (p, ctx) => AY.searchPanel(p, ctx, { apps: true }) }),
+    render(el, ctx) {
       el.classList.add('clickable');
       el.innerHTML = Icons.get('search', 17);
-      el.addEventListener('click', () => window.ay.search());
+      el.addEventListener('click', async () => {
+        if (!AY.win) return window.ay.search();
+        if (ctx.panelAnchor === el) return ctx.closePanel();
+        if (await window.ay.everythingReady().catch(() => false)) ctx.openPanel(el); else window.ay.search();
+      });
     },
   });
 

@@ -11,6 +11,7 @@ const { norm2, uid, expandEnv, isWebApp, ownsId } = require('../../core/util');
 const proc = require('../../core/proc');
 const native = require('../../platform/native');
 const { readLink } = require('../../platform/shortcut');
+const { startApps, startAppName } = require('./startapps');
 
 // ---------------- Applications ----------------
 const iconCache = new Map();
@@ -58,16 +59,8 @@ const pinKey = (p) => norm2(p);
 
 
 // Apps du Store épinglées dans la barre Windows : elles n'ont pas de .lnk, seulement une entrée
-// dans le registre (Taskband\Favorites). On en extrait les AppUserModelID + leur nom (Get-StartApps).
+// dans le registre (Taskband\Favorites). On en extrait les AppUserModelID + leur nom (Get-StartApps, apps/startapps.js).
 let storePinCache = { at: 0, list: [] };
-const startAppNames = new Map();
-let startAppsLoading = null;
-function loadStartApps() {
-  if (!startAppsLoading) startAppsLoading = proc.psOut('[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-StartApps | ConvertTo-Json -Compress', 20000).then((s) => {
-    try { for (const a of [].concat(JSON.parse(s) || [])) if (a && a.AppID) startAppNames.set(String(a.AppID).toLowerCase(), a.Name); } catch {}
-  });
-  return startAppsLoading;
-}
 async function storePins() {
   if (Date.now() - storePinCache.at < 10 * 60e3) return storePinCache.list;
   // reg.exe (léger) plutôt que PowerShell : réponse en ~50 ms au lieu de plusieurs secondes
@@ -79,11 +72,11 @@ async function storePins() {
     for (const m of txt.matchAll(/[A-Za-z0-9][\w.\-]*_[a-z0-9]{13}![A-Za-z][\w.\-]*/g)) if (!list.includes(m[0])) list.push(m[0]);
   } catch {}
   // noms lisibles (Get-StartApps, lent) chargés en tâche de fond : un nom provisoire en attendant
-  if (list.length) loadStartApps();
+  if (list.length) startApps();
   storePinCache = { at: Date.now(), list };
   return list;
 }
-const aumidName = (id) => startAppNames.get(id.toLowerCase()) || id.split('!').pop().replace(/^Microsoft\./i, '').replace(/([a-z])([A-Z])/g, '$1 $2');
+const aumidName = (id) => startAppName(id) || id.split('!').pop().replace(/^Microsoft\./i, '').replace(/([a-z])([A-Z])/g, '$1 $2');
 
 // Une seule rangée d'apps épinglées : celles de la barre Windows + celles ajoutées dans AyBar,
 // dans l'ordre choisi par l'utilisateur. « Désépingler » marche pour les deux.
@@ -143,7 +136,7 @@ function windowsUnpin(lnk) {
 async function seedPins(list) {
   config.seededPins = true;
   const have = new Set((await pinnedApps()).map((x) => x.key));
-  if (list.some((w) => w.aumid)) await loadStartApps();   // vrais noms des apps du Store
+  if (list.some((w) => w.aumid)) await startApps();   // vrais noms des apps du Store
   const add = [];
   for (const w of list) {
     const store = ownsId(w);

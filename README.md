@@ -60,6 +60,7 @@ Not code-signed yet: Windows SmartScreen may warn on first run (More info → Ru
   « Relancer la session de 5 h » (off by default) sends « ok » to Claude with Haiku, through Claude Code, each time a 5-hour session ends.
   Settings → Idées et bugs sends nothing by itself: it opens a pre-filled GitHub issue in your browser, which you read and submit.
   For a bug you can attach version, system, screens and recent log errors (user name, PC name, home folder and e-mails masked).
+  « Installer Everything » (Everything and Search widgets) downloads the official Everything installer from voidtools.com, only when you click it.
 
 ## FAQ
 
@@ -101,14 +102,14 @@ and gives it back when AyBar quits, even after a crash (`npm run restore-taskbar
 - Windows taskbar **hidden**, **auto-hidden** or **visible** (restored on exit, even after a crash)
 - **Several screens**: a compact dock on each extra screen (Start, Search, Task view, Apps, Clock) showing the windows of
   that screen, with its own reserved space and full-screen hiding. Settings → Behaviour. Each screen has its own widget list
-  (`widgetsScreens` in config.json; `widgetsSecondary` until the screen gets its own), and Customize → « Copier la barre de… »
+  (`widgetsScreens` in config.json; `widgetsSecondary` until the screen gets its own), and Personnaliser la barre → Barres → « Barre d'un autre écran »
   copies another screen's list. Test on one screen: `AYBAR_FAKE_SECONDARY=1` (or `2` for three screens) shows simulated secondary docks at the top.
-- Widgets: Start, Search, **Task view**, Apps **& folders**, Weather, **Claude**, CPU, RAM, **GPU**, **Storage (all drives)**, Battery,
+- Widgets: Start, **Search** (apps and files with Everything, otherwise Windows search), **Task view**, Apps **& folders**, Weather, **Claude**, CPU, RAM, **GPU**, **Storage (all drives)**, Battery,
   **Focus / Timer / Stopwatch** (one tile), **Todos**, Notes, **Agenda**, Clock & **calendar**, Show desktop, Separator, Settings,
   **System corner** (hidden icons `^`, keyboard language, network, sound, notifications), Sound / Mic / Network / Now playing
   as separate tiles, **Recycle bin**, **Light/dark theme**, **World clocks**, **Active processes** (kill), Screenshot, Clipboard history,
   **Brightness**, **Screen time**, **ChatGPT / Gemini / Cursor limits**, **Day timeline**,
-  **Everything file search** (needs [Everything](https://www.voidtools.com) running)
+  **Everything file search** ([Everything](https://www.voidtools.com), installed in one click if missing)
 
 Full feature checklist (what a taskbar must do, what is done, what is missing): [docs/CDC.md](docs/CDC.md).
 

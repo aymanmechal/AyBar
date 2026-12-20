@@ -29,6 +29,7 @@ Chaque scénario lance AyBar, provoque un incident réel et vérifie l'état de 
  31. démarrage de Windows : écran 1024x768 puis rendu, Explorer redémarré, fenêtre du dock déplacée => dock recollé au bas ;
      « Redémarrer AyBar » : nouvelle instance, barre Windows recachée.
  13. coût de la barre Windows cachée : processeur d'Explorer et d'AyBar sur 30 s, barre affichée (relevé, jamais en échec).
+ 14. Everything installé en un clic (installeur signé de voidtools, avec son service), puis un fichier trouvé.
 La config est sauvegardée puis restaurée. Code de sortie 1 en cas d'échec.
 """
 import ctypes, ctypes.wintypes, glob, json, os, re, shutil, subprocess, sys, time, winreg
@@ -1022,6 +1023,25 @@ def scenarios():
     print(f'     PERF barre Windows cachée, 30 s : processeur % (de toute la machine, {os.cpu_count()} cœurs) {pct} ; barre Windows vue {shown} fois', flush=True)
     quit_app()
     set_cfg(taskbarMode='off')
+
+    # 14. Everything installé en un clic (installeur signé de voidtools, service compris), puis un fichier trouvé.
+    # En dernier : son indexation des disques ne doit pas gêner les relevés plus haut.
+    name = f'aybar-robust-{int(time.time())}.txt'
+    open(os.path.join(os.environ['TEMP'], name), 'w').close()
+    js = ("(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms));"
+          " console.warn('EV-INSTALL ' + await window.ay.everythingInstall());"
+          f" for (let k = 0; k < 40; k++) {{ const r = await window.ay.everythingSearch('{name}', false);"
+          "   if (r && r.items && r.items.length) { console.warn('EV-FOUND ' + r.items[0].path); break; } await w(1500); }"
+          " console.warn('EV-READY ' + await window.ay.everythingReady()); })(); 0")
+    start({'AYBAR_SNAPSHOT': shot, 'AYBAR_SNAPSHOT_JS': js, 'AYBAR_SNAPSHOT_QUIT': '0'}, wait=3)
+    t0 = time.time()
+    while time.time() - t0 < 180 and 'EV-READY' not in log_text(): time.sleep(1)
+    got = [l for l in log_text().splitlines() if 'EV-' in l or 'everything' in l]
+    svc = subprocess.run('sc query Everything', shell=True, capture_output=True, text=True).stdout
+    expect('Everything : installé par AyBar (signature voidtools), service lancé, fichier trouvé',
+           any('EV-INSTALL ok' in l for l in got) and 'RUNNING' in svc and any('EV-FOUND' in l and name in l for l in got) and any('EV-READY true' in l for l in got),
+           f'{time.time() - t0:.0f} s ; journal {got[-6:]} ; service {svc.strip()[-120:]}')
+    quit_app()
 
 
 def main():

@@ -4,6 +4,14 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.62', date: '2026-12-20',
+    items: [
+      'Le widget Recherche cherche maintenant dans AyBar : tes apps (épinglées, menu Démarrer, Store) et tous tes fichiers, dès la première lettre, grâce à Everything. Sans Everything, il ouvre la recherche de Windows comme avant.',
+      'Everything n\'est pas installé ? Le bouton « Installer Everything » le télécharge sur voidtools.com et l\'installe. Windows te demande l\'autorisation une seule fois.',
+      'Dans le panneau Recherche, « Recherche Windows » ouvre toujours celle de Windows.',
+    ],
+  },
+  {
     version: '1.0.61', date: '2026-12-20',
     items: [
       'Personnaliser la barre est rangé en trois onglets : Widgets, Barres et Apparence. Le haut du panneau dit quel écran tu modifies, et dans quel mode.',
