@@ -365,12 +365,24 @@ def scenarios():
     term = 'Microsoft.WindowsTerminal_8wekyb3d8bbwe'
     has = subprocess.run(['powershell', '-NoProfile', '-Command', f"(Get-AppxPackage Microsoft.WindowsTerminal).PackageFamilyName"], capture_output=True, text=True).stdout.strip()
     if has == term:
-        subprocess.run('taskkill /f /im WindowsTerminal.exe', shell=True, capture_output=True)
+        # l'agent de la CI tourne lui-même dans un Terminal : seule la fenêtre ouverte ici est fermée, jamais le processus
+        def terminals():
+            found, buf = [], ctypes.create_unicode_buffer(64)
+            cb = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.wintypes.HWND, ctypes.wintypes.LPARAM)
+            def one(h, _):
+                if u.IsWindowVisible(h) and u.GetClassNameW(h, buf, 64) and buf.value == 'CASCADIA_HOSTING_WINDOW_CLASS': found.append(h)
+                return True
+            u.EnumWindows(cb(one), 0)
+            return set(found)
+        before = terminals()
         start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-adm.png'), 'AYBAR_SNAPSHOT_QUIT': '0',
                'AYBAR_SNAPSHOT_JS': f"window.ay.launch({json.dumps('shell:AppsFolder' + chr(92) + term + '!App')}, true); 0"}, wait=14)
-        pids = [int(l.split(',')[1].strip('"')) for l in subprocess.run('tasklist /fi "imagename eq WindowsTerminal.exe" /fo csv /nh', shell=True, capture_output=True, text=True).stdout.splitlines() if 'terminal' in l.lower()]
+        new = terminals() - before
+        pids = []
+        for h in new:
+            pid = ctypes.c_ulong(0); u.GetWindowThreadProcessId(h, ctypes.byref(pid)); pids.append(pid.value)
         expect('administrateur : app du Store lancée', pids and all(elevated(p) for p in pids) and any('lancer en administrateur shell:' in l for l in log_text().splitlines()), f'Terminal {pids} ; journal={[l for l in log_text().splitlines() if "lancer" in l][-2:]}')
-        subprocess.run('taskkill /f /im WindowsTerminal.exe', shell=True, capture_output=True)
+        for h in new: u.PostMessageW(h, 0x0010, 0, 0)   # WM_CLOSE
         quit_app()
     else: print('     Terminal absent de cette machine : app du Store en administrateur non testée', flush=True)
 
