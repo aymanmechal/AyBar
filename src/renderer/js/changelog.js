@@ -4,6 +4,18 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.63', date: '2026-12-22',
+    items: [
+      'Mode cinéma : « Assombri » marche de nouveau. Le bouton de chaque écran le mettait toujours au noir.',
+      'Mode cinéma refait, écran par écran : un plan de tes écrans, et pour chacun Allumé, Assombri ou Noir, avec une réglette pour l\'intensité. Chaque écran a aussi son réglage « Pendant un film ».',
+      'Le mode cinéma automatique marche aussi quand le film est sur un autre écran que le principal. Un écran qui est lui-même en plein écran n\'est plus éteint.',
+      'Nouveau widget AirPods (catégorie Son et musique) : batterie de chaque écouteur et du boîtier, connexion en un clic. En option, la lecture se met en pause quand tu enlèves un écouteur.',
+      'Les niveaux des AirPods s\'affichent aussi dans Réseau → Appareils Bluetooth.',
+      'Clic droit → « Exécuter en tant qu\'administrateur » marche maintenant pour les apps rangées dans un dossier et pour les apps du Store qui le permettent (Terminal, par exemple).',
+      'Son, réseau et icônes cachées : ils ne se bloquent plus plusieurs secondes quand une app de musique ou la carte graphique met du temps à répondre.',
+    ],
+  },
+  {
     version: '1.0.62', date: '2026-12-20',
     items: [
       'Le widget Recherche cherche maintenant dans AyBar : tes apps (épinglées, menu Démarrer, Store) et tous tes fichiers, dès la première lettre, grâce à Everything. Sans Everything, il ouvre la recherche de Windows comme avant.',

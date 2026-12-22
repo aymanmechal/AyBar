@@ -2,7 +2,7 @@
   "name": "aybar",
   "productName": "AyBar",
   "desktopName": "aybar.desktop",
-  "version": "1.0.62",
+  "version": "1.0.63",
   "description": "Le dock qui remplace la barre des tâches de Windows",
   "homepage": "https://github.com/aymanmechal/AyBar",
   "aybarSite": "https://aymanmechal.github.io/aybar-site/",
@@ -12,7 +12,7 @@
   "scripts": {
     "start": "electron .",
     "lint": "eslint src eslint.config.js",
-    "check": "eslint src eslint.config.js && node scripts/check-arch.js && node scripts/smoke.js",
+    "check": "eslint src eslint.config.js && node scripts/check-arch.js && node scripts/unit.js && node scripts/smoke.js",
     "test:ui": "python scripts/ui-test.py",
     "restore-taskbar": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/restore-taskbar.ps1",
     "dist": "electron-builder --win --publish never",

@@ -12,6 +12,7 @@ const proc = require('../../core/proc');
 const native = require('../../platform/native');
 const { readLink } = require('../../platform/shortcut');
 const { startApps, startAppName } = require('./startapps');
+const { canAdmin } = require('./admin');
 
 // ---------------- Applications ----------------
 const iconCache = new Map();
@@ -402,8 +403,8 @@ function launchPath(p) {
 }
 
 // Exécuter en tant qu'administrateur (Ctrl+Maj+clic, comme Windows) : Windows affiche sa demande de confirmation (UAC)
-function launchAdmin(p) {
-  if (!p || /^shell:/i.test(p) || !/\.(exe|lnk|bat|cmd)$/i.test(p)) return launchPath(p); // app du Store : pas d'élévation possible
+async function launchAdmin(p) {
+  if (!(await canAdmin(p))) return launchPath(p); // app du Store qui n'est pas un vrai programme : pas d'élévation possible
   log('lancer en administrateur', p);
   return proc.psOut(`Start-Process -FilePath '${expandEnv(p).replace(/'/g, "''")}' -Verb RunAs`, 60000).catch((e) => log('administrateur refusé ou annulé', e.message));
 }

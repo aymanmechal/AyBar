@@ -138,6 +138,11 @@
   }
   const btIcon = (d, size) => Icons.get(BT_KINDS[btKind(d)][0], size);
   const battery = (v) => `<span class="bt-bat" title="Batterie"><i style="width:${clamp(v / 100) * 100}%"></i></span>${v}\u202f%`;
+  // AirPods : niveau de chaque écouteur (pods, voir features/system/airpods.js ; boîtier : widget AirPods) ; sinon la batterie de Windows
+  const levels = (d) => {
+    const l = d.pods ? [['G', d.pods.left], ['D', d.pods.right], ['', d.pods.single]].filter(([, v]) => v != null) : [];
+    return l.length ? l.map(([n, v]) => `${n} ${v}\u202f%`.trim()).join(' · ') : d.connected && d.battery >= 0 ? battery(d.battery) : '';
+  };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // dernière réponse du helper, partagée par les vues : { radio: 'On' | 'Off' | 'Disabled' | 'absent', devices: [...] } ou null
   const bt = { last: null };
@@ -180,7 +185,7 @@
         return `<div class="bt-row ask" data-id="${esc(d.id)}"><span class="bt-t"><b class="ellipsis">Oublier « ${esc(d.name)} » ?</b><small>Il faudra l'appairer à nouveau.</small></span>
           <span class="bt-act"><button class="btn small" data-act="cancel">Annuler</button><button class="btn small danger" data-act="forget">Oublier</button></span></div>`;
       }
-      const state = u.busy || (d.connected ? `Connecté${d.battery >= 0 ? ` · ${battery(d.battery)}` : ''}` : 'Non connecté');
+      const state = u.busy || (d.connected && d.pods && levels(d)) || [d.connected ? 'Connecté' : 'Non connecté', levels(d)].filter(Boolean).join(' · ');
       return `<div class="bt-row${d.connected ? ' on' : ''}${u.busy ? ' busy' : ''}" data-id="${esc(d.id)}">
         <span class="bt-ic">${btIcon(d, 18)}</span>
         <span class="bt-t"><b class="ellipsis">${esc(d.name || 'Appareil sans nom')}</b><small>${state}</small>${u.err ? `<em class="bt-err">${esc(u.err)}</em>` : ''}</span>

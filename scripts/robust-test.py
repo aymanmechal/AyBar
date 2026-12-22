@@ -361,6 +361,41 @@ def scenarios():
     expect('administrateur : app lancée', pids and all(el) and any('lancer en administrateur' in l for l in log_text().splitlines()), f'notepad {pids} élevé={el} ; journal={[l for l in log_text().splitlines() if "administrateur" in l][-2:]}')
     subprocess.run('taskkill /f /im notepad.exe', shell=True, capture_output=True)
     quit_app()
+    # app du Store (Terminal), si la machine l'a : même demande, par shell:AppsFolder
+    term = 'Microsoft.WindowsTerminal_8wekyb3d8bbwe'
+    has = subprocess.run(['powershell', '-NoProfile', '-Command', f"(Get-AppxPackage Microsoft.WindowsTerminal).PackageFamilyName"], capture_output=True, text=True).stdout.strip()
+    if has == term:
+        subprocess.run('taskkill /f /im WindowsTerminal.exe', shell=True, capture_output=True)
+        start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-adm.png'), 'AYBAR_SNAPSHOT_QUIT': '0',
+               'AYBAR_SNAPSHOT_JS': f"window.ay.launch({json.dumps('shell:AppsFolder' + chr(92) + term + '!App')}, true); 0"}, wait=14)
+        pids = [int(l.split(',')[1].strip('"')) for l in subprocess.run('tasklist /fi "imagename eq WindowsTerminal.exe" /fo csv /nh', shell=True, capture_output=True, text=True).stdout.splitlines() if 'terminal' in l.lower()]
+        expect('administrateur : app du Store lancée', pids and all(elevated(p) for p in pids) and any('lancer en administrateur shell:' in l for l in log_text().splitlines()), f'Terminal {pids} ; journal={[l for l in log_text().splitlines() if "lancer" in l][-2:]}')
+        subprocess.run('taskkill /f /im WindowsTerminal.exe', shell=True, capture_output=True)
+        quit_app()
+    else: print('     Terminal absent de cette machine : app du Store en administrateur non testée', flush=True)
+
+    # 9 bis. Mode cinéma : « Assombri » assombrit vraiment l'écran (luminosité mesurée sur des pixels), « Noir » l'éteint
+    def light():
+        g, u32 = ctypes.windll.gdi32, ctypes.windll.user32
+        g.GetPixel.restype = ctypes.c_uint32
+        dc = u32.GetDC(0)
+        px = [g.GetPixel(dc, x, y) for x in range(100, 1000, 90) for y in range(100, 600, 70)]
+        u32.ReleaseDC(0, dc)
+        return sum((p & 255) + (p >> 8 & 255) + (p >> 16 & 255) for p in px) / len(px) / 3
+    # une page claire en fond : un bureau noir ne permettrait pas de voir la différence
+    white = subprocess.Popen([sys.executable, '-c', "import tkinter as t; r=t.Tk(); r.configure(bg='white'); r.geometry('1100x700+0+0'); r.overrideredirect(1); r.mainloop()"])
+    js = ("(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); const s = (await window.ay.cinema()).screens[0];"
+          " await window.ay.cinemaDim(s.id, 50); console.warn('CN-on'); await w(5000); await window.ay.cinemaScreen(s.id, 'dim'); await w(1500); console.warn('CN-dim'); await w(5000);"
+          " await window.ay.cinemaScreen(s.id, 'black'); await w(1500); console.warn('CN-black'); await w(5000); await window.ay.cinemaScreen(s.id, 'on'); await w(1000); console.warn('CN-fin'); })(); 0")
+    start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-cinema.png'), 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_JS': js}, wait=2)
+    lum = {}
+    for step in ('CN-on', 'CN-dim', 'CN-black', 'CN-fin'):
+        t0 = time.time()
+        while time.time() - t0 < 40 and step not in log_text(): time.sleep(0.2)
+        time.sleep(1); lum[step] = round(light())
+    white.kill()
+    expect('mode cinéma : assombri à moitié, noir, puis rallumé (pixels)', lum['CN-on'] > 200 and 0.35 < lum['CN-dim'] / lum['CN-on'] < 0.65 and lum['CN-black'] < 12 and lum['CN-fin'] > 200, f'luminosité {lum}')
+    quit_app()
 
 
     # 10. AyBar tué de force (Gestionnaire des tâches) ou planté : le helper voit son entrée fermée et rend la barre Windows
@@ -745,6 +780,9 @@ def scenarios():
             for c, a in (('bt-connect', {'id': BOGUS, 'on': True}), ('bt-forget', {'id': BOGUS}), ('bt-radio', {'on': True})):
                 r, dt = call(c, a)
                 expect(f'bluetooth ({label}) : {c} sans appareil, erreur claire et rapide', isinstance(r, str) and r.startswith('erreur') and dt < 20, f'{str(r)[:200]} en {dt:.1f} s')
+            if label == 'hote natif':
+                r, dt = call('airpods', {})
+                expect('AirPods : ecoute demandee sans adaptateur, reponse rapide', (isinstance(r, list) or str(r).startswith('erreur')) and dt < 5, f'{str(r)[:200]} en {dt:.1f} s')
             r, dt = call('audio', {})
             expect(f'bluetooth ({label}) : helper toujours disponible ensuite', isinstance(r, dict) or r is None, f'{str(r)[:120]} en {dt:.1f} s')
         finally:

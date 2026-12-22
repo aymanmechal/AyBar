@@ -96,11 +96,13 @@ const DEFAULT_CONFIG = {
   savedBars: [],               // barres enregistrées (mode personnalisation) : [{ id, title, created (ms), widgets, iconWidgets, deckBar }]
   fsBarScreens: {},            // clé de l'écran secondaire -> id d'une barre enregistrée, montrée quand l'écran principal est en plein écran
   toastScreen: 'auto',         // bulles d'AyBar : 'auto' (écran principal, un autre s'il est en plein écran), '' (principal) ou clé d'écran
-  cinema: false,               // mode cinéma : écran principal en plein écran depuis 3 s -> les autres écrans passent au noir (features/cinema)
-  cinemaShade: 'black',        // 'black' (noir complet) | 'dim' (assombris, on devine encore leur contenu)
+  cinema: false,               // mode cinéma : un écran en plein écran depuis 3 s -> les autres s'éteignent ou s'assombrissent (features/cinema)
+  cinemaScreens: {},           // réglages par écran : clé de l'écran (monKey) -> { film: 'on' | 'dim' | 'black', dim: 10 à 95 }
+  cinemaShade: 'black',        // écrans sans réglage, pendant un film : 'black' (noir complet) | 'dim' (assombris)
   cinemaWake: 'click',         // les écrans se rallument : 'click' (clic dessus) | 'mouse' (dès que la souris arrive dessus)
-  cinemaDim: 85,               // assombris : 50 (léger) | 70 (moyen) | 85 (fort), en % de noir
-  cinemaThrough: false,        // assombris et utilisables : les clics passent à travers le voile (retiré depuis le widget)
+  cinemaDim: 70,               // écrans sans réglage : force de l'assombrissement, en % de noir
+  cinemaThrough: true,         // assombris et utilisables : les clics passent à travers le voile (retiré depuis le widget)
+  airpodsPause: false,         // pause quand un écouteur AirPods quitte l'oreille, reprise quand il y revient (features/system/airpods)
   discordSolo: [],             // « Rien que Discord » en cours : apps coupées par AyBar, à rallumer
 };
 const STYLES = ['peche', 'glass', 'liquid', 'solid', 'midnight', 'pop', 'mocha', 'terminal', 'clay'];
@@ -141,7 +143,6 @@ function update(patch) {
   if ('mode' in patch && !MODES.includes(patch.mode)) delete patch.mode;
   if ('cinemaShade' in patch && !['black', 'dim'].includes(patch.cinemaShade)) delete patch.cinemaShade;
   if ('cinemaWake' in patch && !['click', 'mouse'].includes(patch.cinemaWake)) delete patch.cinemaWake;
-  if ('cinemaDim' in patch && ![50, 70, 85].includes(patch.cinemaDim)) delete patch.cinemaDim;
   for (const k of ['dayStart', 'nightStart']) if (k in patch && !isTime(patch[k])) delete patch[k];
   if ('sunPos' in patch && patch.sunPos !== null) { const p = cleanPos(patch.sunPos); if (p) patch.sunPos = p; else delete patch.sunPos; }
   const prev = { ...config };

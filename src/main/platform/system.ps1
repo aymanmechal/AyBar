@@ -147,7 +147,7 @@ public static class AySys {
   }
 
   // ================= Son =================
-  static IMMDeviceEnumerator en;
+  [ThreadStatic] static IMMDeviceEnumerator en; // un par fil : l'hôte natif lit le son et le Bluetooth dans deux fils
   static IMMDeviceEnumerator En() { if (en == null) en = (IMMDeviceEnumerator)new AyMMDeviceEnumerator(); return en; }
   static Guid IID_EPV = new Guid("5CDF2C82-841E-4546-9722-0CF74078229A");
   static Guid IID_METER = new Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064");

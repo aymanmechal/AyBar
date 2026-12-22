@@ -69,7 +69,10 @@ bus.on('dock:loaded', (w) => { if (w !== S.win && S.mainFs) w.webContents.send('
 // ---------------- Verrou de chaque barre secondaire : masquage automatique propre à son écran ----------------
 // Même comportement que la barre principale : rangée hors de l'écran, révélée en touchant le bord, rangée quand la souris part
 const secAuto = (d) => !d.display.fake && !!(config.autoHideScreens || {})[dock.monKey(d.display)];
-function secSync(d) { setSecAway(d, !!d.fsAway || (secAuto(d) && !d.peek)); }
+function secSync(d) {
+  if (d.fsTold !== !!d.fsAway) { d.fsTold = !!d.fsAway; bus.emit('dock:secfs', dock.monKey(d.display), d.fsTold); } // mode cinéma
+  setSecAway(d, !!d.fsAway || (secAuto(d) && !d.peek));
+}
 function secZone(d, p) {
   const b = d.display.bounds, top = config.position === 'top';
   return { inX: p.x >= b.x && p.x < b.x + b.width, dist: top ? p.y - b.y : b.y + b.height - 1 - p.y };

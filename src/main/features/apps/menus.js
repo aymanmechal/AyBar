@@ -17,6 +17,7 @@ const bus = require('../../core/bus');
 const mouse = require('../../dock/mouse');
 const ctxMenu = require('../../dock/menu');
 const pinStore = require('./pins');
+const { canAdmin } = require('./admin');
 const { splitArgs, uid, ownsId } = require('../../core/util');
 const appsWin = require('./windows');
 const WIN = process.platform === 'win32';
@@ -129,6 +130,7 @@ async function menuIcon(file, isDir) {
   if (!menuIconCache.has(k)) menuIconCache.set(k, app.getFileIcon(file, { size: 'small' }).then((i) => (i.isEmpty() ? undefined : i.resize({ width: 16, height: 16 }))).catch(() => undefined));
   return Promise.race([menuIconCache.get(k), new Promise((r) => setTimeout(r, 400))]);
 }
+const adminItem = async (p) => ((await canAdmin(p)) ? [{ label: 'Exécuter en tant qu\'administrateur', click: () => pinStore.launchAdmin(p) }] : []);
 const BROWSERS = { 'chrome.exe': '--incognito', 'msedge.exe': '--inprivate', 'brave.exe': '--incognito', 'vivaldi.exe': '--incognito', 'opera.exe': '--private', 'firefox.exe': '-private-window' };
 async function jumpList(item) {
   const exe = exeBase(item.path) || exeBase(item.target);
@@ -141,11 +143,8 @@ async function jumpList(item) {
     rec.forEach((o, i) => out.push({ label: o.name.length > 48 ? o.name.slice(0, 46) + '…' : o.name, toolTip: o.file, icon: icons[i], click: () => shell.openPath(o.file) }));
   }
   const exePath = /\.exe$/i.test(item.target || '') ? item.target : /\.exe$/i.test(item.path || '') ? item.path : '';
-  const adminPath = item.lnk || exePath;
-  if (adminPath && !/\\WindowsApps\\/i.test(adminPath)) {
-    if (out.length) out.push({ type: 'separator' });
-    out.push({ label: 'Exécuter en tant qu\'administrateur', click: () => pinStore.launchAdmin(adminPath) });
-  }
+  const admin = await adminItem(item.lnk || (ownsId(item) ? 'shell:AppsFolder\\' + item.aumid : exePath));
+  if (admin.length) out.push(...(out.length ? [{ type: 'separator' }] : []), ...admin);
   if (BROWSERS[exe] && exePath) {
     out.push({ label: 'Nouvelle fenêtre de navigation privée', click: () => spawn(exePath, [BROWSERS[exe]], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref() });
   }
@@ -174,7 +173,7 @@ ipcMain.handle('apps:openWith', async (_e, it) => {
   return true;
 });
 ipcMain.handle('file:info', (_e, files) => (files || []).map((f) => { try { return { path: f, dir: fs.statSync(f).isDirectory() }; } catch { return { path: f, dir: false }; } }));
-ipcMain.on('menu:pin', (_e, { id, appIndex, acts = [] }) => {
+ipcMain.on('menu:pin', async (_e, { id, appIndex, acts = [] }) => {
   log('menu d\'épingle demandé', id);
   pinStore.setMenuSender(dock.senderWin(_e));
   const pins = config.pins || [];
@@ -186,7 +185,7 @@ ipcMain.on('menu:pin', (_e, { id, appIndex, acts = [] }) => {
   const tpl = [];
   if (appIndex != null && p.type === 'folder') {
     const a = p.apps[appIndex]; if (!a) return;
-    tpl.push({ label: 'Ouvrir', click: () => open(a.path, a.name) });
+    tpl.push({ label: 'Ouvrir', click: () => open(a.path, a.name) }, ...await adminItem(a.path));
     if (!/^shell:/i.test(a.path)) tpl.push({ label: 'Ouvrir l\'emplacement', click: () => shell.showItemInFolder(pinStore.targetOf(a.path) || a.path) });
     tpl.push({ type: 'separator' });
     if (acts.length) tpl.push(...actItems(dock.senderWin(_e), acts), { type: 'separator' }); // app ouverte : Fermer…
@@ -208,7 +207,7 @@ ipcMain.on('menu:pin', (_e, { id, appIndex, acts = [] }) => {
     tpl.push({ label: 'Supprimer le dossier (garder les apps)', danger: true, click: () => pinStore.folderDelete(id) });
     tpl.push({ label: 'Supprimer le dossier et ses apps', danger: true, click: () => pinStore.folderDeleteAll(id) });
   } else {
-    tpl.push({ label: 'Ouvrir', click: () => open(p.path, p.name) });
+    tpl.push({ label: 'Ouvrir', click: () => open(p.path, p.name) }, ...await adminItem(p.path));
     if (!/^shell:/i.test(p.path)) tpl.push({ label: 'Ouvrir l\'emplacement', click: () => shell.showItemInFolder(p.path) });
     tpl.push({ type: 'separator' });
     tpl.push({ label: 'Désépingler', click: () => pinStore.setPins(pins.filter((x) => x.id !== id)) });

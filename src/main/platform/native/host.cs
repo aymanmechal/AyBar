@@ -9,12 +9,15 @@ using System.Text;
 using System.Linq;
 using System.Collections;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Globalization;
+using System.Threading;
 using System.Web.Script.Serialization;
 #if !NOMEDIA
 using Windows.Media.Control;
 using Windows.Storage.Streams;
 using Windows.Devices.Bluetooth;
+using Windows.Devices.Bluetooth.Advertisement;
 using Windows.Devices.Enumeration;
 using Windows.Devices.Radios;
 #endif
@@ -45,18 +48,46 @@ public static class AyHost {
         id = req.ContainsKey("id") ? req["id"] : 0;
         var a = req.ContainsKey("args") ? req["args"] as Dictionary<string, object> : null;
         string cmd = req.ContainsKey("cmd") ? Convert.ToString(req["cmd"]) : "";
-        string res = mode == "system" ? Sys(cmd, a) : Helper(cmd, a);
-        Write("{\"id\":" + Num(id) + ",\"ok\":true,\"result\":" + (res ?? "null") + "}");
-      } catch (Exception e) {
-        var ex = e is System.Reflection.TargetInvocationException && e.InnerException != null ? e.InnerException : e;
-        Write("{\"id\":" + Num(id) + ",\"ok\":false,\"error\":" + J(ex.Message) + "}");
-      }
+        string lane = mode == "system" ? Lane(cmd) : "";
+        object rid = id;
+        if (lane != "") OnLane(lane, () => Reply(rid, () => Sys(cmd, a)));
+        else Reply(rid, () => mode == "system" ? Sys(cmd, a) : Helper(cmd, a));
+      } catch (Exception e) { Fail(id, e); }
     }
     if (mode == "helper") AyNative.HostEnd(); // AyBar tué ou planté : la barre Windows revient
     return 0;
   }
 
   static void Write(string s) { Console.Out.WriteLine(s); Console.Out.Flush(); }
+  static void Reply(object id, Func<string> run) {
+    try { Write("{\"id\":" + Num(id) + ",\"ok\":true,\"result\":" + (run() ?? "null") + "}"); } catch (Exception e) { Fail(id, e); }
+  }
+  static void Fail(object id, Exception e) {
+    var ex = e is System.Reflection.TargetInvocationException && e.InnerException != null ? e.InnerException : e;
+    Write("{\"id\":" + Num(id) + ",\"ok\":false,\"error\":" + J(ex.Message) + "}");
+  }
+
+  // Commandes qui peuvent attendre (une app de musique qui ne répond pas : 2,5 s par session) : chacune dans la file de son
+  // domaine, avec son fil. Le son, le clavier, le réseau et les icônes cachées répondent toujours tout de suite. Dans une
+  // file, l'ordre est gardé et l'état (mgr, gpuQ, scanW…) n'est touché que par son fil.
+  static string Lane(string cmd) {
+    if (cmd == "media" || cmd == "media-cmd") return "media";
+    if (cmd == "bt" || cmd.StartsWith("bt-") || cmd == "airpods") return "bt";
+    if (cmd == "gpu" || cmd == "top-procs") return "gpu";
+    return cmd == "everything" ? cmd : "";
+  }
+  static readonly Dictionary<string, BlockingCollection<Action>> lanes = new Dictionary<string, BlockingCollection<Action>>();
+  static void OnLane(string name, Action job) {
+    BlockingCollection<Action> q;
+    if (!lanes.TryGetValue(name, out q)) {
+      lanes[name] = q = new BlockingCollection<Action>();
+      var mine = q;
+      var t = new Thread(() => { foreach (var j in mine.GetConsumingEnumerable()) j(); });
+      t.IsBackground = true;
+      t.Start();
+    }
+    q.Add(job);
+  }
 
   // ---------- helper.ps1 ----------
   static string Helper(string cmd, Dictionary<string, object> a) {
@@ -134,6 +165,7 @@ public static class AyHost {
       case "bt-pair": BtPair(S(a, "id")); return null;
       case "bt-connect": BtConnect(S(a, "id"), Bo(a, "on")); return null;
       case "bt-forget": return BtForget(S(a, "id"));
+      case "airpods": return Airpods();
       case "gc": Collect(); return null;
       case "ping": return "\"pong\"";
     }
@@ -164,6 +196,7 @@ public static class AyHost {
   static void BtPair(string id) { throw new Exception("Bluetooth indisponible"); }
   static void BtConnect(string id, bool on) { throw new Exception("Bluetooth indisponible"); }
   static string BtForget(string id) { throw new Exception("Bluetooth indisponible"); }
+  static string Airpods() { return "[]"; }
 #else
   static GlobalSystemMediaTransportControlsSessionManager mgr;
   static Dictionary<string, string[]> arts = new Dictionary<string, string[]>(); // session -> { titre|artiste, image }
@@ -284,6 +317,15 @@ public static class AyHost {
     } catch { }
     return -1;
   }
+  // Marque et modèle (identifiants Bluetooth), lus par Windows à l'appairage : reconnaît les AirPods même renommés
+  static string BtVidPid(string id) {
+    int vid = -1, pid = -1;
+    try {
+      using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\BTHPORT\Parameters\Devices\" + id.Substring(id.LastIndexOf('-') + 1).Replace(":", "")))
+        if (k != null) { vid = Convert.ToInt32(k.GetValue("VID", -1), Inv); pid = Convert.ToInt32(k.GetValue("PID", -1), Inv); }
+    } catch { }
+    return ",\"vid\":" + vid + ",\"pid\":" + pid;
+  }
   class BtRow { public DeviceInformation d; public string cont; public bool on; }
   static string Bt() {
     // sans service de gestion des radios (certaines éditions de Windows), le Bluetooth ne se pilote pas : « absent »
@@ -305,7 +347,7 @@ public static class AyHost {
     var parts = new List<string>();
     foreach (var r in rows)
       parts.Add(BtDev(r.d, ",\"connected\":" + (r.on ? "true" : "false") + ",\"container\":" + J(r.cont) +
-        ",\"canConnect\":" + (r.cont != "" && audio.Contains(r.cont) ? "true" : "false") + ",\"battery\":" + (r.on && r.cont != "" ? BtBatteryOf(r.cont) : -1)));
+        ",\"canConnect\":" + (r.cont != "" && audio.Contains(r.cont) ? "true" : "false") + ",\"battery\":" + (r.on && r.cont != "" ? BtBatteryOf(r.cont) : -1) + BtVidPid(r.d.Id)));
     return "{\"radio\":" + J(radio != null ? radio.State.ToString() : "absent") + ",\"devices\":[" + string.Join(",", parts) + "]}";
   }
   static string BtRadio(bool on) {
@@ -356,6 +398,40 @@ public static class AyHost {
     if (d == null) d = BtById(id);
     pairId = id;
     pairOp = d.Pairing.PairAsync();
+  }
+  // AirPods : ils annoncent par radio (Bluetooth LE) la batterie de chaque écouteur et du boîtier, que Windows ne lit pas.
+  // Annonces Apple « proximité » (société 0x4C, type 07, longueur 19) des 90 dernières secondes, brutes : décodées par
+  // features/system/airpods.js. L'écoute s'arrête 6 s après le dernier appel.
+  class PodAd { public string hex; public int rssi; public long at; }
+  static BluetoothLEAdvertisementWatcher podW;
+  static Timer podStop;
+  static readonly Dictionary<ulong, PodAd> podAds = new Dictionary<ulong, PodAd>();
+  static readonly object podLock = new object();
+  static string Airpods() {
+    lock (podLock) {
+      if (podW == null) {
+        var w = new DataWriter(); w.WriteBytes(new byte[] { 0x4C, 0x00, 0x07, 0x19 });
+        podW = new BluetoothLEAdvertisementWatcher();
+        podW.AdvertisementFilter.BytePatterns.Add(new BluetoothLEAdvertisementBytePattern(0xFF, 0, w.DetachBuffer()));
+        podW.Received += (s, e) => {
+          foreach (var m in e.Advertisement.ManufacturerData) {
+            if (m.CompanyId != 0x4C || m.Data.Length < 9) continue;
+            var b = new byte[m.Data.Length];
+            DataReader.FromBuffer(m.Data).ReadBytes(b);
+            var ad = new PodAd(); ad.hex = BitConverter.ToString(b).Replace("-", ""); ad.rssi = e.RawSignalStrengthInDBm; ad.at = DateTime.UtcNow.Ticks;
+            lock (podAds) podAds[e.BluetoothAddress] = ad;
+          }
+        };
+        podStop = new Timer(_ => { lock (podLock) { try { podW.Stop(); } catch { } } });
+      }
+      if (podW.Status != BluetoothLEAdvertisementWatcherStatus.Started) podW.Start();
+      podStop.Change(6000, Timeout.Infinite);
+    }
+    long now = DateTime.UtcNow.Ticks;
+    lock (podAds) {
+      foreach (var k in podAds.Where(x => now - x.Value.at > 90 * TimeSpan.TicksPerSecond).Select(x => x.Key).ToList()) podAds.Remove(k);
+      return "[" + string.Join(",", podAds.Values.Select(x => "{\"data\":" + J(x.hex) + ",\"rssi\":" + x.rssi + ",\"age\":" + (now - x.at) / TimeSpan.TicksPerMillisecond + "}")) + "]";
+    }
   }
   static void BtConnect(string id, bool on) { AySys.BtAudioConnect(Container(BtById(id)), on); }
   static string BtForget(string id) { return J(Await(BtById(id).Pairing.UnpairAsync(), 15000).Status.ToString()); }

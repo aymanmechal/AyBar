@@ -79,6 +79,7 @@ const bt = {
     { id: 'bt-enceinte', name: 'JBL Flip 5', le: false, major: 4, minor: 5, cat: -1, sub: -1, connected: false, canConnect: true, battery: -1 },
     { id: 'bt-clavier', name: 'Keychron K2', le: false, major: 5, minor: 0x10, cat: -1, sub: -1, connected: false, canConnect: false, battery: -1 },
     { id: 'bt-manette', name: 'Manette Xbox', le: true, major: -1, minor: -1, cat: 15, sub: 4, connected: false, canConnect: false, battery: -1 },
+    { id: 'bt-airpods', name: 'AirPods de Léa', le: false, major: 4, minor: 6, cat: -1, sub: -1, connected: true, canConnect: true, battery: -1, vid: 0x4c, pid: 0x2024 },
     { id: 'bt-tel', name: 'Pixel 7', le: false, major: 2, minor: 3, cat: -1, sub: -1, connected: false, canConnect: false, battery: -1 },
   ],
   nearby: [
@@ -273,6 +274,8 @@ const system = {
   },
   'media-preview': (a) => (Number(a.hwnd) ? { ok: true } : null),
   bt: () => ({ radio: bt.radio, devices: bt.devices.map((d) => ({ ...d, connected: bt.radio === 'On' && d.connected })) }),
+  // annonces d'AirPods Pro 2 USB-C : un écouteur dans le boîtier ouvert, puis ceux d'un voisin (signal plus faible)
+  airpods: () => [{ data: '071901242053AA98320005', rssi: -48, age: 300 }, { data: '07190124200B338F110004', rssi: -80, age: 900 }],
   'bt-radio': (a) => { bt.radio = a.on ? 'On' : 'Off'; return 'Allowed'; },
   'bt-scan': (a) => {
     if (!a.on) { bt.scanAt = 0; bt.pair = null; return null; }

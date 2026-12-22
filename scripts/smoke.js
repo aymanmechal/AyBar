@@ -144,7 +144,7 @@ const ARGS = WIN ? ['.'] : ['.', '--no-sandbox'];
 const OUT = process.env.AYBAR_SMOKE_OUT || path.join(os.tmpdir(), 'aybar-smoke');
 fs.mkdirSync(OUT, { recursive: true });
 const panels = process.argv.slice(2).length ? process.argv.slice(2)
-  : ['', ...(WIN ? ['search'] : []), 'agenda', 'claude', 'status', 'network', 'settings', 'timer', 'todos', 'brightness', 'screentime', 'chatgpt', 'gemini', 'cursor', 'timeline', 'recycle', 'awake', 'snippets', 'calc', 'everything', 'gpu', 'media', 'discord', 'notes', 'lueur', 'move', 'cinema'];
+  : ['', ...(WIN ? ['search'] : []), 'agenda', 'claude', 'status', 'network', 'settings', 'timer', 'todos', 'brightness', 'screentime', 'chatgpt', 'gemini', 'cursor', 'timeline', 'recycle', 'awake', 'snippets', 'calc', 'everything', 'gpu', 'media', 'discord', 'notes', 'lueur', 'move', 'cinema', 'airpods'];
 const BAD = /\bERR\b|Icône inconnue|uncaught|render-process-gone|renderer error|TypeError|ReferenceError|is not a function|is not defined|compilation impossible|illisible/i;
 
 // Faux dossier Codex (limites ChatGPT) : un journal de session avec un relevé récent
@@ -853,8 +853,8 @@ if (!WIN) {
     ['écran 2 : minuteur lancé, la tuile avance', moves(e2)],
     ['écran 3 : même minuteur, la tuile avance', moves(e3)],
     ['fin : « Ça sonne » sur l\'écran 3, une seule bulle, sur un écran secondaire', e3.end === 'Ça sonne' && (log.match(/bulle sur l'écran -?\d+,\d+/g) || []).length === 1],
-    ['mode cinéma : écran voilé après 3 s de plein écran, rallumé par l\'alarme', /plein écran principal : barres/.test(log) && /mode cinéma : 1 écran\(s\) en noir/.test(log)
-      && log.indexOf('mode cinéma : écrans rallumés') > log.indexOf('mode cinéma : 1 écran')],
+    ['mode cinéma : écran voilé après 3 s de plein écran, rallumé par l\'alarme', /plein écran principal : barres/.test(log) && /mode cinéma : noir, principal/.test(log)
+      && log.indexOf('mode cinéma : allumé') > log.indexOf('mode cinéma : noir')],
     ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
   ];
   const bad = checks.filter(([, ok]) => !ok);
@@ -1349,26 +1349,21 @@ if (!WIN) {
   if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 600) + '\n' + log.split('\n').filter((l) => /pastille|rror/.test(l)).join('\n'));
 }
 
-// Mode cinéma (widget) : « Assombrir maintenant », assombri et utilisable, puis « Rallumer les écrans »
+// Mode cinéma (widget), sur un seul écran : assombri et utilisable, intensité, noir, rallumé (plusieurs écrans : scripts/unit.js)
 if (!WIN) {
   const dir = path.join(OUT, 'cinema');
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ widgets: ['start', 'apps', 'cinema', 'clock', 'settings'], cinemaShade: 'dim', cinemaThrough: true, cinemaDim: 50, welcomed: true }));
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ widgets: ['start', 'apps', 'cinema', 'clock', 'settings'], cinemaDim: 50, welcomed: true }));
   const JS2 = `(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const p = document.querySelector('#panel'), now = () => p.querySelector('[data-now]'), r = {};
-    r.rows = [...p.querySelectorAll('.li-l')].map((n) => n.firstChild.textContent);
-    r.b1 = now().textContent; now().click(); await wait(1500);
-    r.on = document.querySelector('.w-cinema').classList.contains('cn-on'); r.state = p.querySelector('.cn-state b').textContent; r.b2 = now().textContent;
-    now().click(); await wait(1000);
-    r.off = !document.querySelector('.w-cinema').classList.contains('cn-on');
-    // un écran au choix, ici le principal : éteint puis rallumé depuis la liste
-    r.scr = [...p.querySelectorAll('[data-scr]')].map((b) => b.textContent);
-    p.querySelector('[data-scr]').click(); await wait(1200);
-    r.one = p.querySelector('[data-scr]').textContent + '|' + document.querySelector('.w-cinema').classList.contains('cn-on');
-    p.querySelector('[data-scr]').click(); await wait(800);
-    r.oneBack = p.querySelector('[data-scr]').textContent + '|' + document.querySelector('.w-cinema').classList.contains('cn-on');
+    const p = document.querySelector('#panel'), r = {}, on = () => document.querySelector('.w-cinema').classList.contains('cn-on');
+    const mode = async (m) => { p.querySelector('[data-now=' + m + ']').click(); await wait(1200); return [p.querySelector('.cn-s').className, on(), !!p.querySelector('.cn-sl')].join('|'); };
+    r.map = p.querySelectorAll('.cn-s').length;
+    r.dim = await mode('dim');
+    p.querySelector('.cn-sl').dispatchEvent(new KeyboardEvent('keydown', { key: 'PageUp' })); await wait(1000);
+    r.level = p.querySelector('.cn-sl').getAttribute('aria-valuenow');
+    r.black = await mode('black'); r.on = await mode('on');
     console.warn('CINEMA ' + JSON.stringify(r));
     return 1;
   })()`;
@@ -1378,21 +1373,20 @@ if (!WIN) {
     env: { ...process.env, AYBAR_FAKE: '1', AYBAR_FAKE_SECONDARY: '1', AYBAR_SNAPSHOT: path.join(OUT, 'cinema.png'), AYBAR_SNAPSHOT_PANEL: 'cinema', AYBAR_SNAPSHOT_JS2: JS2, AYBAR_SNAPSHOT_DELAY: '4000' },
   });
   const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
-  let r = {};
+  let r = {}, saved = {};
   try { r = JSON.parse(/CINEMA (\{.*\})/.exec(log)[1]); } catch {}
+  try { saved = Object.values(JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8')).cinemaScreens)[0]; } catch {}
   const checks = [
-    ['réglages assombris : niveau, utilisables, sans « Les rallumer »', ['Assombrir', 'Les utiliser quand même'].every((x) => (r.rows || []).includes(x)) && !(r.rows || []).includes('Les rallumer')],
-    ['« Assombrir maintenant » : voile utilisable, tuile allumée', r.b1 === 'Assombrir maintenant' && r.on === true && r.state === 'Autres écrans assombris, utilisables'
-      && /mode cinéma : 1 écran\(s\) assombri\(s\), utilisables/.test(log)],
-    ['« Rallumer les écrans » : voile retiré', r.b2 === 'Rallumer les écrans' && r.off === true && /mode cinéma : écrans rallumés/.test(log)],
-    ['éteindre un écran au choix (principal compris), puis le rallumer', (r.scr || [])[0] === 'Éteindre' && r.one === 'Rallumer|true' && r.oneBack === 'Éteindre|false' && /écran éteint : principal/.test(log)],
+    ['« Assombri » : voile utilisable, tuile allumée, réglette', r.map === 1 && r.dim === 'cn-s dim sel|true|true' && /mode cinéma : assombri à 50 %, utilisable, principal/.test(log)],
+    ['réglette : intensité changée et enregistrée', r.level === '60' && (saved || {}).dim === 60],
+    ['« Noir », puis « Allumé »', r.black === 'cn-s black sel|true|true' && /^cn-s on sel\|false/.test(r.on) && /mode cinéma : noir, principal/.test(log)],
     ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
   ];
   const bad = checks.filter(([, ok]) => !ok);
   if (bad.length) failed++;
-  console.log(`${bad.length ? '✗' : '✓'} mode cinéma : widget, assombri et utilisable (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  console.log(`${bad.length ? '✗' : '✓'} mode cinéma : assombri, intensité, noir, allumé (${((Date.now() - t) / 1000).toFixed(1)} s)`);
   for (const [name] of bad) console.log('    échec : ' + name);
-  if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 600));
+  if (bad.length) console.log('    résultats ' + JSON.stringify([r, saved]).slice(0, 600));
 }
 
 // Minuteur : alarme douce jusqu'à « Arrêter » (bulle, tuile qui respire, +5 min) et mode Réveil

@@ -108,7 +108,7 @@ and gives it back when AyBar quits, even after a crash (`npm run restore-taskbar
   **Focus / Timer / Stopwatch** (one tile), **Todos**, Notes, **Agenda**, Clock & **calendar**, Show desktop, Separator, Settings,
   **System corner** (hidden icons `^`, keyboard language, network, sound, notifications), Sound / Mic / Network / Now playing
   as separate tiles, **Recycle bin**, **Light/dark theme**, **World clocks**, **Active processes** (kill), Screenshot, Clipboard history,
-  **Brightness**, **Screen time**, **ChatGPT / Gemini / Cursor limits**, **Day timeline**,
+  **Brightness**, **Cinema mode** (each screen on, dimmed or black, by hand or during a full-screen film), **AirPods** (battery of each bud and the case, connect, optional pause when a bud is removed), **Screen time**, **ChatGPT / Gemini / Cursor limits**, **Day timeline**,
   **Everything file search** ([Everything](https://www.voidtools.com), installed in one click if missing)
 
 Full feature checklist (what a taskbar must do, what is done, what is missing): [docs/CDC.md](docs/CDC.md).
@@ -125,7 +125,7 @@ All apps pinned to the Windows taskbar (shortcuts and Store apps) are pinned in 
 Hovering a running app shows a live preview of each window: click to bring it forward, buttons to **minimize**, **maximize / restore** and close (middle click closes too).
 Click on an app: opens it if closed, brings it back if hidden, **minimizes it if it is already in front** (all its windows). Shift+click = new window, Ctrl+click = next window, middle click = new window.
 An app asking for attention (new message, finished download...) **bounces** and gets an orange halo until you open it.
-Right-click: **recent files** of the app (recent folders for Explorer), private window for browsers, open, new window, pin/unpin, add to a folder, open file location, minimize, close, **Force quit**.
+Right-click: **recent files** of the app (recent folders for Explorer), **run as administrator** (also inside folders and for Store apps that allow it), private window for browsers, open, new window, pin/unpin, add to a folder, open file location, minimize, close, **Force quit**.
 **Drop a file** on an icon to open it with that app; hold it there a moment to bring the app's window forward; drop an .exe / .lnk next to the icons to pin it.
 **App folders** live in the apps row: **hold an app on another one** to make a folder with both, drop an app on a folder to put it inside (it leaves the pins).
 A folder has a **color** (folder panel or right-click > Color), a name, and a grid you can reorder by dragging; drag an app **out of the panel** to put it back in the dock. Deleting a folder puts its apps back where they were.
