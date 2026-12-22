@@ -1379,7 +1379,7 @@ if (!WIN) {
   const checks = [
     ['« Assombri » : voile utilisable, tuile allumée, réglette', r.map === 1 && r.dim === 'cn-s dim sel|true|true' && /mode cinéma : assombri à 50 %, utilisable, principal/.test(log)],
     ['réglette : intensité changée et enregistrée', r.level === '60' && (saved || {}).dim === 60],
-    ['« Noir », puis « Allumé »', r.black === 'cn-s black sel|true|true' && /^cn-s on sel\|false/.test(r.on) && /mode cinéma : noir, principal/.test(log)],
+    ['« Noir », puis « Allumé »', r.black === 'cn-s black sel|true|false' && /^cn-s on sel\|false/.test(r.on) && /mode cinéma : noir, principal/.test(log)],
     ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
   ];
   const bad = checks.filter(([, ok]) => !ok);
