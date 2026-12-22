@@ -54,6 +54,7 @@ public static class AyHost {
         else Reply(rid, () => mode == "system" ? Sys(cmd, a) : Helper(cmd, a));
       } catch (Exception e) { Fail(id, e); }
     }
+    FinishLanes();
     if (mode == "helper") AyNative.HostEnd(); // AyBar tué ou planté : la barre Windows revient
     return 0;
   }
@@ -77,6 +78,13 @@ public static class AyHost {
     return cmd == "everything" ? cmd : "";
   }
   static readonly Dictionary<string, BlockingCollection<Action>> lanes = new Dictionary<string, BlockingCollection<Action>>();
+  static readonly List<Thread> laneThreads = new List<Thread>();
+  // entrée fermée : les demandes déjà reçues ont leur réponse (8 s au plus)
+  static void FinishLanes() {
+    foreach (var q in lanes.Values) q.CompleteAdding();
+    var until = DateTime.UtcNow.AddSeconds(8);
+    foreach (var t in laneThreads) { var ms = (int)(until - DateTime.UtcNow).TotalMilliseconds; if (ms > 0) t.Join(ms); }
+  }
   static void OnLane(string name, Action job) {
     BlockingCollection<Action> q;
     if (!lanes.TryGetValue(name, out q)) {
@@ -84,6 +92,7 @@ public static class AyHost {
       var mine = q;
       var t = new Thread(() => { foreach (var j in mine.GetConsumingEnumerable()) j(); });
       t.IsBackground = true;
+      laneThreads.Add(t);
       t.Start();
     }
     q.Add(job);
