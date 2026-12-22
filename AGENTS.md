@@ -32,7 +32,8 @@ AyBar remplace la barre des tâches de Windows (Electron, sans framework). Dép�
 ```powershell
 npm ci
 npm start               # lance AyBar depuis les sources (quitte d'abord l'AyBar installé)
-npm run check           # ESLint + scripts/check-arch.js + scripts/smoke.js : doit passer avant tout commit
+npm run check           # ESLint + scripts/check-arch.js + scripts/unit.js + scripts/smoke.js : doit passer avant tout commit
+node scripts/unit.js    # tests sans fenêtre
 npm run restore-taskbar # rend la barre Windows si AyBar est tombé
 ```
 
