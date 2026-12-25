@@ -1915,6 +1915,58 @@ if (!WIN) {
   if (bad.length) console.log('    ' + JSON.stringify({ r, urls }).slice(0, 800));
 }
 
+// Historique du presse-papiers (simulé) : désactivé puis activé, textes et image, épingler, effacer, recopier ; un extrait
+// épinglé avant la 1.0.64 est toujours là.
+{
+  const dir = path.join(OUT, 'presse-papiers');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true, widgets: ['start', 'apps', 'snippets', 'clock', 'settings'] }));
+  const JS2 = `(async () => {
+  const w = (ms) => new Promise((r) => setTimeout(r, ms)), r = {}, K = AY._;
+  const tile = document.querySelector('.w-snippets'), all = (x) => [...document.querySelectorAll('#panel ' + x)];
+  AY.store.set('snippets', [{ id: 'vieux', text: 'Mon IBAN' }]);
+  tile.click(); await w(700);
+  r.off = all('[data-enable]').length === 1 && all('.sn').length === 1;
+  all('[data-enable]')[0].click(); await w(500);
+  r.rows = all('.sn').length; r.img = all('.sn img').length; r.heads = all('.sn-h').map((n) => n.textContent).join();
+  r.pinsShown = all('.sn .sn-pin').length;
+  all('.sn[data-key=hc3] .sn-pin')[0].click(); await w(200);
+  r.pinned = AY.store.get('snippets', []).map((s) => s.text); r.on = all('.sn[data-key=hc3] .sn-pin.on').length;
+  all('.sn[data-key=hc1] .sn-del')[0].click(); await w(400);
+  r.deleted = !all('.sn[data-key=hc1]').length;
+  all('.sn[data-key=hc3] .sn-t')[0].click(); await w(150);
+  r.said = all('.sn-msg')[0].textContent; await w(900);
+  r.closed = !K.openPanel;
+  tile.click(); await w(700);
+  r.wide = all('.sn-list')[0].scrollWidth <= all('.sn-list')[0].clientWidth;
+  console.warn('PRESSE ' + JSON.stringify(r));
+  return 1; })()`;
+  const t = Date.now();
+  spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+    cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+    env: { ...process.env, AYBAR_FAKE: '1', AYBAR_FAKE_CLIP_OFF: '1', AYBAR_SNAPSHOT: path.join(OUT, 'presse-papiers.png'), AYBAR_SNAPSHOT_JS2: JS2, AYBAR_SNAPSHOT_DELAY: '4000' },
+  });
+  const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+  let r = {};
+  try { r = JSON.parse(/PRESSE (\{.*\})/.exec(log)[1]); } catch {}
+  const checks = [
+    ['désactivé : bouton Activer, anciens extraits gardés', r.off],
+    ['activé : 1 épinglé, 3 textes et 1 image', r.rows === 5 && r.img === 1 && r.heads === 'Épinglés,Récents'],
+    ['image et texte trop long sans épingle', r.pinsShown === 3],
+    ['épingler un texte', JSON.stringify(r.pinned) === JSON.stringify(['12 rue des Lilas\n69003 Lyon', 'Mon IBAN']) && r.on === 1],
+    ['effacer de l\'historique', r.deleted],
+    ['clic : copié, panneau refermé', /^Copié/.test(r.said) && r.closed],
+    ['rien ne déborde', r.wide],
+    ['journal sans erreur', !log.split('\n').some((l) => BAD.test(l))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} historique du presse-papiers (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    ' + JSON.stringify(r).slice(0, 800));
+}
+
 // Tâches en icône seule : pastille avec le nombre de tâches ouvertes (rien à 0, rouge si retard), infobulle sans le texte
 // des tâches ; la tuile normale garde l'anneau et la prochaine tâche.
 if (!WIN) {

@@ -14,6 +14,7 @@ using System.Globalization;
 using System.Threading;
 using System.Web.Script.Serialization;
 #if !NOMEDIA
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Media.Control;
 using Windows.Storage.Streams;
 using Windows.Devices.Bluetooth;
@@ -75,6 +76,7 @@ public static class AyHost {
     if (cmd == "media" || cmd == "media-cmd") return "media";
     if (cmd == "bt" || cmd.StartsWith("bt-") || cmd == "airpods") return "bt";
     if (cmd == "gpu" || cmd == "top-procs") return "gpu";
+    if (cmd.StartsWith("clip-")) return "clip";
     return cmd == "everything" ? cmd : "";
   }
   static readonly Dictionary<string, BlockingCollection<Action>> lanes = new Dictionary<string, BlockingCollection<Action>>();
@@ -92,6 +94,7 @@ public static class AyHost {
       var mine = q;
       var t = new Thread(() => { foreach (var j in mine.GetConsumingEnumerable()) j(); });
       t.IsBackground = true;
+      if (name == "clip") t.SetApartmentState(ApartmentState.STA); // exigé par le presse-papiers de Windows
       laneThreads.Add(t);
       t.Start();
     }
@@ -175,6 +178,9 @@ public static class AyHost {
       case "bt-connect": BtConnect(S(a, "id"), Bo(a, "on")); return null;
       case "bt-forget": return BtForget(S(a, "id"));
       case "airpods": return Airpods();
+      case "clip-history": return ClipHistory();
+      case "clip-use": return ClipUse(S(a, "id"));
+      case "clip-del": return ClipDel(S(a, "id"));
       case "gc": Collect(); return null;
       case "ping": return "\"pong\"";
     }
@@ -206,6 +212,9 @@ public static class AyHost {
   static void BtConnect(string id, bool on) { throw new Exception("Bluetooth indisponible"); }
   static string BtForget(string id) { throw new Exception("Bluetooth indisponible"); }
   static string Airpods() { return "[]"; }
+  static string ClipHistory() { throw new Exception("Historique indisponible"); }
+  static string ClipUse(string id) { return "false"; }
+  static string ClipDel(string id) { return "false"; }
 #else
   static GlobalSystemMediaTransportControlsSessionManager mgr;
   static Dictionary<string, string[]> arts = new Dictionary<string, string[]>(); // session -> { titre|artiste, image }
@@ -444,6 +453,63 @@ public static class AyHost {
   }
   static void BtConnect(string id, bool on) { AySys.BtAudioConnect(Container(BtById(id)), on); }
   static string BtForget(string id) { return J(Await(BtById(id).Pairing.UnpairAsync(), 15000).Status.ToString()); }
+
+  // ---------- Historique du presse-papiers de Windows (Win+V) ----------
+  // Lu à la demande : Windows le tient lui-même, et n'y met pas ce que les gestionnaires de mots de passe excluent.
+  const int ClipMax = 20000; // au-delà, le texte affiché est coupé (« long ») ; la copie reste entière
+  static Dictionary<string, string> clipImgs = new Dictionary<string, string>(); // id -> miniature JSON
+  static IReadOnlyList<ClipboardHistoryItem> ClipItems() {
+    var r = Await(Clipboard.GetHistoryItemsAsync());
+    if (r.Status == ClipboardHistoryItemsResultStatus.AccessDenied) throw new Exception("Windows refuse la lecture de l'historique");
+    return r.Items;
+  }
+  static string ClipHistory() {
+    if (!Clipboard.IsHistoryEnabled()) return "{\"enabled\":false,\"items\":[]}";
+    var parts = new List<string>();
+    var keep = new Dictionary<string, string>();
+    foreach (var it in ClipItems()) {
+      try {
+        string body;
+        if (it.Content.Contains(StandardDataFormats.Text)) {
+          string s = Await(it.Content.GetTextAsync());
+          if (s.Trim().Length == 0) continue;
+          body = ",\"text\":" + J(s.Length > ClipMax ? s.Substring(0, ClipMax) : s) + ",\"long\":" + (s.Length > ClipMax ? "true" : "false");
+        } else if (it.Content.Contains(StandardDataFormats.Bitmap)) {
+          if (!clipImgs.TryGetValue(it.Id, out body)) body = ClipThumb(it.Content);
+          keep[it.Id] = body;
+        } else continue;
+        parts.Add("{\"id\":" + J(it.Id) + ",\"at\":" + it.Timestamp.ToUnixTimeMilliseconds().ToString(Inv) + body + "}");
+      } catch { }
+    }
+    clipImgs = keep;
+    return "{\"enabled\":true,\"items\":[" + string.Join(",", parts) + "]}";
+  }
+  // Miniature JPEG sur fond blanc (300 x 130 au plus)
+  static string ClipThumb(DataPackageView c) {
+    using (var st = Await(Await(c.GetBitmapAsync()).OpenReadAsync()))
+    using (var rd = new DataReader(st)) {
+      var buf = new byte[Await(rd.LoadAsync((uint)st.Size))];
+      rd.ReadBytes(buf);
+      using (var img = System.Drawing.Image.FromStream(new MemoryStream(buf))) {
+        double k = Math.Min(1, Math.Min(300.0 / img.Width, 130.0 / img.Height));
+        using (var bmp = new System.Drawing.Bitmap(Math.Max(1, (int)(img.Width * k)), Math.Max(1, (int)(img.Height * k))))
+        using (var g = System.Drawing.Graphics.FromImage(bmp))
+        using (var ms = new MemoryStream()) {
+          g.Clear(System.Drawing.Color.White);
+          g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+          g.DrawImage(img, 0, 0, bmp.Width, bmp.Height);
+          bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Jpeg);
+          return ",\"img\":\"data:image/jpeg;base64," + Convert.ToBase64String(ms.ToArray()) + "\",\"w\":" + img.Width + ",\"h\":" + img.Height;
+        }
+      }
+    }
+  }
+  static ClipboardHistoryItem ClipItem(string id) { return ClipItems().FirstOrDefault(x => x.Id == id); }
+  static string ClipUse(string id) {
+    var it = ClipItem(id);
+    return it != null && Clipboard.SetHistoryItemAsContent(it) == SetHistoryItemAsContentStatus.Success ? "true" : "false";
+  }
+  static string ClipDel(string id) { var it = ClipItem(id); return it != null && Clipboard.DeleteItemFromHistory(it) ? "true" : "false"; }
 
 #endif
 

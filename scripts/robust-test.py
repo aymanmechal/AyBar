@@ -14,7 +14,7 @@ Chaque scénario lance AyBar, provoque un incident réel et vérifie l'état de 
  11. chat rapide Claude : Claude Code trouvé hors du PATH ;
  12. Boost : plan Performances élevées, app de fond fermée puis relancée, plan d'avant rendu ;
  20. Garder éveillé : demande « écran allumé » vue par powercfg, retirée à l'arrêt ;
- 21. Extraits : presse-papiers de Windows lu puis écrit.
+ 21. Presse-papiers : texte lu puis écrit ; historique de Windows activé, lu, un élément recopié, un autre effacé.
  22. Processus actifs : programme gourmand en tête, puis arrêté par « Fin de tâche ».
  23. Média : aperçu en direct d'une fenêtre (miniature DWM) dans une zone de l'écran, retiré si la source est réduite ;
      image fixe, puis dernière image connue une fois la fenêtre réduite ;
@@ -550,7 +550,7 @@ def scenarios():
     expect('garder éveillé arrêté : demande retirée', 'electron' not in off.lower(), f'powercfg DISPLAY : {off[:300]!r} ; journal : {[l for l in log_text().splitlines() if "éveil" in l][-2:]}')
     quit_app()
 
-    # 21. Extraits : le presse-papiers de Windows est lu puis écrit par AyBar (texte accentué)
+    # 21. Le presse-papiers de Windows est lu puis écrit par AyBar (texte accentué)
     subprocess.run(['powershell', '-NoProfile', '-Command', "Set-Clipboard -Value 'Clé épinglée 42'"], capture_output=True, timeout=30)
     clip_js = ("window.ay.clipRead().then((t) => { console.warn('CLIP', JSON.stringify(t)); return window.ay.clipWrite('Écrit par AyBar'); }); 0")
     start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-clip.png'), 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_JS': clip_js}, wait=12)
@@ -558,6 +558,21 @@ def scenarios():
     expect('extraits : presse-papiers lu', any('Clé épinglée 42' in l for l in got), str(got[-2:]))
     back = subprocess.run(['powershell', '-NoProfile', '-Command', '[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Clipboard'], capture_output=True, text=True, encoding='utf8', timeout=30).stdout.strip()
     expect('extraits : presse-papiers écrit', back == 'Écrit par AyBar', repr(back))
+    quit_app()
+    #     historique de Windows (Win+V) : activé par AyBar, deux textes copiés, le premier recopié, le second effacé
+    hist_js = ("(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)), r = {}; try {"
+               " r.enable = await window.ay.clipEnable(); await w(2000);"
+               " await window.ay.clipWrite('Premier texte é'); await w(1500); await window.ay.clipWrite('Second texte'); await w(1500);"
+               " const h = await window.ay.clipHistory(); r.enabled = h.enabled; r.list = h.items.map((x) => x.text).slice(0, 2);"
+               " r.use = await window.ay.clipUse(h.items[1].id); await w(500); r.back = await window.ay.clipRead();"
+               " r.del = await window.ay.clipDel(h.items[0].id); await w(500); r.left = (await window.ay.clipHistory()).items.map((x) => x.text);"
+               " } catch (e) { r.err = e.message; } console.warn('HISTO ' + JSON.stringify(r)); })(); 0")
+    start({'AYBAR_SNAPSHOT': os.path.join(os.environ['TEMP'], 'aybar-histo.png'), 'AYBAR_SNAPSHOT_QUIT': '0', 'AYBAR_SNAPSHOT_JS': hist_js}, wait=20)
+    m = re.search(r'HISTO (\{.*\})', log_text())
+    r = json.loads(m.group(1)) if m else {}
+    expect('historique du presse-papiers : activé et lu, le plus récent en premier', r.get('enabled') is True and r.get('list') == ['Second texte', 'Premier texte é'], str(r))
+    expect('historique du presse-papiers : ancien texte recopié', r.get('use') is True and r.get('back') == 'Premier texte é', str(r))
+    expect('historique du presse-papiers : élément effacé', r.get('del') is True and 'Second texte' not in r.get('left', ['Second texte']), str(r))
     quit_app()
     # 22. Processus actifs : un programme qui occupe le processeur sort en tête, avec son chemin, puis « Fin de tâche » l'arrête
     busy = os.path.join(os.environ['TEMP'], 'aybusy.exe')

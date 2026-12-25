@@ -107,7 +107,7 @@ and gives it back when AyBar quits, even after a crash (`npm run restore-taskbar
 - Widgets: Start, **Search** (apps and files with Everything, otherwise Windows search), **Task view**, Apps **& folders**, Weather, **Claude**, CPU, RAM, **GPU**, **Storage (all drives)**, Battery,
   **Focus / Timer / Stopwatch** (one tile), **Todos**, Notes, **Agenda**, Clock & **calendar**, Show desktop, Separator, Settings,
   **System corner** (hidden icons `^`, keyboard language, network, sound, notifications), Sound / Mic / Network / Now playing
-  as separate tiles, **Recycle bin**, **Light/dark theme**, **World clocks**, **Active processes** (kill), Screenshot, Clipboard history,
+  as separate tiles, **Recycle bin**, **Light/dark theme**, **World clocks**, **Active processes** (kill), Screenshot, **Clipboard history** (recent texts and images, pin what you reuse),
   **Brightness**, **Cinema mode** (each screen on, dimmed or black, by hand or during a full-screen film), **AirPods** (battery of each bud and the case, connect, optional pause when a bud is removed), **Screen time**, **ChatGPT / Gemini / Cursor limits**, **Day timeline**,
   **Everything file search** ([Everything](https://www.voidtools.com), installed in one click if missing)
 

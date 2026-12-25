@@ -54,6 +54,13 @@ function trayIcons() {
 }
 let net = { rx: 1e9, tx: 2e8 };
 let bin = { count: 12, size: 48e6 };
+// historique du presse-papiers : trois textes (dont un long) et une image
+const clip = { enabled: !process.env.AYBAR_FAKE_CLIP_OFF, items: [
+  { id: 'c1', at: Date.now() - 20e3, text: 'https://github.com/aymanmechal/AyBar', long: false },
+  { id: 'c2', at: Date.now() - 4 * 60e3, img: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="231" height="130"><rect width="231" height="130" fill="#FBE2D3"/><circle cx="115" cy="65" r="40" fill="#FF6B45"/></svg>'), w: 1920, h: 1080 },
+  { id: 'c3', at: Date.now() - 42 * 60e3, text: '12 rue des Lilas\n69003 Lyon', long: false },
+  { id: 'c4', at: Date.now() - 26 * 3600e3, text: 'Un très long texte copié hier. '.repeat(700).slice(0, 20000), long: true },
+] };
 const screens = [{ id: 'wmi', kind: 'internal', name: '', value: 70 }, { id: 'ddc:0', kind: 'external', name: 'DELL U2720Q', value: 45 }];
 // Sessions de lecture : une musique (pochette carrée), une vidéo YouTube et un live Twitch (miniatures 16:9),
 // une vidéo locale sans image et un onglet Netflix à l'image illisible
@@ -297,6 +304,10 @@ const system = {
     return null;
   },
   'bt-forget': (a) => { const i = bt.devices.findIndex((d) => d.id === a.id); if (i < 0) throw new Error('appareil inconnu'); bt.devices.splice(i, 1); return 'Unpaired'; },
+  'clip-history': () => ({ enabled: clip.enabled, items: clip.enabled ? clip.items : [] }),
+  'clip-use': (a) => clip.items.some((x) => x.id === a.id),
+  'clip-del': (a) => { const n = clip.items.length; clip.items = clip.items.filter((x) => x.id !== a.id); return clip.items.length < n; },
+  'clip-enable': () => { clip.enabled = true; return true; },
   gc: () => null,
   ping: () => 'pong',
 };

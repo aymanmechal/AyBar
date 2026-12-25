@@ -4,6 +4,14 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.64', date: '2026-12-25',
+    items: [
+      'Le widget « Extraits épinglés » devient « Historique du presse-papiers » : tout ce que tu as copié récemment, textes et images, est là sans rien ajouter à la main. Un clic recopie, Ctrl+V colle.',
+      'L\'épingle garde un texte en haut de la liste, même après un redémarrage. Tes extraits déjà épinglés y sont toujours. La corbeille efface un élément de l\'historique.',
+      'C\'est le même historique que Win+V : AyBar le lit dans Windows et n\'en garde pas de copie. S\'il est désactivé, un bouton l\'active.',
+    ],
+  },
+  {
     version: '1.0.63', date: '2026-12-22',
     items: [
       'Mode cinéma : « Assombri » marche de nouveau. Le bouton de chaque écran le mettait toujours au noir.',
