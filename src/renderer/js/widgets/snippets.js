@@ -33,8 +33,8 @@
         const body = x.img ? `<img src="${x.img}" alt="Image copiée">` : `<span class="sn-x">${esc(x.text.trim().slice(0, 400))}</span>`;
         const meta = x.at ? `<small>${ago(x.at)}${x.img ? ` · ${x.w} × ${x.h}` : ''}</small>` : '';
         return `<div class="sn" data-key="${esc(key)}"><button class="sn-t" title="Copier">${body}${meta}</button>
-          ${x.img || x.long ? '' : `<button class="icon-btn sn-pin${pinned ? ' on' : ''}" aria-pressed="${pinned}" title="${pinned ? 'Retirer l\'épingle' : 'Épingler'}">${Icons.get('pin', 13)}</button>`}
-          ${x.at ? `<button class="icon-btn sn-del" title="Effacer de l'historique">${Icons.get('trash', 13)}</button>` : ''}</div>`;
+          ${x.at ? `<button class="icon-btn sn-del" title="Effacer de l'historique">${Icons.get('trash', 13)}</button>` : ''}
+          ${x.img || x.long ? '' : `<button class="icon-btn sn-pin${pinned ? ' on' : ''}" aria-pressed="${pinned}" title="${pinned ? 'Retirer l\'épingle' : 'Épingler'}">${Icons.get('pin', 13)}</button>`}</div>`;
       };
       const empty = (text, btn = '') => `<div class="sn-empty">${Icons.duo('clipList', 26)}<span>${text}</span>${btn}</div>`;
       const recent = () => {
@@ -61,15 +61,16 @@
         if (b.matches('[data-winv]')) { ctx.closePanel(); window.ay.clipboard(); return; }
         if (b.matches('[data-paste]')) { const t = await window.ay.clipRead(); if (t.trim()) pin(t); else say('Pas de texte dans le presse-papiers'); return; }
         if (b.matches('[data-enable]')) {
-          await window.ay.clipEnable(); await load();
+          await window.ay.clipEnable(); await new Promise((r) => setTimeout(r, 1000)); await load();
           if (hist && !hist.enabled) say('Windows refuse d\'activer l\'historique');
           return;
         }
         const n = b.closest('.sn'), x = rows.get(n.dataset.key);
         if (b.matches('.sn-pin')) { if (b.classList.contains('on')) unpin(x.text); else pin(x.text); return; }
-        if (b.matches('.sn-del')) { await window.ay.clipDel(x.id); load(); return; }
-        const ok = x.id ? await window.ay.clipUse(x.id).catch(() => false) : await window.ay.clipWrite(x.text);
-        if (!ok) { say('Cet élément n\'est plus dans l\'historique'); load(); return; }
+        if (b.matches('.sn-del')) { if (!await window.ay.clipDel(x.id).catch(() => false)) say('Windows n\'a pas pu effacer cet élément'); load(); return; }
+        // recopié par Windows (mise en forme et image gardées) ; s'il refuse, AyBar copie le texte
+        const ok = (x.id && await window.ay.clipUse(x.id).catch(() => false)) || (x.text && !x.long && await window.ay.clipWrite(x.text));
+        if (!ok) { say('Windows n\'a pas pu recopier cet élément'); load(); return; }
         n.classList.add('copied'); say('Copié · Ctrl+V pour coller');
         setTimeout(() => ctx.closePanel(), 600);
       };

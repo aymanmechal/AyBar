@@ -1928,7 +1928,7 @@ if (!WIN) {
   AY.store.set('snippets', [{ id: 'vieux', text: 'Mon IBAN' }]);
   tile.click(); await w(700);
   r.off = all('[data-enable]').length === 1 && all('.sn').length === 1;
-  all('[data-enable]')[0].click(); await w(500);
+  all('[data-enable]')[0].click(); await w(1500);
   r.rows = all('.sn').length; r.img = all('.sn img').length; r.heads = all('.sn-h').map((n) => n.textContent).join();
   r.pinsShown = all('.sn .sn-pin').length;
   all('.sn[data-key=hc3] .sn-pin')[0].click(); await w(200);
