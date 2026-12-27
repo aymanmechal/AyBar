@@ -12,7 +12,8 @@
   "scripts": {
     "start": "electron .",
     "lint": "eslint src eslint.config.js",
-    "check": "eslint src eslint.config.js && node scripts/check-arch.js && node scripts/unit.js && node scripts/smoke.js",
+    "check:local": "npm run lint && node scripts/check-arch.js && node scripts/unit.js",
+    "check": "npm run check:local && node scripts/smoke.js",
     "test:ui": "python scripts/ui-test.py",
     "restore-taskbar": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/restore-taskbar.ps1",
     "dist": "electron-builder --win --publish never",

@@ -54,13 +54,18 @@ Not code-signed yet: Windows SmartScreen may warn on first run (More info → Ru
 - Settings, todos, notes, events and screen time live in `%APPDATA%\aybar`. No account, no analytics.
 - Discord voice tokens are encrypted with your Windows user key. AI logins are read from the tools' own
   files, never copied or modified.
-- Network calls, all of them: weather (Open-Meteo), your iCal links, AI usage limits from each provider, update checks on GitHub.
+- AyBar checks GitHub for updates. Other connections depend on the features you use, including:
+  - Weather (Open-Meteo and IP-based location via ipwho.is), your iCal links, iCloud calendar sync and contact birthdays.
+  - Discord sign-in and avatars, Spotify metadata and artwork, ESPN scores and Cloudflare speed tests.
+  - WhatsApp Web, which can stay connected while its panel is hidden.
+  - AI usage limits from each provider and optional tool installation via Node.js/npm.
+- AI actions:
   Notes « Mettre au clair » sends the note only when you click it: to Claude Code or Codex if installed, otherwise to
   Google Gemini with your own free key (stored encrypted, never in `config.json`).
   « Relancer la session de 5 h » (off by default) sends « ok » to Claude with Haiku, through Claude Code, each time a 5-hour session ends.
-  Settings → Idées et bugs sends nothing by itself: it opens a pre-filled GitHub issue in your browser, which you read and submit.
+- Settings → Idées et bugs sends nothing by itself: it opens a pre-filled GitHub issue in your browser, which you read and submit.
   For a bug you can attach version, system, screens and recent log errors (user name, PC name, home folder and e-mails masked).
-  « Installer Everything » (Everything and Search widgets) downloads the official Everything installer from voidtools.com, only when you click it.
+- « Installer Everything » (Everything and Search widgets) downloads the official Everything installer from voidtools.com, only when you click it.
 
 ## FAQ
 
@@ -168,27 +173,32 @@ count and the next task, which can be ticked right from the dock.
 
 ### Getting started
 
+Start with [the current state](CURRENT.md), [the project plan](PLAN.md) and [contributor instructions](AGENTS.md).
+Use Node.js 22 as in CI. To check a fresh checkout **without opening a window**:
+
 ```powershell
-npm install
+npm ci --ignore-scripts
+npm run check:local
+```
+
+This runs ESLint, architecture checks and Node unit tests. No `.env` file is needed.
+[.env.example](.env.example) lists optional environment variables; set them in the shell, not in a file.
+
+### Running the dock
+
+Use a full install to run Electron. On Windows, quit the installed copy first: both share the same settings.
+
+```powershell
+npm ci
 npm start
 ```
 
 To quit: **Settings (gear icon) → Quit AyBar**, or the AyBar icon in the system tray.
-The Windows taskbar comes back exactly as it was.
+The Windows taskbar comes back when AyBar quits.
 
-### Developing on Linux / macOS (simulated mode)
-
-Outside Windows, AyBar runs in **simulated mode**: `src/main/platform/fake-helper.js` replaces the Win32 helper and
-answers with fake data (a few windows, sound, network, drives, music). Nothing on the system is touched. This is for
-working on the interface and catching JS errors; the real Windows behaviour is checked by the CI.
-
-```bash
-npm install
-npm start              # dock in simulated mode (if Electron complains about the sandbox: npx electron . --no-sandbox)
-npm run check          # lint + architecture + smoke test with screenshots (in /tmp/aybar-smoke)
-```
-
-`AYBAR_FAKE=1` forces simulated mode on Windows too.
+Linux uses `src/main/platform/linux-helper.js` by default. macOS uses the simulated helper.
+`AYBAR_FAKE=1` forces simulation on any platform, but **the dock still opens and can take focus**.
+Use CI for screenshots and mouse tests rather than running them on an active desktop.
 
 ### CI
 
@@ -225,12 +235,15 @@ npm run dist      # dist/AyBar-Setup-<version>.exe (one-click, per-user, no admi
 
 #### Automatic updates
 
-Updates use `electron-updater` with GitHub Releases (`build.publish` in `package.json`). To turn them on:
-create the public releases repository, set `"aybarUpdates": true` in `package.json`, bump `version`, then run
-`npm run release` with a `GH_TOKEN`. Installed copies check every 4 h (never while a game is running), download
-only the changed blocks in the background, and install from Settings → Update, or on the next exit.
+Updates use `electron-updater` with GitHub Releases. For a release, update `version` in `package.json`
+and the release notes in `src/renderer/js/changelog.js`. Once CI passes on the target commit, push its
+matching `vX.Y.Z` tag. The [release workflow](.github/workflows/release.yml) builds and publishes the packages.
+A regular push without a tag runs CI but does not publish an update.
 
-### Testing without looking at the screen
+Installed copies check every 4 h (never while a game is running), download only the changed blocks in the
+background, and install from Settings → Update, or on the next exit.
+
+### Screenshots (opens a visible window)
 
 ```powershell
 $env:AYBAR_SNAPSHOT="$pwd\shot.png"; $env:AYBAR_SNAPSHOT_PANEL="todos"; npm start
@@ -254,14 +267,15 @@ src/main/dock/          The dock window: screens, AppBar, fullscreen, mouse, max
 src/main/features/      One folder per feature, each declares its own IPC channels (apps, claude, calendar, system)
 src/main/app/           Tray icon, updates
 src/main/preload.js     Secure API exposed to the renderer (window.ay)
-src/renderer/js/core/   Renderer core in 7 modules (base, perf, pointer, panel, dock, edit, app), loaded in order
+src/renderer/js/core/   Shared renderer modules, loaded in the order defined in index.html
 src/renderer/js/widgets One file per widget family
 src/renderer/styles/    tokens + base, dock, panel, edit, perf CSS, and one file per style in themes/
 scripts/check-arch.js   IPC / exports / layers / process-launch checks
+scripts/unit.js         Node unit tests without a window
 scripts/smoke.js        Launches the app, captures the dock and the main panels, fails on any logged error
 ```
 
-`npm run check` = lint + architecture check + smoke test. Run it before every release.
+`npm run check` runs `npm run check:local` followed by the visual smoke test. Check CI before every release.
 
 ### Adding a widget
 

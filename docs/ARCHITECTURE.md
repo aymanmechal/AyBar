@@ -119,7 +119,7 @@ Pas de framework ni de bundler : des scripts classiques chargés **dans l'ordre*
 3. Créer le widget `src/renderer/js/widgets/<nom>.js` : `AY.register({ id, icon, name, category, render, panel })`,
    son CSS injecté en fin de fichier ; l'ajouter dans `index.html` et, si besoin, dans `FOLD_ORDER`
    (`js/core/dock.js`, repli sur petit écran).
-4. Lancer `npm run check`.
+4. Lancer `npm run check:local` sans fenêtre, puis vérifier le rendu en CI.
 
 ## Ajouter une commande native (appel Win32)
 
@@ -131,7 +131,12 @@ Pas de framework ni de bundler : des scripts classiques chargés **dans l'ordre*
 
 `host.cs`, `helper.ps1` et `system.ps1` ne sont compilés que par la CI Windows.
 
-## Garde-fous (`npm run check`)
+## Garde-fous
+
+`npm run check:local` ne lance pas Electron. `npm run check` reprend ces contrôles puis lance AyBar
+pour les tests visuels, même en mode simulé. Réserver cette commande à la CI sur un poste en cours d’utilisation.
+
+### Sans fenêtre (`npm run check:local`)
 
 - **ESLint** : 0 erreur, 0 avertissement.
 - **`scripts/check-arch.js`** :
@@ -139,14 +144,18 @@ Pas de framework ni de bundler : des scripts classiques chargés **dans l'ordre*
   - les appels `module.fonction` visent des fonctions réellement exportées ;
   - les couches sont respectées ; `platform/` n'utilise pas `core/log` ;
   - aucune commande n'est lancée en direct dans le fil principal ;
-  - aucun fichier source de plus de 600 lignes (exception justifiée : `widgets/apps.js`) ;
+  - aucun fichier JavaScript de `src/` de plus de 600 lignes ;
   - le rendu passe toujours par `window.ay` et chaque `window.ay.x` existe dans `preload.js` ;
   - les widgets n'utilisent ni `AY._` ni ce qu'un autre widget publie (hors `SERVICES`) ;
   - une icône ajoutée par un fichier n'est utilisée que par lui ;
   - chaque `K.x` du rendu est fourni par un module, et chaque fichier de `js/core/`, `widgets/` et `styles/`
     est chargé par `index.html` ;
   - la version de `package.json` a ses nouveautés, datées, dans `js/changelog.js`.
-- **`scripts/smoke.js`** :
+- **`scripts/unit.js`** : tests Node des modules du processus principal avec écrans et services simulés.
+
+### Avec interface
+
+- **`scripts/smoke.js`** (fin de `npm run check`) :
   - lance l'app ;
   - capture le dock et les panneaux agenda, claude, status, network, settings, timer, todos, brightness, screentime,
     chatgpt, gemini, cursor, timeline, recycle, awake, snippets, calc, media, discord, notes, lueur et move
