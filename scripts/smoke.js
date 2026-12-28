@@ -1788,7 +1788,7 @@ if (!WIN) {
     f.requestSubmit(); r.todo = AY.Todos.all().map((x) => [x.text, x.time, x.due === AY.fmt.dayKey(Date.now() + 864e5)].join('|')).join();
     document.querySelector('#panel [data-t="10"]').click(); r.started = await is('timer');
     await w(300);
-    const p = document.querySelector('#panel'); r.over = p.scrollWidth > p.clientWidth + 1 || !p.querySelector('.nw-list .nw-row');
+    const p = document.querySelector('#panel'); r.when = p.querySelector('.nw-row small').textContent; r.over = p.scrollWidth > p.clientWidth + 1 || !p.querySelector('.nw-list .nw-row');
     console.warn('MOMENT ' + JSON.stringify(r));
   })()`);
   const b = run('clair', { mode: 'light', accent: '' }, `(async () => { ${H}
@@ -1799,7 +1799,7 @@ if (!WIN) {
     ['loupe : l\'app sous la souris, moins ses voisines, plus rien en sortant', still || (r.fx === 'full' && r.zoom[1] > 1.2 && r.zoom[0] > 1 && r.zoom[0] < r.zoom[1] && r.zoom[3] < r.zoom[2] && r.lit && r.unzoom)],
     ['saut au lancement jusqu\'à la nouvelle fenêtre', still || (r.hop && r.landed)],
     ['accent du fond d\'écran trouvé et appliqué', /^#[0-9a-f]{6}$/.test(r.wall) && r.accent === r.wall],
-    ['panneau : tâche datée comprise et ajoutée, minuteur lancé, sans débordement', /à 15:00/.test(r.hint) && r.todo === 'Dentiste|15:00|true' && r.started && r.over === false],
+    ['panneau : tâche datée comprise et ajoutée, minuteur lancé, sans débordement', /à 15:00/.test(r.hint) && r.todo === 'Dentiste|15:00|true' && r.when === 'demain 15:00' && r.started && r.over === false],
     ['journal sans erreur', ![a, b].some((x) => x.log.split('\n').some((l) => BAD.test(l)))],
   ];
   const bad = checks.filter(([, ok]) => !ok);

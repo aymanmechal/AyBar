@@ -47,8 +47,8 @@
       el.innerHTML = `<i class="nw-fill"></i><i class="nw-dots"></i><span class="nw-ic"></span><span class="nw-t"><b class="ellipsis"></b><span class="ellipsis"></span></span>
         <span class="nw-r num"></span><button class="nw-b"></button>`;
       const q = (s) => el.querySelector(s), btn = q('.nw-b');
-      let kind = '', shown = '', act = null, volT = 0;
-      let pick = { kind: '', until: 0 }; // sujet choisi à la molette, gardé 30 s
+      let kind = '', shown = '', act = null, volT = 0, top = '';
+      let pick = { kind: '', until: 0 }; // sujet choisi à la molette, gardé 30 s ou jusqu'à ce que le sujet principal change
       btn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (act) act(); draw(); });
       el.addEventListener('wheel', (e) => {
         const l = rank().filter((k) => k !== 'vol');
@@ -57,7 +57,8 @@
         draw();
       }, { passive: true });
       const draw = () => {
-        const l = rank();
+        const l = rank(), main = l.find((x) => x !== 'vol');
+        if (main !== top) { top = main; pick.until = 0; }
         const k = l[0] !== 'ring' && l[0] !== 'vol' && Date.now() < pick.until && l.includes(pick.kind) ? pick.kind : l[0];
         const v = VIEW[k]();
         if (k === 'vol') { clearTimeout(volT); volT = setTimeout(draw, Math.max(50, vol.until - Date.now() + 20)); }
@@ -119,10 +120,14 @@
         ctx.set(q('.nw-nx'), next ? `<i style="background:${esc(next.color)}"></i><span class="nw-t"><b class="ellipsis">${esc(next.title)}</b><span>${esc(next.when)}</span></span>`
           : `${Icons.get('calendar', 18)}<span class="nw-t"><b>Rien de prévu</b><span>Ouvrir l'agenda</span></span>`);
       };
+      const when = (t) => { // le jour, sauf pour aujourd'hui, puis l'heure
+        const d = !t.due || t.due === fmt.dayKey(Date.now()) ? '' : t.due === fmt.dayKey(Date.now() + 864e5) ? 'demain' : fmt.fromKey(t.due).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+        return [d, t.time].filter(Boolean).join(' ');
+      };
       const drawTodos = () => {
         const l = AY.Todos.sorted(AY.Todos.all().filter((t) => !t.done)), more = l.length - 3;
         ctx.set(q('.nw-list'), (l.slice(0, 3).map((t) => `<div class="nw-row"><button class="check" data-id="${esc(t.id)}" aria-label="Terminer : ${esc(t.text)}"></button>
-            <span class="ellipsis">${esc(t.text)}</span>${AY.Todos.overdue(t) ? '<small class="nw-late">en retard</small>' : t.time ? `<small class="muted num">${esc(t.time)}</small>` : ''}</div>`).join('')
+            <span class="ellipsis">${esc(t.text)}</span>${AY.Todos.overdue(t) ? '<small class="nw-late">en retard</small>' : `<small class="muted num">${esc(when(t))}</small>`}</div>`).join('')
           || '<p class="muted small">Aucune tâche à faire</p>') + (more > 0 ? `<p class="muted small">et ${more} autre${more > 1 ? 's' : ''}</p>` : ''));
       };
       p.addEventListener('click', onClick);
