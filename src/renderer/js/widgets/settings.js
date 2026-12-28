@@ -54,6 +54,7 @@
     const c = AY.config;
     if (!u.news || AY.secondary || !c || c.seenVersion === u.current) return;
     if (!c.welcomed) { window.ay.setConfig({ seenVersion: u.current, newsRead: u.current }); return; }
+    if (AY.passage.due()) { window.ay.setConfig({ seenVersion: u.current }); return; } // une seule bulle : celle d'AyBar 2 ; le point reste sur l'engrenage
     // dock rangé (jeu ou vidéo en plein écran) ou session verrouillée : la bulle attend le retour
     if (AY.asleep) { const off = AY.bus.on('asleep', (v) => { if (!v) { off(); setTimeout(() => newsToast(u), 3000); } }); return; }
     window.ay.setConfig({ seenVersion: u.current });
@@ -87,6 +88,7 @@
     const e = entryOf(upd.current);
     return ui.row('Nouveautés', `<button class="btn small" data-act="news">Voir les nouveautés</button>`,
       e ? `Version ${esc0(e.version)} · ${changes(e.items.length)}${e.date ? ' · ' + dayFr(e.date) : ''}` : 'Ce qui a changé, version par version') +
+      (AY.passage.on ? ui.row('AyBar 2', '<button class="btn small" data-act="v2">Voir AyBar 2</button>', 'La version suivante, bien plus légère (en alpha) : un guide s\'occupe du passage') : '') +
       ui.row('Accueil', '<button class="btn small" data-act="welcome">Revoir l\'accueil</button>', 'Clair ou sombre, style, écrans et widgets en trois étapes');
   };
   // Lignes « mises à jour » : dans À propos, ou en tête des Réglages quand une version est prête
@@ -172,6 +174,10 @@
       AY.settingsNav.reset();
       let news = newsReq, setup = setupReq, wel = null;
       newsReq = false; setupReq = false;
+      if (AY.passage.take()) {
+        ctx.keepPanelOnBlur('welcome', true);
+        return AY.passageView(p, { close: () => ctx.closePanel() }).off;
+      }
       if (setup) ctx.keepPanelOnBlur('welcome', true); // l'accueil reste là si une autre fenêtre prend la main
       // Calendriers connectés, même forme pour tous : nom, service et accès, couleur (gérés dans la vue Calendriers de l'agenda)
       let icloud = { configured: false };
@@ -208,6 +214,7 @@
 
         p.innerHTML = ui.head(Icons.get('settings', 17), 'Réglages', 'AyBar ' + esc(upd.current || '')) +
           (upd.status === 'ready' ? ui.sec('Mise à jour prête', updRows(ui)) : '') +
+          (AY.passage.due() ? ui.sec('AyBar 2 est là', ui.row('Bien plus légère', '<button class="btn small primary" data-act="v2">Découvrir</button>', 'Un guide te montre tout et fait le passage')) : '') +
           (newsUnread() ? ui.sec('Nouvelle version', ui.row(`AyBar ${esc(upd.current)} installée`, '<button class="btn small primary" data-act="news">Voir les nouveautés</button>',
             entryOf(upd.current) ? changes(entryOf(upd.current).items.length) : '')) : '') +
           ui.sec('Mode de la barre',
@@ -366,6 +373,7 @@
         p.querySelector('[data-act=edit]').onclick = () => AY.editDock(true);
         const barsAct = p.querySelector('[data-act=bars]'); if (barsAct) barsAct.onclick = () => AY.editDock(true, 'bars');
         p.querySelectorAll('[data-act=news]').forEach((b) => (b.onclick = () => { news = true; draw(); p.scrollTop = 0; }));
+        p.querySelectorAll('[data-act=v2]').forEach((b) => (b.onclick = AY.passage.open));
         p.querySelector('[data-act=welcome]').onclick = () => { setup = true; ctx.keepPanelOnBlur('welcome', true); draw(); };
         const sa = p.querySelector('[data-act=startup-apps]'); if (sa) sa.onclick = (e) => { e.preventDefault(); window.ay.open('ms-settings:startupapps'); };
         const dataStatus = (text, bad) => { dataMsg = [text, bad]; const n = p.querySelector('.data-st'); if (n) { n.textContent = text; n.style.color = bad ? 'var(--bad)' : 'var(--good)'; } };

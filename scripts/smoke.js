@@ -673,6 +673,69 @@ for (const panel of panels) {
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    résultats ' + JSON.stringify({ a, b }).slice(0, 800));
 }
+// Passage à AyBar 2 (AYBAR_TEST_V2 : proposé et simulé, rien n'est téléchargé ni lancé) : bulle qui reste, guide en trois
+// étapes, bascule ; « Plus tard » le repousse, le bouton reste dans Réglages.
+{
+  const js = (n, scheme) => `(async () => {
+    const w = (ms) => new Promise((r) => setTimeout(r, ms)), K = AY._, out = {}, p = document.querySelector('#panel');
+    await window.ay.setConfig({ mode: '${scheme}' });
+    const toast = () => document.querySelector('.ay-v2-toast'), btn = (el, t) => [...el.querySelectorAll('button')].find((b) => b.textContent === t);
+    const fits = (n) => { const r = n.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; };
+    const cut = (n) => [...n.querySelectorAll('*')].filter((x) => x.clientWidth > 0 && x.scrollWidth > x.clientWidth + 2).map((x) => x.className || x.tagName);
+    for (let i = 0; i < 60 && !toast(); i++) await w(250);
+    out.toast = !!toast() && fits(toast()) && !cut(toast()).length; out.one = document.querySelectorAll('.ag-toast').length;
+    if (${n} > 0) {
+      btn(toast(), 'Découvrir').click(); await w(1200);
+      out.gone = !toast(); out.steps = [];
+      for (let i = 1; i <= 3; i++) {
+        out.steps.push([p.querySelector('.wel-prog li.on').textContent, fits(p), cut(p)]);
+        if (i === ${n}) break;
+        p.querySelector('[data-pas=next]').click(); await w(500);
+      }
+      if (${n} === 3) {
+        out.go = p.querySelector('[data-pas=next]').textContent;
+        p.querySelector('[data-pas=next]').click(); await w(1500);
+        out.busy = p.querySelector('[data-pas=next]').disabled; out.done = p.querySelectorAll('.pas-w .done').length; out.now = p.querySelector('.pas-w .on').textContent;
+      }
+      if (${n} === 2) {
+        p.querySelector('[data-pas=later]').click(); await w(600);
+        out.closed = !K.openPanel; out.later = K.config.v2Later > Date.now() + 86400e3;
+        AY.togglePanel('settings', document.querySelector('.w-settings')); await w(1200);
+        out.rows = p.querySelectorAll('[data-act=v2]').length;
+        p.querySelector('[data-act=v2]').click(); await w(1000);
+        out.again = !!p.querySelector('.pas'); p.querySelector('[data-pas=next]').click(); await w(500);
+      }
+    }
+    console.warn('V2-RES ' + JSON.stringify(out));
+  })()`;
+  const t = Date.now(), logs = [];
+  const run = (n, scheme) => {
+    const dir = path.join(OUT, 'passage-' + n);
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true }));
+    spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], {
+      cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+      env: { ...process.env, ...(WIN ? {} : { AYBAR_FAKE: '1' }), AYBAR_TEST_V2: '1', AYBAR_SNAPSHOT: path.join(OUT, `passage-${n}.png`), AYBAR_SNAPSHOT_JS2: js(n, scheme), AYBAR_SNAPSHOT_DELAY: '3000' },
+    });
+    const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+    logs.push(log);
+    try { return JSON.parse(/V2-RES (\{.*\})/.exec(log)[1].replace(/ \S+:\d+$/, '')); } catch { return {}; }
+  };
+  const res = [run(0, 'light'), run(1, 'light'), run(2, 'dark'), run(3, 'light')], [a, , c, d] = res;
+  const checks = [
+    ['une bulle, seule, entière', a.toast === true && a.one === 1],
+    ['« Découvrir » : la bulle part, trois étapes entières', d.gone === true && (d.steps || []).length === 3 && d.steps.every(([name, ok, cut], i) => name.startsWith(String(i + 1)) && ok && !cut.length)],
+    ['« Passer à AyBar 2 » : étapes suivies, bouton bloqué pendant le passage', d.go === 'Passer à AyBar 2' && d.busy === true && d.done === 2 && /^3/.test(d.now)],
+    ['« Plus tard » : repoussé, guide toujours dans Réglages', c.closed === true && c.later === true && c.rows === 1 && c.again === true],
+    ['journal sans erreur', !logs.some((l) => l.split('\n').some((x) => BAD.test(x)))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} passage à AyBar 2 (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    résultats ' + JSON.stringify(res).slice(0, 1200));
+}
 // Premier lancement (version installée simulée : AYBAR_TEST_WELCOME ; les autres tests ne le voient jamais) : accueil en
 // trois étapes à l'installation neuve. Chaque choix s'applique tout de suite à la barre (clair / sombre, style, écrans, côté,
 // barre Windows, pack de widgets) ; Retour, flèches au clavier ; Terminer, Passer et Échap le ferment et le notent vu ;

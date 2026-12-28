@@ -91,6 +91,7 @@ require('./app/backup');
 require('./app/settings');
 require('./app/troubleshoot');
 require('./app/feedback');
+require('./app/passage');
 const { setLogin, loginState } = require('./app/login');
 
 // Événements spontanés du helper du coin système

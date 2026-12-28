@@ -53,11 +53,12 @@ Not code-signed yet: Windows SmartScreen may warn on first run (More info → Ru
 
 - Settings, todos, notes, events and screen time live in `%APPDATA%\aybar`. No account, no analytics.
 - Discord voice tokens are encrypted with your Windows user key. AI logins are read from the tools' own
-  files, never copied or modified.
+  files. AyBar leaves them alone, except Claude's: when it expires, AyBar renews it.
 - AyBar checks GitHub for updates. Other connections depend on the features you use, including:
   - Weather (Open-Meteo and IP-based location via ipwho.is), your iCal links, iCloud calendar sync and contact birthdays.
   - Discord sign-in and avatars, Spotify metadata and artwork, ESPN scores and Cloudflare speed tests.
   - WhatsApp Web, which can stay connected while its panel is hidden.
+  - AyBar 2 (« Passer à AyBar 2 »): downloaded from its GitHub releases and checked, only when you click.
   - AI usage limits from each provider and optional tool installation via Node.js/npm.
 - AI actions:
   Notes « Mettre au clair » sends the note only when you click it: to Claude Code or Codex if installed, otherwise to

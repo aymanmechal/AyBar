@@ -47,6 +47,7 @@ const DEFAULT_CONFIG = {
   quietCals: [],               // calendriers « pas mis en avant » (adresse iCal ou iCloud, 'icloud-contacts') : jamais dans le prochain événement
   welcomed: false,             // accueil en trois étapes déjà montré (version installée, installation neuve seulement)
   seenVersion: '',             // dernière version dont la bulle « AyBar X installée » a été montrée (nouveautés)
+  v2Later: 0,                  // passage à AyBar 2 proposé : 0 = à proposer, date (ms) = pas avant, -1 = plus jamais
   newsRead: '',                // dernière version dont les nouveautés ont été ouvertes (point sur Réglages d'ici là)
   clockSeconds: false,         // horloge du dock avec les secondes
   clock12h: false,             // format 12 h (3:05 PM)

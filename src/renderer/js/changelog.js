@@ -4,6 +4,14 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.66', date: '2026-12-28',
+    items: [
+      'AyBar 2 est là : la même idée, réécrite de zéro, avec environ 4 fois moins de mémoire. Elle est encore en alpha, donc rien ne change sans ton accord.',
+      'Un guide te montre ce qui change et ce qui te suit, puis fait le passage à ta place : il installe AyBar 2, ferme AyBar et lui laisse la place.',
+      'Pas maintenant ? « Plus tard » le repousse de trois jours, « Ne plus me le proposer » l\'arrête. Le guide reste dans Réglages → À propos. Tes réglages d\'AyBar 1 ne sont pas touchés, tu peux revenir quand tu veux.',
+    ],
+  },
+  {
     version: '1.0.65', date: '2026-12-28',
     items: [
       'Nouveau widget « En ce moment » (clic droit sur la barre → Personnaliser, catégorie Productivité) : une seule tuile qui montre ce qui compte maintenant. Alarme, volume qui change, minuteur, événement proche, musique, tâche en retard, sinon la date. La molette passe au sujet suivant.',

@@ -63,6 +63,7 @@ Pas de framework ni de bundler : des scripts classiques chargés **dans l'ordre*
 | `dock.js` | montage des widgets, mise en page, repli sur petit écran, mode maximisé |
 | `edit.js` | mode personnalisation : glisser les widgets, ajout, suppression |
 | `welcome.js` | `AY.welcomeView` : accueil en trois étapes (apparence, écrans, widgets), dessiné dans le panneau Réglages (styles : `styles/welcome.css`) |
+| `passage.js` | passage à AyBar 2 : bulle et guide en trois étapes, dessiné dans le panneau Réglages ; téléchargement et bascule dans `app/passage.js` (Windows seulement) |
 | `app.js` | démarrage : événements globaux, application de la config, thème clair / sombre |
 | `slider.js` | brique `AY.slider` : curseur de volume ou de luminosité (styles : `styles/slider.css`) |
 | `sys.js` | `AY.sys` : état du coin système partagé (un seul sondage son / clavier / réseau, icônes cachées) et actions communes |
