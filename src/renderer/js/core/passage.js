@@ -31,7 +31,7 @@
   const STEPS = ['Découvrir', 'Avant de partir', 'Passer'];
   const bodies = [
     () => `<h2 tabindex="-1">AyBar 2, en plus léger</h2><p>La même idée, réécrite de zéro. Elle est encore en alpha : il reste des bugs, et tu peux revenir ici quand tu veux.</p>
-      <ul class="pas-l">${item('cpu', 'Environ 4 fois moins de mémoire', 'Un seul programme, presque rien au repos')}
+      <ul class="pas-l">${item('cpu', 'Environ 4 fois moins de mémoire', '2,3 Mo à télécharger, presque rien au repos')}
       ${item('music', 'Musique, minuteur et tâches dans la barre', 'Pause, morceau suivant, tâche à cocher : sans rien ouvrir')}
       ${item('note', 'Un pense-bête en un clic', 'Tu écris, c\'est gardé')}
       ${item('speaker', 'Le volume de chaque app en un clic', 'Et le volume général à la molette')}</ul>`,
@@ -44,7 +44,7 @@
       return `<h2 tabindex="-1">On y va ?</h2><p>AyBar s'occupe de tout, en moins d'une minute. Ta barre disparaît quelques secondes, c'est normal.</p>
         <ol class="pas-w">${WORK.map(([, name, text], i) => `<li class="${i < at ? 'done' : i === at ? 'on' : ''}"${i === at ? ' aria-current="step"' : ''}><b>${i < at ? Icons.get('check', 14) : i + 1}</b><div>${name}<small>${text}</small></div></li>`).join('')}</ol>
         <p class="pas-back"><b>Pour revenir à AyBar 1</b> : clic droit sur la barre d'AyBar 2, « Quitter AyBar », puis relance AyBar depuis le menu Démarrer.</p>
-        ${K.config.v2Later < 0 ? '' : '<button class="wel-link" data-pas="never">Ne plus me le proposer</button>'}`;
+        ${st.step || K.config.v2Later < 0 ? '' : '<button class="wel-link" data-pas="never">Ne plus me le proposer</button>'}`;
     },
   ];
   // p : le panneau (vidé) ; close() ferme le guide. Renvoie { off }.
