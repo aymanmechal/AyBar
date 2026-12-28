@@ -144,10 +144,11 @@
       hide.innerHTML = `<i></i><b>${Icons.get(auto ? 'unlock' : 'lock', 13)}</b>`;
       hide.setAttribute('aria-label', auto ? 'Verrouiller le dock' : 'Déverrouiller le dock');
     }
-    if (c.accent) {
-      b.style.setProperty('--accent', c.accent);
+    const accent = c.accent === 'wallpaper' ? c.accentWall : c.accent; // fond d'écran sans couleur franche : celle du style
+    if (accent) {
+      b.style.setProperty('--accent', accent);
       // texte sur l'accent : sombre si l'accent est clair
-      const [r, g, bl] = [1, 3, 5].map((i) => parseInt(c.accent.slice(i, i + 2), 16) / 255);
+      const [r, g, bl] = [1, 3, 5].map((i) => parseInt(accent.slice(i, i + 2), 16) / 255);
       b.style.setProperty('--accent-fg', 0.2126 * r + 0.7152 * g + 0.0722 * bl > 0.6 ? '#111' : '#fff');
     } else { for (const k of ['--accent', '--accent-fg']) b.style.removeProperty(k); }
     if (prevWidgets !== widgetsOf(c).join(',')) {

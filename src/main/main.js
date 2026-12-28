@@ -45,6 +45,7 @@ const { buildNative } = require('./platform/native-build');
 const taskbar = require('./platform/taskbar');
 const dock = require('./dock/windows');
 const theme = require('./dock/theme');
+require('./dock/wallpaper');
 const power = require('./dock/power');
 const appbar = require('./dock/appbar');
 const away = require('./dock/away');

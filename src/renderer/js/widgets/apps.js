@@ -6,6 +6,7 @@
     const name = (it && (it.appName || it.name)) || 'cette app';
     if (r === 'introuvable') AY.notify('AyBar', `${name} est introuvable (désinstallée ou déplacée). Clic droit pour la désépingler.`);
     else if (r) AY.notify('AyBar', `${AY.win ? 'Windows n\'a' : 'Le système n\'a'} pas pu ouvrir ${name}.`);
+    return r;
   }).catch(() => {});
   const ownsId = (w) => !!w.aumid && (/ApplicationFrameHost|\\WindowsApps\\/i.test(w.path || '') || /\._crx_/i.test(w.aumid)); // Store + applis web (cf. core/util.js)
   const winKey = (w) => (ownsId(w) ? 'aumid:' + norm(w.aumid) : norm(w.path) || 'hwnd:' + w.hwnd);
@@ -209,8 +210,8 @@
               pvHide();
               const cur = b._it;
               if (cur.folder) return openFolderPanel(b);
-              if (e.ctrlKey && e.shiftKey) return launchApp(pinPathOf(cur), cur, true); // en administrateur
-              if (!cur.wins.length || e.shiftKey) return launchApp(pinPathOf(cur), cur);
+              if (e.ctrlKey && e.shiftKey) return start(b, true); // en administrateur
+              if (!cur.wins.length || e.shiftKey) return start(b);
               // Ctrl+clic : passe d'une fenêtre à l'autre (comme Windows), dans l'ordre d'ouverture
               if (e.ctrlKey && cur.wins.length > 1) {
                 const ring = [...cur.wins].sort((x, z) => seen.get(x.hwnd) - seen.get(z.hwnd));
@@ -219,7 +220,7 @@
               }
               window.ay.toggleApp(cur.wins.map((w) => w.hwnd));
             });
-            b.addEventListener('auxclick', (e) => { if (e.button === 1 && !b._it.folder) launchApp(pinPathOf(b._it), b._it); });
+            b.addEventListener('auxclick', (e) => { if (e.button === 1 && !b._it.folder) start(b); });
             b.addEventListener('mouseenter', () => { if (!drag) pvEnter(b); });
             b.addEventListener('mouseleave', pvLeave);
             b.addEventListener('pointerdown', (e) => dragDown(e, b));
@@ -287,6 +288,8 @@
         const w = it.wins[0]; if (!w) return it.path || '';
         return ownsId(w) ? 'shell:AppsFolder\\' + w.aumid : w.path;
       };
+      // lancement depuis la rangée : l'icône saute jusqu'à la nouvelle fenêtre (core/touch.js)
+      const start = (b, admin) => { const stop = AY.hop(b, () => b._it.wins.length); launchApp(pinPathOf(b._it), b._it, admin).then((err) => err && stop()); };
       const appOf = (it) => ({ path: pinPathOf(it), name: it.appName || it.name, icon: it.icon });
       function flip(move) {
         const before = new Map([...el.children].map((n) => [n, n.offsetLeft]));

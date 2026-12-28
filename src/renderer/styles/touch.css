@@ -1,0 +1,14 @@
+/* La barre réagit à la souris (js/core/touch.js) : lumière sous le pointeur, loupe des apps, saut au lancement */
+body:is([data-fx="full"], [data-fx="calm"]) #dock .lit {
+  background-image: radial-gradient(circle 46px at var(--lx) var(--ly), color-mix(in srgb, var(--accent) 34%, transparent), transparent) !important;
+}
+/* loupe : « scale » et « translate » s'ajoutent aux « transform » déjà posés (rebond, glisser), sans déplacer les voisines */
+body[data-fx="full"] .apps .app > :is(.app-ic, .fd-tile) {
+  scale: var(--zoom, 1); translate: 0 calc((1 - var(--zoom, 1)) * 14px);
+  transition: scale .16s var(--ease), translate .16s var(--ease); pointer-events: none;
+}
+body[data-fx="full"][data-position="top"] .apps .app > :is(.app-ic, .fd-tile) { translate: 0 calc((var(--zoom, 1) - 1) * 14px); }
+body[data-fx="full"] .apps .app:hover img { transform: none; }
+body[data-fx="full"] .apps .app:active img { transform: scale(.86); }
+body[data-fx="full"] .app.launching > .app-ic { animation: ay-bounce .85s cubic-bezier(.3, .7, .4, 1) infinite; }
+body[data-fx="full"][data-position="top"] .app.launching > .app-ic { animation-name: ay-bounce-down; }

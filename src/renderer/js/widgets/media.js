@@ -405,6 +405,8 @@
     };
   }
 
+  AY.mediaNow = { use: useMedia, get: () => S.media, act: mediaDo, art: artHtml, pos: posOf, app: appLabel }; // widget En ce moment
+
   AY.register({
     id: 'media', icon: 'music', name: 'Lecture en cours', category: 'Son et musique', tile: true, panelWidth: 300,
     actions: mediaActions,

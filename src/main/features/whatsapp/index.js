@@ -9,7 +9,8 @@
 const { BaseWindow, WebContentsView, ipcMain, screen, session, shell } = require('electron');
 const paths = require('../../core/paths');
 const { log } = require('../../core/log');
-const { config } = require('../../core/config');
+const cfg = require('../../core/config');
+const { config } = cfg;
 const dock = require('../../dock/windows');
 const theme = require('../../dock/theme');
 const lueur = require('../lueur');
@@ -38,7 +39,7 @@ let state = { loaded: false, shown: false, unread: 0, pinned: false };
 function push(o) {
   state = { ...state, ...o };
   dock.send('wa', state);
-  if (bar && !bar.webContents.isDestroyed()) bar.webContents.send('wa', { ...state, theme: { style: config.style, scheme: theme.scheme(), accent: config.accent || '' } });
+  if (bar && !bar.webContents.isDestroyed()) bar.webContents.send('wa', { ...state, theme: { style: config.style, scheme: theme.scheme(), accent: cfg.accent() } });
 }
 const ours = (u) => { try { return new globalThis.URL(u).origin === 'https://web.whatsapp.com'; } catch { return false; } };
 const external = (u) => { if (/^https?:\/\//i.test(u)) shell.openExternal(u); };

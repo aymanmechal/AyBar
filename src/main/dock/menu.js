@@ -8,7 +8,8 @@
 const { BrowserWindow, ipcMain, screen } = require('electron');
 const paths = require('../core/paths');
 const { log } = require('../core/log');
-const { config } = require('../core/config');
+const cfg = require('../core/config');
+const { config } = cfg;
 const native = require('../platform/native');
 const theme = require('./theme');
 
@@ -65,7 +66,7 @@ function popup(tpl, onClose) {
   const me = cur = { acts, onClose };
   ready.then(() => {
     if (cur !== me || !win) { log('menu : remplacé avant le chargement'); return; }
-    win.webContents.send('menu:show', { items, at, area, theme: { style: config.style, scheme: theme.scheme(), accent: config.accent || '' } });
+    win.webContents.send('menu:show', { items, at, area, theme: { style: config.style, scheme: theme.scheme(), accent: cfg.accent() } });
   });
   return true;
 }

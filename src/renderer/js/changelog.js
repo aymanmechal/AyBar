@@ -4,6 +4,16 @@
 // { version: 'X.Y.Z', date: 'AAAA-MM-JJ' ('' tant qu'elle n'est pas publiée), items: [...] } ; la plus récente en premier.
 window.AyChangelog = [
   {
+    version: '1.0.65', date: '2026-12-28',
+    items: [
+      'Nouveau widget « En ce moment » (clic droit sur la barre → Personnaliser, catégorie Productivité) : une seule tuile qui montre ce qui compte maintenant. Alarme, volume qui change, minuteur, événement proche, musique, tâche en retard, sinon la date. La molette passe au sujet suivant.',
+      'Son panneau réunit la musique, un minuteur en un clic, le prochain événement et tes tâches. Écris « Dentiste demain 15h » : AyBar comprend la date et te le rappelle à l\'heure.',
+      'La barre réagit à la souris : les apps grossissent sous le pointeur, une lumière le suit, et l\'icône d\'une app saute jusqu\'à ce que sa fenêtre s\'ouvre.',
+      'Tu préfères plus calme ? Réglages → Apparence → Effets à la souris : Tous, Lumière ou Aucun. Le mode économie les coupe tout seul.',
+      'Nouvel accent « Couleur du fond d\'écran » (dernière pastille de Réglages → Apparence → Accent) : la barre prend la couleur de ton image et la suit quand tu en changes.',
+    ],
+  },
+  {
     version: '1.0.64', date: '2026-12-25',
     items: [
       'Le widget « Extraits épinglés » devient « Historique du presse-papiers » : tout ce que tu as copié récemment, textes et images, est là sans rien ajouter à la main. Un clic recopie, Ctrl+V colle.',

@@ -124,6 +124,52 @@ test('mode cinéma : chaque écran, à la main et pendant un film', async () => 
   assert.deepStrictEqual(seen(), {});
 });
 
+test('En ce moment : ordre des sujets', () => {
+  const box = { window: {} };
+  require('vm').runInNewContext(require('fs').readFileSync(path.join(MAIN, '..', 'renderer', 'js', 'now-engine.js'), 'utf8'), box);
+  const rank = (s) => [...box.window.AyNow.rank(s, 1000)].join();
+  const media = { playing: true }, timer = { left: 300, running: true };
+  assert.strictEqual(rank({}), 'idle');
+  assert.strictEqual(rank({ media, timer, late: 1 }), 'timer,media,late,idle');
+  assert.strictEqual(rank({ media, timer, next: { soon: 5 * 60e3 } }), 'next,timer,media,idle');
+  assert.strictEqual(rank({ timer: { left: 40, running: true }, next: { soon: 5 * 60e3 } }), 'timer,next,idle');
+  assert.strictEqual(rank({ media, vol: { until: 1500 }, ring: {} }), 'ring,vol,media,idle');
+  assert.strictEqual(rank({ media: { playing: false }, vol: { until: 900 }, next: { soon: 3 * 3600e3 }, timer: { left: 9, running: false } }), 'timer,idle');
+});
+
+test('En ce moment : phrases d\'ajout rapide', () => {
+  const box = { window: {} };
+  require('vm').runInNewContext(require('fs').readFileSync(path.join(MAIN, '..', 'renderer', 'js', 'now-engine.js'), 'utf8'), box);
+  const now = new Date(2026, 11, 28, 14, 30).getTime(); // un lundi
+  const q = (s) => { const r = box.window.AyNow.quick(s, now); return [r.text, r.due, r.time].join('|'); };
+  assert.strictEqual(q('Dentiste demain 15h'), 'Dentiste|2026-12-29|15:00');
+  assert.strictEqual(q('Appeler maman après-demain à 9h30'), 'Appeler maman|2026-12-30|09:30');
+  assert.strictEqual(q('Foot vendredi 20:45'), 'Foot|2027-01-01|20:45');
+  assert.strictEqual(q('réunion lundi'), 'réunion|2027-01-04|');
+  assert.strictEqual(q('Sortir le plat dans 20 min'), 'Sortir le plat|2026-12-28|14:50');
+  assert.strictEqual(q('Loyer le 05/01'), 'Loyer|2027-01-05|');
+  assert.strictEqual(q('Poubelles ce soir'), 'Poubelles|2026-12-28|20:00');
+  assert.strictEqual(q('Café 16h'), 'Café|2026-12-28|16:00');
+  assert.strictEqual(q('Café 8h'), 'Café|2026-12-29|08:00'); // déjà passé : demain
+  assert.strictEqual(q('Acheter du pain'), 'Acheter du pain||');
+  assert.strictEqual(q('Lire 1984'), 'Lire 1984||');
+  assert.strictEqual(q('Payer 31/02'), 'Payer 31/02||');
+  assert.strictEqual(q('demain'), 'demain||'); // rien d'autre que la date : gardé tel quel
+});
+
+test('accent du fond d\'écran : teinte dominante, texte foncé lisible, gris ignoré', () => {
+  const { dominant, luma } = require(path.join(MAIN, 'core', 'color.js'));
+  const img = (...parts) => Buffer.from(parts.flatMap(([n, r, g, b]) => Array(n).fill([b, g, r, 255]).flat()));
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+  const blue = rgb(dominant(img([900, 20, 40, 160], [100, 230, 60, 40])));
+  assert.ok(blue[2] > blue[0] && blue[2] > blue[1]);
+  const green = rgb(dominant(img([500, 15, 90, 60], [500, 10, 10, 12])));
+  assert.ok(green[1] > green[0] && green[1] > green[2]);
+  for (const c of [blue, green]) assert.ok(luma(c) > 0.6);
+  assert.strictEqual(dominant(img([1000, 128, 128, 130])), '');
+  assert.strictEqual(dominant(img([500, 0, 0, 0], [500, 255, 255, 255])), '');
+});
+
 (async () => {
   let failed = 0;
   for (const [name, fn] of tests) {

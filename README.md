@@ -1,6 +1,6 @@
 <img src="assets/logo.svg" width="64" alt="">&nbsp;&nbsp;<picture><source media="(prefers-color-scheme: dark)" srcset="assets/wordmark-on-dark.svg"><img src="assets/wordmark.svg" height="40" alt="AyBar"></picture>
 
-AyBar replaces the Windows taskbar with a dock: pinned apps and open windows on the left, 40 widgets to pick from
+AyBar replaces the Windows taskbar with a dock: pinned apps and open windows on the left, over 50 widgets to pick from
 (clock, sound, network, Bluetooth, todos, notes, media, Discord voice, Claude / ChatGPT / Gemini / Cursor usage limits…),
 and a panel behind each one. Made by Ayman.
 
@@ -80,7 +80,7 @@ and gives it back when AyBar quits, even after a crash (`npm run restore-taskbar
 
 <a id="en-bref"></a>
 
-> **En bref** : AyBar remplace la barre des tâches de Windows par un dock : tes apps à gauche, 40 widgets au choix,
+> **En bref** : AyBar remplace la barre des tâches de Windows par un dock : tes apps à gauche, plus de 50 widgets au choix,
 > un panneau derrière chacun. Trois modes (Global, Dev, Jeu), un Boost qu'on peut annuler, les limites de Claude, ChatGPT,
 > Gemini et Cursor, la musique, le vocal Discord, des notes enregistrées à chaque touche, le Bluetooth, plusieurs écrans.
 > Tout reste sur ton PC. Installation sans droits administrateur.
@@ -93,7 +93,10 @@ and gives it back when AyBar quits, even after a crash (`npm run restore-taskbar
 
 - Dock with compact tiles of fixed width (nothing shifts when values change),
   8 styles (Givre, Eau, Solide, Nuit, Pop, Catppuccin, Terminal, Clay), each in light and dark,
-  Auto / Light / Dark mode (Auto follows the Windows system theme live), accent colour (the style's own, Iris or 9 others), 3 sizes, bottom or top, pill or full width
+  Auto / Light / Dark mode (Auto follows the Windows system theme live), accent colour (the style's own, Iris, 9 others, or the main colour of your wallpaper), 3 sizes, bottom or top, pill or full width
+- **Right now** tile (« En ce moment »): the one thing that matters at this moment (alarm, volume change, timer, next event, music, late task).
+  Its panel takes tasks in plain French: “Dentiste demain 15h” gets its date and its reminder
+- **Reacts to the mouse**: apps grow under the pointer, a light follows it, an app's icon hops until its window opens. Can be reduced or turned off, and is off in eco mode
 - **Reserved space** (Windows AppBar): maximized windows stop above the dock
 - **Expands with a maximized window**: the pill becomes a full-width bar (Windows apps on the left, system items on the right, other widgets centered on screen), and shrinks back when nothing is maximized (option)
 - **Auto-hide**: click the bottom-right corner (like "Show desktop"), press Ctrl+Alt+B or use the right-click menu. Maximized apps get the whole screen; touch the bottom edge to reveal the dock, click the corner again to pin it.

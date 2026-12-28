@@ -2,6 +2,9 @@
 (() => {
   const ACCENTS = ['', '#8470ff', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff'];
   const { STYLES } = AY;
+  // pastille « fond d'écran » : toutes les teintes
+  const WALL_BG = 'conic-gradient(#ff6b6b, #ffd166, #5fd3a6, #64a8ff, #b48cff, #ff6b6b)';
+  const wallHint = (c) => (c.accent !== 'wallpaper' ? '' : c.accentWall ? 'Suit la couleur de ton fond d\'écran' : 'Pas de couleur franche dans ce fond d\'écran : celle du style');
   // État des mises à jour (processus principal)
   let upd = { status: 'idle', current: '' };
   // résultat du dernier export / import (affiché sous les boutons) ; après un import, la page se recharge
@@ -219,7 +222,9 @@
               ui.row('Jour à partir de', `<input class="input" type="time" data-time="dayStart" value="${esc(c.dayStart)}">`) +
               ui.row('Nuit à partir de', `<input class="input" type="time" data-time="nightStart" value="${esc(c.nightStart)}">`)) +
             (c.mode !== 'sun' ? '' : ui.row('Position du soleil', `<input class="input sun-city" style="width:140px;padding:5px 9px" placeholder="${c.sunPos ? 'Autre ville' : 'Ville'}">`, `<span class="sun-st">${sunHint(c)}</span>`)) +
-            ui.row('Accent', `<div class="accents">${ACCENTS.map((a) => `<button data-accent="${a}" class="${(c.accent || '') === a ? 'on' : ''}" style="--a:${a || 'linear-gradient(135deg, var(--brand) 0 50%, var(--fg3) 50%)'}" title="${a === '#8470ff' ? 'Iris' : a || 'Selon le style (corail pour Ay, jaune pour Solide, Givre et Eau)'}"></button>`).join('')}</div>`) +
+            ui.row('Accent', `<div class="accents">${(AY.win ? [...ACCENTS, 'wallpaper'] : ACCENTS).map((a) => `<button data-accent="${a}" class="${(c.accent || '') === a ? 'on' : ''}" style="--a:${a === 'wallpaper' ? WALL_BG : a || 'linear-gradient(135deg, var(--brand) 0 50%, var(--fg3) 50%)'}" title="${a === '#8470ff' ? 'Iris' : a === 'wallpaper' ? 'Couleur du fond d\'écran' : a || 'Selon le style (corail pour Ay, jaune pour Solide, Givre et Eau)'}"></button>`).join('')}</div>`, wallHint(c)) +
+            ui.row('Effets à la souris', seg('fx', [['full', 'Tous'], ['calm', 'Lumière'], ['off', 'Aucun']]), AY.eco.on ? 'Coupés par le mode économie'
+              : { full: 'Les apps grossissent sous la souris et sautent au lancement', calm: 'Une lumière suit la souris, rien ne bouge', off: 'La barre reste immobile' }[c.fx]) +
             ui.row('Taille', seg('size', [['small', 'S'], ['medium', 'M'], ['large', 'L']])) +
             ui.row('Position', seg('position', [['bottom', 'Bas'], ['top', 'Haut']])) +
             ui.row('Forme', seg('layout', AY.LAYOUTS)) +

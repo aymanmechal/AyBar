@@ -112,6 +112,20 @@
   const shown = () => (A.ring() ? 'ring' : P() && P().state.running ? 'focus' : st.timer.running ? 'timer' : st.sw.running ? 'sw' : st.mode);
   const setMode = (m) => { st.mode = m; save(); AY.bus.emit('timer'); };
 
+  // Décompte en cours ou en pause (Focus d'abord), pour le widget En ce moment
+  const emit = () => { AY.bus.emit('timer'); AY.bus.emit('pomo'); };
+  AY.timerNow = {
+    get() {
+      const ps = Pomo.state, full = Pomo.POMO[ps.mode], t = st.timer;
+      if (ps.running || (Pomo.remaining() < full && !t.running)) return { focus: true, label: Pomo.LABEL[ps.mode], left: Pomo.remaining(), total: full, running: ps.running, color: Pomo.color() };
+      if (t.running || (t.left > 0 && t.left < t.total)) return { focus: false, label: 'Minuteur', left: tLeft(), total: t.total, running: t.running, color: 'var(--accent)' };
+      return null;
+    },
+    start(min) { T.set(min * 60); T.toggle(); setMode('timer'); },
+    toggle() { const n = this.get(); if (n) { (n.focus ? Pomo : T).toggle(); emit(); } },
+    stop() { const n = this.get(); if (n) { if (n.focus) Pomo.reset(); else T.set(st.timer.total); emit(); } },
+  };
+
   AY.register({
     id: 'timer', icon: 'timer', name: 'Focus, minuteur & chrono', category: 'Productivité', panelWidth: 320, tile: true,
     render(el, ctx) {

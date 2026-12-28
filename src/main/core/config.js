@@ -19,7 +19,9 @@ const DEFAULT_CONFIG = {
   nightStart: '20:00',         // mode 'hours' : début de la nuit (HH:MM)
   sunPos: null,                // mode 'sun' : { lat, lon, name } arrondis au centième (sans position : les heures ci-dessus)
   size: 'medium',              // 'small' | 'medium' | 'large'
-  accent: '',                  // couleur d'accent ('' = celle du style)
+  accent: '',                  // couleur d'accent ('' = celle du style, 'wallpaper' = celle du fond d'écran)
+  accentWall: '',              // couleur trouvée dans le fond d'écran (dock/wallpaper.js ; '' : aucune couleur franche)
+  fx: 'full',                  // effets de la barre à la souris : 'full' (loupe, lumière, saut) | 'calm' (lumière) | 'off'
   taskbarMode: 'hide',         // 'hide' | 'autohide' | 'off'
   reserveSpace: true,          // les fenêtres maximisées s'arrêtent au-dessus du dock
   hideOnFullscreen: true,      // caché en plein écran, réapparaît en touchant le bord
@@ -107,6 +109,7 @@ const DEFAULT_CONFIG = {
 };
 const STYLES = ['peche', 'glass', 'liquid', 'solid', 'midnight', 'pop', 'mocha', 'terminal', 'clay'];
 const MODES = ['auto', 'light', 'dark', 'hours', 'sun'];
+const FX = ['full', 'calm', 'off'];
 const isTime = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 function cleanPos(p) {
   if (!p || typeof p !== 'object') return null;
@@ -141,6 +144,7 @@ function update(patch) {
   patch = { ...patch };
   if ('style' in patch && !STYLES.includes(patch.style)) delete patch.style; // style inconnu : ignoré (pas de dock sans thème)
   if ('mode' in patch && !MODES.includes(patch.mode)) delete patch.mode;
+  if ('fx' in patch && !FX.includes(patch.fx)) delete patch.fx;
   if ('cinemaShade' in patch && !['black', 'dim'].includes(patch.cinemaShade)) delete patch.cinemaShade;
   if ('cinemaWake' in patch && !['click', 'mouse'].includes(patch.cinemaWake)) delete patch.cinemaWake;
   for (const k of ['dayStart', 'nightStart']) if (k in patch && !isTime(patch[k])) delete patch[k];
@@ -163,6 +167,7 @@ function migrate(saved) {
   if (config.style === 'white' || config.style === 'black') { config.mode = config.style === 'white' ? 'light' : 'dark'; config.style = 'solid'; }
   if (!STYLES.includes(config.style)) config.style = 'peche';
   if (!MODES.includes(config.mode)) config.mode = 'auto';
+  if (!FX.includes(config.fx)) config.fx = 'full';
   for (const k of ['dayStart', 'nightStart']) if (!isTime(config[k])) config[k] = DEFAULT_CONFIG[k];
   config.sunPos = cleanPos(config.sunPos);
   if (!['pill', 'left', 'full'].includes(config.layout)) config.layout = 'pill';
@@ -248,4 +253,7 @@ function barsInUse() {
   return [config.widgets, config.widgetsSecondary, ...Object.values(config.widgetsScreens || {}), ...fs].filter(Array.isArray);
 }
 
-module.exports = { config, events, load, migrate, save, update, barsInUse, DEFAULT_CONFIG, STYLES };
+// couleur d'accent à afficher ('' : celle du style)
+const accent = () => (config.accent === 'wallpaper' ? config.accentWall : config.accent) || '';
+
+module.exports = { config, accent, events, load, migrate, save, update, barsInUse, DEFAULT_CONFIG, STYLES };

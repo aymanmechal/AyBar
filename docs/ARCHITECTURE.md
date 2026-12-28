@@ -22,7 +22,7 @@ AyBar = un processus principal Electron (Node) + une fenêtre de rendu par écra
 |---|---|---|
 | `core/` | socle sans métier : `log`, `config` (+ `cfg.events`), `state`, `constants`, `paths`, `util`, `timers`, `bus`, `proc`, `profile`, `modes` | `core` |
 | `platform/` | pont Windows : `native.js` (hôtes `helper` et `sys`), `taskbar.js`, `shortcut.js` (.lnk en cache), scripts `.ps1`, `native/host.cs`, faux helper et helper Linux | `core`, `platform` (journal : `console.error`, jamais `core/log`) |
-| `dock/` | la fenêtre du dock : écrans, AppBar (espace réservé), plein écran, souris, maximisé, veille ; `theme` : seul à décider du mode clair / sombre (Windows, forcé, heures saisies ou lever / coucher du soleil calculé par `sun`) ; `menu` : menu du clic droit (fenêtre `renderer/menu.html` réutilisée, au style actif) | `core`, `platform`, `dock` |
+| `dock/` | la fenêtre du dock : écrans, AppBar (espace réservé), plein écran, souris, maximisé, veille ; `wallpaper` : accent tiré du fond d'écran (`config.accentWall`) ; `theme` : seul à décider du mode clair / sombre (Windows, forcé, heures saisies ou lever / coucher du soleil calculé par `sun`) ; `menu` : menu du clic droit (fenêtre `renderer/menu.html` réutilisée, au style actif) | `core`, `platform`, `dock` |
 | `features/` | **une fonctionnalité = un dossier** (ou un fichier de `features/system/`), qui déclare elle-même ses canaux IPC | tout sauf `app` |
 | `app/` | réglages (`config:get/set`), démarrage avec la session, sauvegarde, icône de notification, mises à jour, dépannage, idées et bugs (`feedback` : ticket GitHub pré-rempli, ouvert dans le navigateur) | tout sauf `features` |
 | `main.js` | démarrage, arrêt et branchements entre couches (événements des helpers, barre Windows) **uniquement** | tout |
@@ -50,7 +50,7 @@ AyBar = un processus principal Electron (Node) + une fenêtre de rendu par écra
 ## Le rendu (src/renderer)
 
 Pas de framework ni de bundler : des scripts classiques chargés **dans l'ordre** par `index.html`
-(`icons.js`, le moteur de la Calculatrice : `calc-units.js`, `calc-dates.js` puis `calc-engine.js`, `changelog.js`, le noyau, les widgets, puis `boot.js`).
+(`icons.js`, le moteur de la Calculatrice : `calc-units.js`, `calc-dates.js` puis `calc-engine.js`, celui d'En ce moment : `now-engine.js`, `changelog.js`, le noyau, les widgets, puis `boot.js`).
 `changelog.js` est la seule liste des nouveautés : lue par Réglages → À propos et par `scripts/release-notes.js`
 (texte de la release GitHub).
 
@@ -66,12 +66,13 @@ Pas de framework ni de bundler : des scripts classiques chargés **dans l'ordre*
 | `app.js` | démarrage : événements globaux, application de la config, thème clair / sombre |
 | `slider.js` | brique `AY.slider` : curseur de volume ou de luminosité (styles : `styles/slider.css`) |
 | `sys.js` | `AY.sys` : état du coin système partagé (un seul sondage son / clavier / réseau, icônes cachées) et actions communes |
+| `touch.js` | la barre réagit à la souris : lumière, loupe des apps, `AY.hop` (saut au lancement) ; `config.fx`, coupé en mode économie (styles : `styles/touch.css`) |
 | `proclist.js` | brique `AY.procList` : liste des apps gourmandes avec fin de tâche (styles : `styles/proclist.css`) |
 
 - Les modules du noyau se parlent uniquement par `K.x` (`const K = AY._`). Chaque module ajoute ses fonctions
   avec `Object.assign(K, { … })`.
 - **Un widget n'utilise que `AY`**, jamais `AY._`, et ne lit rien de ce qu'un autre widget publie, sauf les services
-  listés dans `SERVICES` (`scripts/check-arch.js` : tâches, limites Claude, agenda, météo). Ce qui sert à
+  listés dans `SERVICES` (`scripts/check-arch.js` : tâches, limites Claude, agenda, météo, lecture et décompte en cours). Ce qui sert à
   plusieurs widgets va dans `js/core/`.
 - La tuile « Système » (`widgets/status.js`) ouvre les panneaux des widgets `tray`, `network` et `audio` par
   `AY.registry` : pas de copie de leur code.
@@ -179,5 +180,6 @@ pour les tests visuels, même en mode simulé. Réserver cette commande à la CI
   dans les DevTools de Chrome).
 - Les appels natifs de plus de 1,5 s sont notés « appel lent » avec le temps d'attente et le temps de
   traitement.
+- `AYBAR_FAKE_WALLPAPER=image.png` remplace le fond d'écran lu pour l'accent.
 - `AYBAR_TEST_SCREEN=1366x768` simule un petit écran.
 - `AYBAR_FAKE_SCREENS=fichier.json` (hors Windows) ajoute des écrans simulés à échelles différentes, branchés / débranchés en modifiant le fichier (voir `platform/fake-shim.js`).

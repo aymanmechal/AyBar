@@ -1748,6 +1748,67 @@ if (!WIN) {
   for (const [name] of bad) console.log('    échec : ' + name);
   if (bad.length) console.log('    résultats ' + JSON.stringify({ fresh: fresh.r, old: old.r, migrated: { style: migrated.style, mode: migrated.mode, accent: migrated.accent }, back: back.r, L, D }).slice(0, 1500));
 }
+// En ce moment, effets à la souris et accent du fond d'écran (simulé) : la tuile suit le sujet du moment, la molette passe au suivant,
+// le panneau ajoute une tâche datée, les apps grossissent sous la souris, l'accent vient de l'image.
+{
+  const t = Date.now();
+  const run = (name, cfg, js) => {
+    const dir = path.join(OUT, 'moment-' + name);
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ welcomed: true, eco: 'off', accent: 'wallpaper', seenWidgets: ['style@peche', 'claude', 'timer', 'agenda', 'status', 'media', 'taskview', 'discord'],
+      widgets: ['start', 'search', 'apps', 'now', 'todos', 'status', 'clock', 'settings'], ...cfg }));
+    spawnSync(electron, [...ARGS, '--user-data-dir=' + dir], { cwd: ROOT, timeout: 90e3, windowsHide: true, encoding: 'utf8',
+      env: { ...process.env, AYBAR_FAKE: '1', AYBAR_FAKE_WALLPAPER: path.join(ROOT, 'assets', 'icon.png'), AYBAR_SNAPSHOT: path.join(OUT, `moment-${name}.png`), AYBAR_SNAPSHOT_JS2: js, AYBAR_SNAPSHOT_DELAY: '5000' } });
+    const log = fs.existsSync(path.join(dir, 'aybar.log')) ? fs.readFileSync(path.join(dir, 'aybar.log'), 'utf8') : '';
+    const m = log.match(/MOMENT (\{.*\})/);
+    return { r: m ? JSON.parse(m[1]) : {}, log };
+  };
+  const H = `const w = (ms) => new Promise((r) => setTimeout(r, ms)), r = {};
+    const until = async (ok, ms = 4000) => { for (const t = Date.now(); !ok() && Date.now() - t < ms;) await w(50); return !!ok(); };
+    const el = document.querySelector('.w-now'), is = (k) => until(() => el.dataset.now === k);
+    const hover = (n, x) => { const b = n.getBoundingClientRect(); n.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: b.left + b.width * (x ?? .5), clientY: b.top + b.height / 2 })); };
+    const zoom = (n) => parseFloat(n.style.getPropertyValue('--zoom')) || 1;`;
+  const a = run('sombre', { mode: 'dark' }, `(async () => { ${H}
+    r.reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; r.fx = document.body.dataset.fx;
+    r.media = await is('media'); r.mediaTitle = el.querySelector('b').textContent;
+    AY.timerNow.start(5); r.timer = await is('timer'); r.left = el.querySelector('.nw-r').textContent;
+    el.dispatchEvent(new WheelEvent('wheel', { deltaY: 1, bubbles: true })); r.wheel = await is('media');
+    AY.sys.volStep(0.1); r.vol = el.dataset.now === 'vol' && el.querySelector('.nw-r').textContent; r.volGone = await is('media');
+    const width = el.offsetWidth;
+    AY.timerNow.stop(); r.stopped = AY.timerNow.get() === null; r.sameWidth = el.offsetWidth === width;
+    const apps = [...document.querySelectorAll('.apps .app')];
+    hover(apps[1]); await w(120); r.zoom = apps.slice(0, 4).map(zoom); r.lit = apps[1].classList.contains('lit');
+    document.querySelector('#dock').dispatchEvent(new PointerEvent('pointerleave')); r.unzoom = apps.every((n) => zoom(n) === 1) && !document.querySelector('.lit');
+    let n = 0; AY.hop(apps[0], () => n); r.hop = apps[0].classList.contains('launching'); n = 1; r.landed = await until(() => !apps[0].classList.contains('launching'));
+    r.accent = document.body.style.getPropertyValue('--accent'); r.wall = AY.config.accentWall;
+    AY.togglePanel('now', el, true); await w(500);
+    const f = document.querySelector('#panel form'), i = f.querySelector('input');
+    i.value = 'Dentiste demain 15h'; i.dispatchEvent(new Event('input')); r.hint = f.querySelector('small').textContent;
+    f.requestSubmit(); r.todo = AY.Todos.all().map((x) => [x.text, x.time, x.due === AY.fmt.dayKey(Date.now() + 864e5)].join('|')).join();
+    document.querySelector('#panel [data-t="10"]').click(); r.started = await is('timer');
+    await w(300);
+    const p = document.querySelector('#panel'); r.over = p.scrollWidth > p.clientWidth + 1 || !p.querySelector('.nw-list .nw-row');
+    console.warn('MOMENT ' + JSON.stringify(r));
+  })()`);
+  const b = run('clair', { mode: 'light', accent: '' }, `(async () => { ${H}
+    await is('media'); hover(document.querySelectorAll('.apps .app')[2]); await w(400); console.warn('MOMENT ' + JSON.stringify(r)); })()`);
+  const r = a.r, still = r.reduce && r.fx === 'off'; // Windows sans animations (machine de CI) : rien ne doit bouger
+  const checks = [
+    ['la tuile suit le sujet : musique, minuteur, molette, volume puis retour', r.media && r.mediaTitle && r.timer && /^(5:00|4:5\d)$/.test(r.left) && r.wheel && /60/.test(r.vol) && r.volGone && r.stopped && r.sameWidth],
+    ['loupe : l\'app sous la souris, moins ses voisines, plus rien en sortant', still || (r.fx === 'full' && r.zoom[1] > 1.2 && r.zoom[0] > 1 && r.zoom[0] < r.zoom[1] && r.zoom[3] < r.zoom[2] && r.lit && r.unzoom)],
+    ['saut au lancement jusqu\'à la nouvelle fenêtre', still || (r.hop && r.landed)],
+    ['accent du fond d\'écran trouvé et appliqué', /^#[0-9a-f]{6}$/.test(r.wall) && r.accent === r.wall],
+    ['panneau : tâche datée comprise et ajoutée, minuteur lancé, sans débordement', /à 15:00/.test(r.hint) && r.todo === 'Dentiste|15:00|true' && r.started && r.over === false],
+    ['journal sans erreur', ![a, b].some((x) => x.log.split('\n').some((l) => BAD.test(l)))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  if (bad.length) failed++;
+  console.log(`${bad.length ? '✗' : '✓'} En ce moment, effets à la souris, accent du fond d'écran (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+  for (const [name] of bad) console.log('    échec : ' + name);
+  if (bad.length) console.log('    résultats ' + JSON.stringify(r).slice(0, 1500));
+  for (const l of [a.log, b.log].join('\n').split('\n').filter((x) => BAD.test(x)).slice(0, 8)) console.log('    ' + l.slice(0, 300));
+}
 // Apps au démarrage (simulé) : une app désactivée passe dans « Désactivées » puis revient ; un service différé est remis en
 // différé ; les nécessaires sont cachés et sans interrupteur, refusés par le processus principal hors mode expert ;
 // en mode expert, deux clics. Accès direct depuis Processus actifs (onglet) et depuis le panneau Processeur.

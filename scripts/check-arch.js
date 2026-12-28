@@ -157,6 +157,7 @@ const SERVICES = {
   notesDraw: 'notes-draw.js',                                 // onglet Dessin du panneau Notes (Notes)
   timerAlarm: 'timer-alarm.js',                               // sonnerie et réveils (Focus, minuteur & chrono)
   discordBadges: 'discord-badges.js',                         // pastilles de la tuile Discord : quoi, couleurs, taille
+  mediaNow: 'media.js', timerNow: 'timer.js',                 // lecture et décompte en cours (En ce moment)
   timerWake: 'timer-wake.js',                                 // réveil lumineux : profils, aube Lueur, son, arrêt
 };
 const widgets = rjs.filter((f) => rrel(f).startsWith('widgets/'));
