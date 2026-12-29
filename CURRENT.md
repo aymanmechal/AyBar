@@ -1,11 +1,17 @@
 # AyBar — où on en est
 
-Mis à jour le 28 décembre 2026 · Dernière version publiée : **1.0.65** (En ce moment, effets à la souris, accent du fond d'écran).
+Mis à jour le 29 décembre 2026 · Dernière version publiée : **1.0.66** (passage à AyBar 2).
 
-**Prochaine action :** Ayman essaie la 1.0.65 sur son PC (liste ci-dessous), puis décide s'il veut un prototype en Rust
-([CDC, point 8.325](docs/CDC.md) : mesures AyBar / Smooth).
+**Prochaine action :** Ayman passe à AyBar 2 depuis la bulle de la 1.0.66. La suite se fait dans le dépôt
+[AyBar-2](https://github.com/aymanmechal/AyBar-2) ; AyBar 1 ne reçoit plus que des corrections.
 
 ## À vérifier sur Windows
+
+### Version 1.0.66
+
+Le vrai passage est vert sur GitHub, retour compris. Voir [CDC, point 8.326](docs/CDC.md).
+
+- [ ] Bulle « AyBar 2 est là » → « Découvrir » → « Passer à AyBar 2 » : mêmes apps, même ordre, sur les deux écrans.
 
 ### Version 1.0.65
 
